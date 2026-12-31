@@ -129,6 +129,7 @@ describe('nothing in one workspace is found in another', () => {
       read_text: IDS.map((id) => ({ id })),
       get_file: [{ id: 'att_1' }],
       get_history: IDS.map((id) => ({ id })),
+      preview_deletion: [{ boardIds: ['brd_1'] }],
       list_ai_activity: [{}, ...jobs.map((job) => ({ job }))],
     };
     const reading = TOOLS.filter(

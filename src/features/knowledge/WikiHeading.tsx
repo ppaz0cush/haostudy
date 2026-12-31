@@ -84,7 +84,7 @@ export function WikiHeading({ concept, isAlone }: { concept: Concept; isAlone: b
         <>
           {description && <p className="mt-1 text-fg-muted">{description}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">
-            <span className="flex min-w-0 flex-wrap items-center gap-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
               {topicIds
                 .flatMap((topicId) => topics.get(topicId) ?? [])
                 .map((topic) => (
@@ -111,7 +111,7 @@ export function WikiHeading({ concept, isAlone }: { concept: Concept; isAlone: b
                 </ValueButton>
               )}
             </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
               <SubpageTags ids={subpageIds} linked />
               {isEditing && (
                 <ValueButton

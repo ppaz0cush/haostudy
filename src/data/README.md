@@ -6,7 +6,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | File                                                     | Responsibility                                                                                                                                                  |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entity-store.ts`, `indexes.ts`                          | All metadata in memory, and derived lookups such as "questions by concept"                                                                                      |
-| `transactions.ts`, `revert.ts`                           | `transact`, undo and redo per scope, and what undoing leaves alone                                                                                              |
+| `transactions.ts`, `revert.ts`                           | `transact`, `changeText`, undo and redo per scope, and what undoing leaves alone                                                                                |
 | `documents.ts`, `drawings.ts`, `attachments.ts`          | Content that is loaded on demand                                                                                                                                |
 | `content-cache.ts`, `read-content.ts`                    | Showing content that others may change, and reading it for other purposes                                                                                       |
 | `persistence/queue.ts`                                   | What waits to be saved: batches, retries, and what the server refuses                                                                                           |
@@ -29,6 +29,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | `mentions.ts`                                            | What links to a concept or question. Saves before it asks, and says when to ask again                                                                           |
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back                                                                                    |
 | `linked-concepts.ts`                                     | Which concepts the drawings of High boards lead to, for "Clean up" in Draft                                                                                     |
+| `only-here.ts`                                           | Which concepts of boards are nowhere else. Saves before it asks, and fails instead of missing something                                                         |
 | `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good                                                                                      |
 | `ai-activity.ts`                                         | What AIs have done, and taking it back. Saves before it asks, and shows the result                                                                              |
 | `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted                                                                                            |
@@ -49,6 +50,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 - Use `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo messages. Use `boardScope(id)` for what is done
   on a board, so that Ctrl+Z on other boards leaves it alone.
+- Use `changeText(label, documentId, edit)` for a change to a text from outside of its editor, such as a heading in the outline or a layer of a diagram. It is a step like all others, and undoing it leaves alone what was written since.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
   soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
 - Steps that are not stored, like hiding a concept while exploring, are kept by the feature. `takeTurn` and `historyTurns` give them their

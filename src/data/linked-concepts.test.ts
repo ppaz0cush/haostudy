@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { Board, DrawingContent, Id } from '@/domain';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
 
@@ -60,4 +60,14 @@ it('fails when nobody can tell what else there is', async () => {
   await app.persistence.flush();
   app.control.isOffline = true;
   await expect(app.readLinkedConcepts()).rejects.toThrow();
+});
+
+it('fails when so much has changed elsewhere that the page is loaded again', async () => {
+  const app = await openApp();
+  drawBoard(app, 'high', linkingTo('/concepts/cpt_1'));
+  await app.persistence.flush();
+  const reload = vi.spyOn(window.location, 'reload');
+  vi.spyOn(app.disturbed, 'fetchChanges').mockResolvedValue(null);
+  await expect(app.readLinkedConcepts()).rejects.toThrow(/loaded again/);
+  expect(reload).toHaveBeenCalledOnce();
 });

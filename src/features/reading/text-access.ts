@@ -1,7 +1,7 @@
 import { changeText, useDocument, useEntities } from '@/data';
 import type { Diagram, DocBlock, Id } from '@/domain';
 import type { TextPlace } from '@/features/documents';
-import { routes } from '@/navigation';
+import { routes, type PassageView } from '@/navigation';
 
 export type Edit = (blocks: readonly DocBlock[]) => readonly DocBlock[];
 
@@ -12,7 +12,7 @@ export interface TextAccess {
   /** Null where it can only be read. Without a label, the change is no step for undo. */
   change: ((label: string | null, edit: Edit) => void) | null;
   /** Where a place in it can be found, for links to it. */
-  addressOf: ((blockId?: Id, boxId?: string) => string) | null;
+  addressOf: ((blockId?: Id, view?: PassageView) => string) | null;
 }
 
 /** What a text has until it is there. */
@@ -54,11 +54,11 @@ function useAddress(ownerId: Id): TextAccess['addressOf'] {
           ? 'template'
           : null,
   );
-  return type && ((blockId, boxId) => routes[type](ownerId, blockId, boxId));
+  return type && ((blockId, view) => routes[type](ownerId, blockId, view));
 }
 
-/** Goes to a place in the text: a block, a part of a diagram, or a box in one of its layers. */
-export type Go = (blockId?: Id, boxId?: string) => void;
+/** Goes to a place in the text: a block, or a part of a diagram. */
+export type Go = (blockId?: Id, view?: PassageView) => void;
 
 export const layerAt = (diagram: Diagram, blockId: Id | null | undefined) =>
   diagram.layers.find((layer) => layer.blockId === blockId);

@@ -18,6 +18,7 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
 | Highlighting and suggestions           | `board-view.ts`, `ViewBar.tsx`                          |
 | What is in the clipboard               | `copied-concepts.ts`                                    |
 | Changes to boards, `boardMenu`         | `board-actions.tsx`                                     |
+| Deleting boards with their concepts    | `delete-boards.ts`, `DeleteBoardsDialog.tsx`            |
 | Changes to what is on a board          | `node-actions.ts`                                       |
 | Undo and redo                          | `board-history.ts`                                      |
 
@@ -37,7 +38,9 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
   `node.position`, for anything that is stored or compared. What is in which frame is decided in the domain (`docs/domain.md`).
 - Focus, hiding and expanded suggestions are _temporary views_. They live in component state and never
   touch the stored layout, which is what makes "Back to board" exact.
-- "Remove from board" keeps the concept. "Delete everywhere" is the only action that does not.
+- "Remove from board" keeps the concept, and so does "Delete board". "Delete everywhere" and "Delete board and its concepts…" do not.
+- **Which concepts are only on a board is decided in the domain** (`onlyHere`), with what only the server knows about texts and drawings (`src/data/only-here.ts`). It is looked up again right before
+  deleting, because something may have changed since the list was shown.
 - Each board has its own undo history: pass `boardScope(board.id)` to `transact`. Undo on a board takes the newest step of
   this and the general history, because concepts are deleted and edited from boards, too. The list of boards only knows the general
   one, so what is changed there uses `APP_SCOPE`.
@@ -50,5 +53,5 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
   pasted concepts go is decided by `pasteConcepts` in the domain.
 - Zoom and position are remembered per board on this device only.
 
-Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`, `tests/e2e/copying.spec.ts`, `tests/e2e/drawn-boards.spec.ts`; `drawn-boards.test.ts` in `src/data` and
+Spec: `openspec/specs/boards`. Tests: `tests/e2e/boards.spec.ts`, `tests/e2e/copying.spec.ts`, `tests/e2e/drawn-boards.spec.ts`, `tests/e2e/deleting-boards.spec.ts`; `drawn-boards.test.ts` in `src/data` and
 `server/boards` (what belongs together stays together).

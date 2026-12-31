@@ -151,12 +151,16 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
     (await history.readVersions('documents', id)).earlier[0]!.revision;
   const deleted = async () => (await history.readTrash()).entries[0]!;
   const nodes = boardNodes.toSorted((a, b) => a.boardId.localeCompare(b.boardId));
+  const onBoards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
+  const [largest] = [...onBoards.values()].toSorted((a, b) => b.length - a.length);
+  const onBoard = largest!.map(({ conceptId }) => conceptId);
 
   const actions: [string, (run: number) => Promise<unknown>][] = [
     ['Start the app', () => gateway.loadWorkspace()],
     ['Look for news, there are none', () => gateway.fetchChanges(workspaceId, position)],
     ['Open a document', () => gateway.getContent('documents', typical.id)],
     ['Open the longest document', () => gateway.getContent('documents', long.id)],
+    ['Look what leads to the concepts of the largest board', () => gateway.findLeading(onBoard)],
     ['Edit a document', () => save([change('documents', typical)])],
     ['Edit the longest document', () => save([change('documents', long)])],
     ['Rate a question', (run) => save([change('questions', questions[run]!)])],

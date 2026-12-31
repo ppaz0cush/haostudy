@@ -232,6 +232,16 @@
       "values": "main draft wiki"
     }
   },
+  "preview_deletion": {
+    "boardIds": {
+      "type": "string[]",
+      "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft wiki"
+    }
+  },
   "get_settings": {},
   "save_concepts": {
     "concepts": {
@@ -754,6 +764,9 @@
     "records[].id": {
       "type": "string",
       "isRequired": true
+    },
+    "keepNeeded": {
+      "type": "boolean"
     },
     "job": {
       "type": "string",

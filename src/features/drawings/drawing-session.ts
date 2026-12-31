@@ -44,4 +44,7 @@ export function noteBusy(isBusy: boolean): void {
   if (useOpenDrawing.getState().isClosing) closeDrawing();
 }
 
+/** Whether a name is being written beside the canvas, such as that of a new layer. The canvas appears a moment later, and must not take what is typed. */
+export const isNaming = (): boolean => document.activeElement?.matches('input, textarea') ?? false;
+
 export const createEmptyDrawing = (): Id => createDrawing(EMPTY_DRAWING);

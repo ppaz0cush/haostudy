@@ -9,7 +9,7 @@ They are places: the user puts things there by hand. Topics say what something i
 
 ### Requirement: Pages in the main pages
 
-The app SHALL let the user put pages into Knowledge, Questions and Boards, and pages into these, which makes three levels with the main page itself. The sidebar shows them as a tree that can be folded. Each page has an address, a table of what was put on it by hand, and saved views and remembered filters of its own.
+The app SHALL let the user put pages into Knowledge, Questions and Boards, and into the list of the [Wiki](../wiki/spec.md), and pages into these, which makes three levels with the main page itself. The sidebar shows them as a tree that can be folded. Each page has an address, a table of what was put on it by hand, and saved views and remembered filters of its own.
 
 #### Scenario: New page
 

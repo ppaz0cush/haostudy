@@ -1,5 +1,5 @@
 import { ChevronDown, Layers, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { renameLayer, type Diagram, type DiagramLayer, type Id } from '@/domain';
 import { layerCount, LayerNumber, layerTab } from '@/features/documents';
 import { cn } from '@/shared/lib/cn';
@@ -16,12 +16,22 @@ interface LayerTabsProps {
   isEditing: boolean;
   currentId: Id;
   onChoose: (id: Id) => void;
+  /** The layer that is being renamed. It is kept outside, because a new layer is shown and named at the same time. */
+  renaming: Id | null;
+  onRename: (id: Id | null) => void;
 }
 
 /** The layers of a diagram, from the overview to the details. */
-export function LayerTabs({ text, diagram, isEditing, currentId, onChoose }: LayerTabsProps) {
+export function LayerTabs({
+  text,
+  diagram,
+  isEditing,
+  currentId,
+  onChoose,
+  renaming,
+  onRename: setRenaming,
+}: LayerTabsProps) {
   const { layers } = diagram;
-  const [renaming, setRenaming] = useState<Id | null>(null);
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (currentId) current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

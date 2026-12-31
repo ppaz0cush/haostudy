@@ -30,7 +30,7 @@ const behindAddress = (text: string) =>
   `substr(${text}, instr(${text}, a.address) + length(a.address))`;
 /** What is no part of an id ends it. */
 const ID_SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-const idAtStart = (text: string) =>
+export const idAtStart = (text: string): string =>
   `substr(${text}, 1, length(${text}) - length(ltrim(${text}, '${ID_SIGNS}')))`;
 
 /**

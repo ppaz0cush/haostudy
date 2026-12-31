@@ -1,5 +1,5 @@
 import { Ellipsis, Layers, Link2, Pencil, StickyNote, Trash2, Unlink } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   addBoxNotes,
   diagramsIn,
@@ -70,54 +70,61 @@ export function DiagramPane({
   trailing,
 }: DiagramPaneProps) {
   const isEditing = useIsEditing() && text.change !== null;
+  const canvas = useRef<DrawingHandle>(null);
+  const [renaming, setRenaming] = useState<Id | null>(null);
   /** Shapes on their way to another layer. */
   const [moving, setMoving] = useState<{ layerId: Id; shapes: TakenShapes } | null>(null);
   return (
     <div className="flex min-h-0 flex-1">
-      <LayerCanvas
-        key={layer.blockId}
-        text={text}
-        diagram={diagram}
-        layer={layer}
-        isEditing={isEditing}
-        arriving={moving?.layerId === layer.blockId ? moving.shapes : null}
-        onArrived={() => setMoving(null)}
-        onCopyTo={(layerId, shapes) => {
-          setMoving({ layerId, shapes });
-          onGo(layerId);
-        }}
-        boxId={boxId}
-        onGo={onGo}
-        onRead={onRead}
-        onDrawn={onDrawn}
-        header={
-          <>
-            <Bar
-              text={text}
-              diagram={diagram}
-              isEditing={isEditing}
-              leading={leading}
-              trailing={trailing}
-              onGo={onGo}
-              onLeave={onLeave}
-            />
-            <LayerTabs
-              text={text}
-              diagram={diagram}
-              isEditing={isEditing}
-              currentId={layer.blockId}
-              onChoose={onGo}
-            />
-          </>
-        }
-      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Bar
+          text={text}
+          diagram={diagram}
+          isEditing={isEditing}
+          leading={leading}
+          trailing={trailing}
+          onGo={onGo}
+          onLeave={onLeave}
+        />
+        <LayerTabs
+          text={text}
+          diagram={diagram}
+          isEditing={isEditing}
+          currentId={layer.blockId}
+          onChoose={onGo}
+          renaming={renaming}
+          onRename={setRenaming}
+        />
+        <LayerCanvas
+          key={layer.blockId}
+          canvas={canvas}
+          text={text}
+          diagram={diagram}
+          layer={layer}
+          isEditing={isEditing}
+          arriving={moving?.layerId === layer.blockId ? moving.shapes : null}
+          onArrived={() => setMoving(null)}
+          onCopyTo={(layerId, shapes) => {
+            setMoving({ layerId, shapes });
+            onGo(layerId);
+          }}
+          boxId={boxId}
+          onGo={onGo}
+          onRead={onRead}
+          onDrawn={onDrawn}
+        />
+      </div>
       {note && (
         <BoxNotePanel
           key={note.blockId}
           text={text}
           note={note}
           isEditing={isEditing}
-          onClose={() => onGo(layer.blockId)}
+          onClose={() => {
+            onGo(layer.blockId);
+            // To go on with drawing.
+            canvas.current?.focus();
+          }}
         />
       )}
     </div>
@@ -224,14 +231,15 @@ interface LayerCanvasProps extends Pick<
   DiagramPaneProps,
   'text' | 'diagram' | 'layer' | 'boxId' | 'onGo' | 'onRead' | 'onDrawn'
 > {
+  canvas: RefObject<DrawingHandle | null>;
   isEditing: boolean;
   arriving: TakenShapes | null;
   onArrived: () => void;
   onCopyTo: (layerId: Id, shapes: TakenShapes) => void;
-  header: ReactNode;
 }
 
 function LayerCanvas({
+  canvas,
   text,
   diagram,
   layer,
@@ -243,9 +251,7 @@ function LayerCanvas({
   onGo,
   onRead,
   onDrawn,
-  header,
 }: LayerCanvasProps) {
-  const canvas = useRef<DrawingHandle>(null);
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
   const { blockId: layerId } = layer;
@@ -288,7 +294,7 @@ function LayerCanvas({
       ref={area}
       onCopyCapture={() => rememberNotes(diagram)}
       onCutCapture={() => rememberNotes(diagram)}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
     >
       <DrawingOnPage
         key={layer.drawingId}
@@ -304,13 +310,13 @@ function LayerCanvas({
         onLinkKey={choose}
         onDrawn={onDrawn}
         handle={canvas}
-        renderHeader={() => header}
+        renderHeader={() => null}
         wantsEditing={isEditing}
         renderSelection={(selection) => (
           <BoxBar
             selection={selection}
             nameOf={(href) => nameOfBoxLink(href, text, diagram)}
-            address={text.addressOf?.(layerId, selection.shapes.ids[0])}
+            address={text.addressOf?.(layerId, { boxId: selection.shapes.ids[0] })}
             otherLayers={diagram.layers.filter(({ blockId }) => blockId !== layerId)}
             onCopyTo={({ ids }, otherId) => {
               const shapes = canvas.current?.take(ids);

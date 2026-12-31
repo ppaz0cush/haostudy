@@ -31,6 +31,7 @@ export function aiActions(
     ['AI: search', () => call('search', { query: 'cache' })],
     ['AI: a concept with everything', () => call('fetch', { id })],
     ['AI: the largest board', () => call('fetch', { id: board })],
+    ['AI: what would go with it', () => call('preview_deletion', { boardIds: [board] })],
     ['AI: 200 concepts', () => call('list_records', { kind: 'concepts', limit: 200 })],
     [
       'AI: what to practice',

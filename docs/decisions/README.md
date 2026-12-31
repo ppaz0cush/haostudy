@@ -27,3 +27,4 @@ context, decision, consequences.
 | [0019](0019-main-has-an-address.md)             | The main workspace is under `/main`, the API is not        |
 | [0020](0020-render.md)                          | Pages of Render have an address of their own               |
 | [0021](0021-shared-kinds.md)                    | Both workspaces share the kinds of connection              |
+| [0022](0022-wiki-and-diagrams.md)               | A wiki is a concept, and a diagram is part of its text     |

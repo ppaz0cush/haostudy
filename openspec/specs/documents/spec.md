@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Rich text for explanations and answers. Each concept and each question owns at most one document, which is created with the first thing written into it.
+Rich text for explanations and answers. Each concept, question, attempt and template owns at most one document, which is created with the first thing written into it.
 
 ## Requirements
 
@@ -92,9 +92,63 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 - **WHEN** a text is exported, put into a backup, read by a program or shown in the version history
 - **THEN** everything that is folded is there, and in the version history it is open
 
+### Requirement: A page for reading
+
+The full page of a concept, a wiki or a template SHALL show its text either in full or with its outline beside it, and the open diagram beside either of them (see `diagrams`). At most two of the three are beside each other, with a divider that can be moved. The page SHALL remember in this browser which layout was chosen and whether it is for reading or for writing. At first it shows the full text ready for writing, and in the Wiki the outline and the text for reading. A question keeps its own page, where the answer is hidden.
+
+#### Scenario: Outline or full text
+
+- **WHEN** the user switches between "Outline" and "Full notes"
+- **THEN** the same text is shown, and what was written before can still be undone
+
+#### Scenario: Only reading
+
+- **WHEN** the user switches from "Edit" to "View"
+- **THEN** the text, its headings and its diagrams can only be read, on this and on every other such page, until he switches back
+
+#### Scenario: Only this section
+
+- **WHEN** the user presses Ctrl and the period key, also while typing
+- **THEN** only the outline and the chosen section are left on the screen, and choosing another heading shows that one
+- **AND** the same keys bring everything back, beginning where the section was
+
+#### Scenario: Full page
+
+- **WHEN** the user chooses "Full page" for the text or the diagram
+- **THEN** it covers the app, and Escape leads back
+
+#### Scenario: Coming back
+
+- **WHEN** the user follows a link to another page and goes back
+- **THEN** the text is at the place where he was reading
+
+#### Scenario: Nothing written yet
+
+- **WHEN** the user opens an empty text for reading
+- **THEN** the page says so and offers to write something
+
+### Requirement: Outline
+
+The outline SHALL list all headings of the text with the diagrams of each, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there, and to add a diagram to one. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
+
+#### Scenario: Moving a section
+
+- **WHEN** the user moves a heading up, down, in or out in the outline
+- **THEN** everything below it moves with it, with its smaller headings, texts and diagrams
+
+#### Scenario: Deleting a section
+
+- **WHEN** the user deletes a section
+- **THEN** its heading and what is below it are gone, and the message offers Undo
+
+#### Scenario: Folding
+
+- **WHEN** the user folds a heading in the outline
+- **THEN** the smaller ones below it are hidden there, and the text stays as it is
+
 ### Requirement: Headings at the side
 
-The page of a concept or a question SHALL list the headings of a long text next to it: from about one and a half screens and
+The page of a question, and the full text of a concept without an outline beside it, SHALL list the headings of a long text next to it: from about one and a half screens and
 three headings on, with the three highest levels that the text uses. The list stays in view while the user scrolls, and marks
 the section that is being read. It appears together with the text, and therefore never with an answer that is hidden. It is
 left out where the page has no room beside the text, and in the side panel.
@@ -126,7 +180,7 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 #### Scenario: Something that does not exist yet
 
 - **WHEN** no concept has the title that was typed after "@"
-- **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in
+- **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in, and in the Wiki on the same pages
 - **AND** when nothing else fits, the entry is not chosen in advance, because Enter without a choice only starts a new line
 
 #### Scenario: Another reason for "@"
@@ -142,7 +196,7 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 #### Scenario: Open a link
 
 - **WHEN** the user clicks such a link, in the editor or where a text is only read
-- **THEN** the concept or question opens in the side panel
+- **THEN** the concept or question opens in the side panel, and a wiki on a page of its own
 
 #### Scenario: An address that was copied in the app
 
@@ -347,7 +401,7 @@ The app SHALL keep an error in the side panel from affecting anything else.
 
 ### Requirement: Drawings
 
-The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.
+The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text. Several drawings about the same thing are the layers of a [diagram](../diagrams/spec.md).
 
 #### Scenario: Insert a drawing
 

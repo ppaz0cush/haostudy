@@ -378,6 +378,8 @@ describe('migrations', () => {
     expect(statuses(database, 'true')).toEqual([...present, 'current-wiki'].toSorted());
     // This is how that version looks for the main workspace and Draft.
     expect(statuses(database, "status LIKE '%current'")).toEqual(['current', 'draft-current']);
+    // What reads the records only knows the newest tables.
+    apply(database, released.slice(wiki + 1));
     const { id } = readWorkspaces(database).find(({ status }) => status === 'current-wiki')!;
     // What reads the records knows every table of today.
     apply(database, released.slice(wiki + 1));

@@ -116,7 +116,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: All workspaces
 
-An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the Wiki with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, and boards and connections are not in the Wiki.
+An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, and boards and connections are not in the Wiki.
 
 #### Scenario: An address of Draft
 
@@ -216,6 +216,14 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw: it cannot create b
 
 - **WHEN** the user asks an AI to rename a board, or to change its description, priority, topics or pages, or to delete it
 - **THEN** it does so, and nothing on the board changes
+
+#### Scenario: A board with its concepts
+
+- **WHEN** the user asks an AI to delete a board with everything on it
+- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
+- **AND** it only deletes concepts that it has named, and leaves out those that something needs in the meantime
+- **AND** a concept of the board that would go as well, but that it has not named, because it came later or the user wants to keep it, keeps what it is connected with and what its text links to
+- **AND** what is too much to be restored at once is refused, with the way to do it in the app
 
 #### Scenario: Drawn by an AI before
 

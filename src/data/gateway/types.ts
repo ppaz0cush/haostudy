@@ -11,7 +11,7 @@ import type {
   WorkspaceCollections,
   WorkspaceSnapshot,
 } from '@/contract';
-import type { Attachment, Id, IsoDateTime } from '@/domain';
+import type { Attachment, Id, IsoDateTime, Leading } from '@/domain';
 import type { ActivityGateway } from './activity';
 import type { HistoryGateway } from './history';
 
@@ -181,6 +181,8 @@ export interface DataGateway {
   activity: ActivityGateway;
   /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
   findMentions(id: Id): Promise<Mention[]>;
+  /** The stored texts and drawings that lead to any of these concepts, by what they belong to. */
+  findLeading(conceptIds: readonly Id[]): Promise<Leading[]>;
   /** What is in use and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */
   searchTexts(query: string, limit: number): Promise<FoundPage>;
   /** What the user has chosen. It does not belong to a workspace. */

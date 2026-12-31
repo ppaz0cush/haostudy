@@ -4,7 +4,7 @@ import { expect, reload, sidebar, test, visit, waitUntilSaved } from './fixtures
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 test.use({
-  allowErrors: /unload is not allowed/,
+  allowErrors: /unload is not allowed|ERR_INTERNET_DISCONNECTED/,
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
@@ -18,6 +18,16 @@ const text = (page: Page) => main(page).locator('.bn-editor').first();
 const diagrams = (page: Page) => text(page).locator('.doc-diagram');
 const outline = (page: Page) => page.getByRole('list', { name: 'Outline' });
 
+/** In the message about something that was just done. */
+const undoOf = (page: Page, message: string) => {
+  const undo = page.locator('button', { hasText: 'Undo' });
+  return page
+    .locator('div', { has: page.getByText(message) })
+    .filter({ has: undo })
+    .last()
+    .locator(undo);
+};
+
 async function ready(page: Page | Locator): Promise<void> {
   await expect(surface(page)).toBeVisible();
   await expect(page.locator('.excalidraw .LoadingMessage')).toHaveCount(0);
@@ -29,7 +39,7 @@ async function newConcept(page: Page, title: string): Promise<void> {
   await page.keyboard.press('c');
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
-  await page.getByRole('link', { name: 'Open full page' }).click();
+  await page.getByRole('button', { name: 'Open as full page' }).click();
   await expect(page).toHaveURL(/\/concepts\//);
   await expect(text(page)).toBeVisible();
 }
@@ -62,7 +72,7 @@ test('a diagram has layers and notes, beside the text and after a reload', async
 
   await ready(main(page));
   const layers = main(page).getByRole('group', { name: 'Layers' }).last();
-  await expect(button(layers, /Delivery$/)).toHaveAttribute('aria-current', 'true');
+  await expect(button(layers, /^2\s*Delivery$/)).toHaveAttribute('aria-current', 'true');
   await button(page, 'Diagram actions').click();
   await page.getByRole('menuitem', { name: 'Notes of boxes' }).hover();
   await page.getByRole('menuitem', { name: 'Gateway' }).click();
@@ -76,7 +86,10 @@ test('a diagram has layers and notes, beside the text and after a reload', async
   // What stands in a note is found, and leads to it.
   await page.keyboard.press('Control+k');
   await page.keyboard.type('Giữ kết nối');
-  await page.getByRole('option', { name: /Giữ kết nối/ }).first().click();
+  await page
+    .getByRole('option', { name: /Giữ kết nối/ })
+    .first()
+    .click();
   await expect(page.getByText('Giữ kết nối 🚀').last()).toBeVisible();
 });
 
@@ -85,8 +98,9 @@ test('it opens on top of the page where nothing is beside the text', async ({ pa
   await newDiagram(page);
   await waitUntilSaved(page);
   await visit(page, '/knowledge');
+  await page.getByLabel('Filter concepts').fill('Panel');
   await main(page).getByRole('link', { name: 'Panel', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Side panel' });
+  const panel = page.getByRole('complementary', { name: 'Concept' });
   await button(panel, 'Open diagram').click();
   const dialog = page.getByRole('dialog', { name: 'Diagram' });
   await ready(dialog);
@@ -112,7 +126,7 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
   await note(page).locator('.bn-editor').click();
   await page.keyboard.type('Original');
   await button(page, 'Close note').click();
-  await surface(page).click({ position: { x: 200, y: 500 } });
+  await surface(page).click({ position: { x: 500, y: 600 } });
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+c');
   await waitUntilSaved(page);
@@ -120,7 +134,7 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
 
   await newConcept(page, 'Second');
   await newDiagram(page);
-  await surface(page).click({ position: { x: 300, y: 300 } });
+  await surface(page).click({ position: { x: 500, y: 300 } });
   await page.keyboard.press('Control+v');
   await button(bar(page), 'Queue 🐢').click();
   await expect(note(page).locator('.bn-editor')).toHaveText('Original');
@@ -222,7 +236,7 @@ test('headings are changed in the outline, and it can be undone', async ({ page 
   await heading('API').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete section' }).click();
   await expect(diagrams(page)).toHaveCount(0);
-  await button(page, 'Undo').click();
+  await undoOf(page, 'Deleted “API” with its text').click();
   await expect(diagrams(page)).toHaveCount(1);
   await heading('7) Đánh đổi 🚀').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move up' }).click();
@@ -278,9 +292,27 @@ test('a whole concept becomes a template with its diagrams and topics', async ({
   await button(page, 'Use template').click();
   await page.keyboard.type('Built from it');
   await page.keyboard.press('Enter');
-  const panel = page.getByRole('complementary', { name: 'Side panel' });
+  const panel = page.getByRole('complementary', { name: 'Concept' });
   await expect(panel.locator('.doc-diagram')).toHaveCount(1);
   await expect(panel.getByText('Thiết kế')).toBeVisible();
-  await button(page, 'Undo').click();
+  await undoOf(page, 'Created “Built from it”').click();
   await expect(panel).toContainText('no longer exists');
+});
+
+test('a box leads to a heading, and the diagram stays beside the text', async ({ page }) => {
+  await newConcept(page, 'Leading');
+  await text(page).click();
+  await page.keyboard.type('## Trade-offs\nWhat it costs\n');
+  await newDiagram(page);
+  await drawBox(page, 900, 'Cost');
+  await button(bar(page), 'Link to…').click();
+  await page.getByRole('option', { name: /Trade-offs/ }).click();
+  await button(bar(page), 'Trade-offs').click();
+  await expect(page).toHaveURL(/\?beside=.*#/);
+  await expect(surface(page)).toBeVisible();
+  await expect(text(page).getByRole('heading', { name: 'Trade-offs' })).toBeInViewport();
+  await reload(page);
+  await expect(surface(page)).toBeVisible();
+  await button(page, 'Close diagram').click();
+  await expect(surface(page)).toHaveCount(0);
 });
