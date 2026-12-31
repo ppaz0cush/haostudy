@@ -76,46 +76,44 @@ export function DiagramPane({
   const [moving, setMoving] = useState<{ layerId: Id; shapes: TakenShapes } | null>(null);
   return (
     <div className="flex min-h-0 flex-1">
-      <LayerCanvas
-        key={layer.blockId}
-        canvas={canvas}
-        text={text}
-        diagram={diagram}
-        layer={layer}
-        isEditing={isEditing}
-        arriving={moving?.layerId === layer.blockId ? moving.shapes : null}
-        onArrived={() => setMoving(null)}
-        onCopyTo={(layerId, shapes) => {
-          setMoving({ layerId, shapes });
-          onGo(layerId);
-        }}
-        boxId={boxId}
-        onGo={onGo}
-        onRead={onRead}
-        onDrawn={onDrawn}
-        header={
-          <>
-            <Bar
-              text={text}
-              diagram={diagram}
-              isEditing={isEditing}
-              leading={leading}
-              trailing={trailing}
-              onGo={onGo}
-              onLeave={onLeave}
-            />
-            <LayerTabs
-              text={text}
-              diagram={diagram}
-              isEditing={isEditing}
-              currentId={layer.blockId}
-              onChoose={onGo}
-              renaming={renaming}
-              onRename={setRenaming}
-            />
-          </>
-        }
-      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Bar
+          text={text}
+          diagram={diagram}
+          isEditing={isEditing}
+          leading={leading}
+          trailing={trailing}
+          onGo={onGo}
+          onLeave={onLeave}
+        />
+        <LayerTabs
+          text={text}
+          diagram={diagram}
+          isEditing={isEditing}
+          currentId={layer.blockId}
+          onChoose={onGo}
+          renaming={renaming}
+          onRename={setRenaming}
+        />
+        <LayerCanvas
+          key={layer.blockId}
+          canvas={canvas}
+          text={text}
+          diagram={diagram}
+          layer={layer}
+          isEditing={isEditing}
+          arriving={moving?.layerId === layer.blockId ? moving.shapes : null}
+          onArrived={() => setMoving(null)}
+          onCopyTo={(layerId, shapes) => {
+            setMoving({ layerId, shapes });
+            onGo(layerId);
+          }}
+          boxId={boxId}
+          onGo={onGo}
+          onRead={onRead}
+          onDrawn={onDrawn}
+        />
+      </div>
       {note && (
         <BoxNotePanel
           key={note.blockId}
@@ -238,7 +236,6 @@ interface LayerCanvasProps extends Pick<
   arriving: TakenShapes | null;
   onArrived: () => void;
   onCopyTo: (layerId: Id, shapes: TakenShapes) => void;
-  header: ReactNode;
 }
 
 function LayerCanvas({
@@ -254,7 +251,6 @@ function LayerCanvas({
   onGo,
   onRead,
   onDrawn,
-  header,
 }: LayerCanvasProps) {
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
@@ -298,7 +294,7 @@ function LayerCanvas({
       ref={area}
       onCopyCapture={() => rememberNotes(diagram)}
       onCutCapture={() => rememberNotes(diagram)}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
     >
       <DrawingOnPage
         key={layer.drawingId}
@@ -314,7 +310,7 @@ function LayerCanvas({
         onLinkKey={choose}
         onDrawn={onDrawn}
         handle={canvas}
-        renderHeader={() => header}
+        renderHeader={() => null}
         wantsEditing={isEditing}
         renderSelection={(selection) => (
           <BoxBar
