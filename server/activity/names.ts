@@ -1,5 +1,6 @@
 import {
   isContentTable,
+  isSearchTemplate,
   TABLE_NAMES,
   type ActivityThing,
   type ActivityType,
@@ -10,6 +11,7 @@ import { DEFINITIONS } from '../records/definitions';
 import { NAMES } from '../shared/references';
 import { inShort } from './in-short';
 import { findOwners } from './owners';
+import { nameSearchTemplates } from './search-settings';
 
 export interface Ref {
   table: TableName | 'settings';
@@ -77,8 +79,10 @@ export async function nameThings(
   workspaceId: Id,
   refs: readonly Ref[],
 ): Promise<(ref: Ref) => ActivityThing> {
-  const idsOf = (name: TableName) => refs.flatMap(({ table, id }) => (table === name ? [id] : []));
+  const idsOf = (name: Ref['table']) =>
+    refs.flatMap(({ table, id }) => (table === name ? [id] : []));
   const owners = await findOwners(db, workspaceId, idsOf('documents'), idsOf('drawings'));
+  const templates = await nameSearchTemplates(db, idsOf('settings'));
   const known = new Map<string, Known>();
 
   /** What a record refers to with one of its properties. */
@@ -114,7 +118,10 @@ export async function nameThings(
   }
 
   function titleOf(ref: Ref): string {
-    if (ref.table === 'settings') return ref.id;
+    if (ref.table === 'settings') {
+      if (!isSearchTemplate(ref.id)) return ref.id;
+      return inShort(templates.get(ref.id) ?? 'a deleted search template', LENGTH);
+    }
     if (isContent(ref)) {
       const owner = owners.get(ref.id);
       return owner ? titleOf(owner) : ref.table === 'documents' ? 'a text' : 'a drawing';
@@ -126,8 +133,9 @@ export async function nameThings(
     return inShort(String(naming.title ?? naming.name ?? ''), LENGTH) || 'Untitled';
   }
   const isThere = (ref: Ref): boolean =>
-    ref.table === 'settings' ||
-    (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
+    ref.table === 'settings'
+      ? !isSearchTemplate(ref.id) || templates.has(ref.id)
+      : (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
   const describe = (ref: Ref) => ({
     type: typeOf(ref.table),
     id: ref.id,

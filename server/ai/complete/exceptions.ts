@@ -97,8 +97,8 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'POST /questions blocks': AS_MARKDOWN,
   'POST /documents/{id}/blocks after': 'edit_text has `blockId` for everything that it does',
   'POST /files sha256': 'Only for more than an AI can send',
-  'POST /settings settings': 'change_settings has an input for each of them',
-  'GET /search titles': 'Only for the app, which knows all titles and finds those by itself',
+  'POST /settings settings':
+    'change_settings has an input for each of them, and save_search_template saves what the search can begin with',
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
   'GET /questions/{id} include': 'fetch always has everything that belongs to it',

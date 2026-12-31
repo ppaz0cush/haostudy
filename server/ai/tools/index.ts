@@ -17,6 +17,7 @@ import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
 import { saveConnectionKindTool } from './save-connection-kind';
 import { saveQuestionsTool } from './save-questions';
+import { saveSearchTemplateTool } from './save-search-template';
 import { saveSubpageTool } from './save-subpage';
 import { saveTemplateTool } from './save-template';
 import { saveTopicTool } from './save-topic';
@@ -49,6 +50,7 @@ export const TOOLS: readonly Tool[] = [
   saveConnectionKindTool,
   saveViewTool,
   saveTemplateTool,
+  saveSearchTemplateTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,

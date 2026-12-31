@@ -48,9 +48,9 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('read');
       return gateway.findLeading(conceptIds);
     },
-    searchTexts: async (query, limit) => {
+    searchTexts: async (query, limit, filter) => {
       await simulate('read');
-      return gateway.searchTexts(query, limit);
+      return gateway.searchTexts(query, limit, filter);
     },
     activity: {
       readJobs: async (filter, offset) => {

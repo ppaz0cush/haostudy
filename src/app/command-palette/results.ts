@@ -1,7 +1,17 @@
 import { File, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
-import { excerptOf, markHits, queryWords, rankByText } from '@/domain';
+import {
+  excerptOf,
+  markHits,
+  matchSearch,
+  narrowsSearch,
+  queryWords,
+  rankByText,
+  type Id,
+  type SearchFilter,
+  type SearchType,
+} from '@/domain';
 import { PLACES } from '@/features/subpages';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
 import { useCommands } from '../shell/commands';
@@ -9,6 +19,8 @@ import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
 
 const LIMIT = 7;
+/** Of each type, when something is filtered. More than somebody would look through. */
+const MOST_LISTED = 20;
 
 /** Two lines, with the words in the first one. */
 const PASSAGE = { before: 40, length: 180 };
@@ -37,8 +49,33 @@ function useOpening() {
   };
 }
 
-/** What has the query in its title or name, and commands. */
-export function useTitleResults(query: string): Result[] {
+/** Whatever has a title or a name. */
+type Titled = Parameters<ReturnType<typeof matchSearch>>[1];
+
+interface TitleSearch {
+  query: string;
+  filter: SearchFilter;
+  /** What is on the boards that the filter asks for. */
+  onBoards: ReadonlySet<Id>;
+  hasCommands: boolean;
+}
+
+interface Found {
+  results: Result[];
+  total: number;
+}
+
+interface TitleResults {
+  results: Result[];
+  /** How many things the filter leaves, as long as no words are typed. Null when nothing is filtered. */
+  total: number | null;
+}
+
+const { compare } = new Intl.Collator();
+
+/** What has the query in its title or name, and commands. Without words, what a filter leaves is listed by title. */
+export function useTitleResults(search: TitleSearch): TitleResults {
+  const { query, filter, onBoards, hasCommands } = search;
   const { page, panel } = useOpening();
   const entities = useEntities();
   // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
@@ -46,67 +83,105 @@ export function useTitleResults(query: string): Result[] {
   const allCommands = useCommands();
   const topics = selectTopics(entities);
   const subpages = selectSubpages(entities);
-  const commands = allCommands.map((command): Result => ({ ...command, group: 'Commands' }));
+  const commands = hasCommands
+    ? allCommands.map((command): Result => ({ ...command, group: 'Commands' }))
+    : [];
+
+  const isNarrowed = narrowsSearch(filter);
+  if (!query && !isNarrowed) return { results: commands, total: null };
 
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;
+  const fits = matchSearch(filter, onBoards);
 
-  if (!query) return commands;
+  const find = <T extends Titled>(
+    type: SearchType,
+    group: string,
+    items: Iterable<T>,
+    limit: number,
+    titleOf: (item: T) => string,
+    show: (item: T) => Omit<Result, 'id' | 'group' | 'icon'>,
+  ): Found => {
+    const fitting = isNarrowed ? [...items].filter((item) => fits(type, item)) : items;
+    const add = (name: string) => (item: T) => ({
+      id: item.id,
+      group: name,
+      icon: ICONS[type],
+      ...show(item),
+    });
+    if (query) {
+      const most = isNarrowed ? MOST_LISTED : limit;
+      return { results: rankByText(fitting, query, titleOf, most).map(add(group)), total: 0 };
+    }
+    const all = [...fitting].toSorted((a, b) => compare(titleOf(a), titleOf(b)));
+    const isCut = all.length > MOST_LISTED;
+    const name = isCut ? `${group} · ${MOST_LISTED} of ${all.length}` : group;
+    return { results: all.slice(0, MOST_LISTED).map(add(name)), total: all.length };
+  };
 
-  return [
-    ...rankByText(
+  const found = [
+    find(
+      'concept',
+      'Concepts',
       [...entities.concepts.values()].filter(isActive),
-      query,
-      ({ title }) => title,
       LIMIT,
-    ).map((concept): Result => ({
-      id: concept.id,
-      group: 'Concepts',
-      label: concept.title,
-      hint: topicName(concept.topicIds),
-      icon: ICONS.concept,
-      run: panel({ type: 'concept', id: concept.id }),
-    })),
-    ...rankByText(subpages, query, ({ name }) => name, 5).map((subpage): Result => ({
-      id: subpage.id,
-      group: 'Pages',
-      label: subpage.name,
-      hint: [PLACES[subpage.scope].name, entities.subpages.get(subpage.parentId ?? '')?.name]
-        .filter(Boolean)
-        .join(' / '),
-      icon: ICONS.subpage,
-      run: page(routes.subpage(subpage)),
-    })),
-    ...rankByText(topics, query, ({ name }) => name, 4).map((topic): Result => ({
-      id: topic.id,
-      group: 'Topics',
-      label: topic.name,
-      icon: ICONS.topic,
-      tone: topic.color,
-      run: page(routes.topic(topic.id)),
-    })),
-    ...rankByText(entities.boards.values(), query, ({ name }) => name, 5).map((board): Result => ({
-      id: board.id,
-      group: 'Boards',
-      label: board.name,
-      icon: ICONS.board,
-      run: page(routes.board(board.id)),
-    })),
-    ...rankByText(
+      ({ title }) => title,
+      ({ id, title, topicIds }) => ({
+        label: title,
+        hint: topicName(topicIds),
+        run: panel({ type: 'concept', id }),
+      }),
+    ),
+    find(
+      'subpage',
+      'Pages',
+      subpages,
+      5,
+      ({ name }) => name,
+      (subpage) => ({
+        label: subpage.name,
+        hint: [PLACES[subpage.scope].name, entities.subpages.get(subpage.parentId ?? '')?.name]
+          .filter(Boolean)
+          .join(' / '),
+        run: page(routes.subpage(subpage)),
+      }),
+    ),
+    find(
+      'topic',
+      'Topics',
+      topics,
+      4,
+      ({ name }) => name,
+      ({ id, name, color }) => ({ label: name, tone: color, run: page(routes.topic(id)) }),
+    ),
+    find(
+      'board',
+      'Boards',
+      entities.boards.values(),
+      5,
+      ({ name }) => name,
+      ({ id, name }) => ({ label: name, run: page(routes.board(id)) }),
+    ),
+    find(
+      'question',
+      'Questions',
       [...entities.questions.values()].filter(isActive),
-      query,
-      ({ title }) => title,
       LIMIT,
-    ).map((question): Result => ({
-      id: question.id,
-      group: 'Questions',
-      label: question.title,
-      hint: topicName(question.topicIds),
-      icon: ICONS.question,
-      run: panel({ type: 'question', id: question.id }),
-    })),
-    ...rankByText(commands, query, ({ label }) => label, LIMIT),
+      ({ title }) => title,
+      ({ id, title, topicIds }) => ({
+        label: title,
+        hint: topicName(topicIds),
+        run: panel({ type: 'question', id }),
+      }),
+    ),
   ];
+  return {
+    results: [
+      ...found.flatMap(({ results }) => results),
+      ...(query ? rankByText(commands, query, ({ label }) => label, LIMIT) : commands),
+    ],
+    total: query ? null : found.reduce((sum, { total }) => sum + total, 0),
+  };
 }
 
 /** What has the words somewhere else. What `titles` show already does not come twice. */

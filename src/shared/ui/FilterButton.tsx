@@ -1,4 +1,5 @@
 import { X, type LucideIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 import { useLive, type Live } from '../lib/live';
 import type { Choice } from './choices';
@@ -18,6 +19,30 @@ interface FilterButtonProps {
   onClear: () => void;
 }
 
+const look = (active: boolean) =>
+  cn(
+    'flex h-6.5 shrink-0 items-center rounded-md border text-xs',
+    active
+      ? 'border-accent/40 bg-accent-soft text-accent'
+      : 'border-dashed border-line text-fg-muted',
+  );
+
+/** Something that is only on or off, next to filters. */
+export function FilterToggle({
+  isOn,
+  className,
+  ...props
+}: ComponentProps<'button'> & { isOn: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isOn}
+      className={cn(look(isOn), 'gap-1.5 px-2 hover:text-fg', className)}
+      {...props}
+    />
+  );
+}
+
 /**
  * One filterable property. Always visible, so a filter is a single click away. Next to a side panel, those that are not
  * in use are only icons: a second line would move the table away from the pointer that just opened a row.
@@ -33,14 +58,7 @@ export function FilterButton({
   const active = summary !== '';
   const name = active ? `${label}: ${summary}` : (title ?? `Filter by ${label.toLowerCase()}`);
   return (
-    <span
-      className={cn(
-        'flex h-6.5 shrink-0 items-center rounded-md border text-xs',
-        active
-          ? 'border-accent/40 bg-accent-soft text-accent'
-          : 'border-dashed border-line text-fg-muted',
-      )}
-    >
+    <span className={look(active)}>
       <Tooltip label={name}>
         <button
           type="button"

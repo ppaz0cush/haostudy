@@ -13,5 +13,6 @@ export * from './password';
 export * from './render';
 export * from './schemas';
 export * from './search';
+export * from './search-templates';
 export * from './stored';
 export * from './wire';

@@ -51,6 +51,8 @@ accents, only the beginning of a word, several words in any order.
 
 - **WHEN** the user types and presses Enter before the list shows what fits to the words
 - **THEN** the first entry for these words opens, and never one from the list before
+- **AND** the same is true while the search loads what is on a board
+- **AND** when nothing fits, or a filter changes meanwhile, this Enter is forgotten, and nothing opens later without another one
 
 #### Scenario: Open a result
 
@@ -95,6 +97,93 @@ accents, only the beginning of a word, several words in any order.
 
 - **WHEN** the user presses Ctrl+K while writing and types on without waiting
 - **THEN** every letter goes into the search and none into the text
+
+### Requirement: Filters of the search
+
+The search SHALL find everything unless the user chooses filters under its field: types of things, boards, topics, pages, and titles only instead of texts too. Several values of one filter SHALL mean
+any of them, and different filters all of them. What belongs to a board, a topic or a page SHALL be found together with that itself. Filters SHALL count for titles and for texts in the same way, hold until the
+search is closed, and be visible as long as they are on.
+
+#### Scenario: No filter
+
+- **WHEN** the user opens the search and chooses nothing
+- **THEN** everything is found, in the order and with the commands as if there were no filters
+
+#### Scenario: What is on a board
+
+- **WHEN** the user chooses a board
+- **THEN** the concepts on it are found, and for a drawing the concepts and questions that its shapes lead to
+
+#### Scenario: What is on a page
+
+- **WHEN** the user chooses one of his pages
+- **THEN** what he has put there is found, and not what is only on a page in it
+
+#### Scenario: Filters without words
+
+- **WHEN** a filter is on and nothing is typed
+- **THEN** what fits is listed by title, and the list says how many there are in all
+
+#### Scenario: Commands
+
+- **WHEN** a type, a board, a topic or a page is chosen
+- **THEN** no commands are listed
+
+#### Scenario: Nothing found
+
+- **WHEN** nothing fits while filters are on
+- **THEN** the search says that this is because of the filters, and offers to search everything
+
+#### Scenario: Removing all filters
+
+- **WHEN** the user presses "Clear filters" or its shortcut
+- **THEN** everything is found again, with the words that he has typed
+
+#### Scenario: A drawing that cannot be loaded
+
+- **WHEN** a board that is a drawing is chosen while the server cannot be reached
+- **THEN** the search says that this board cannot be used as a filter now, offers another attempt, and does not say that nothing was found
+
+#### Scenario: Draft
+
+- **WHEN** the user searches in Draft
+- **THEN** questions are not offered as a type
+
+### Requirement: Search templates
+
+The user SHALL be able to save the filters of the search under a name, choose them again with one click, and let the search begin with one of these templates. They SHALL be the same on all his computers,
+belong to the workspace in which they were made, and contain no words. He SHALL be able to rename, replace, move and delete them in the search and in the settings.
+
+#### Scenario: Save filters
+
+- **WHEN** a filter is on, and the user chooses "Save as template…", types a name and presses Enter
+- **THEN** the template stands above the filters, and is marked as long as its filters are the present ones
+
+#### Scenario: Begin with a template
+
+- **WHEN** the user has chosen "Begin with this" for a template
+- **THEN** every search in this workspace begins with its filters
+- **AND** commands that fit the words are still listed, after the results, until he changes a filter
+
+#### Scenario: Two computers
+
+- **WHEN** a template is added on each of two computers at the same time
+- **THEN** both are there on both
+
+#### Scenario: Something in it was deleted
+
+- **WHEN** a board, topic or page was deleted that a template names
+- **THEN** the filter says so and still counts, so the search never finds everything instead
+
+#### Scenario: Delete a template
+
+- **WHEN** the user deletes a template and presses "Undo" in the message
+- **THEN** it is back in its place, and the search begins with it again if it did before
+
+#### Scenario: Backups
+
+- **WHEN** the user downloads a backup of the main workspace
+- **THEN** it contains the templates of both workspaces, because they are settings
 
 ### Requirement: Stable addresses
 

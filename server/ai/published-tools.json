@@ -14,6 +14,19 @@
       "type": "string[]",
       "values": "concept question topic board"
     },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "boardIds": {
+      "type": "string[]"
+    },
+    "subpageIds": {
+      "type": "string[]"
+    },
+    "titles": {
+      "type": "string",
+      "values": "yes no only"
+    },
     "archived": {
       "type": "string",
       "values": "no yes any"
@@ -629,6 +642,48 @@
     },
     "markdown": {
       "type": "string"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "main draft"
+    }
+  },
+  "save_search_template": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "types": {
+      "type": "string[]",
+      "values": "concept question board topic subpage"
+    },
+    "topicIds": {
+      "type": "string[]"
+    },
+    "boardIds": {
+      "type": "string[]"
+    },
+    "subpageIds": {
+      "type": "string[]"
+    },
+    "titles": {
+      "type": "string",
+      "values": "yes only"
+    },
+    "order": {
+      "type": "number"
+    },
+    "isDefault": {
+      "type": "boolean"
+    },
+    "delete": {
+      "type": "boolean"
     },
     "job": {
       "type": "string",

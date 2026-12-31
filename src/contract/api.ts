@@ -225,12 +225,13 @@ export const activateRequestSchema = z.object({
   }),
 });
 
-const MAX_SETTING = 10_000;
+/** One that is larger would keep all others from being stored, because they are sent together. */
+export const isSettingSmall = (value: unknown): boolean => JSON.stringify(value).length <= 10_000;
 
 /** What the user has chosen, for example `preferences.theme`. The server does not know what the names mean. */
 export const settingsSchema = z.record(
   z.string().regex(/^[a-z][\w.-]{0,79}$/i),
-  z.unknown().refine((value) => JSON.stringify(value).length <= MAX_SETTING, 'A setting is small'),
+  z.unknown().refine(isSettingSmall, 'A setting is small'),
 );
 export type Settings = z.infer<typeof settingsSchema>;
 

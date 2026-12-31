@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import type { Id } from '@/domain';
 import type { ContentTable, StoredRecords } from '@/contract';
 import { getGateway, persistence } from './persistence';
@@ -57,6 +58,16 @@ export function createContentCache<K extends ContentTable>(table: K) {
     }
   }
 
+  /** Says that a component shows it, until the returned function is called. */
+  function keep(id: Id): () => void {
+    users.set(id, (users.get(id) ?? 0) + 1);
+    return () => {
+      const others = (users.get(id) ?? 1) - 1;
+      if (others > 0) users.set(id, others);
+      else users.delete(id);
+    };
+  }
+
   const get = (id: Id): Value | undefined => {
     const entry = peek(id);
     return entry?.status === 'ready' ? entry.value : undefined;
@@ -79,19 +90,26 @@ export function createContentCache<K extends ContentTable>(table: K) {
     use(id: Id | null): Entry {
       const entry = useEntries((state) => (id ? state.entries.get(id) : MISSING));
       const isCached = entry !== undefined;
-      useEffect(() => {
-        if (!id) return;
-        users.set(id, (users.get(id) ?? 0) + 1);
-        return () => {
-          const others = (users.get(id) ?? 1) - 1;
-          if (others > 0) users.set(id, others);
-          else users.delete(id);
-        };
-      }, [id]);
+      useEffect(() => (id ? keep(id) : undefined), [id]);
       useEffect(() => {
         if (id && !isCached) void load(id);
       }, [id, isCached]);
       return entry ?? LOADING;
+    },
+    /**
+     * Several at once, for somebody who needs all of them. `ids` has to stay the same array, and so does what is returned: whatever is made of it is not
+     * made again with every key. What has failed before is tried again.
+     */
+    useAll(ids: readonly Id[]): Entry[] {
+      const entries = useEntries(
+        useShallow((state) => ids.map((id) => state.entries.get(id) ?? LOADING)),
+      );
+      useEffect(() => {
+        const leave = ids.map(keep);
+        for (const id of ids) void load(id);
+        return () => leave.forEach((leaveOne) => leaveOne());
+      }, [ids]);
+      return entries;
     },
   };
 }
