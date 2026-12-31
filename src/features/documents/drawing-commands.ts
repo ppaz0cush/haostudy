@@ -16,13 +16,12 @@ function readCopied(html: string) {
 
 /**
  * The editor gives a new id only to what is there twice while it pastes. When somebody presses the keys twice, both copies arrive later, and one of them would have
- * the ids of the original: deleting the copy would delete that instead. What was cut out keeps its ids, and so the links to it.
+ * the ids of the original: deleting the copy would delete that instead.
  */
-function renewIds(body: Element, isTaken: (id: string) => boolean): void {
+function renewIds(body: Element): void {
   const next = new Map<string, string>();
   for (const element of body.querySelectorAll('[data-id]')) {
     const id = element.getAttribute('data-id')!;
-    if (!isTaken(id)) continue;
     // A block has two elements with the same id.
     next.set(id, next.get(id) ?? crypto.randomUUID());
     element.setAttribute('data-id', next.get(id)!);
@@ -57,10 +56,7 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
     for (const diagram of found.diagrams) {
       diagram.setAttribute(INSIDE, JSON.stringify(copyBlocks(blocksOf(diagram), copies)));
     }
-    const blockIds = new Set(
-      found.diagrams.map((diagram) => diagram.closest('[data-id]')?.getAttribute('data-id')),
-    );
-    renewIds(found.body, (id) => blockIds.has(id) || editor.getBlock(id) !== undefined);
+    renewIds(found.body);
     editor.pasteHTML(
       found.body.innerHTML.replace(DRAWING_ID, (id) => copies.get(id) ?? id),
       true,
