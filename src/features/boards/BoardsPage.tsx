@@ -22,11 +22,16 @@ import {
   useBoardGroupings,
 } from './board-table';
 import { BoardFilters } from './BoardFilters';
+import { openBoardDeletion } from './delete-boards';
+import { DeleteBoardsDialog } from './DeleteBoardsDialog';
 
 /** All boards, or those on a page that the user has put into Boards. */
 export function BoardsPage() {
   return (
-    <SubpageFrame scope="boards">{(subpage) => <BoardTable subpage={subpage} />}</SubpageFrame>
+    <>
+      <SubpageFrame scope="boards">{(subpage) => <BoardTable subpage={subpage} />}</SubpageFrame>
+      <DeleteBoardsDialog />
+    </>
   );
 }
 
@@ -117,6 +122,9 @@ function BoardTable({ subpage }: { subpage: Subpage | undefined }) {
             onClick={() => boardActions.removeAll(ids)}
           >
             Delete
+          </Button>
+          <Button size="sm" variant="danger" icon={Trash2} onClick={() => openBoardDeletion(ids)}>
+            Delete with concepts…
           </Button>
         </>
       )}

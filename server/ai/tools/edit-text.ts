@@ -47,7 +47,7 @@ To add something, "add_at_end" needs nothing else. For everything in the middle,
 
 Change as little as possible: replace the one paragraph and not the whole text. These are the user's words, so do not correct or rephrase what he has not asked you to change, and add new knowledge where it belongs, in his language and style. With "replace_everything", everything that is not in your text disappears.
 
-Some texts have formatting that Markdown cannot express, such as colors or drawings. A change that would destroy it is refused and says what to do. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. The changes are made one after the other, and each sees the result of the ones before. The user can take everything back. What he has written while he practiced a question (attempts) can only be read.`,
+Some texts have formatting that Markdown cannot express, such as colors, drawings or diagrams. A diagram has a name, layers and notes, which say what its boxes are about: you can change the words in it, each by the id of its block, but not its layers and which notes there are. A change that would destroy it is refused and says what to do. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. The changes are made one after the other, and each sees the result of the ones before. The user can take everything back. What he has written while he practiced a question (attempts) can only be read.`,
   effect: 'changes',
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, the question or the text itself' }),

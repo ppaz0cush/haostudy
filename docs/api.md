@@ -125,6 +125,8 @@ says what the user knew on that day.
   `/documents/<id>/blocks/<blockId>` changes it.
 - **A search or a list with words can be incomplete** when many texts have changed, such as after an import. The answer then has `isIncomplete`. Ask
   the same again, at once, until it is gone: each request prepares some of the texts. With `/search?partial=no` that is faster.
+- **`DELETE /boards/{id}` keeps the concepts.** Whether one of them is nowhere else is more than a program sees at a glance: a text can link to it, or a drawing. The app has "Delete board and its concepts…" for that, and a connected AI
+  the tool `preview_deletion`. `POST /workspaces/<w>/links` says which texts and drawings lead to some concepts.
 - An open app shows changes within 10 seconds, and at once when the user comes back to it.
 
 ## Taking back

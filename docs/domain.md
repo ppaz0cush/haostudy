@@ -83,8 +83,13 @@ inside then (`src/domain/operations/frames.ts`).
 | Delete a topic        | Deletes the label, also from templates. Everything filed under it stays            |
 | Delete a page         | Also deletes the pages in it and their views. What is on them stays                |
 | Delete a board        | Deletes its nodes and frames, or its drawing. Concepts and relationships stay      |
+| … and its concepts    | Also deletes the concepts that are nowhere else, as "Delete a concept" does        |
 | Delete a frame        | What is in it stays on the board, where it is                                      |
 | Delete a template     | Texts that were started with it stay as they are                                   |
+
+**Nowhere else** (`onlyHere` in `src/domain/queries/only-here.ts`, for the app and for AIs) means that nothing needs the concept once the boards are gone. It stays because of another board, a question, a topic of which it is a
+fundamental, a link in a text or drawing that stays, or a relationship to a concept that is not on these boards. A relationship between two concepts of the boards keeps neither, because otherwise a single one that is used
+elsewhere would keep nearly all. Links are followed: a concept that stays keeps what its text links to. Topics that it is filed under, pages and views are no reason. In doubt it stays.
 
 What was deleted stays in the trash, with its text, until the user deletes it there for good. Texts and drawings that lost their owner
 in another way are listed there as well, for example a drawing whose block was deleted.

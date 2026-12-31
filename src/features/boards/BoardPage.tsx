@@ -20,7 +20,7 @@ export function BoardPage() {
         description={
           SPACE === 'draft'
             ? 'If it was cleaned up, it is in the trash together with its concepts.'
-            : 'Its concepts are still available in Knowledge.'
+            : 'Its concepts are still in Knowledge, unless they were deleted with it.'
         }
         action={<TrashLink />}
         className="flex-1"

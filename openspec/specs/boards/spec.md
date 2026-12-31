@@ -169,6 +169,57 @@ The app SHALL distinguish removing a concept from a board from deleting it every
 - **WHEN** the user removes a concept from a board
 - **THEN** its knowledge, document, connections and other boards are untouched
 
+### Requirement: Deleting boards with their concepts
+
+On request, the app SHALL delete boards together with the concepts that nothing else needs, after showing which these are, and in one step that Undo and the trash bring back completely. "Delete board" SHALL stay what it was: at once, and without the concepts.
+
+#### Scenario: What needs a concept
+
+- **WHEN** a concept is on another board, in a question, a fundamental of a topic, linked in a text that stays or in a drawing there, or connected with a concept that is not on these boards
+- **THEN** it stays, also when that other thing is archived, but not when it is in the trash
+- **AND** two concepts of these boards that are connected do not keep each other
+
+#### Scenario: Look first
+
+- **WHEN** the user chooses "Delete board and its concepts…" in the menu of a board
+- **THEN** he sees the concepts that would go, all of them ticked, and those that stay, each with what needs it
+- **AND** the button says what it does, for example "Delete board and 12 concepts", and Escape changes nothing
+
+#### Scenario: Keep one of them
+
+- **WHEN** the user removes the tick of a concept
+- **THEN** only this one stays as well, and the app says how many connections with what goes are lost, and that links to it lead nowhere
+
+#### Scenario: Nothing would go
+
+- **WHEN** something else needs every concept of the board
+- **THEN** the app says so, and the board can still be deleted
+
+#### Scenario: A text that stays
+
+- **WHEN** a concept stays, and its text links to another concept that is only on this board
+- **THEN** that one stays, too, and so does what its text links to
+
+#### Scenario: Several boards at once
+
+- **WHEN** the user selects two boards and deletes them with their concepts
+- **THEN** a concept that is only on these two goes
+
+#### Scenario: A drawing
+
+- **WHEN** the board is a drawing
+- **THEN** the concepts that its shapes lead to count as those on the board, and a question that a shape leads to stays
+
+#### Scenario: Used in the meantime
+
+- **WHEN** another computer uses one of the concepts in a question while the list is open, and the user confirms
+- **THEN** this concept stays, everything else goes, and the message says so
+
+#### Scenario: Not everything can be seen
+
+- **WHEN** there is no connection, something could not be saved, or a drawing cannot be read
+- **THEN** nothing is deleted, and the app says why
+
 ### Requirement: Details beside the board
 
 The app SHALL open a concept of a board in the side panel and keep the concept in sight.
@@ -364,7 +415,7 @@ The app SHALL list all boards in a table with the same features as that of the c
 #### Scenario: Several boards
 
 - **WHEN** the user selects several boards
-- **THEN** topics are added to all of them, all get the same priority, or all are deleted, in one step that can be undone as one
+- **THEN** topics are added to all of them, all get the same priority, or all are deleted, with or without their concepts, in one step that can be undone as one
 - **AND** the menu of a board is about that board alone, also while others are selected
 
 ### Requirement: Undo per board

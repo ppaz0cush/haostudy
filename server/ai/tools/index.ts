@@ -10,6 +10,7 @@ import { getHistoryTool } from './history';
 import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
 import { readTextTool } from './read-text';
+import { previewDeletionTool } from './preview-deletion';
 import { recordPracticeTool } from './record-practice';
 import { restoreTool } from './restore';
 import { saveBoardTool } from './save-board';
@@ -36,6 +37,7 @@ export const TOOLS: readonly Tool[] = [
   getFileTool,
   getHistoryTool,
   listTrashTool,
+  previewDeletionTool,
   getSettingsTool,
 
   saveConceptsTool,

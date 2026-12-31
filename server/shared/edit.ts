@@ -23,7 +23,7 @@ export interface Editor {
   repeatable: Repeatable | null;
 }
 
-interface Edit<T> {
+export interface Edit<T> {
   /** Everything that the change looks at. The copy knows nothing else. */
   load: readonly Selection[];
   /** Makes the change and says what to answer. It runs again when somebody else has saved in between. */

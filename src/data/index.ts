@@ -93,6 +93,7 @@ export {
   useNewRecordDefaults,
   type NewRecordDefaults,
 } from './new-records';
+export { findOnlyHere, type OnlyHere } from './only-here';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';
 export { findAttachment, readAllContent, readAttachment, readContent } from './read-content';

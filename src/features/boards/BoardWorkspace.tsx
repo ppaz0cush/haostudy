@@ -34,6 +34,7 @@ import { ALL, type BoardView, type Suggestion } from './board-view';
 import { useViewports } from './board-viewports';
 import { BoardHeader } from './BoardHeader';
 import { BoardSearch } from './BoardSearch';
+import { DeleteBoardsDialog } from './DeleteBoardsDialog';
 import { DrawnBoard } from './DrawnBoard';
 import { isSuggestionNode, useBoardGraph } from './use-board-graph';
 import { useBoardCommands, type AddRequest } from './use-board-commands';
@@ -53,11 +54,17 @@ interface BoardWorkspaceProps {
 /** A board with its toolbar. Give it a `key` with the board's id. */
 export function BoardWorkspace(props: BoardWorkspaceProps) {
   const drawingId = drawingOf(props.board);
-  if (drawingId) return <DrawnBoard {...props} drawingId={drawingId} />;
   return (
-    <ReactFlowProvider>
-      <Workspace {...props} />
-    </ReactFlowProvider>
+    <>
+      {drawingId ? (
+        <DrawnBoard {...props} drawingId={drawingId} />
+      ) : (
+        <ReactFlowProvider>
+          <Workspace {...props} />
+        </ReactFlowProvider>
+      )}
+      <DeleteBoardsDialog />
+    </>
   );
 }
 

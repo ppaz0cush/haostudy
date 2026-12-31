@@ -217,6 +217,14 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw: it cannot create b
 - **WHEN** the user asks an AI to rename a board, or to change its description, priority, topics or pages, or to delete it
 - **THEN** it does so, and nothing on the board changes
 
+#### Scenario: A board with its concepts
+
+- **WHEN** the user asks an AI to delete a board with everything on it
+- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
+- **AND** it only deletes concepts that it has named, and leaves out those that something needs in the meantime
+- **AND** a concept of the board that would go as well, but that it has not named, because it came later or the user wants to keep it, keeps what it is connected with and what its text links to
+- **AND** what is too much to be restored at once is refused, with the way to do it in the app
+
 #### Scenario: Drawn by an AI before
 
 - **WHEN** the user undoes a job in which an AI has drawn, from before this rule

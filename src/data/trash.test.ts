@@ -4,6 +4,7 @@ import {
   beginAttempt,
   createBoard,
   createConcept,
+  createFrame,
   createRelationship,
   createRelationshipType,
   createTemplate,
@@ -338,6 +339,83 @@ describe('restoring from the trash', () => {
     expect(concepts).toHaveLength(1200);
     expect(boardNodes).toHaveLength(1200);
     expect(new Set(concepts.map(({ status }) => status))).toEqual(new Set(['editing']));
+  });
+
+  /** A board with 150 concepts of its own, which are connected, and with Kafka, which is elsewhere, too. */
+  async function openWithLargeBoard() {
+    const all = await openWithKafka();
+    const { app, kafka } = all;
+    const large = act(app, (tx) => createBoard(tx, { name: 'Large' }));
+    const ids = act(app, (tx) => {
+      createFrame(tx, large.id, {
+        title: 'All',
+        color: 'blue',
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 300,
+      });
+      addConceptToBoard(tx, large.id, kafka.id, { x: 5, y: 5 });
+      return Array.from({ length: 150 }, (_, index) => {
+        const { id } = createConcept(tx, { title: `Concept ${index}` });
+        addConceptToBoard(tx, large.id, id, { x: index, y: 0 });
+        createRelationship(tx, { sourceId: id, targetId: kafka.id });
+        return id;
+      });
+    });
+    const documentId = app.createDocument(ids[0]!, markdownToBlocks('Only here'));
+    act(app, (tx) => updateConcepts(tx, [ids[0]!], { documentId }));
+    const before = await stored(app);
+    act(app, (tx) => {
+      deleteBoard(tx, large.id);
+      deleteConcepts(tx, ids);
+    });
+    return { ...all, large, ids, before, documentId };
+  }
+  const byId = (records: Awaited<ReturnType<typeof stored>>) =>
+    Object.fromEntries(
+      Object.entries(records).map(([table, rows]) => [
+        table,
+        rows.toSorted((a, b) => a.id.localeCompare(b.id)),
+      ]),
+    );
+
+  it('brings back a board with everything that was deleted with it, as Undo does', async () => {
+    const { app, before, documentId } = await openWithLargeBoard();
+    await app.persistence.flush();
+    app.undo();
+    expect(byId(await stored(app))).toEqual(byId(before));
+    app.redo();
+    await app.persistence.flush();
+
+    // It was saved in several requests, and is one entry all the same.
+    const [entry, ...others] = await entries(app);
+    expect(others).toEqual([]);
+    expect(entry).toMatchObject({
+      itemCount: 151,
+      texts: 1,
+      deleted: { boards: 1, boardFrames: 1, boardNodes: 151, concepts: 150, relationships: 150 },
+    });
+    expect(await restore(app)).toMatchObject({ incomplete: {}, lostLinks: 0 });
+    expect(byId(await stored(app))).toEqual(byId(before));
+    expect(await textOf(app, documentId)).toBe('Only here');
+  });
+
+  it('brings back such a board without a concept that had stayed and is gone since', async () => {
+    const { app, kafka, large, ids } = await openWithLargeBoard();
+    const ofBoard = await latest(app);
+    act(app, (tx) => deleteConcepts(tx, [kafka.id]));
+    expect(await restore(app, ofBoard)).toMatchObject({
+      restored: { boards: 1, concepts: 150, boardNodes: 150 },
+      incomplete: { relationships: 150, boardNodes: 1 },
+    });
+    expect(state(app).boards.has(large.id)).toBe(true);
+    expect(ids.every((id) => state(app).concepts.has(id))).toBe(true);
+
+    await restore(app, (await entries(app)).find(({ step }) => step !== ofBoard)!.step);
+    await restore(app, ofBoard);
+    expect(state(app).relationships.size).toBe(151);
+    expect(await entries(app)).toEqual([]);
   });
 });
 
