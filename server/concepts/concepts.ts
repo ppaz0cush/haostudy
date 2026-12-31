@@ -20,6 +20,7 @@ import {
   valueSql,
   type SqlFact,
 } from '../shared/conditions';
+import { hasDates } from '../shared/dates';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
@@ -89,6 +90,7 @@ export async function listConcepts(
         ? []
         : [{ ...HAS_TEXT, sql: `${document === 'with' ? '' : 'NOT '}${HAS_TEXT.sql}` }]),
       ...(filter.isolated ? [IS_ISOLATED] : []),
+      ...hasDates(filter),
       ...(filter.text ? [hasWords('concepts', filter.text)] : []),
       ...meetsConditions(filter.advanced, FACTS),
     ],

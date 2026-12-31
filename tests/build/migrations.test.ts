@@ -40,6 +40,8 @@ const CHECKSUMS = {
   '0016_draft.sql': '01eeb07f6db1c424574db832a03f153c422fd2dbac9a350f73014ec492ebd140',
   '0017_view_display.sql': 'b2afef2dbf4d7b10fbcfe6a6160edb5fdac275b42951f9026b929c8e2a32bfdb',
   '0018_render.sql': '77a12de54359b19371c7412c73b62fe69307abdba78ea841a5e908315ea5c211',
+  '0020_dates_and_template_topics.sql':
+    'cdf2a207245797d44fc88e4229085a5400361dae0303563f0f960ba7b46df4f3',
 };
 
 interface Column {

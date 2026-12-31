@@ -207,7 +207,14 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     order: 1,
     ...stamps,
   },
-  templates: { id: 'tpl_1', name: 'Design', documentId: 'doc_4', order: 1, ...stamps },
+  templates: {
+    id: 'tpl_1',
+    name: 'Design',
+    documentId: 'doc_4',
+    topicIds: ['top_1'],
+    order: 1,
+    ...stamps,
+  },
 };
 
 const { attachments, documents, subpages, concepts } = ONE_OF_EACH;

@@ -1,10 +1,17 @@
 import type { TableName, WireRecords } from '@/contract';
 
 /** How one field of a record is stored. */
-export type Field =
-  | { kind: 'value' | 'boolean' | 'json'; column: string }
-  /** A list of ids: one row each, in a table of its own. */
-  | { kind: 'ids'; table: string; owner: string; item: string };
+export type Field = { kind: 'value' | 'boolean' | 'json'; column: string } | ListField;
+
+/** A list of ids: one row each, in a table of its own. */
+export interface ListField {
+  kind: 'ids';
+  table: string;
+  owner: string;
+  item: string;
+  /** Where the ids come from, if the database does not make sure that they still exist. */
+  mayBeGoneFrom?: string;
+}
 
 export interface RecordDefinition {
   table: string;
@@ -15,12 +22,18 @@ export interface RecordDefinition {
 const value = (column: string): Field => ({ kind: 'value', column });
 const boolean = (column: string): Field => ({ kind: 'boolean', column });
 const json = (column: string): Field => ({ kind: 'json', column });
-const ids = (table: string, owner: string, item: string): Field => ({
+const ids = (table: string, owner: string, item: string): ListField => ({
   kind: 'ids',
   table,
   owner,
   item,
 });
+
+/** A condition for the row `l` of a list. What does not exist any more is left out of the record. */
+export const stillExists = ({ item, mayBeGoneFrom }: ListField): string =>
+  mayBeGoneFrom
+    ? `EXISTS (SELECT 1 FROM ${mayBeGoneFrom} x WHERE x.workspace_id = l.workspace_id AND x.id = l.${item})`
+    : 'true';
 
 const id = value('id');
 const timestamps = { createdAt: value('created_at'), updatedAt: value('updated_at') };
@@ -197,6 +210,8 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     id,
     name: value('name'),
     documentId: value('document_id'),
+    // A topic can be deleted by the version before, which does not know this list.
+    topicIds: { ...ids('template_topics', 'template_id', 'topic_id'), mayBeGoneFrom: 'topics' },
     order: value('sort_order'),
     ...timestamps,
   }),

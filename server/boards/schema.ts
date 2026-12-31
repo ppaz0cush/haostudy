@@ -30,6 +30,7 @@ import {
   topicIdsField,
 } from '../shared/fields';
 import { advancedFilter, wordsFilter } from '../shared/conditions';
+import { datesFilter } from '../shared/dates';
 import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
@@ -93,6 +94,7 @@ export const boardQuery = z.strictObject({
   conceptIds: listOf(z.string(), 'Ids of concepts that are on the board'),
   conceptMatch: linkMatch('conceptIds'),
   priority: priorityFilter,
+  ...datesFilter,
   advanced: advancedFilter(BOARD_FIELDS),
   sort: z.enum(['modified', 'created', 'title']).default('modified').meta({
     description: 'modified and created: the newest first. title: by name',

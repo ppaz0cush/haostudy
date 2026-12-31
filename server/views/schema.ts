@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import {
+  ANY_DATE,
   CONCEPT_FIELDS,
   DISPLAYS,
   LINK_MATCHES,
@@ -19,6 +20,17 @@ import { conditionsFor } from '../shared/conditions';
 import type { Complete, Found } from '../shared/selection';
 
 const ids = z.array(z.string());
+const day = z.iso.date().nullable();
+const datesOf = (what: string) =>
+  z
+    .discriminatedUnion('type', [
+      z.strictObject({ type: z.literal('any') }),
+      z.strictObject({ type: z.literal('last'), days: z.int().min(1).max(MOST_DAYS) }),
+      z.strictObject({ type: z.literal('between'), from: day, to: day }),
+    ])
+    .meta({
+      description: `When it was ${what}. any: no matter when. last: within the last days, of which today is the last, whenever the user looks. between: from one day to another, both included; null leaves an end open. The days are those of the user, so GET /concepts and the others need \`timeZone\` to find the same`,
+    });
 const filterFields = z.strictObject({
   text: z.string().meta({
     description: 'Words in the title or description. GET /search finds what has them',
@@ -47,6 +59,8 @@ const filterFields = z.strictObject({
   connections: z.enum(['any', 'isolated']).optional().meta({
     description: 'Only for concepts. isolated: those without any connection',
   }),
+  updated: datesOf('edited last'),
+  created: datesOf('created'),
   archived: z.boolean().optional().meta({
     description: 'Not for boards. true: only what is archived, false: only what is not',
   }),
@@ -134,6 +148,8 @@ export const viewSchema = named(
       confidences: [0, 1, 2, 3],
       notReviewedForDays: null,
       answer: 'any',
+      updated: { type: 'any' },
+      created: { type: 'last', days: 30 },
       archived: false,
       advanced: {
         combinator: 'and',
@@ -187,7 +203,13 @@ export const toView = ({ version, value }: Found<'savedViews'>): ViewAnswer => {
     name: value.name,
     of: scope,
     subpageIds: [...subpageIds],
-    filter: { ...filter, advanced: filter.advanced ?? NO_CONDITIONS },
+    // What an earlier version has saved lacks these.
+    filter: {
+      ...filter,
+      updated: filter.updated ?? ANY_DATE,
+      created: filter.created ?? ANY_DATE,
+      advanced: filter.advanced ?? NO_CONDITIONS,
+    },
     // A view that was saved after going back to the version before has none.
     display: layout.display ?? 'table',
     columns: shownColumns(scope, layout),

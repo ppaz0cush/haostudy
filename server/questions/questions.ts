@@ -20,6 +20,7 @@ import {
   valueSql,
   type SqlFact,
 } from '../shared/conditions';
+import { hasDates } from '../shared/dates';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeArchived, changeDates, hasOneOf, hasState, ORDERS } from '../shared/fields';
@@ -109,6 +110,7 @@ export async function listQuestions(
       ...(answer === 'any'
         ? []
         : [{ ...IS_ANSWERED, sql: `${answer === 'with' ? '' : 'NOT '}${IS_ANSWERED.sql}` }]),
+      ...hasDates(filter),
       ...(filter.text ? [hasWords('questions', filter.text)] : []),
       ...meetsConditions(filter.advanced, FACTS),
     ],

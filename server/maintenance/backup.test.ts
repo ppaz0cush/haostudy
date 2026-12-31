@@ -84,6 +84,7 @@ const GIVEN = [
   'board_drawings',
   // Everybody can open these pages, but only the list says which there are. A backup without them would lose them.
   'render_pages',
+  'template_topics',
 ];
 
 it('gives no table away that nobody has thought of', async () => {

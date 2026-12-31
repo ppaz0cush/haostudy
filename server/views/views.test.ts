@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import type { QuestionView } from '@/domain';
 import { startProgram } from '../testing/program';
@@ -20,6 +21,8 @@ it('programs can read what the user looks at often', async () => {
     confidences: [0, 1],
     notReviewedForDays: 14,
     answer: 'any',
+    updated: { type: 'last', days: 7 },
+    created: { type: 'between', from: '2026-01-02', to: null },
     archived: false,
     advanced: {
       combinator: 'and',
@@ -111,6 +114,37 @@ it('one can be saved, changed bit by bit, moved and deleted', async () => {
 
   const { deleted } = await program.ask<{ deleted: object[] }>('DELETE', `/views/${id}`);
   expect(deleted).toEqual([{ type: 'view', id }]);
+});
+
+it('one from the version before filters by dates lets every date through', async () => {
+  const program = await startProgram();
+  const id = await program.create('/views', {
+    name: 'Lately',
+    of: 'boards',
+    filter: { updated: { type: 'last', days: 7 } },
+  });
+  const any = { type: 'any' };
+  expect(await program.ask('GET', `/views/${id}`)).toMatchObject({
+    filter: { updated: { type: 'last', days: 7 }, created: any },
+  });
+  await env.DB.exec(
+    `UPDATE saved_views SET filter = json_remove(filter, '$.updated', '$.created')`,
+  );
+  expect(await program.ask('GET', `/views/${id}`)).toMatchObject({
+    filter: { updated: any, created: any },
+  });
+});
+
+it.each([
+  { type: 'last', days: 0 },
+  { type: 'last' },
+  { type: 'between', from: '2027-02-30', to: null },
+  { type: 'between', from: 'yesterday', to: null },
+])('refuses %j as a filter by date', async (updated) => {
+  const program = await startProgram();
+  expect(
+    await program.ask('POST', '/views', { name: 'x', of: 'boards', filter: { updated } }),
+  ).toMatchObject({ error: { code: 'bad_request', message: expect.stringContaining('updated') } });
 });
 
 it('one can be a board of cards, and stays one when something else is changed', async () => {

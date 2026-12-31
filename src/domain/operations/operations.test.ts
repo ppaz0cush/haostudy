@@ -620,4 +620,13 @@ describe('questions and topics', () => {
     run((tx) => deleteTopic(tx, topic.id));
     expect(state().concepts.get(redis.id)?.topicIds).toEqual([]);
   });
+
+  it('a template keeps the topics that are left when one of them is deleted', () => {
+    const [java, spring] = ['Java', 'Spring'].map((name) => run((tx) => createTopic(tx, { name })));
+    const { id } = run((tx) =>
+      createTemplate(tx, { name: 'Library', topicIds: [java!.id, spring!.id] }),
+    );
+    run((tx) => deleteTopic(tx, java!.id));
+    expect(state().templates.get(id)?.topicIds).toEqual([spring!.id]);
+  });
 });

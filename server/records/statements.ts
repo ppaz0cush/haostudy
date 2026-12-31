@@ -1,5 +1,12 @@
 import { isContentTable, PARENTS_FIRST, type TableName } from '@/contract';
-import { DEFINITIONS, UNUSED_LISTS, type Field, type RecordDefinition } from './definitions';
+import {
+  DEFINITIONS,
+  stillExists,
+  UNUSED_LISTS,
+  type Field,
+  type ListField,
+  type RecordDefinition,
+} from './definitions';
 
 /**
  * All SQL for records. Lists of records are passed as one JSON parameter and taken apart by SQLite, for two
@@ -25,12 +32,13 @@ function expressionOf(field: Field): string {
     case 'json':
       return `json(t.${field.column})`;
     default:
-      return listOf(field, `l.${field.item}`);
+      return listOf(field);
   }
 }
 
-const listOf = ({ table, owner }: { table: string; owner: string }, item: string): string =>
-  `json((SELECT json_group_array(${item} ORDER BY l.position) FROM ${table} l WHERE l.workspace_id = t.workspace_id AND l.${owner} = t.id))`;
+const listOf = (field: ListField): string =>
+  `json((SELECT json_group_array(l.${field.item} ORDER BY l.position) FROM ${field.table} l
+    WHERE l.workspace_id = t.workspace_id AND l.${field.owner} = t.id AND ${stillExists(field)}))`;
 
 /** What a column gets from the record in the row `r` of `json_each`. */
 const columnsOf = ({ fields }: RecordDefinition): [column: string, source: string][] =>

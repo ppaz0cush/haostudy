@@ -26,6 +26,8 @@ const filters = {
   document: inLists.document,
   answer: inLists.answer,
   isolated: inLists.isolated,
+  updated: inLists.updated,
+  created: inLists.created,
   archived: z.enum(['no', 'yes']).optional().meta({
     description: 'For concepts, questions. yes: only what is archived. Otherwise only what is not',
   }),
@@ -42,7 +44,7 @@ export const saveViewTool = defineChange({
   description: `Creates a view, or changes one that exists: with \`id\`, only the fields that you send. A view is a tab above the table in Knowledge (concepts), Questions or Boards. It keeps filters, columns, sorting and grouping under a name, and always shows what fits them at that moment. With \`display\` "board", it shows cards in columns instead of rows, one column for each value of \`groupBy\`, and the user moves them from one to another. Only do this when the user asks for it.
 
 1. Look for the ids of topics and concepts (search, list_records).
-2. Try the filters with list_records: \`kind\` is what \`of\` is here, and they have the same names. What it lists is what the view will show. \`needsPractice\` is not possible in a view; \`confidence\` [0,1,2,3] says the same.
+2. Try the filters with list_records: \`kind\` is what \`of\` is here, and they have the same names. What it lists is what the view will show, with \`timeZone\` also for \`updated\` and \`created\`: a view takes the days of the user. \`needsPractice\` is not possible in a view; \`confidence\` [0,1,2,3] says the same.
 3. Save them here. A filter that you do not send stays as it is; an empty list, an empty text or 0 takes it away.
 
 Only questions are practiced, not concepts. So "everything about Kafka that I have not practiced for a month" is a view of questions with \`topicIds\` of Kafka and \`notReviewedForDays\` 30, which includes those never practiced. Tell the user when you had to choose questions instead of concepts.

@@ -393,8 +393,15 @@ export function awkwardContent(): WorkspaceSnapshot {
         },
       ],
       templates: [
-        { id: 'tpl_1', name: 'Story: <b>?', documentId: 'doc_template', order: 1, ...dates },
-        { id: 'tpl_empty', name: '', documentId: null, order: 0, ...dates },
+        {
+          id: 'tpl_1',
+          name: 'Story: <b>?',
+          documentId: 'doc_template',
+          topicIds: ['top_2', 'top_1'],
+          order: 1,
+          ...dates,
+        },
+        { id: 'tpl_empty', name: '', documentId: null, topicIds: [], order: 0, ...dates },
       ],
     },
     documents: [
