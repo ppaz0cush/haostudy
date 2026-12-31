@@ -59,7 +59,7 @@ export function createPersistedStore<T extends object>(
     migrate?: (old: unknown, version: number) => unknown;
     /** Changes made in one tab apply in all others at once. By default they do after a reload. */
     syncTabs?: boolean;
-    /** The same in both workspaces: for how the app looks, and what it is about. */
+    /** The same in all workspaces: for how the app looks, and what it is about. */
     isShared?: boolean;
   } = {},
 ): UseBoundStore<StoreApi<T>> {

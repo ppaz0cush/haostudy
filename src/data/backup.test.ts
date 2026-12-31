@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markdownToBlocks } from '@/domain';
 import { runSql } from './testing-server';
 import { openApp, openTab, resetBrowser } from './testing-tabs';
@@ -165,9 +165,14 @@ describe('a backup', () => {
       tab.readBackup(new Blob([JSON.stringify({ ...backup, schemaVersion: 99 })])),
     ).rejects.toThrow('newer version');
     // This tab shows the main workspace.
-    await expect(
-      tab.readBackup(new Blob([JSON.stringify({ ...backup, app: 'haostudy-draft' })])),
-    ).rejects.toThrow('This backup is from Draft');
+    for (const [name, origin] of [
+      ['haostudy-draft', 'Draft'],
+      ['haostudy-wiki', 'the Wiki'],
+    ]) {
+      await expect(
+        tab.readBackup(new Blob([JSON.stringify({ ...backup, app: name })])),
+      ).rejects.toThrow(`This backup is from ${origin}. Go there to restore it`);
+    }
   });
 
   it('is available when the app is broken, with the changes that this browser could not save', async () => {
@@ -189,5 +194,59 @@ describe('a backup', () => {
     expect(offline.problem).toContain('not reachable');
     const [name] = [...(await openZip(offline.file)).keys()].filter((path) => path !== 'data.json');
     expect(name).toBe('unsaved/1.json');
+  });
+});
+
+describe('the Wiki', () => {
+  // The tabs of a test are in the workspace of the address.
+  beforeEach(() => vi.stubGlobal('location', { pathname: '/wiki' }));
+  afterEach(() => vi.stubGlobal('location', undefined));
+
+  const kindsInWiki = () =>
+    runSql(
+      `SELECT id FROM relationship_types
+       WHERE workspace_id IN (SELECT id FROM workspaces WHERE status LIKE '%-wiki')`,
+    );
+
+  it('begins without the kind of connection that every other workspace needs', async () => {
+    const app = await openApp();
+    app.addConcept('URL shortener');
+    expect(await app.persistence.flush()).toBe(true);
+    expect((await openApp({ on: 2 })).useEntities.getState()).toMatchObject({
+      concepts: { size: 1 },
+      relationshipTypes: { size: 0 },
+    });
+    expect(await kindsInWiki()).toEqual([]);
+  });
+
+  it('gets its backup back, which changes nothing about the others and the settings', async () => {
+    const app = await openApp();
+    const concept = app.addConcept('URL shortener');
+    app.saveDocument('doc_1', markdownToBlocks('Note'));
+    await app.persistence.flush();
+    const { file, problem } = await app.createBackup();
+    expect(problem).toBeNull();
+    const { missingFiles, settings, source, ...backup } = await app.readBackup(file);
+    expect({ missingFiles, settings }).toEqual({ missingFiles: [], settings: {} });
+
+    const { snapshot, repairs } = app.fitSnapshot(backup);
+    expect(repairs).toEqual([]);
+    await app.gateway.replaceAll(snapshot, { source });
+    const restored = await openApp();
+    expect(restored.useEntities.getState().concepts.get(concept.id)).toEqual(concept);
+    expect(restored.useKeptWorkspaces.getState().kept).toHaveLength(1);
+    expect(await kindsInWiki()).toEqual([]);
+    const statuses = await runSql('SELECT status FROM workspaces ORDER BY status');
+    expect(statuses.map(({ status }) => status)).toEqual([
+      'current',
+      'current-wiki',
+      'draft-current',
+      'kept-wiki',
+    ]);
+
+    vi.stubGlobal('location', { pathname: '/draft' });
+    await expect((await openTab()).readBackup(file)).rejects.toThrow(
+      'This backup is from the Wiki',
+    );
   });
 });

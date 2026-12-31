@@ -94,8 +94,9 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 **Replacing everything**
 
-- This tab has one workspace, the main one or Draft, from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of Draft has a name of its own (`draft` in `lib/persisted-store.ts`,
-  `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for both.
+- This tab has one workspace, the main one, Draft or the Wiki, from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of Draft and the Wiki has a name of its own (`draft` or `wiki` in `lib/persisted-store.ts`,
+  `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for all.
+- The Wiki has no connections, so nothing may create the kind of connection there that the others always have: the server refuses it, and with it everything that is sent together with it.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one. They finish saving into the
   data that was put aside, in the normal way (`finishLate`), and start again. Two states of a workspace must never share an id.
 - What a closed tab has left for data that was put aside stays in its journal, and is recovered when the user has brought that data back.

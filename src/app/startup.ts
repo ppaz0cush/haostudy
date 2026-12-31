@@ -39,8 +39,8 @@ const gateway = IS_WIKI
 export async function startApp(): Promise<StartState> {
   try {
     if (!(await startWorkspace(gateway))) {
-      // It is there from the beginning (server/migrations/0016_draft.sql), and nobody has to choose what is in it.
-      if (SPACE === 'draft') throw new Error('Draft is missing on the server.');
+      // The others are there from the beginning (server/migrations/0016_draft.sql, 0019_wiki.sql), and nobody has to choose what is in them.
+      if (SPACE !== 'main') throw new Error(`The workspace “${SPACE}” is missing on the server.`);
       return { step: 'welcome' };
     }
   } catch (error) {
@@ -54,7 +54,7 @@ export async function startApp(): Promise<StartState> {
       return { step: 'error', error: reason };
     }
   }
-  // The backup that it reminds of does not contain Draft.
+  // The backup that it reminds of does not contain the others.
   if (SPACE === 'main') watchForChanges();
   // The Wiki is on trial, and speaks to no server.
   if (!IS_WIKI) {

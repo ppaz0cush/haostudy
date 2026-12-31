@@ -8,7 +8,7 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ### Requirement: Addresses
 
-Every page SHALL have an address that says in which workspace it is: under `/main` for the main one, and under `/draft` for [Draft](../draft/spec.md). An address without either SHALL lead to the same place under `/main`, for ever. What programs and AIs use SHALL stay at its addresses without `/main`.
+Every page SHALL have an address that says in which workspace it is: under `/main` for the main one, under `/draft` for [Draft](../draft/spec.md), and under `/wiki` for the Wiki. An address without any of them SHALL lead to the same place under `/main`, for ever. What programs and AIs use SHALL stay at its addresses without `/main`.
 
 #### Scenario: An address from before
 
