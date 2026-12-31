@@ -116,7 +116,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: All workspaces
 
-An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the Wiki with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, and boards and connections are not in the Wiki.
+An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, and boards and connections are not in the Wiki.
 
 #### Scenario: An address of Draft
 

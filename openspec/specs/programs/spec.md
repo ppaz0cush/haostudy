@@ -46,7 +46,7 @@ The server SHALL let a program with a key read and search everything, and create
 #### Scenario: Draft
 
 - **WHEN** a program puts `/draft` in front of the path of a route
-- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
+- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the other workspaces
 
 #### Scenario: The Wiki
 

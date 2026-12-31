@@ -3,17 +3,17 @@
 What HaoStudy is about, in plain TypeScript: no React, no storage, no library. Everything else depends
 on this folder; it depends on nothing.
 
-| Folder        | Contains                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `entities/`   | Types of everything that is stored, and the fixed vocabularies (statuses, priorities, colors) |
-| `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent          |
-| `queries/`    | Filters, words and passages, graph traversal, layouts, practice selection. Pure functions     |
-| `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files     |
-| `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since  |
+| Folder        | Contains                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities/`   | Types of everything that is stored, and the fixed vocabularies (statuses, priorities, colors)                                                     |
+| `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent                                                              |
+| `queries/`    | Filters, words and passages, graph traversal, layouts, practice selection. Pure functions                                                         |
+| `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files, headings and diagrams with what can be changed in them |
+| `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since                                                      |
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs
 together. `preferences.ts` has every choice in Settings with what applies until the user has chosen: the app, the server and AIs use the
-same list. `tables.ts` is the same for the tables: which columns, groupings and filters each has, and how it looks at first.
+same list. `spaces.ts` has the workspaces, their addresses, and what Draft and the Wiki do not have. `tables.ts` is the same for the tables: which columns, groupings and filters each has, and how it looks at first.
 
 `Tx` (`transaction.ts`) is the only way operations touch data. The data layer implements it, which gives
 every operation atomicity, undo and saving for free.

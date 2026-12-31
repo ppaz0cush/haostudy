@@ -21,6 +21,7 @@ of another, export that component from its `index.ts` and add the dependency the
 | a table with filters and saved views   | `knowledge`: `ConceptTable.tsx`, `concept-table.tsx`              |
 | the smallest one                       | `boards`: `BoardsPage.tsx`, `board-table.tsx`                     |
 | a page and a side panel for one record | `knowledge`: `ConceptPage.tsx`, `ConceptPanel.tsx`                |
+| a long text on its page                | `reading`: `ReadingPage.tsx`, which `knowledge` fills             |
 | a canvas                               | `exploration`, which is smaller than `boards`                     |
 | a list that comes from the server      | `history/VersionBrowser.tsx`; a long one: `history/TrashPage.tsx` |
 | a popover with a field                 | `openNewBoard` in `boards/board-actions.tsx`                      |
@@ -48,12 +49,16 @@ What is expected of everything new: [docs/ux.md](../../docs/ux.md#what-everythin
   | A board, in the list and on the board                              | `boardMenu` in `boards/board-actions.tsx`              |
   | A topic, on its page                                               | `topicMenu` in `topics/topic-menu.ts`                  |
   | A page of the user, in the sidebar too                             | `subpageMenu` in `subpages/subpage-menu.ts`            |
+  | A template, in the settings, on its page and in the Wiki's sidebar | `templateMenu` in `templates/template-actions.tsx`     |
+  | A heading in the outline                                           | `sectionMenu` in `reading/section-actions.ts`          |
+  | A layer of a diagram                                               | `layerMenu` in `reading/diagram-actions.tsx`           |
 
   The side panel has no menu of its own. `navigation/link-entries.ts` has the entries about links. Two menus only have what belongs to their place: that of a suggestion (`suggestionMenu`), and that of the fundamentals of a topic.
 
 - **A new property** needs the filter for programs (`server/concepts/concepts.ts`), what new records begin with (`src/data/new-records.ts`), and its name wherever a record is copied, such as `duplicate` in `boards/board-actions.tsx`. When it is a text: the words that are looked for beside the
   table (`wordsOf` in `src/domain/queries/concept-filter.ts`), a condition that is still empty (`isActive` in `src/domain/queries/conditions.ts`), and the search ([server](../../server/README.md#where-a-change-goes)). The only text that can be changed in a table until now is the note of a
   question (`questions/question-table.tsx`). How it is stored: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
+- **A workspace** has every feature unless something says otherwise. Whatever is about questions, practice or revision asks `HAS_QUESTIONS`, and what the Wiki has no use for asks `IS_WIKI` (`shared/config/space.ts`). Look at it in all three.
 - **The first page of a feature** does not open without a connection as long as it is not in `preloadFeatures` (`app/startup.ts`).
 - **What only the server knows** is a method of `DataGateway` (`src/data/gateway/types.ts`), also in `simulated.ts`: then its failures can be tried in the developer settings.
 - **A feature that is taken away** leaves its preferences behind, its lines in `.dependency-cruiser.cjs`, and what documents, specs and scenarios say about it.
