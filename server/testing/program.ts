@@ -1,16 +1,23 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
-import { addConceptToBoard, createBoard, createRelationship, BASES, type Id } from '@/domain';
+import {
+  addConceptToBoard,
+  createBoard,
+  createRelationship,
+  BASES,
+  type Id,
+  type Space,
+} from '@/domain';
 import { createSession } from '../auth/sessions';
 import { untilSaved } from '../shared/edit';
-import { inDraft } from '../workspaces/draft';
+import { inSpace } from '../workspaces/spaces';
 import { saveChanges } from '../workspaces/save';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
 import { createClient, type Client } from './client';
-import { startDraft, startWorkspace } from './database';
+import { startSpace, startWorkspace } from './database';
 import { changeAs } from './jobs';
 
-/** The kind that every workspace has. The app creates it when it opens a workspace for the first time. */
+/** The kind that every workspace with connections has. The app creates it when it opens one for the first time. */
 const RELATED_TO: RecordChange = {
   table: 'relationshipTypes',
   id: 'rlt_related',
@@ -28,7 +35,8 @@ const RELATED_TO: RecordChange = {
 };
 
 /** What a program can do in one of the workspaces, and what only the user does there. */
-async function programIn(db: D1Database, workspaceId: Id, client: Client) {
+async function programIn(space: Space, workspaceId: Id, client: Client) {
+  const db = inSpace(env, space).DB;
   /** Saves records like the app does, for what a program cannot create. */
   const store = async (
     changes: readonly RecordChange[],
@@ -45,7 +53,7 @@ async function programIn(db: D1Database, workspaceId: Id, client: Client) {
     await saveChanges(db, workspaceId, request, 'browser');
   };
   // The other workspace may have it already, and then it comes from there first.
-  await untilSaved(() => store([RELATED_TO]));
+  if (space !== 'wiki') await untilSaved(() => store([RELATED_TO]));
   return {
     ...client,
     workspaceId,
@@ -85,14 +93,14 @@ export async function startProgram(name = 'Copilot') {
   await env.DB.prepare("UPDATE sessions SET permission = 'before' WHERE id = ?1")
     .bind(session.id)
     .run();
+  const startIn = async (space: Space) =>
+    programIn(space, (await startSpace(space)).id, createClient({ key, base: BASES[space].api }));
   return {
-    ...(await programIn(env.DB, id, createClient({ key }))),
+    ...(await programIn('main', id, createClient({ key }))),
     session,
-    /** The same program in Draft, which has no content either. */
-    startDraft: async () => {
-      const draft = await startDraft();
-      return programIn(inDraft(env).DB, draft.id, createClient({ key, base: BASES.draft.api }));
-    },
+    /** The same program in another workspace, which has no content either. */
+    startDraft: () => startIn('draft'),
+    startWiki: () => startIn('wiki'),
   };
 }
 export type Program = Awaited<ReturnType<typeof startProgram>>;

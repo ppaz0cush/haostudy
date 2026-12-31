@@ -7,17 +7,29 @@ import {
   type WorkspaceInfo,
   type WorkspaceSize,
 } from '@/contract';
-import { nowIso } from '@/domain';
+import { nowIso, SPACES, type Space } from '@/domain';
 import { ApiError } from '../http/errors';
 import { DERIVED_TABLES } from '../maintenance/tables';
 import { DEFINITIONS, UNUSED_LISTS } from '../records/definitions';
 
-type Status = 'importing' | 'current' | 'kept';
+const WORDS = ['importing', 'current', 'kept'] as const;
+type Status = (typeof WORDS)[number];
+
+/**
+ * How each workspace has these three in the database, with `$1` in the place of the word. So there can be one current workspace of each kind, and a version of the app
+ * from before Draft or the Wiki neither finds nor changes theirs. That is why the word comes last for the Wiki: the version with only two workspaces takes whatever ends
+ * with "current" and does not begin with "draft-" for the main one.
+ */
+export const STATUS_IN = {
+  main: '$1',
+  draft: 'draft-$1',
+  wiki: '$1-wiki',
+} as const satisfies Record<Space, string>;
 
 export interface WorkspaceRow {
   id: string;
-  /** For Draft, see `draft.ts`. */
-  status: Status | `draft-${Status}`;
+  /** See `STATUS_IN`. */
+  status: Status | `draft-${Status}` | `${Status}-wiki`;
   revision: number;
   head: string;
   log_revision: number;
@@ -30,9 +42,12 @@ export interface WorkspaceRow {
 
 export const positionOf = ({ revision, head }: WorkspaceRow): Position => ({ revision, head });
 type WithStatus = Pick<WorkspaceRow, 'status'>;
-export const isCurrent = ({ status }: WithStatus): boolean => status.endsWith('current');
-export const isPutAside = ({ status }: WithStatus): boolean => status.endsWith('kept');
-export const isOfDraft = ({ status }: WithStatus): boolean => status.startsWith('draft-');
+export const isCurrent = ({ status }: WithStatus): boolean => status.includes('current');
+export const isPutAside = ({ status }: WithStatus): boolean => status.includes('kept');
+/** Which workspace it is, or was before it was put aside. */
+export const spaceOf = ({ status }: WithStatus): Space =>
+  SPACES.find((space) => WORDS.some((word) => STATUS_IN[space].replace('$1', word) === status)) ??
+  'main';
 
 /**
  * There are no transactions in which one could look first and then decide. Instead, the first statement of a
@@ -42,7 +57,7 @@ export const isOfDraft = ({ status }: WithStatus): boolean => status.startsWith(
 export const isRefusedByGuard = (error: unknown): boolean =>
   String(error).includes('NOT NULL constraint failed: workspaces.');
 
-/** For a request about Draft, there are only those of Draft, and the other way round. */
+/** For a request about one of the workspaces, there are only those of this one (`spaces.ts`). */
 export const findWorkspace = (db: D1Database, id: string): Promise<WorkspaceRow | null> =>
   db
     .prepare(

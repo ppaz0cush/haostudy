@@ -1,7 +1,7 @@
 /**
  * There are three workspaces: the main one, Draft for thinking and for notes that do not last, and the Wiki for system design and the like. They share everything
  * that the app can do, and no data: nothing of one is ever found, counted or linked in another. Only the main one is practiced, so the others have no questions,
- * and the Wiki has nothing but texts with their diagrams: a wiki is what is called a concept elsewhere. Why: docs/decisions/0018-draft.md, 0021-wiki.md
+ * and the Wiki has nothing but texts with their diagrams: a wiki is what is called a concept elsewhere. Why: docs/decisions/0018-draft.md, 0022-wiki-and-diagrams.md
  */
 export const SPACES = ['main', 'draft', 'wiki'] as const;
 export type Space = (typeof SPACES)[number];
@@ -37,8 +37,21 @@ export const pathIn = (space: Space, inside: string): string =>
   BASES[space][inside.startsWith('/api/') ? 'api' : 'pages'] + inside;
 
 const ONLY_IN_MAIN: readonly string[] = ['questions', 'questionReviews', 'attempts'];
+const NEVER_IN_WIKI: readonly string[] = [
+  ...ONLY_IN_MAIN,
+  'boards',
+  'boardFrames',
+  'boardNodes',
+  'relationships',
+  'relationshipTypes',
+];
 
 /** Whether a record can only be in the main workspace: questions with all practice, and the pages and views that show them. */
 export const isAboutQuestions = (table: string, record: object | null): boolean =>
   ONLY_IN_MAIN.includes(table) ||
   (record !== null && 'scope' in record && record.scope === 'questions');
+
+/** Whether a record can never be in the Wiki, which has nothing but texts: questions, boards, connections, and the pages and views that show them. */
+export const isNeverInWiki = (table: string, record: object | null): boolean =>
+  NEVER_IN_WIKI.includes(table) ||
+  (record !== null && 'scope' in record && record.scope !== 'concepts');

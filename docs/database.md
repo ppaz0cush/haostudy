@@ -9,19 +9,19 @@ complete history, as plain SQL with comments. How records map to tables is in `s
 Two numbers grow independently: the **migrations of the database** (files in `server/migrations`), and the **version of the data format**, which
 says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 
-| What                                                                                     | Where                                              | Its version                                     | An older one                                                                             | A newer one, after going back                   |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Records of both workspaces, pages of Render, settings, sessions, data that was put aside | Database, `state` in the folder of the data        | Table `d1_migrations`                           | The start copies the database, and then migrates it                                      | The start refuses                               |
-| History, trash and AI activity                                                           | Tables `changes`, `content_versions`, `ai_changes` | `data_version` of each row                      | Stays as it was; the app upgrades what it shows                                          | The start has refused already                   |
-| Images and other files                                                                   | `state`, under their SHA-256                       | None: they never change                         | -                                                                                        | -                                               |
-| Copies from before updates, what `restore` has replaced                                  | `copies`, `replaced`                               | As the database                                 | `restore`; the next start migrates it                                                    | `restore` refuses                               |
-| Backups                                                                                  | Where the user has put them                        | `schemaVersion` in `data.json`; `manifest.json` | The app upgrades it while it restores. The tool does too, or leaves it to the next start | Both refuse                                     |
-| Requests of an open tab                                                                  | -                                                  | Header `X-HaoStudy-Data-Version`                | The server refuses, and the tab asks to be reloaded                                      | The same                                        |
-| What a tab has not saved yet                                                             | `localStorage`, `haostudy:journal:…`               | `version` of each journal                       | Upgraded when the app is opened                                                          | Stays untouched until the newer version is back |
-| Files that are not saved yet                                                             | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
-| Copy of all records for a fast start                                                     | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
-| Preferences, columns of tables, the running practice                                     | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
-| Data of the version before the server (December 2026)                                    | IndexedDB `haostudy`                               | Data format × 10                                | Nothing reads it any more. Tag `before-server` does, and its backups open                | -                                               |
+| What                                                                                    | Where                                              | Its version                                     | An older one                                                                             | A newer one, after going back                   |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Records of all workspaces, pages of Render, settings, sessions, data that was put aside | Database, `state` in the folder of the data        | Table `d1_migrations`                           | The start copies the database, and then migrates it                                      | The start refuses                               |
+| History, trash and AI activity                                                          | Tables `changes`, `content_versions`, `ai_changes` | `data_version` of each row                      | Stays as it was; the app upgrades what it shows                                          | The start has refused already                   |
+| Images and other files                                                                  | `state`, under their SHA-256                       | None: they never change                         | -                                                                                        | -                                               |
+| Copies from before updates, what `restore` has replaced                                 | `copies`, `replaced`                               | As the database                                 | `restore`; the next start migrates it                                                    | `restore` refuses                               |
+| Backups                                                                                 | Where the user has put them                        | `schemaVersion` in `data.json`; `manifest.json` | The app upgrades it while it restores. The tool does too, or leaves it to the next start | Both refuse                                     |
+| Requests of an open tab                                                                 | -                                                  | Header `X-HaoStudy-Data-Version`                | The server refuses, and the tab asks to be reloaded                                      | The same                                        |
+| What a tab has not saved yet                                                            | `localStorage`, `haostudy:journal:…`               | `version` of each journal                       | Upgraded when the app is opened                                                          | Stays untouched until the newer version is back |
+| Files that are not saved yet                                                            | IndexedDB `haostudy-unsaved`                       | None: a changed `Attachment` would need one     | -                                                                                        | -                                               |
+| Copy of all records for a fast start                                                    | Cache `haostudy-copy`                              | `version`                                       | Ignored, and loaded again                                                                | Ignored, and loaded again                       |
+| Preferences, columns of tables, the running practice                                    | `localStorage`, `haostudy:<name>`                  | `version`; that of the data format for tables   | Every value is checked when it is read. What does not fit gets its default               | The same                                        |
+| Data of the version before the server (December 2026)                                   | IndexedDB `haostudy`                               | Data format × 10                                | Nothing reads it any more. Tag `before-server` does, and its backups open                | -                                               |
 
 ## What has to be true after a change
 
@@ -58,17 +58,27 @@ The compiler and `npm run check` name nearly every place that has to follow. Wha
 - **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
-## Two workspaces
+## Three workspaces
 
 Every record belongs to a workspace (`workspace_id`), and `workspaces.status` says what that is. There is one that is `current`, those that were put aside when a backup was restored are `kept`, and one that an import is
-still filling is `importing`. [Draft](decisions/0018-draft.md) has the same three with `draft-` in front.
+still filling is `importing`. The other two have the same three with a word of their own (`STATUS_IN` in `server/workspaces/workspaces.ts`):
 
-- **A request is about one of both.** The code of the server only knows `'current'`, `'kept'` and `'importing'`, and for a request about Draft these words mean its own (`server/workspaces/draft.ts`). That is only true for statements
+| Workspace                                       | Present         | Put aside    | Being filled      |
+| ----------------------------------------------- | --------------- | ------------ | ----------------- |
+| The main one                                    | `current`       | `kept`       | `importing`       |
+| [Draft](decisions/0018-draft.md)                | `draft-current` | `draft-kept` | `draft-importing` |
+| [The Wiki](decisions/0022-wiki-and-diagrams.md) | `current-wiki`  | `kept-wiki`  | `importing-wiki`  |
+
+The word comes last for the Wiki, because the version from before it takes whatever ends with `current` and does not begin with `draft-` for the main workspace. With `wiki-current`, it could compare the kinds of
+connection of Draft with those of the Wiki, which has none, and delete them.
+
+- **A request is about one of them.** The code of the server only knows `'current'`, `'kept'` and `'importing'`, and for a request about Draft or the Wiki these words mean its own (`server/workspaces/spaces.ts`). That is only true for statements
   that go through `env.DB`, so compare a status in TypeScript with `isCurrent` and its neighbors.
-- **What has to see both** says so with `LIKE '%current'` or `NOT LIKE '%importing'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out Draft.
+- **What has to see all** says so with `LIKE '%current%'` or `NOT LIKE '%importing%'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out Draft and the Wiki, and one with `'%current'` the Wiki.
 - **Not separate** are settings, sessions, keys, and the content of files.
-- **The kinds of connection** are in both, and [have to be the same](decisions/0021-shared-kinds.md). `saveChanges` looks after that. Whoever changes `relationship_types` with SQL changes both.
-- **The pages of [Render](decisions/0020-render.md)** belong to neither. `render_pages` has them, no record knows them, and their HTML is among the files under its SHA-256.
+- **The kinds of connection** are in the main workspace and in Draft, and [have to be the same](decisions/0021-shared-kinds.md). `saveChanges` looks after that. Whoever changes `relationship_types` with SQL changes both.
+- **The Wiki has none,** and no questions, boards and connections: the server refuses them (`isNeverInWiki` in `src/domain/spaces.ts`). What everybody should have from the beginning is therefore not always for the Wiki.
+- **The pages of [Render](decisions/0020-render.md)** belong to none. `render_pages` has them, no record knows them, and their HTML is among the files under its SHA-256.
 
 ## Migrations of the database
 
@@ -129,7 +139,7 @@ head alone is not enough. A migration that changes records needs that, too, unle
 
 ```sql
 UPDATE workspaces SET head = 'reason-and-date', log_head = 'reason-and-date', log_revision = revision
-WHERE status NOT LIKE '%importing';   -- LOAD_AGAIN in server/workspaces/delta.ts
+WHERE status NOT LIKE '%importing%';   -- LOAD_AGAIN in server/workspaces/delta.ts
 ```
 
 The search follows the same log, so it prepares all texts again as well.
@@ -161,6 +171,7 @@ Nothing is lost by going back to an earlier version, and nearly everything is as
 
 | To a version before                     | What is different there                                                                                                                                                                                        | With the newer version again                                                                                                                                                                                                                            |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Wiki (`0019_wiki.sql`)              | Nothing leads to the Wiki or changes it. A tab that still shows it cannot save, and keeps what it has not saved. Its files stay, also after `clean-files`                                                      | The Wiki is there again. The search prepares its texts once more                                                                                                                                                                                        |
 | Shared kinds of connection (2026-12-31) | Each workspace has its own again. What is changed in one stays there                                                                                                                                           | Both are the same: of two versions, the one that was changed last. A kind that was deleted in one of them is there again                                                                                                                                |
 | Render (`0018_render.sql`)              | There is no Render, and links to pages do not work. Do not run `clean-files` there: it takes the HTML of the pages for unused                                                                                  | All pages are there again, with their links                                                                                                                                                                                                             |
 | Cards in columns (18)                   | Every view is a table. "Update view" saves it as one                                                                                                                                                           | A view that was not saved there still shows cards                                                                                                                                                                                                       |

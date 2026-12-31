@@ -3,6 +3,8 @@ import { CURRENT_WORKSPACE, VERSION } from '../shared/selection';
 import type { Overview } from './schema';
 
 const MEANING = {
+  workspace:
+    'The user has three, which are never mixed: the main one; Draft, for thinking and for notes that do not last, without questions; and the Wiki, for texts about system design, without questions, boards and connections. What the app calls a wiki there is a concept here, and a tag is a topic',
   concept:
     'One piece of knowledge with a text. It exists once: topics, boards, questions and connections refer to it',
   topic:
