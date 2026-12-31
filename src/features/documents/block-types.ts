@@ -18,14 +18,13 @@ import {
   Pilcrow,
   Smile,
   SquareCheck,
-  PenTool,
   Table,
   TextQuote,
   Video,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK, DRAWING_BLOCK } from '@/domain';
+import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK } from '@/domain';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -132,18 +131,11 @@ const DIAGRAM: BlockType = {
   icon: Workflow,
   type: DIAGRAM_BLOCK,
   hint: 'With layers and notes',
-  aliases: ['layers', 'boxes', 'levels'],
+  aliases: ['layers', 'boxes', 'levels', 'drawing'],
 };
 
 const MEDIA: readonly BlockType[] = [
   DIAGRAM,
-  {
-    label: 'Drawing',
-    icon: PenTool,
-    type: DRAWING_BLOCK,
-    hint: 'Boxes and arrows',
-    aliases: ['whiteboard', 'excalidraw', 'diagram', 'canvas', 'sketch', 'architecture', 'design'],
-  },
   {
     label: 'Mindmap',
     icon: Network,

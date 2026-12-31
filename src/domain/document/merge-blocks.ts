@@ -36,16 +36,32 @@ const hasDiagram = ({ type, children }: DocBlock): boolean =>
 /** Without what is nested in it. */
 const alone = (block: DocBlock): DocBlock => ({ ...block, children: [] });
 
-/** Both have given it another name. It can only have one, so it says both. */
-function bothTitles(mine: DocBlock, theirs: DocBlock): DocBlock {
+/**
+ * Both have changed the same diagram, layer or note. Everything about it comes from the side that has changed it: one can have renamed a layer while the other one
+ * made its picture smaller. When both have given it another name, it says both, because it can only have one.
+ */
+function combineParts(base: DocBlock | undefined, mine: DocBlock, theirs: DocBlock): DocBlock {
   const join = (a: string, b: string) => [...new Set([a, b])].filter(Boolean).join(' / ');
-  if (mine.type === BOX_NOTE_BLOCK) {
-    const [a, b] = [mine, theirs].map((block) => inlineToText(inlineContent(block)).trim());
-    return { ...mine, content: [{ type: 'text', text: join(a!, b!), styles: {} }] };
+  const choose = <T>(before: T, own: T, other: T, both: () => T): T => {
+    if (isSameContent(own, other) || isSameContent(other, before)) return own;
+    return isSameContent(own, before) ? other : both();
+  };
+  const title = mine.type === DIAGRAM_BLOCK ? 'name' : 'caption';
+  const props: DocBlock['props'] = {};
+  for (const key of Object.keys({ ...theirs.props, ...mine.props })) {
+    const [own, other] = [mine.props[key], theirs.props[key]];
+    const value = choose(base?.props[key], own, other, () =>
+      key === title ? join(String(own ?? ''), String(other ?? '')) : own,
+    );
+    if (value !== undefined) props[key] = value;
   }
-  const name = mine.type === DIAGRAM_BLOCK ? 'name' : 'caption';
-  const [a, b] = [mine, theirs].map(({ props }) => String(props[name] ?? ''));
-  return { ...mine, props: { ...mine.props, [name]: join(a!, b!) } };
+  const combined = { ...mine, props };
+  if (mine.type !== BOX_NOTE_BLOCK) return combined;
+  const content = choose<DocBlock['content']>(base?.content, mine.content, theirs.content, () => {
+    const [a, b] = [mine, theirs].map((block) => inlineToText(inlineContent(block)).trim());
+    return [{ type: 'text', text: join(a!, b!), styles: {} }];
+  });
+  return { ...combined, content };
 }
 
 /**
@@ -65,7 +81,7 @@ function combineInside(
   const isChanged = (block: DocBlock) => !base || !isSameContent(block, alone(base));
   if (isSameContent(own, other) || !isChanged(other)) return [{ ...own, children }];
   if (!isChanged(own)) return [{ ...other, children }];
-  if (isDiagram || isPart) return [{ ...bothTitles(own, other), children }];
+  if (isDiagram || isPart) return [{ ...combineParts(base, own, other), children }];
   return [{ ...own, children }, other];
 }
 

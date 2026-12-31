@@ -13,13 +13,24 @@ The app SHALL let the user put diagrams into every text, in every workspace: of 
 #### Scenario: New diagram
 
 - **WHEN** the user chooses "Diagram" after typing "/", or "Add diagram" in the menu of a heading in the outline
-- **THEN** the diagram is there with the name of that section and one empty layer "Overview", and is open for drawing
+- **THEN** a diagram with the name "Diagram" ("Diagram 2" if the text has one) and one empty layer "Overview" is there, and is open for drawing
 
 #### Scenario: In the text
 
 - **WHEN** a text with a diagram is read
-- **THEN** its picture is at its place, with its name and how many layers it has
-- **AND** the user can go through the layers there, fold the picture, and open the diagram with a click
+- **THEN** the picture of a layer is at its place, below one line with the name of the diagram and of all its layers: "Name: Layer 1 | Layer 2"
+- **AND** a click on a layer shows its picture, and a click on the picture opens the diagram
+- **AND** only the arrow folds the picture, and the line stays
+
+#### Scenario: Renaming a diagram
+
+- **WHEN** the user double-clicks the name of a diagram in the text, in the outline or in the open diagram, presses F2 on it, or chooses "Rename" in its menu, while the page is for writing
+- **THEN** a new name can be typed there, Enter stores it, Escape or an empty name leaves the one from before, and it can be undone
+
+#### Scenario: The size of the picture
+
+- **WHEN** the user drags the right edge of the picture of a layer in the text
+- **THEN** that layer keeps the width, also after a reload and in a copy, and a double click on the edge brings back the natural size
 
 #### Scenario: Copying a text into another program
 

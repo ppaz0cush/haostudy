@@ -75,7 +75,7 @@ export function layerMenu({
   onDuplicated,
   onDeleted,
 }: LayerMenuOptions): MenuEntry[] {
-  const { blockId, name, drawingId } = layer;
+  const { blockId, name, drawingId, width } = layer;
   const { layers } = diagram;
   const index = layers.findIndex((other) => other.blockId === blockId);
   const move = (by: -1 | 1) =>
@@ -83,7 +83,7 @@ export function layerMenu({
   /** Its boxes lead to the same notes. */
   const duplicate = async () => {
     try {
-      const copy = { name: `${name} 2`, drawingId: await copyDrawing(drawingId) };
+      const copy = { name: `${name} 2`, drawingId: await copyDrawing(drawingId), width };
       const id = insertLayer(text, diagram, 'Duplicate layer', { ...copy, behindId: blockId });
       if (id) onDuplicated(id);
     } catch (error) {

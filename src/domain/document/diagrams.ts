@@ -17,6 +17,8 @@ export interface DiagramLayer {
   blockId: Id;
   name: string;
   drawingId: Id;
+  /** How wide its picture is in the text. Unset for the natural size of the drawing. */
+  width?: number | undefined;
 }
 
 export interface BoxNote {
@@ -51,6 +53,7 @@ export const readDiagram = ({ id, props, children }: DocBlock): Diagram => ({
             blockId: child.id,
             name: String(child.props.caption ?? ''),
             drawingId: String(child.props.drawingId ?? ''),
+            ...(typeof child.props.width === 'number' && { width: child.props.width }),
           },
         ]
       : [],
@@ -161,9 +164,15 @@ export const renameDiagram = (blocks: readonly DocBlock[], id: Id, name: string)
 export function addLayer(
   blocks: readonly DocBlock[],
   diagramId: Id,
-  { name, drawingId, behindId }: Omit<DiagramLayer, 'blockId'> & { behindId?: Id | undefined },
+  {
+    name,
+    drawingId,
+    width,
+    behindId,
+  }: Omit<DiagramLayer, 'blockId'> & { behindId?: Id | undefined },
 ): { blocks: readonly DocBlock[]; blockId: Id } {
-  const layer = drawingBlock(drawingId, name);
+  const plain = drawingBlock(drawingId, name);
+  const layer = width ? { ...plain, props: { ...plain.props, width } } : plain;
   const next = changeChildren(blocks, diagramId, (children) => {
     const behind = children.findLastIndex(({ id, type }) =>
       behindId ? id === behindId : type === DRAWING_BLOCK,
@@ -177,6 +186,18 @@ export const renameLayer = (blocks: readonly DocBlock[], blockId: Id, name: stri
   changeBlock(blocks, blockId, (block) =>
     block.props.caption === name ? block : { ...block, props: { ...block.props, caption: name } },
   );
+
+/** Without a width, its picture has its natural size again. */
+export const resizeLayer = (
+  blocks: readonly DocBlock[],
+  blockId: Id,
+  width: number | undefined,
+): readonly DocBlock[] =>
+  changeBlock(blocks, blockId, (block) => {
+    if (block.props.width === width) return block;
+    const { width: _, ...props } = block.props;
+    return { ...block, props: width ? { ...props, width } : props };
+  });
 
 /** To the left (negative) or right. */
 export const moveLayer = (blocks: readonly DocBlock[], diagramId: Id, blockId: Id, by: -1 | 1) =>

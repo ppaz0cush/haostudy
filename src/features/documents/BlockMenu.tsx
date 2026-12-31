@@ -14,8 +14,6 @@ import {
   DRAWING_BLOCK,
   freeName,
   readDiagram,
-  sectionsOf,
-  sectionWith,
   type Template,
 } from '@/domain';
 import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
@@ -33,13 +31,10 @@ interface Entry extends BlockType {
   template?: Template;
 }
 
-/** It is called like the section that it is made for, and begins with one empty layer. */
+/** It begins with one empty layer. */
 function newDiagram(editor: DocumentEditor) {
-  const blocks = fromEditor(editor.document);
-  const { id } = editor.getTextCursorPosition().block;
-  const section = sectionWith(blocks, sectionsOf(blocks), id)?.text;
-  const taken = diagramsIn(blocks).map(({ name }) => name);
-  return createDiagramBlock(freeName(section || 'Diagram', taken), createEmptyDrawing());
+  const taken = diagramsIn(fromEditor(editor.document)).map(({ name }) => name);
+  return createDiagramBlock(freeName('Diagram', taken), createEmptyDrawing());
 }
 
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
@@ -105,8 +100,8 @@ function insert(
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
       ?.onItemClick();
-  } else if (type === DRAWING_BLOCK || type === MINDMAP) {
-    const drawingId = type === MINDMAP ? createMindmap() : createEmptyDrawing();
+  } else if (type === MINDMAP) {
+    const drawingId = createMindmap();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
   } else if (type === DIAGRAM_BLOCK) {

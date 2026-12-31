@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { backupWithMistake, CORRECTION } from './backup-with-mistake';
+import { addDrawing, openNewDrawing } from './canvas';
 import { expect, test, waitUntilSaved } from './fixtures';
 
 const PASSWORD = 'correct horse battery';
@@ -165,9 +166,7 @@ test.describe('while the user is working', () => {
     async function insertDrawing(page: Page): Promise<void> {
       await page.goto('/concepts/cpt_redis-functions');
       await page.locator('.bn-editor').click();
-      await page.keyboard.type('/whiteboard');
-      await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
-      await page.keyboard.press('Enter');
+      await openNewDrawing(page);
     }
 
     test('a dialog that is missing leaves the page alone', async ({ page }) => {
@@ -240,18 +239,18 @@ test.describe('while the user is working', () => {
       await page.getByRole('button', { name: 'Try again' }).click();
       await expect(page.locator('.bn-editor')).toContainText('Redis');
 
+      await page.locator('.bn-editor').click();
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      const drawing = await addDrawing(page);
+
       // The search was fetched in advance, and the canvas was not.
       await page.waitForLoadState('networkidle');
       await context.setOffline(true);
       await page.keyboard.press('Control+k');
       await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
       await page.keyboard.press('Escape');
-      await page.locator('.bn-editor').click();
-      await page.keyboard.press('Control+End');
-      await page.keyboard.press('Enter');
-      await page.keyboard.type('/whiteboard');
-      await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
-      await page.keyboard.press('Enter');
+      await drawing.click();
       await expect(canvas(page).getByText('The drawing could not be opened')).toBeVisible();
       await expect(updated(page)).toHaveCount(0);
       await context.setOffline(false);

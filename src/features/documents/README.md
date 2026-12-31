@@ -44,10 +44,10 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
 - `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
   for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. Which templates there
   are and how they are changed is in `features/templates`.
-- `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block, and inserting and pasting,
-  which creates independent copies.
+- `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block of a single drawing, which only texts from before have, and pasting,
+  which creates independent copies. `ResizablePicture.tsx` is its picture and that of a layer.
 - `DiagramBlock.tsx` is a [diagram](../../../docs/decisions/0022-wiki-and-diagrams.md) in the text. Stored, its layers and notes are blocks nested in it; in the editor it is one block that has all of them packed in one property
-  (`toEditor`, `fromEditor`). As hidden blocks they would be lost with Backspace, Tab or by moving something. `layer-look.tsx` shows the picture with the tabs of its layers, also for the reader, and `open-diagram.ts` opens it: beside the
+  (`toEditor`, `fromEditor`). As hidden blocks they would be lost with Backspace, Tab or by moving something. It shows a line with its name and layers, and the picture of one, also for the reader. `ChangeDiagramContext` changes them, and is null where the text can only be read. `layer-look.tsx` remembers what is shown and folded, and `open-diagram.ts` opens it: beside the
   text where the page has room for it (`features/reading`), otherwise on top of everything.
 - `EditablePart` in `EditableDocument.tsx` is an editor for a part of a text that is stored within another one: the note of a box. `shown-part.ts` hides everything but one section in the editor, without changing the text.
 - `BlockHandle.tsx` adds what the app can do with a block, or with all that are selected, to the menu of BlockNote's handle: a link to it, a template of it.

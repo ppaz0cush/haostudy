@@ -50,7 +50,7 @@ test('a wiki is written, read with its outline, and only in the Wiki', async ({ 
   await waitUntilSaved(page);
   await button(page, 'Notes').click();
   await page.getByRole('radio', { name: 'View' }).click();
-  await expect(outline(page).getByRole('button', { name: /2\. Gửi tin.*1 layer/ })).toBeVisible();
+  await expect(outline(page).getByRole('button', { name: 'Diagram: Overview' })).toBeVisible();
   await reload(page);
   await expect(page.getByRole('radio', { name: 'View' })).toBeChecked();
   await expect(text(page)).toContainText('Máy chủ giữ kết nối');

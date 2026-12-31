@@ -80,8 +80,7 @@ test('a diagram has layers and notes, beside the text and after a reload', async
 
   await button(page, 'Close diagram').click();
   await expect(diagrams(page)).toHaveCount(1);
-  await expect(diagrams(page)).toContainText('Kiến trúc 🏛️');
-  await expect(diagrams(page)).toContainText('2 layers');
+  await expect(diagrams(page).locator('figcaption')).toHaveText('Diagram:Overview|Delivery');
 
   // What stands in a note is found, and leads to it.
   await page.keyboard.press('Control+k');
@@ -91,6 +90,119 @@ test('a diagram has layers and notes, beside the text and after a reload', async
     .first()
     .click();
   await expect(page.getByText('Giữ kết nối 🚀').last()).toBeVisible();
+});
+
+test('its line names all layers, and it is renamed there and in the outline', async ({ page }) => {
+  await newConcept(page, 'Names');
+  await newDiagram(page);
+  await drawBox(page, 900, 'Client');
+  await button(page, 'New layer').click();
+  await page.keyboard.type('Ghi 🚀');
+  await page.keyboard.press('Enter');
+  await ready(main(page));
+  await surface(page).click();
+  await drawBox(page, 900, 'Server');
+  await button(page, 'Close diagram').click();
+  const line = diagrams(page).locator('figcaption');
+  const picture = diagrams(page).locator('img');
+  await expect(picture).toBeVisible();
+
+  // Only the arrow folds, and the names stay.
+  await button(line, 'Diagram:').click();
+  await expect(picture).toBeVisible();
+  await button(line, 'Picture of Diagram').click();
+  await expect(picture).toHaveCount(0);
+  await expect(line).toHaveText('Diagram:Overview|Ghi 🚀');
+  await button(line, 'Ghi 🚀').click();
+  await expect(diagrams(page).getByAltText('Diagram, Ghi 🚀')).toBeVisible();
+  await button(line, 'Overview').click();
+  await expect(diagrams(page).getByAltText('Diagram, Overview')).toBeVisible();
+
+  await button(line, 'Diagram:').dblclick();
+  await page.keyboard.type('Never');
+  await page.keyboard.press('Escape');
+  await expect(button(line, 'Diagram:')).toBeVisible();
+  await button(line, 'Diagram:').dblclick();
+  await page.keyboard.type('Kiến trúc');
+  await page.keyboard.press('Enter');
+  await expect(button(line, 'Kiến trúc:')).toBeVisible();
+  await text(page).locator('.bn-block-outer').last().click();
+  await page.keyboard.press('Control+z');
+  await expect(button(line, 'Diagram:')).toBeVisible();
+  await page.keyboard.press('Control+y');
+  await expect(button(line, 'Kiến trúc:')).toBeVisible();
+
+  const before = (await picture.boundingBox())!.width;
+  const handle = diagrams(page).getByRole('separator', { name: 'Width of the picture' });
+  await handle.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await picture.boundingBox())!.width).toBeGreaterThan(before + 5);
+  const after = (await picture.boundingBox())!.width;
+
+  await page.getByRole('radio', { name: 'Outline' }).click();
+  await button(outline(page), 'Kiến trúc: Overview | Ghi 🚀').dblclick();
+  // The drawing that the first click has opened does not take the keys.
+  await ready(main(page));
+  await page.keyboard.type('Chat');
+  await page.keyboard.press('Enter');
+  await expect(button(outline(page), 'Chat: Overview | Ghi 🚀')).toBeVisible();
+  await reload(page);
+  await expect(button(outline(page), 'Chat: Overview | Ghi 🚀')).toBeVisible();
+  await button(page, 'Notes').click();
+  await expect(button(line, 'Chat:')).toBeVisible();
+  await expect.poll(async () => (await picture.boundingBox())!.width).toBeCloseTo(after, 0);
+
+  await page.getByRole('radio', { name: 'View' }).click();
+  await expect(handle).toHaveCount(0);
+  await button(line, 'Chat:').dblclick();
+  await expect(page.getByRole('textbox', { name: 'Name of the diagram' })).toHaveCount(0);
+});
+
+test('its new name is saved when the page is left while typing, and harmless when it was deleted elsewhere', async ({
+  page,
+  context,
+}) => {
+  await newConcept(page, 'Leaving');
+  await newDiagram(page);
+  await button(page, 'Close diagram').click();
+  await waitUntilSaved(page);
+  const address = page.url().split('#')[0]!;
+  await visit(page, '/knowledge');
+  await page.getByRole('textbox', { name: 'Filter concepts' }).fill('Leaving');
+  await main(page).getByText('Leaving', { exact: true }).first().click();
+  await button(page, 'Open as full page').click();
+  await expect(page).toHaveURL(address);
+  const line = diagrams(page).locator('figcaption');
+  const field = page.getByRole('textbox', { name: 'Name of the diagram' });
+  await button(line, 'Diagram:').dblclick();
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Payment flow');
+  await page.goBack();
+  await expect(page).not.toHaveURL(address);
+  await expect(field).toHaveCount(0);
+  await page.goForward();
+  await expect(button(line, 'Payment flow:')).toBeVisible();
+  await waitUntilSaved(page);
+  await reload(page);
+  await expect(button(line, 'Payment flow:')).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(diagrams(other)).toBeVisible();
+  await button(line, 'Payment flow:').dblclick();
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Too late');
+  await button(diagrams(other), 'Open diagram').click();
+  await button(other, 'Diagram actions').click();
+  await other.getByRole('menuitem', { name: /^Delete diagram/ }).click();
+  await button(other.getByRole('alertdialog').or(other.getByRole('dialog')), 'Delete').click();
+  await expect(diagrams(page)).toHaveCount(0);
+  await expect(text(page)).toBeVisible();
+  await waitUntilSaved(page);
+  await reload(page);
+  await expect(text(page)).toBeVisible();
+  await expect(diagrams(page)).toHaveCount(0);
 });
 
 test('it opens on top of the page where nothing is beside the text', async ({ page }) => {
@@ -109,7 +221,7 @@ test('it opens on top of the page where nothing is beside the text', async ({ pa
   await page.keyboard.press('Enter');
   await button(dialog, 'Done').click();
   await expect(dialog).toHaveCount(0);
-  await expect(panel.locator('.doc-diagram')).toContainText('2 layers');
+  await expect(panel.locator('figcaption')).toHaveText('Diagram:Overview|Second');
   // Going back closes it, and stays on the page.
   await button(panel, 'Open diagram').click();
   await ready(dialog);
@@ -268,7 +380,7 @@ test('headings are changed in the outline, and it can be undone', async ({ page 
   await heading('API').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Add diagram' }).click();
   await ready(main(page));
-  await expect(outline(page).getByRole('button', { name: /API.*1 layer/ })).toBeVisible();
+  await expect(outline(page).getByRole('button', { name: 'Diagram: Overview' })).toBeVisible();
   await button(page, 'Notes').click();
   await heading('API').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete section' }).click();

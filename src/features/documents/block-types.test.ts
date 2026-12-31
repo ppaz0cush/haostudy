@@ -14,7 +14,7 @@ describe('looking for a block', () => {
     ['warn', 'Warning'],
     ['code', 'Code'],
     ['Diagram', 'Diagram'],
-    ['sketch', 'Drawing'],
+    ['drawing', 'Diagram'],
     ['mindmap', 'Mindmap'],
     ['mind map', 'Mindmap'],
     ['ul', 'Bulleted list'],

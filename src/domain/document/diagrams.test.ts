@@ -17,6 +17,7 @@ import {
   removeLayer,
   renameBoxNote,
   renameDiagram,
+  resizeLayer,
   renameLayer,
   withSceneLinks,
   writeBoxNote,
@@ -135,6 +136,23 @@ describe('a diagram in a text', () => {
   });
 });
 
+describe('the width of a layer', () => {
+  const widths = (blocks: readonly DocBlock[]) =>
+    diagramsIn(blocks)[0]!.layers.map(({ width }) => width);
+
+  it('belongs to that layer, and can be taken back', () => {
+    const wide = resizeLayer(TEXT, 'l2', 480);
+    expect(widths(wide)).toEqual([undefined, 480]);
+    expect(resizeLayer(wide, 'l2', 480)).toBe(wide);
+    expect(resizeLayer(wide, 'l2', undefined)).toEqual(TEXT);
+  });
+
+  it('is the same for a copy', () => {
+    const copy = { name: 'Copy', drawingId: 'drw_copy', width: 480, behindId: 'l1' };
+    expect(widths(addLayer(TEXT, 'dgm', copy).blocks)).toEqual([undefined, 480, undefined]);
+  });
+});
+
 describe('two versions of a diagram', () => {
   it('are one diagram with what both have changed in different notes and layers', () => {
     const mine = renameLayer(write(TEXT, 'n1', 'one, mine'), 'l1', 'Mine');
@@ -165,6 +183,14 @@ describe('two versions of a diagram', () => {
     });
     const drawings = referencedDrawingIds(merged);
     expect(new Set(drawings).size).toBe(drawings.length);
+  });
+
+  it('keep a name as it is when the other one has only changed the width of the picture', () => {
+    const wide = resizeLayer(TEXT, 'l1', 480);
+    const renamed = renameLayer(TEXT, 'l1', 'Cache');
+    for (const merged of [mergeBlocks(TEXT, wide, renamed), mergeBlocks(TEXT, renamed, wide)]) {
+      expect(diagramsIn(merged)[0]!.layers[0]).toMatchObject({ name: 'Cache', width: 480 });
+    }
   });
 
   it('are combined within other blocks, too', () => {
