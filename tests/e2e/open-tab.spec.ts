@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Page } from '@playwright/test';
 import { pageEditor } from './editors';
+import { openNewDrawing } from './canvas';
 import { expect, node, openBoard, test, visit, waitUntilSaved } from './fixtures';
 import { cookieNameAt, startTestServer, type TestServer } from './server.ts';
 
@@ -139,9 +140,7 @@ test.describe('while a drawing is open', () => {
     const ai = await connectAi(server);
     await seesAt(ai, '/main/concepts/cpt_redis-functions');
     await pageEditor(page).click();
-    await page.keyboard.type('/whiteboard');
-    await expect(page.getByRole('option', { name: /Drawing/ })).toBeVisible();
-    await page.keyboard.press('Enter');
+    await openNewDrawing(page);
     await expect(page.getByRole('dialog', { name: 'Drawing', exact: true })).toBeVisible();
     const { screen, text } = await ai.call('get_screen');
     expect(screen.openDrawing).toEqual(expect.any(String));

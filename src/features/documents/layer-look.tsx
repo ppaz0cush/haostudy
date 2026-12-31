@@ -1,4 +1,4 @@
-import type { Id } from '@/domain';
+import type { Diagram, Id } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 
@@ -32,5 +32,9 @@ export function LayerNumber({ index, isCurrent }: { index: number; isCurrent: bo
     </span>
   );
 }
+
+/** What a diagram consists of in one line, for lists. */
+export const diagramInWords = ({ name, layers }: Diagram): string =>
+  `${name || 'Diagram'}: ${layers.map((layer) => layer.name || 'Layer').join(' | ')}`;
 
 export const layerCount = (count: number): string => `${count} ${count === 1 ? 'layer' : 'layers'}`;

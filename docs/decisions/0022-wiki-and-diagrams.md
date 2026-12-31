@@ -17,6 +17,8 @@ It is only for texts, he draws every diagram himself, and nothing of it may turn
 - _A box leads to its note with `/notes/<key>`,_ which only means something within its diagram. A copied diagram therefore keeps all links of its boxes, although its blocks and drawings are new. Shapes that are pasted into another diagram get a copy of their notes,
   and outside of diagrams they lose the link, because it would lead nowhere.
 - _What a diagram consists of is changed by the user only,_ as [he alone draws](0017-only-the-user-draws.md). A program or an AI can write every word in it and take a whole diagram out, but not add one, and not add, remove or move layers and notes.
+- _New drawings in a text are always diagrams_ (2026-12-31). "Drawing" and "Diagram" in one menu were two ways to the same thing. The block for a single drawing stays: every layer is one, and older texts and backups have them. The width of a picture is stored at its layer,
+  as it is for a drawing.
 - _The word for the workspace comes last in its status:_ `current-wiki`, not `wiki-current`. The version from before looks for the main workspace with `LIKE '%current'` and for Draft by its beginning. It would take a `wiki-current` for the main one, find no kinds of
   connection in it, and remove those of Draft after going back.
 

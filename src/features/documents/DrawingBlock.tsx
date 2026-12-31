@@ -1,13 +1,11 @@
 import { createReactBlockSpec } from '@blocknote/react';
 import { Copy, CopyPlus } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
 import { copyDrawing } from '@/data';
 import { DRAWING_BLOCK, type Id } from '@/domain';
-import { DrawingView } from '@/features/drawings';
 import { reasonOf } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/Button';
-import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { toast } from '@/shared/ui/toast';
+import { ResizablePicture } from './ResizablePicture';
 
 /** A drawing within the text. The block only knows its id; everything else is stored with it. */
 export const createDrawingBlock = createReactBlockSpec(
@@ -76,28 +74,15 @@ function DrawingBlock({
   onDuplicate,
   onCopy,
 }: DrawingBlockProps) {
-  const frame = useRef<HTMLDivElement>(null);
-  /** While it is dragged. Each movement would be a change of the text otherwise. */
-  const [draggedTo, setDraggedTo] = useState<number | null>(null);
-  const [shownWidth, setShownWidth] = useState(0);
-  // It is not wider than the text, whatever was chosen, and resizing starts from what is visible.
-  const measure = () =>
-    setShownWidth((frame.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0);
-  useLayoutEffect(measure, [width, draggedTo]);
   return (
     <figure className="doc-drawing group/drawing max-w-full" contentEditable={false}>
-      <div
-        ref={frame}
-        onPointerEnter={measure}
-        onFocus={measure}
-        // The buttons stand beside a very small picture. On top of it, a click would never reach it.
-        className="relative w-fit max-w-full min-w-40"
+      <ResizablePicture
+        id={drawingId}
+        caption={caption}
+        width={width}
+        label="Drawing width"
+        onResized={(next) => onChange({ width: next })}
       >
-        <DrawingView
-          id={drawingId}
-          caption={caption}
-          width={draggedTo === null ? width : draggedTo || undefined}
-        />
         <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
           <IconButton
             icon={CopyPlus}
@@ -115,20 +100,7 @@ function DrawingBlock({
             }}
           />
         </div>
-        <ResizeHandle
-          label="Drawing width"
-          edge="right"
-          width={shownWidth}
-          min={120}
-          max={1200}
-          defaultWidth={0}
-          onResize={setDraggedTo}
-          onResized={(next) => {
-            onChange({ width: next || undefined });
-            setDraggedTo(null);
-          }}
-        />
-      </div>
+      </ResizablePicture>
       <input
         value={caption}
         onChange={(event) => onChange({ caption: event.target.value })}

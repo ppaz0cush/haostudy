@@ -17,6 +17,19 @@ export interface TextPlace {
 /** Null where a text is only looked at, such as an earlier version of one. */
 export const TextPlaceContext = createContext<TextPlace | null>(null);
 
+/** What the editor stores of a diagram. */
+export interface PackedProps {
+  name: string;
+  inside: string;
+}
+
+/**
+ * Changes a diagram in the text around it, and saves that at once: a name can still be committed when its page has just disappeared. Null where the text can only
+ * be read.
+ */
+export type ChangeDiagram = (id: Id, change: (now: PackedProps) => Partial<PackedProps>) => void;
+export const ChangeDiagramContext = createContext<ChangeDiagram | null>(null);
+
 interface OpenDiagram {
   /** As it was in the text when it was opened, for a text that can only be read. */
   diagram: Diagram;

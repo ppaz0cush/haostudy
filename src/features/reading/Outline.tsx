@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Ellipsis, Plus, Workflow } from 'lucide-react';
+import { ChevronDown, ChevronRight, Ellipsis, Pencil, Plus, Workflow } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { renameHeading, type Diagram, type Id, type Section } from '@/domain';
-import { layerCount } from '@/features/documents';
+import { renameDiagram, renameHeading, type Diagram, type Id, type Section } from '@/domain';
+import { diagramInWords } from '@/features/documents';
 import { copyLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
@@ -66,6 +66,12 @@ export function Outline({
       address={access.addressOf?.(diagram.id)}
       isPresent={diagram.id === presentDiagramId}
       onOpen={() => onGo(diagram.id)}
+      isRenaming={renaming === diagram.id}
+      onRename={isEditing && access.change ? () => setRenaming(diagram.id) : null}
+      onRenamed={(name) =>
+        access.change?.('Rename diagram', (blocks) => renameDiagram(blocks, diagram.id, name))
+      }
+      onDone={() => setRenaming(null)}
     />
   );
   /** The new section appears behind everything that belongs to the one before it. */
@@ -239,21 +245,58 @@ interface DiagramRowProps {
   diagram: Diagram;
   address: string | undefined;
   isPresent: boolean;
+  isRenaming: boolean;
   onOpen: () => void;
+  /** Null while the text is only read. */
+  onRename: (() => void) | null;
+  onRenamed: (name: string) => void;
+  onDone: () => void;
 }
 
-/** A diagram below the heading that it belongs to. */
-function DiagramRow({ diagram, address, isPresent, onOpen }: DiagramRowProps) {
+/** A diagram with its layers, below the heading that it belongs to. */
+function DiagramRow({
+  diagram,
+  address,
+  isPresent,
+  isRenaming,
+  onOpen,
+  onRename,
+  onRenamed,
+  onDone,
+}: DiagramRowProps) {
+  if (isRenaming) {
+    return (
+      <li className="mt-0.5 py-1 pr-2 pl-15.5 leading-5.5">
+        <InlineEdit
+          label="Name of the diagram"
+          value={diagram.name || 'Diagram'}
+          required
+          autoFocus
+          onCommit={onRenamed}
+          onDone={onDone}
+        />
+      </li>
+    );
+  }
   return (
     <li className="mt-0.5 pl-9.5">
       <button
         type="button"
         aria-current={isPresent ? 'true' : undefined}
+        title={onRename ? 'Double click to rename' : undefined}
         onClick={onOpen}
+        onDoubleClick={() => onRename?.()}
+        onKeyDown={(event) => {
+          if (event.key === 'F2') onRename?.();
+        }}
         onContextMenu={(event) => {
-          if (!address) return;
+          const entries = [
+            ...(onRename ? [{ label: 'Rename', icon: Pencil, onSelect: onRename }] : []),
+            ...(address ? [copyLink(address)] : []),
+          ];
+          if (entries.length === 0) return;
           event.preventDefault();
-          openMenu({ x: event.clientX, y: event.clientY }, [copyLink(address)]);
+          openMenu({ x: event.clientX, y: event.clientY }, entries);
         }}
         className={cn(
           'flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs',
@@ -261,8 +304,7 @@ function DiagramRow({ diagram, address, isPresent, onOpen }: DiagramRowProps) {
         )}
       >
         <Workflow size={13} aria-hidden className="shrink-0 text-accent" />
-        <span className="min-w-0 truncate">{diagram.name || 'Diagram'}</span>
-        <span className="ml-auto shrink-0 text-fg-faint">{layerCount(diagram.layers.length)}</span>
+        <span className="min-w-0 wrap-anywhere">{diagramInWords(diagram)}</span>
       </button>
     </li>
   );

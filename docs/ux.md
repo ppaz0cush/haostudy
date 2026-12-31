@@ -27,7 +27,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
 | A page for a long text       | `ReadingPage`: outline, text and diagram, at most two of them beside each other   |
-| Several drawings of a thing  | A diagram with layers in the text, never several drawings one below the other     |
+| Several drawings of a thing  | A diagram with layers in the text. The menu offers no drawing without one         |
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
