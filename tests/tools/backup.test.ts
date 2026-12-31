@@ -67,7 +67,7 @@ function valuesOf(folder: DataFolder, sql: string): unknown[] {
   }
 }
 
-/** Data with a password, a key and settings, in which somebody has searched, as every installation has them. */
+/** Data with a password, a key and settings, in which somebody has searched and a program has changed something, as every installation has them. */
 async function installation(password: string): Promise<DataFolder> {
   const folder = await filledData();
   changeByHand(folder, `INSERT INTO credentials VALUES (1, 'salt', 1, ?, '2026')`, password);
@@ -81,6 +81,17 @@ async function installation(password: string): Promise<DataFolder> {
   changeByHand(
     folder,
     `INSERT INTO search_texts VALUES ('w', 'topics', 'top_1', 'prepared', 0, NULL, NULL, ' prepared')`,
+  );
+  changeByHand(
+    folder,
+    `INSERT INTO ai_jobs (workspace_id, id, session_id, actor, title, started_at, changed_at)
+     SELECT id, 'job_1', 'ses_1', 'Agent', 'Kafka', '2026', '2026' FROM workspaces WHERE status = 'current'`,
+  );
+  changeByHand(
+    folder,
+    `INSERT INTO ai_changes (workspace_id, table_name, record_id, first_revision, revision, job_id, data_version)
+     SELECT id, 'topics', 'top_1', 1, 1, 'job_1', ? FROM workspaces WHERE status = 'current'`,
+    currentSchemaVersion(),
   );
   return folder;
 }
@@ -113,7 +124,13 @@ describe('a backup', () => {
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
     // The present data, what was put aside, Draft and the Wiki.
-    expect(manifest.counts).toMatchObject({ workspaces: 4, settings: 1, content_versions: 3 });
+    expect(manifest.counts).toMatchObject({
+      workspaces: 4,
+      settings: 1,
+      content_versions: 3,
+      ai_jobs: 1,
+      ai_changes: 1,
+    });
     expect(manifest.counts).not.toHaveProperty('sessions');
     expect(manifest.counts).not.toHaveProperty('search_texts');
 
