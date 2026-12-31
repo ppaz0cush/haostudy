@@ -5,6 +5,7 @@ import { differencesIn, inWords, refsIn } from './differences';
 import { readJob } from './list';
 import { nameThings, type Ref } from './names';
 import type { Remainder } from './outline';
+import { fieldsOfSetting } from './search-settings';
 import { explainStays, mergeStays, refsOf } from './stays';
 import { RANK, THINGS, type Did } from './things';
 
@@ -84,14 +85,13 @@ const versionsOf = (ref: Ref, notes: readonly StoredNote[]): ActivityChange['ver
     ? { from: notes[0]!.before as number | null, to: notes.at(-1)!.after as number | null }
     : null;
 
-function differencesOf({ table }: Ref, notes: readonly StoredNote[]) {
+function differencesOf({ table, id }: Ref, notes: readonly StoredNote[]) {
   if (table === 'documents' || table === 'drawings' || table === 'attachments') return [];
   if (table === 'settings') {
-    const values = notes.map(({ before, after }) => ({
-      before: { value: before },
-      after: { value: after },
-    }));
-    return differencesIn(null, values);
+    return differencesIn(
+      null,
+      notes.map(({ before, after }) => fieldsOfSetting(id, before, after)),
+    );
   }
   const records = notes.flatMap(({ before, after, version }) =>
     before && after

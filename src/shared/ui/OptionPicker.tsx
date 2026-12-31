@@ -151,7 +151,14 @@ export function OptionPicker({
                     <span title={option.label} className="flex-1 truncate">
                       {option.label}
                     </span>
-                    {option.hint && <span className="text-xs text-fg-faint">{option.hint}</span>}
+                    {option.hint && (
+                      <span
+                        title={option.hint}
+                        className="max-w-1/2 shrink-0 truncate text-xs text-fg-faint"
+                      >
+                        {option.hint}
+                      </span>
+                    )}
                     {canEdit(item) && (
                       <button
                         type="button"

@@ -77,6 +77,7 @@ export type SettingsSection =
   | 'appearance'
   | 'topics'
   | 'templates'
+  | 'search'
   | 'relationships'
   | 'data'
   | 'updates'

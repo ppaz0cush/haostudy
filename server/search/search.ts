@@ -6,9 +6,11 @@ import {
   queryWords,
   rateLine,
   type DocBlock,
+  type Id,
 } from '@/domain';
 import { toPage } from '../shared/pages';
 import { CURRENT_WORKSPACE } from '../shared/selection';
+import { findDrawnLinks, narrow } from './narrowing';
 import type { SearchRequest } from './schema';
 import { askForState, prepareTexts, type State } from './texts';
 
@@ -51,8 +53,9 @@ interface Row {
 }
 
 export async function search(db: D1Database, request: SearchRequest): Promise<FoundPage> {
+  const drawnLinks = await findDrawnLinks(db, request);
+  const question = askFor(db, request, drawnLinks);
   // Both at once, because nearly always nothing has changed since the last search, and each trip to the database takes longer than the search.
-  const question = askFor(db, request);
   const [states, found] = await db.batch([askForState(db), question]);
   const [state] = states!.results as State[];
   let rows = found!.results as Row[];
@@ -64,7 +67,7 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Fo
   }
   // Every row says how many there are, but a page beyond the last one has none.
   if (rows.length === 0 && request.offset > 0) {
-    const first = await askFor(db, { ...request, limit: 1, offset: 0 }).first<Row>();
+    const first = await askFor(db, { ...request, limit: 1, offset: 0 }, drawnLinks).first<Row>();
     return toPage([], first?.total ?? 0, request.offset, isComplete);
   }
   const words = queryWords(request.query);
@@ -79,12 +82,18 @@ export async function search(db: D1Database, request: SearchRequest): Promise<Fo
  * Titles that match come first, because they say more than a word somewhere in a text. The database looks through
  * everything, and only what is on this page comes out of it.
  */
-function askFor(db: D1Database, request: SearchRequest): D1PreparedStatement {
+function askFor(
+  db: D1Database,
+  request: SearchRequest,
+  drawnLinks: readonly Id[],
+): D1PreparedStatement {
   const words = queryWords(request.query);
+  const values: (string | number)[] = [...words, words.join(' '), request.limit, request.offset];
   const phrase = `?${words.length + 1}`;
   const all = (test: (word: string) => string) =>
     words.map((_, index) => test(`?${index + 1}`)).join(' AND ');
   const inTitle = all((word) => `instr(title, ${word}) > 0`);
+  const chosen = narrow('i.record_id', request, drawnLinks, (value) => `?${values.push(value)}`);
   const tables = (request.types ?? FOUND_TYPES).map((type) => `'${TABLES[type]}'`).join(', ');
   return db
     .prepare(
@@ -92,7 +101,7 @@ function askFor(db: D1Database, request: SearchRequest): D1PreparedStatement {
          SELECT i.table_name, i.record_id, i.title, i.document_id, ${DRAWING_IDS} AS drawing_ids, ${EVERYTHING} AS everything
          FROM search_texts i LEFT JOIN search_texts d ON d.workspace_id = i.workspace_id
            AND d.table_name = 'documents' AND d.record_id = i.document_id
-         WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND i.table_name IN (${tables}) AND ${stateOf(request)}
+         WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND i.table_name IN (${tables}) AND ${stateOf(request)}${chosen}
          ${ONCE}
        ),
        matching AS (
@@ -103,7 +112,7 @@ function askFor(db: D1Database, request: SearchRequest): D1PreparedStatement {
              WHEN ${all((word) => `instr(everything, ' ' || ${word}) > 0`)} THEN 5 ELSE 6 END AS rank,
            length(everything) - length(replace(everything, ' ' || ${phrase}, '')) AS mentions
          FROM items WHERE ${all((word) => `instr(everything, ${word}) > 0`)}
-           ${request.titles === 'no' ? `AND NOT (${inTitle})` : ''} ${ONCE}
+           ${{ yes: '', no: `AND NOT (${inTitle})`, only: `AND ${inTitle}` }[request.titles]} ${ONCE}
        ),
        page AS (
          SELECT *, CASE rank WHEN 4 THEN -mentions ELSE 0 END AS rarity, count(*) OVER () AS total
@@ -128,7 +137,7 @@ function askFor(db: D1Database, request: SearchRequest): D1PreparedStatement {
        LEFT JOIN documents d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = p.document_id
        ORDER BY p.rank, p.rarity, p.title, p.record_id`,
     )
-    .bind(...words, words.join(' '), request.limit, request.offset);
+    .bind(...values);
 }
 
 /** Topics and boards cannot be archived. */

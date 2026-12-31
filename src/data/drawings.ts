@@ -18,6 +18,7 @@ import { readAttachment } from './read-content';
 const cache = createContentCache('drawings');
 
 export const useDrawing: (id: Id | null) => ContentEntry<Drawing> = cache.use;
+export const useDrawings: (ids: readonly Id[]) => ContentEntry<Drawing>[] = cache.useAll;
 export const receiveDrawing = cache.receive;
 export const isDrawingKnown = cache.isKnown;
 export const getCachedDrawing = cache.get;

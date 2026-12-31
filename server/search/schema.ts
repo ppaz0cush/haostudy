@@ -18,13 +18,19 @@ export const searchQuery = z.strictObject({
       example: 'cache invalidation',
     }),
   types: listOf(z.enum(FOUND_TYPES), 'What to look for'),
+  topicIds: listOf(z.string(), 'Only what is filed under these topics, and the topics themselves'),
+  boardIds: listOf(
+    z.string(),
+    'Only what is on these boards, and the boards themselves: the concepts of a graph, or the concepts and questions that a drawing leads to',
+  ),
+  subpageIds: listOf(z.string(), 'Only what was put on these pages of the user'),
   archived: z.enum(['no', 'yes', 'any']).default('any').meta({
     description:
       'Whether archived concepts and questions are found. By default they are, so that you do not create something twice',
   }),
-  titles: z.enum(['yes', 'no']).default('yes').meta({
+  titles: z.enum(['yes', 'no', 'only']).default('yes').meta({
     description:
-      '"no" leaves out what has all of the words in its title, for somebody who knows the titles already',
+      '"only" finds what has all of the words in its title. "no" leaves that out, for somebody who knows the titles already',
   }),
   partial: z.enum(['yes', 'no']).optional().meta({
     description: '"no" finds nothing while `isIncomplete`, which is faster if you ask again anyway',

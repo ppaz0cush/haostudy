@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { searchTexts, type FoundPage } from '@/data';
-import { queryWords } from '@/domain';
+import { searchesTexts, searchTexts, type FoundPage } from '@/data';
+import { queryWords, type SearchFilter } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 
 /** One letter is almost everywhere. */
@@ -12,10 +12,14 @@ const PAUSE = 50;
 
 interface Answer {
   query: string;
+  /** Null before the first one. */
+  filter: SearchFilter | null;
   /** Null when there was a `problem`. */
   page: FoundPage | null;
   problem: string | null;
 }
+
+const NO_ANSWER: Answer = { query: '', filter: null, page: null, problem: null };
 
 export interface TextSearch extends Answer {
   /** The query was not answered yet. What is there is from a shorter or longer one. */
@@ -24,12 +28,12 @@ export interface TextSearch extends Answer {
 
 /**
  * What the server finds in texts. Null as long as there is nothing to say about `query`. `useLoaded` is not enough here: it asks
- * for every letter, and does not know which query its value belongs to.
+ * for every letter, and does not know which query its value belongs to. `filter` has to stay the same object until it changes.
  */
-export function useTextSearch(query: string): TextSearch | null {
-  const [answer, setAnswer] = useState<Answer>({ query: '', page: null, problem: null });
+export function useTextSearch(query: string, filter: SearchFilter): TextSearch | null {
+  const [answer, setAnswer] = useState<Answer>(NO_ANSWER);
   const lastRequest = useRef<Promise<Answer>>(null);
-  const isEnough = queryWords(query).join('').length >= FEWEST_LETTERS;
+  const isEnough = searchesTexts(filter) && queryWords(query).join('').length >= FEWEST_LETTERS;
 
   useEffect(() => {
     if (!isEnough) return;
@@ -38,9 +42,9 @@ export function useTextSearch(query: string): TextSearch | null {
       // The server looks through everything each time. Requests for letters that are typed quickly must not queue up there.
       await lastRequest.current;
       if (!isWanted) return;
-      lastRequest.current = searchTexts(query, MOST_RESULTS).then(
-        (page) => ({ query, page, problem: null }),
-        (error: unknown) => ({ query, page: null, problem: reasonOf(error) }),
+      lastRequest.current = searchTexts(query, MOST_RESULTS, filter).then(
+        (page) => ({ query, filter, page, problem: null }),
+        (error: unknown) => ({ query, filter, page: null, problem: reasonOf(error) }),
       );
       const next = await lastRequest.current;
       if (isWanted) setAnswer(next);
@@ -50,14 +54,15 @@ export function useTextSearch(query: string): TextSearch | null {
       isWanted = false;
       clearTimeout(timer);
     };
-  }, [query, isEnough]);
+  }, [query, filter, isEnough]);
 
   if (!isEnough) return null;
   // While somebody goes on typing, what was found stays, so that nothing flickers.
-  const isRelated = query.startsWith(answer.query) || answer.query.startsWith(query);
+  const isRelated =
+    filter === answer.filter && (query.startsWith(answer.query) || answer.query.startsWith(query));
   return {
     ...answer,
     page: isRelated ? answer.page : null,
-    isPending: answer.query !== query,
+    isPending: answer.query !== query || answer.filter !== filter,
   };
 }

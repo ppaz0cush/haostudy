@@ -5,6 +5,7 @@ import {
   Keyboard,
   LayoutTemplate,
   Palette,
+  Search,
   Spline,
   Tags,
   UserRound,
@@ -15,6 +16,7 @@ import type { ComponentType } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { useComputer } from '@/data';
 import { AccountSettings, AiSettings } from '@/features/account';
+import { SearchTemplateSettings } from '@/features/search';
 import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
@@ -39,6 +41,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
   appearance: { label: 'Appearance', icon: Palette, Content: AppearanceSettings },
   topics: { label: 'Topics', icon: Tags, Content: TopicSettings },
   templates: { label: 'Templates', icon: LayoutTemplate, Content: TemplateSettings },
+  search: { label: 'Search', icon: Search, Content: SearchTemplateSettings },
   relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
   updates: { label: 'Updates', icon: CircleArrowUp, Content: UpdateSettings },
