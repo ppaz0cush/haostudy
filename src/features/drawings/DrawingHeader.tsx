@@ -10,5 +10,5 @@ export function DrawingHeader({ format, children }: { format?: string; children:
   );
 }
 
-export const nameOf = (format: string | undefined): string =>
+const nameOf = (format: string | undefined): string =>
   format === MINDMAP_FORMAT ? 'Mindmap' : 'Drawing';

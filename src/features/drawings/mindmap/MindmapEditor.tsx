@@ -1,11 +1,10 @@
 import './mindmap.css';
 import {
   Background,
-  NodeToolbar,
-  Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewport,
   ViewportPortal,
 } from '@xyflow/react';
 import {
@@ -19,6 +18,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
@@ -41,6 +41,7 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast, toastUndo } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
+import { LinkBar } from '../LinkBar';
 import { BranchBar } from './BranchBar';
 import { BranchActionsContext, BranchView } from './BranchView';
 import { copyBranchTo, MOST_PASTED, readPasted } from './clipboard';
@@ -57,7 +58,7 @@ import {
   type Knowledge,
 } from './knowledge';
 import { FIT } from './fit';
-import { boundsOf, freeze, layout, shiftBranch } from './layout';
+import { boundsOf, freeze, layout, shiftBranch, type PlacedBranch } from './layout';
 import { branchMenu, editLine, lineMenu, type BranchCommands } from './map-menus';
 import { ActiveLabels, MapLines } from './MapLines';
 import { MapToolbar } from './MapToolbar';
@@ -166,6 +167,8 @@ function Canvas({
   const [turned, setTurned] = useState<ReadonlySet<string>>(NOBODY);
   if (!isReadOnly && turned.size > 0) setTurned(NOBODY);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** With the keyboard, it would only cover the next branch, and every key does something already. */
+  const [isPointing, setPointing] = useState(false);
 
   const shown = ((): Mindmap => {
     if (drag) {
@@ -197,11 +200,16 @@ function Canvas({
     if (!onPage || onPage.mayTakeFocus()) focus();
   });
   useEffect(() => begin(), []);
-  const isWriting = writing !== null;
-  // After writing, the keys are for the map again, unless the user has gone somewhere else.
+  /** Of an empty one, what is in the middle comes first. */
+  const beginEmpty = useEffectEvent(() => {
+    const { map: now } = editing.store.getState();
+    if (writeMindmap(now) === null && (!onPage || onPage.mayTakeFocus()))
+      editing.write(now.root.id);
+  });
   useEffect(() => {
-    if (!isWriting && document.activeElement === document.body) begin();
-  }, [isWriting]);
+    if (!isReadOnly) beginEmpty();
+  }, [isReadOnly]);
+  const isWriting = writing !== null;
 
   /** Moves the canvas only as far as needed. Of something that is larger than it, the beginning is shown. */
   const bringIntoView = (id: string) => {
@@ -443,6 +451,7 @@ function Canvas({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
     if (press(event)) {
+      setPointing(false);
       event.preventDefault();
       event.stopPropagation();
     } else if (!isReadOnly && !KEYS_OF_APP.has(keyOf(event.nativeEvent)) && isTakenByMap(event)) {
@@ -477,7 +486,8 @@ function Canvas({
   };
 
   const selected = selectedId ? findBranch(map.root, selectedId) : undefined;
-  const hasBar = selected && !isReadOnly && !isWriting && !drag && !connectingFrom && !chosenId;
+  const hasBar =
+    selected && isPointing && !isReadOnly && !isWriting && !drag && !connectingFrom && !chosenId;
   const lines = { map: shown, placed, knowledge, colors: PAGE_COLORS };
   const activeId = isReadOnly ? null : selectedId;
   return (
@@ -496,7 +506,9 @@ function Canvas({
         editing.addLoose(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
       }}
     >
-      <BranchActionsContext value={{ editing, toggleFold, onRefer: mapSupport ? refer : null }}>
+      <BranchActionsContext
+        value={{ editing, toggleFold, onRefer: mapSupport ? refer : null, onWritten: focus }}
+      >
         <ReactFlow<BranchNode>
           className={`mindmap ${drag ? 'mindmap-moving' : ''} ${connectingFrom ? 'mindmap-connecting' : ''}`}
           nodes={nodes}
@@ -532,6 +544,7 @@ function Canvas({
             if (connectingFrom) connectTo(id, { x: event.clientX, y: event.clientY });
             else {
               editing.select(id);
+              setPointing(true);
               focus();
             }
           }}
@@ -578,6 +591,7 @@ function Canvas({
           }}
           onNodeDragStop={() => {
             setDrag(null);
+            setPointing(true);
             if (!drag || (drag.dx === 0 && drag.dy === 0)) return;
             const target = placed.find(({ branch }) => branch.id === drag.targetId);
             const isLeft =
@@ -604,7 +618,7 @@ function Canvas({
             </svg>
           </ViewportPortal>
           {hasBar && (
-            <NodeToolbar nodeId={selected.id} isVisible position={Position.Bottom} offset={10}>
+            <BarBelow item={placed.find(({ branch }) => branch.id === selected.id)}>
               <BranchBar
                 branch={selected}
                 target={targetOf(selected, knowledge)}
@@ -616,7 +630,7 @@ function Canvas({
                   goOn(selected.id, link);
                 }}
               />
-            </NodeToolbar>
+            </BarBelow>
           )}
         </ReactFlow>
       </BranchActionsContext>
@@ -636,3 +650,17 @@ const titleFor = (link: string) => targetOf({ link }, useEntities.getState())?.t
 const NO_KEYS = { ctrlKey: false, metaKey: false };
 const isOnCanvas = ({ target }: MouseEvent | PointerEvent) =>
   (target as Element).classList.contains('react-flow__pane');
+
+/** Stays at the branch while the canvas moves, and inside of the canvas. */
+function BarBelow({ item, children }: { item: PlacedBranch | undefined; children: ReactNode }) {
+  const { x, y, zoom } = useViewport();
+  if (!item) return null;
+  const left = item.x * zoom + x;
+  const top = item.y * zoom + y;
+  const box = { left, top, right: left + item.width * zoom, bottom: top + item.height * zoom };
+  return (
+    <LinkBar box={box} label="Branch">
+      {children}
+    </LinkBar>
+  );
+}

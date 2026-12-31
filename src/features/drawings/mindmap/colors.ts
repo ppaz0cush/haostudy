@@ -52,7 +52,7 @@ const TONES: Record<ColorName, readonly [hue: number, chroma: number]> = {
 };
 
 /** As a color that programs outside of a browser know, too. */
-export function toHex(lightness: number, chroma: number, hue: number): string {
+function toHex(lightness: number, chroma: number, hue: number): string {
   const angle = (hue * Math.PI) / 180;
   const [a, b] = [chroma * Math.cos(angle), chroma * Math.sin(angle)];
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;

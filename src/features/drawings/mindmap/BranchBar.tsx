@@ -26,12 +26,7 @@ export function BranchBar({
   onCreated,
 }: BranchBarProps) {
   return (
-    <div
-      role="toolbar"
-      aria-label="Branch"
-      className="flex max-w-lg items-center gap-0.5 rounded-lg bg-raised p-1 shadow-popup"
-      onDoubleClick={(event) => event.stopPropagation()}
-    >
+    <>
       {open ? (
         <>
           <Button size="sm" variant="ghost" className="min-w-0 shrink" onClick={open}>
@@ -77,7 +72,7 @@ export function BranchBar({
         shortcut="f2"
         onClick={() => editing.write(branch.id)}
       />
-    </div>
+    </>
   );
 }
 

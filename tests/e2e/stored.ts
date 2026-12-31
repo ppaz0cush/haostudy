@@ -150,6 +150,7 @@ export async function drawBoard(
     priority,
     hiddenRelationshipIds: [],
     drawingIds: [drawing['id']],
+    isMindmap: false,
     datesSetAt: null,
     createdAt: drawing['createdAt'],
     updatedAt: drawing['createdAt'],

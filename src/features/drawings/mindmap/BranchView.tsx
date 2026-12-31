@@ -1,5 +1,5 @@
 import type { NodeProps } from '@xyflow/react';
-import { createContext, use } from 'react';
+import { createContext, use, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '@/shared/lib/cn';
 import type { MapEditing } from './editing';
@@ -10,6 +10,8 @@ interface BranchActions {
   toggleFold: (id: string) => void;
   /** Something new leads to a concept or question from the beginning. */
   onRefer: (() => void) | null;
+  /** The keys are for the map again. */
+  onWritten: () => void;
 }
 export const BranchActionsContext = createContext<BranchActions | null>(null);
 
@@ -54,10 +56,21 @@ export function BranchView({ id, data }: NodeProps<BranchNode>) {
 
 /** The words of a branch while they are written. Everything is saved with each letter. */
 function Words({ id, isLinked }: { id: string; isLinked: boolean }) {
-  const { editing, onRefer } = use(BranchActionsContext)!;
+  const { editing, onRefer, onWritten } = use(BranchActionsContext)!;
   const text = useStore(editing.store, ({ writing }) => (writing?.id === id ? writing.text : ''));
+  const field = useRef<HTMLTextAreaElement>(null);
+  const leave = useEffectEvent((left: HTMLTextAreaElement | null) => {
+    const isOver = editing.store.getState().writing?.id !== id;
+    if (isOver && left && document.activeElement === left) onWritten();
+  });
+  // Before the field is gone. Later, the next key would be too fast, and mean something else on the page.
+  useLayoutEffect(() => {
+    const own = field.current;
+    return () => leave(own);
+  }, []);
   return (
     <textarea
+      ref={field}
       autoFocus
       aria-label="Words of the branch"
       className="nodrag nopan nowheel"
