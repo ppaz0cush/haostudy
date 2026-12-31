@@ -1,5 +1,5 @@
 import { Ellipsis, Layers, Link2, Pencil, StickyNote, Trash2, Unlink } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   addBoxNotes,
   diagramsIn,
@@ -70,12 +70,15 @@ export function DiagramPane({
   trailing,
 }: DiagramPaneProps) {
   const isEditing = useIsEditing() && text.change !== null;
+  const canvas = useRef<DrawingHandle>(null);
+  const [renaming, setRenaming] = useState<Id | null>(null);
   /** Shapes on their way to another layer. */
   const [moving, setMoving] = useState<{ layerId: Id; shapes: TakenShapes } | null>(null);
   return (
     <div className="flex min-h-0 flex-1">
       <LayerCanvas
         key={layer.blockId}
+        canvas={canvas}
         text={text}
         diagram={diagram}
         layer={layer}
@@ -107,6 +110,8 @@ export function DiagramPane({
               isEditing={isEditing}
               currentId={layer.blockId}
               onChoose={onGo}
+              renaming={renaming}
+              onRename={setRenaming}
             />
           </>
         }
@@ -117,7 +122,11 @@ export function DiagramPane({
           text={text}
           note={note}
           isEditing={isEditing}
-          onClose={() => onGo(layer.blockId)}
+          onClose={() => {
+            onGo(layer.blockId);
+            // To go on with drawing.
+            canvas.current?.focus();
+          }}
         />
       )}
     </div>
@@ -224,6 +233,7 @@ interface LayerCanvasProps extends Pick<
   DiagramPaneProps,
   'text' | 'diagram' | 'layer' | 'boxId' | 'onGo' | 'onRead' | 'onDrawn'
 > {
+  canvas: RefObject<DrawingHandle | null>;
   isEditing: boolean;
   arriving: TakenShapes | null;
   onArrived: () => void;
@@ -232,6 +242,7 @@ interface LayerCanvasProps extends Pick<
 }
 
 function LayerCanvas({
+  canvas,
   text,
   diagram,
   layer,
@@ -245,7 +256,6 @@ function LayerCanvas({
   onDrawn,
   header,
 }: LayerCanvasProps) {
-  const canvas = useRef<DrawingHandle>(null);
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
   const { blockId: layerId } = layer;

@@ -40,12 +40,13 @@ export function Modes({
         <Button
           variant="ghost"
           icon={ScanText}
-          title={formatShortcut(SHORTCUTS.onlySection.keys)}
+          aria-label="Only this section"
+          title={`Only this section (${formatShortcut(SHORTCUTS.onlySection.keys)})`}
           aria-pressed={isAlone}
           className={cn(isAlone && 'bg-accent-soft text-accent hover:text-accent')}
           onClick={onSwitchAlone}
         >
-          Only this section
+          <span className={cn(!isAlone && '@max-3xl:hidden')}>Only this section</span>
         </Button>
       )}
     </>

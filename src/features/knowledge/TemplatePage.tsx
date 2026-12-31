@@ -53,7 +53,7 @@ function OpenTemplate({ template }: { template: Template }) {
             <span className="flex items-center gap-1.5">
               <Link
                 to={list}
-                className="-ml-1 flex items-center gap-1 rounded-md px-1 text-fg-muted hover:text-fg"
+                className="-ml-1 flex items-center gap-1 rounded-md px-1 whitespace-nowrap text-fg-muted hover:text-fg"
               >
                 <ArrowLeft size={14} aria-hidden />
                 All templates

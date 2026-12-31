@@ -29,7 +29,7 @@ async function newConcept(page: Page, title: string): Promise<void> {
   await page.keyboard.press('c');
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
-  await page.getByRole('link', { name: 'Open full page' }).click();
+  await page.getByRole('button', { name: 'Open as full page' }).click();
   await expect(page).toHaveURL(/\/concepts\//);
   await expect(text(page)).toBeVisible();
 }
@@ -76,7 +76,10 @@ test('a diagram has layers and notes, beside the text and after a reload', async
   // What stands in a note is found, and leads to it.
   await page.keyboard.press('Control+k');
   await page.keyboard.type('Giữ kết nối');
-  await page.getByRole('option', { name: /Giữ kết nối/ }).first().click();
+  await page
+    .getByRole('option', { name: /Giữ kết nối/ })
+    .first()
+    .click();
   await expect(page.getByText('Giữ kết nối 🚀').last()).toBeVisible();
 });
 
@@ -84,9 +87,9 @@ test('it opens on top of the page where nothing is beside the text', async ({ pa
   await newConcept(page, 'Panel');
   await newDiagram(page);
   await waitUntilSaved(page);
-  await visit(page, '/knowledge');
-  await main(page).getByRole('link', { name: 'Panel', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Side panel' });
+  const [, id] = /concepts\/(\w+)/.exec(page.url())!;
+  await visit(page, `/knowledge?peek=concept:${id}`);
+  const panel = page.getByRole('complementary', { name: 'Concept' });
   await button(panel, 'Open diagram').click();
   const dialog = page.getByRole('dialog', { name: 'Diagram' });
   await ready(dialog);
@@ -112,7 +115,7 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
   await note(page).locator('.bn-editor').click();
   await page.keyboard.type('Original');
   await button(page, 'Close note').click();
-  await surface(page).click({ position: { x: 200, y: 500 } });
+  await surface(page).click({ position: { x: 500, y: 600 } });
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+c');
   await waitUntilSaved(page);
@@ -120,7 +123,7 @@ test('pasted boxes bring a note of their own, and a pasted diagram is a copy', a
 
   await newConcept(page, 'Second');
   await newDiagram(page);
-  await surface(page).click({ position: { x: 300, y: 300 } });
+  await surface(page).click({ position: { x: 500, y: 300 } });
   await page.keyboard.press('Control+v');
   await button(bar(page), 'Queue 🐢').click();
   await expect(note(page).locator('.bn-editor')).toHaveText('Original');
@@ -222,7 +225,7 @@ test('headings are changed in the outline, and it can be undone', async ({ page 
   await heading('API').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete section' }).click();
   await expect(diagrams(page)).toHaveCount(0);
-  await button(page, 'Undo').click();
+  await page.locator('button', { hasText: 'Undo' }).click();
   await expect(diagrams(page)).toHaveCount(1);
   await heading('7) Đánh đổi 🚀').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move up' }).click();
@@ -278,9 +281,14 @@ test('a whole concept becomes a template with its diagrams and topics', async ({
   await button(page, 'Use template').click();
   await page.keyboard.type('Built from it');
   await page.keyboard.press('Enter');
-  const panel = page.getByRole('complementary', { name: 'Side panel' });
+  const panel = page.getByRole('complementary', { name: 'Concept' });
   await expect(panel.locator('.doc-diagram')).toHaveCount(1);
   await expect(panel.getByText('Thiết kế')).toBeVisible();
-  await button(page, 'Undo').click();
+  await page
+    .getByText('Created “Built from it”')
+    .locator('..')
+    .locator('..')
+    .getByRole('button', { name: 'Undo' })
+    .click();
   await expect(panel).toContainText('no longer exists');
 });
