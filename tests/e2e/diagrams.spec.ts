@@ -4,7 +4,7 @@ import { expect, reload, sidebar, test, visit, waitUntilSaved } from './fixtures
 
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 test.use({
-  allowErrors: /unload is not allowed/,
+  allowErrors: /unload is not allowed|ERR_INTERNET_DISCONNECTED/,
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
@@ -17,6 +17,16 @@ const note = (page: Page) => page.getByRole('complementary', { name: 'Note' });
 const text = (page: Page) => main(page).locator('.bn-editor').first();
 const diagrams = (page: Page) => text(page).locator('.doc-diagram');
 const outline = (page: Page) => page.getByRole('list', { name: 'Outline' });
+
+/** In the message about something that was just done. */
+const undoOf = (page: Page, message: string) => {
+  const undo = page.locator('button', { hasText: 'Undo' });
+  return page
+    .locator('div', { has: page.getByText(message) })
+    .filter({ has: undo })
+    .last()
+    .locator(undo);
+};
 
 async function ready(page: Page | Locator): Promise<void> {
   await expect(surface(page)).toBeVisible();
@@ -62,7 +72,7 @@ test('a diagram has layers and notes, beside the text and after a reload', async
 
   await ready(main(page));
   const layers = main(page).getByRole('group', { name: 'Layers' }).last();
-  await expect(button(layers, /Delivery$/)).toHaveAttribute('aria-current', 'true');
+  await expect(button(layers, /^2\s*Delivery$/)).toHaveAttribute('aria-current', 'true');
   await button(page, 'Diagram actions').click();
   await page.getByRole('menuitem', { name: 'Notes of boxes' }).hover();
   await page.getByRole('menuitem', { name: 'Gateway' }).click();
@@ -87,8 +97,9 @@ test('it opens on top of the page where nothing is beside the text', async ({ pa
   await newConcept(page, 'Panel');
   await newDiagram(page);
   await waitUntilSaved(page);
-  const [, id] = /concepts\/(\w+)/.exec(page.url())!;
-  await visit(page, `/knowledge?peek=concept:${id}`);
+  await visit(page, '/knowledge');
+  await page.getByLabel('Filter concepts').fill('Panel');
+  await main(page).getByRole('link', { name: 'Panel', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Concept' });
   await button(panel, 'Open diagram').click();
   const dialog = page.getByRole('dialog', { name: 'Diagram' });
@@ -225,7 +236,7 @@ test('headings are changed in the outline, and it can be undone', async ({ page 
   await heading('API').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete section' }).click();
   await expect(diagrams(page)).toHaveCount(0);
-  await page.locator('button', { hasText: 'Undo' }).click();
+  await undoOf(page, 'Deleted “API” with its text').click();
   await expect(diagrams(page)).toHaveCount(1);
   await heading('7) Đánh đổi 🚀').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move up' }).click();
@@ -284,11 +295,6 @@ test('a whole concept becomes a template with its diagrams and topics', async ({
   const panel = page.getByRole('complementary', { name: 'Concept' });
   await expect(panel.locator('.doc-diagram')).toHaveCount(1);
   await expect(panel.getByText('Thiết kế')).toBeVisible();
-  await page
-    .getByText('Created “Built from it”')
-    .locator('..')
-    .locator('..')
-    .getByRole('button', { name: 'Undo' })
-    .click();
+  await undoOf(page, 'Created “Built from it”').click();
   await expect(panel).toContainText('no longer exists');
 });

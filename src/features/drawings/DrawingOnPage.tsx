@@ -13,7 +13,7 @@ import type { Drawing, DrawingContent, Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
-import { keyOf } from '@/shared/shortcuts';
+import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -185,9 +185,9 @@ function Canvas({
 
   const isNearlyFull = useIsNearlyFull(drawing.content);
 
-  // The keys are for the canvas now, and not for the button that was pressed.
+  // The keys are for the canvas now, and not for the button that was pressed. Who is writing, such as the name of a new layer, goes on with that.
   useEffect(() => {
-    if (isEditing) canvas.current?.focus();
+    if (isEditing && !isEditable(document.activeElement)) canvas.current?.focus();
   }, [isEditing]);
 
   const isOutdated = !isEditing && drawing.content.scene !== null && !hasCurrentPreview(drawing);
