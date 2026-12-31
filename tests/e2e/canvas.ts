@@ -57,9 +57,19 @@ export async function addDrawing(page: Page): Promise<Locator> {
       if (!response.ok) throw new Error(await response.text());
       return (await response.json()) as { id: string };
     };
-    const { id: workspace, ...since } = await ask('/workspace');
     const changes = [{ table: 'drawings', id: drawing.id, value: drawing }];
-    await ask(`/workspaces/${workspace}/changes`, { since, batch: crypto.randomUUID(), changes });
+    const store = async (attempts: number): Promise<void> => {
+      const { id: workspace, ...since } = await ask('/workspace');
+      const batch = crypto.randomUUID();
+      try {
+        await ask(`/workspaces/${workspace}/changes`, { since, batch, changes });
+      } catch (error) {
+        // The app itself has saved something in between.
+        if (attempts <= 1 || !String(error).includes('"behind"')) throw error;
+        await store(attempts - 1);
+      }
+    };
+    await store(5);
 
     const { editor: tiptap } = document.querySelector('.bn-editor') as unknown as {
       editor: { schema: { cached: { blockNoteEditor: TextEditor } } };
@@ -89,10 +99,10 @@ export async function insertDrawing(page: Page): Promise<void> {
 }
 
 export async function drawBox(page: Page, x: number, text: string): Promise<void> {
-  // A canvas that has just appeared does not listen to the keys yet.
+  // A canvas that has just appeared does not listen to the keys yet. The last one is on top.
   await expect(async () => {
     await page.keyboard.press('r');
-    await expect(page.getByTestId('toolbar-rectangle')).toBeChecked({ timeout: 300 });
+    await expect(page.getByTestId('toolbar-rectangle').last()).toBeChecked({ timeout: 300 });
   }).toPass();
   await drag(page, { x, y: 350 }, { x: x + 180, y: 440 });
   await page.keyboard.press('Enter');
