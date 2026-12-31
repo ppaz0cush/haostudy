@@ -1,9 +1,10 @@
-import { Archive, CircleDashed, FileText, Flag, Unplug } from 'lucide-react';
+import { Archive, CalendarPlus, CircleDashed, Clock, FileText, Flag, Unplug } from 'lucide-react';
 import { useRef } from 'react';
 import type { ConceptFilter } from '@/domain';
 import { AdvancedFilter, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { DateFilterButton } from '@/shared/ui/DateFilterButton';
 import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { useConceptConditions } from './condition-fields';
@@ -29,7 +30,7 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
         onValueChange={(text) => setFilter({ text })}
         placeholder="Filter by title or description"
         aria-label="Filter concepts"
-        className={embedded ? 'w-48' : 'w-64'}
+        className={embedded ? 'w-48' : 'w-64 @max-[86rem]:w-48'}
       />
       {!embedded && (
         <TopicFilter
@@ -87,6 +88,18 @@ export function ConceptFilters({ view, embedded }: ConceptFiltersProps) {
           onClear={() => setFilter({ archived: false })}
         />
       )}
+      <DateFilterButton
+        icon={Clock}
+        label="Updated"
+        value={liveFilter('updated')}
+        onChange={(updated) => setFilter({ updated })}
+      />
+      <DateFilterButton
+        icon={CalendarPlus}
+        label="Created"
+        value={liveFilter('created')}
+        onChange={(created) => setFilter({ created })}
+      />
     </>
   );
 }

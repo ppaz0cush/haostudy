@@ -1,10 +1,20 @@
-import { Archive, CalendarClock, CircleDashed, FileText, Flag, SignalHigh } from 'lucide-react';
+import {
+  Archive,
+  CalendarClock,
+  CalendarPlus,
+  CircleDashed,
+  Clock,
+  FileText,
+  Flag,
+  SignalHigh,
+} from 'lucide-react';
 import { useRef } from 'react';
 import type { QuestionFilter } from '@/domain';
 import { KnowledgeFilter, PRIORITY_CHOICES, STATUS_CHOICES } from '@/features/knowledge';
 import { AdvancedFilter, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { DateFilterButton } from '@/shared/ui/DateFilterButton';
 import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { openChoices } from '@/shared/ui/choices';
@@ -33,7 +43,7 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
         onValueChange={(text) => setFilter({ text })}
         placeholder="Filter questions"
         aria-label="Filter questions"
-        className={embedded ? 'w-48' : 'w-64'}
+        className={embedded ? 'w-48' : 'w-64 @max-[86rem]:w-44'}
       />
       {!embedded && (
         <TopicFilter
@@ -108,6 +118,18 @@ export function QuestionFilters({ view, embedded }: QuestionFiltersProps) {
           onClear={() => setFilter({ archived: false })}
         />
       )}
+      <DateFilterButton
+        icon={Clock}
+        label="Updated"
+        value={liveFilter('updated')}
+        onChange={(updated) => setFilter({ updated })}
+      />
+      <DateFilterButton
+        icon={CalendarPlus}
+        label="Created"
+        value={liveFilter('created')}
+        onChange={(created) => setFilter({ created })}
+      />
     </>
   );
 }

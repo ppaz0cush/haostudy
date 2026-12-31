@@ -1,11 +1,11 @@
-import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import type { DateFilter } from '@/domain';
-import { useLive, type Live } from '@/shared/lib/live';
-import { FilterButton } from '@/shared/ui/FilterButton';
-import { Input } from '@/shared/ui/Input';
-import { openPopover } from '@/shared/ui/overlays';
-import { cn } from '@/shared/lib/cn';
+import { useId } from 'react';
+import { ANY_DATE, type DateFilter } from '@/domain';
+import { cn } from '../lib/cn';
+import { useLive, type Live } from '../lib/live';
+import { FilterButton } from './FilterButton';
+import { Input } from './Input';
+import { openPopover } from './overlays';
 
 const PERIODS = [
   { days: 1, label: 'Today' },
@@ -29,6 +29,9 @@ function describe(filter: DateFilter): string {
   return from ? `Since ${dayName(from)}` : to ? `Until ${dayName(to)}` : '';
 }
 
+/** Without a limit, the browser takes years with more digits, which no filter understands. */
+const LAST_DAY = '9999-12-31';
+
 interface DateFilterButtonProps {
   icon: LucideIcon;
   label: string;
@@ -49,7 +52,8 @@ export function DateFilterButton({ icon, label, value, onChange }: DateFilterBut
           <Periods label={label} value={value} onChange={onChange} onDone={close} />
         ))
       }
-      onClear={() => onChange({ type: 'any' })}
+      onClear={() => onChange(ANY_DATE)}
+      isMinor
     />
   );
 }
@@ -69,7 +73,7 @@ function Periods({
   const current = useLive(value);
   const { from, to } = current.type === 'between' ? current : { from: null, to: null };
   const between = (next: { from: string | null; to: string | null }) =>
-    onChange(next.from || next.to ? { type: 'between', ...next } : { type: 'any' });
+    onChange(next.from || next.to ? { type: 'between', ...next } : ANY_DATE);
   return (
     <div role="group" aria-label={label} className="flex w-60 flex-col p-1.5">
       {PERIODS.map(({ days, label: name }) => {
@@ -100,7 +104,7 @@ function Periods({
           <Input
             id={`${fields}-from`}
             type="date"
-            max={to ?? undefined}
+            max={to ?? LAST_DAY}
             value={from ?? ''}
             onChange={({ target }) => between({ from: target.value || null, to })}
           />
@@ -113,6 +117,7 @@ function Periods({
             id={`${fields}-to`}
             type="date"
             min={from ?? undefined}
+            max={LAST_DAY}
             value={to ?? ''}
             onChange={({ target }) => between({ from, to: target.value || null })}
           />

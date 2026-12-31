@@ -15,6 +15,7 @@ import { TopicPicker } from '@/features/topics';
 import { routes } from '@/navigation';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
+import { DateFilterButton } from '@/shared/ui/DateFilterButton';
 import { FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 import { openPopover } from '@/shared/ui/overlays';
@@ -22,7 +23,6 @@ import { chooseTags, deleteArticles } from './article-actions';
 import { articleMenu } from './article-menu';
 import { filterArticles, useArticleColumns, useArticleGroupings } from './article-table';
 import { articleTableView, SCOPE, subpageArticleTableView } from './article-table-store';
-import { DateFilterButton } from './DateFilterButton';
 import { openNewArticle } from './template-actions';
 
 /** Everything in the Wiki, or what is on a page that the user has put into it. */
