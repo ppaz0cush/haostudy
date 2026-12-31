@@ -329,3 +329,31 @@ test('a box leads to a heading, and the diagram stays beside the text', async ({
   await button(page, 'Close diagram').click();
   await expect(surface(page)).toHaveCount(0);
 });
+
+test('a section with a diagram that is pasted twice has nothing to do with the original', async ({
+  page,
+}) => {
+  await newConcept(page, 'Twice');
+  await text(page).click();
+  await page.keyboard.type('## Part\nWords\n');
+  await newDiagram(page);
+  await button(page, 'Close diagram').click();
+  await text(page).getByText('Words').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Control+v');
+  await page.keyboard.press('Control+v');
+  await expect(diagrams(page)).toHaveCount(3);
+  const ids = await text(page)
+    .locator('.bn-block-outer')
+    .evaluateAll((all) => all.map((one) => one.getAttribute('data-id')));
+  expect(new Set(ids).size).toBe(ids.length);
+  const original = ids[0];
+  await page.getByRole('radio', { name: 'Outline' }).click();
+  await button(outline(page), 'Part').last().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete section' }).click();
+  await expect(diagrams(page)).toHaveCount(2);
+  await expect(text(page).locator(`.bn-block-outer[data-id="${original}"]`)).toHaveCount(1);
+});

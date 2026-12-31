@@ -1,7 +1,7 @@
 import { copyContent } from '@/data';
 import {
   addBoxNotes,
-  documentToPlainText,
+  isSameContent,
   noteLink,
   noteOfLink,
   type BoxNote,
@@ -46,8 +46,16 @@ export const rememberNotes = ({ id, notes }: Diagram): void =>
     notes: notes.map(({ key, title, blocks }) => ({ key, title, blocks })),
   });
 
+/** Copies have the same words under other ids. A drawing in them is a copy as well, so it makes a difference. */
+const withoutIds = ({ type, props, content, children }: DocBlock): object => ({
+  type,
+  props,
+  content,
+  children: children.map(withoutIds),
+});
+
 const isSameNote = (a: CopiedNote, b: CopiedNote): boolean =>
-  a.title === b.title && documentToPlainText(a.blocks) === documentToPlainText(b.blocks);
+  a.title === b.title && isSameContent(a.blocks.map(withoutIds), b.blocks.map(withoutIds));
 
 /** Within a diagram, boxes share their note. In another one, they get a copy of it. */
 export async function pasteIntoDiagram(

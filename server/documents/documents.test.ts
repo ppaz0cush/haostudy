@@ -495,6 +495,22 @@ describe('a diagram in a text', () => {
     expect(await blocks()).toEqual([point]);
   });
 
+  it('stays when a point far above it gets another word', async () => {
+    const inner = paragraph('sub', 'Inner', {
+      type: 'bulletListItem',
+      children: [DIAGRAM, { ...COLORED, id: 'red' }],
+    });
+    await store([paragraph('point', 'Pont', { type: 'bulletListItem', children: [inner] })]);
+    const { markdown } = await read('markdown');
+    const answer = await send('PUT', '/blocks/point', {
+      markdown: markdown!.replace('Pont', 'Point'),
+    });
+    expect(answer.error).toBeUndefined();
+    const [now] = await blocks();
+    expect(now!.children).toEqual([inner]);
+    expect((await read('text')).text).toContain('Point');
+  });
+
   it('is only added by the user, and can be taken out', async () => {
     const added = await send('POST', '/blocks', {
       blocks: [{ type: 'diagram', props: { name: 'Mine' } }],

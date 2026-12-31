@@ -263,8 +263,10 @@ export function blockReplacement(
           if (head && !keepsNested && block.children.length > 0) {
             // What is nested is replaced as well, so nothing of it may disappear without a word.
             const nested = blocksToMarkdown(head.children);
-            const inner = replaceWithMarkdown(block.children, nested, idPrefix);
+            const inner = replaceWithMarkdown(block.children, nested, newIdPrefix());
             if (!discardFormatting) requireNothingLost(inner.endangered);
+            // What is still there stays as it is, with everything that Markdown cannot say.
+            written = [{ ...head, children: inner.blocks }, ...parsed.slice(1)];
           }
         }
         const [first, ...others] = written;

@@ -35,6 +35,7 @@ interface TextStep {
   documentId: Id;
   before: readonly DocBlock[];
   after: readonly DocBlock[];
+  drawn: ReadonlyMap<Id, string | undefined>;
 }
 
 interface Stacks {
@@ -144,7 +145,7 @@ export function changeText(
     changes: [],
     at: Date.now(),
     turn: ++lastTurn,
-    text: { documentId, before, after },
+    text: { documentId, before, after, drawn: drawnAt(before, after) },
   };
   setStacks(APP_SCOPE, {
     undo: [...stacksOf(APP_SCOPE).undo, entry],
@@ -155,13 +156,18 @@ export function changeText(
   return true;
 }
 
+/** When each drawing of a text was changed last. Compared, and not ordered, because the clock of the computer can jump. */
+const drawnAt = (...texts: (readonly DocBlock[])[]): TextStep['drawn'] =>
+  new Map(
+    texts.flatMap(referencedDrawingIds).map((id) => [id, getCachedDrawing(id)?.updatedAt] as const),
+  );
+
 /** Whether taking this step back would take a drawing away in which something was drawn since. */
-function removesDrawnSince({ before, after }: TextStep, at: number): boolean {
+function removesDrawnSince({ before, after, drawn }: TextStep): boolean {
   const staying = new Set(referencedDrawingIds(before));
   return referencedDrawingIds(after).some((id) => {
-    if (staying.has(id)) return false;
-    const drawing = getCachedDrawing(id);
-    return drawing !== undefined && Date.parse(drawing.updatedAt) > at;
+    const known = drawn.get(id);
+    return !staying.has(id) && known !== undefined && getCachedDrawing(id)?.updatedAt !== known;
   });
 }
 
@@ -173,10 +179,10 @@ function takeBack({ text, ...entry }: HistoryEntry): { opposite: HistoryEntry; d
     return { opposite: { ...entry, changes, mergeKey: undefined }, done: changes.length > 0 };
   }
   const { documentId, before, after } = text;
-  const reversed = { documentId, before: after, after: before };
-  const opposite = { ...entry, at: Date.now(), text: reversed };
+  const reversed = { documentId, before: after, after: before, drawn: drawnAt(before, after) };
+  const opposite = { ...entry, text: reversed };
   // As with a board: whoever has drawn in a new layer does not want to lose that with the step before.
-  if (removesDrawnSince(text, entry.at)) return { opposite, done: false };
+  if (removesDrawnSince(text)) return { opposite, done: false };
   const now = getCachedDocument(documentId);
   if (now) {
     saveDocument(documentId, [...before], after);
