@@ -31,6 +31,8 @@ export interface Command {
   shortcut?: string;
   /** The shortcut also works while something is being typed. */
   whileTyping?: boolean;
+  /** Only found by its words, and not in the list of all commands. */
+  isHidden?: boolean;
   run: () => void;
 }
 
@@ -59,6 +61,7 @@ export function useCommands(): Command[] {
     },
     ...templates.map((template) => ({
       id: `new-from-${template.id}`,
+      isHidden: true,
       label: `New ${CONCEPT_WORDS.one} from “${template.name}”`,
       icon: LayoutTemplate,
       run: () => newConcept(template),

@@ -94,7 +94,7 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 
 ### Requirement: A page for reading
 
-The full page of a concept, a wiki or a template SHALL show its text either in full or with its outline beside it, and the open diagram beside either of them (see `diagrams`). At most two of the three are beside each other, with a divider that can be moved. The page SHALL remember in this browser which layout was chosen and whether it is for reading or for writing. At first it shows the full text ready for writing, and in the Wiki the outline and the text for reading. A question keeps its own page, where the answer is hidden.
+The full page of a concept, a wiki or a template SHALL show its text either in full or with its outline beside it, and the open diagram beside either of them (see `diagrams`). At most two of the three are beside each other. The page SHALL remember in this browser which layout was chosen and whether it is for reading or for writing. At first it is the full text for writing, and in the Wiki the outline for reading.
 
 #### Scenario: Outline or full text
 

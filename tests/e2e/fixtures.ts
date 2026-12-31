@@ -125,10 +125,13 @@ export async function emptySpot(page: Page): Promise<{ x: number; y: number }> {
 
 /** The button that says in which workspace the page is, and opens the others. */
 export const workspaceButton = (page: Page): Locator =>
-  sidebar(page).getByRole('button', { name: /^Workspace: / });
+  page.getByRole('button', { name: /^Workspace: / });
 
 /** The link to a workspace, in the menu that this opens. */
-export async function workspaceLink(page: Page, name: 'Main' | 'Draft' | 'Wiki'): Promise<Locator> {
+export async function workspaceLink(
+  page: Page,
+  name: 'Main' | 'Draft' | 'Wiki' | 'Render',
+): Promise<Locator> {
   await workspaceButton(page).click();
   return page.getByRole('group', { name: 'Workspaces' }).getByRole('link', { name });
 }

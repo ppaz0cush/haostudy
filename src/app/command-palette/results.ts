@@ -58,7 +58,7 @@ export function useTitleResults(query: string): Result[] {
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;
 
-  if (!query) return commands;
+  if (!query) return commands.filter((_, index) => !allCommands[index]?.isHidden);
 
   return [
     ...rankByText(
