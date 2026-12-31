@@ -381,8 +381,6 @@ describe('migrations', () => {
     // What reads the records only knows the newest tables.
     apply(database, released.slice(wiki + 1));
     const { id } = readWorkspaces(database).find(({ status }) => status === 'current-wiki')!;
-    // What reads the records knows every table of today.
-    apply(database, released.slice(wiki + 1));
     const records = readRecords(database, id);
     expect(PARENTS_FIRST.filter((table) => readStored(records, table).length > 0)).toEqual([]);
     const second = `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
