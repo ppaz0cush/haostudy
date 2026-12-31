@@ -3,6 +3,7 @@ import type { BoardNode } from '../entities/board';
 import type { Id } from '../entities/common';
 import type { DrawingContent } from '../entities/drawing';
 import { isSame } from '../same';
+import type { Space } from '../spaces';
 
 /** What the search can be asked for. A page of the user has nothing but its name. */
 export const SEARCH_TYPES = ['concept', 'question', 'board', 'topic', 'subpage'] as const;
@@ -84,4 +85,18 @@ export function matchSearch(
     (boards.size === 0 || boards.has(item.id) || onBoards.has(item.id)) &&
     isOnTopic(item) &&
     isOnPage(item);
+}
+
+/** Why a filter can find nothing in a workspace, because that has no such things. Null when it can. */
+export function whyNeverFound(
+  space: Space,
+  { types, boardIds }: Pick<SearchFilter, 'types' | 'boardIds'>,
+): string | null {
+  if (space !== 'main' && types.includes('question')) {
+    return `${space === 'draft' ? 'Draft' : 'The Wiki'} has no questions`;
+  }
+  if (space === 'wiki' && (types.includes('board') || boardIds.length > 0)) {
+    return 'The Wiki has no boards';
+  }
+  return null;
 }

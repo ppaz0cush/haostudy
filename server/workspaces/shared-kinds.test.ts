@@ -7,7 +7,7 @@ import { startWriter } from '../testing/ai-writer';
 import { signedInClient } from '../testing/client';
 import { startProgram, type Program } from '../testing/program';
 import { board, concept, connection, kind, removal } from '../testing/records';
-import { inDraft } from './draft';
+import { inSpace } from './spaces';
 import { saveChanges } from './save';
 import { findCurrentWorkspace } from './workspaces';
 
@@ -43,7 +43,7 @@ const typesIn = async (side: Side) =>
   );
 const trashOf = async ({ ask, workspaceId }: Side) =>
   (await ask<TrashPage>('GET', `/workspaces/${workspaceId}/trash`)).entries;
-const revisionOf = async ({ workspaceId }: Side) =>
+const revisionOf = async ({ workspaceId }: Pick<Side, 'workspaceId'>) =>
   (await env.DB.prepare('SELECT revision FROM workspaces WHERE id = ?1')
     .bind(workspaceId)
     .first<number>('revision'))!;
@@ -81,7 +81,7 @@ describe('a kind of connection', () => {
   });
 
   it('reaches open tabs of the other workspace like any other change', async () => {
-    const { revision, head } = (await findCurrentWorkspace(inDraft(env).DB))!;
+    const { revision, head } = (await findCurrentWorkspace(inSpace(env, 'draft').DB))!;
     await main.store([kind('rlt_uses')]);
     expect(
       await draft.ask(
@@ -274,6 +274,23 @@ describe('kinds that are not the same in both workspaces', () => {
     await storeAlone(main, [kind('rlt_uses')]);
     await open();
     expect(await typesIn(draft)).toEqual({ rel_1: 'rlt_uses' });
+  });
+
+  it('have nothing to do with the Wiki, even when the database finds it first', async () => {
+    const { workspaceId } = await main.startWiki();
+    const id = '00000000-0000-4000-8000-000000000000';
+    await env.DB.prepare('UPDATE workspaces SET id = ?1 WHERE id = ?2').bind(id, workspaceId).run();
+    const revision = await revisionOf({ workspaceId: id });
+    await storeAlone(main, [named('rlt_uses', 'uses')]);
+    await storeAlone(draft, [named('rlt_needs', 'needs')]);
+    await open(BASES.wiki.api);
+    expect(await namesIn(main)).toEqual(['uses']);
+    await open();
+    expect(await namesIn(main)).toEqual(['needs', 'uses']);
+    expect(await namesIn(draft)).toEqual(['needs', 'uses']);
+    await main.ask('DELETE', '/connection-kinds/rlt_needs');
+    expect(await namesIn(draft)).toEqual(['uses']);
+    expect(await revisionOf({ workspaceId: id })).toBe(revision);
   });
 
   it('do not matter to a program that only reads', async () => {

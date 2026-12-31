@@ -23,9 +23,14 @@ The app SHALL create a concept from nothing but a name, from any page, and SHALL
 - **THEN** that concept is preselected and Enter opens it instead of creating a second one
 - **AND** creating another concept with the same name remains possible as an explicit choice
 
+#### Scenario: From a template
+
+- **WHEN** the user chooses "New concept from …" in Ctrl+K and types a title
+- **THEN** the concept begins with the text and the topics of that template (see `templates`)
+
 ### Requirement: Knowledge table
 
-The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, missing connections and archived state, sorted by several columns, grouped, and adjusted in its columns.
+The app SHALL list all concepts in a table that can be filtered by text, topic, status, priority, document, missing connections, archived state and the days on which they were changed or created, sorted by several columns, grouped, and adjusted in its columns.
 
 #### Scenario: Combined filters
 
@@ -33,6 +38,23 @@ The app SHALL list all concepts in a table that can be filtered by text, topic, 
 - **THEN** a concept is shown if it matches any chosen value of each property
 - **AND** the filter for topics can also find concepts that do not have any of the chosen ones, have none at all, or have some (see `questions`)
 - **AND** the advanced filter joins conditions with "and" and "or", as for questions
+
+#### Scenario: What was changed lately
+
+- **WHEN** the user chooses "Last 7 days" for "Modified", in any table
+- **THEN** it has what was changed today and in the six days before, as days begin and end where the user is
+- **AND** a view that is saved with it means the last seven days whenever it is opened
+
+#### Scenario: From one day to another
+
+- **WHEN** the user chooses two days for "Created" or "Modified", or only one of both
+- **THEN** both days are included, and the side without a day has no limit
+- **AND** nothing is shown when the first day is after the last one
+
+#### Scenario: Views from before there were days
+
+- **WHEN** the app opens or restores such a view
+- **THEN** it shows the same as before, whatever day it is from
 
 #### Scenario: Return to the table
 
@@ -180,7 +202,7 @@ The app SHALL let the user edit the title and the description where they are sho
 
 ### Requirement: Cards in columns
 
-The app SHALL show the list of concepts, of questions and of boards, on every page and in both workspaces, either as a table or as cards in columns, one column for each value of what the list is grouped by. Without a grouping, that SHALL be the status, and for boards the priority. Which of the two is shown SHALL be a part of the view.
+The app SHALL show the list of concepts, of questions and of boards, on every page and in every workspace that has it, either as a table or as cards in columns, one column for each value of what the list is grouped by. Without a grouping, that SHALL be the status, and for boards the priority. Which of the two is shown SHALL be a part of the view.
 
 #### Scenario: Switch
 
@@ -231,7 +253,7 @@ The app SHALL let the user create a topic by typing its name wherever topics are
 
 ### Requirement: Side panel and full page
 
-The app SHALL show a concept in a side panel without leaving the current page, and as a full page with its own address.
+The app SHALL show a concept in a side panel without leaving the current page, and as a full page with its own address, which is the page for reading (see `documents`). In the [Wiki](../wiki/spec.md), it SHALL always open the full page.
 
 #### Scenario: Stepping through a list
 

@@ -3,6 +3,7 @@ import {
   Bot,
   Globe,
   Keyboard,
+  LayoutTemplate,
   Moon,
   PanelLeft,
   Plus,
@@ -10,17 +11,18 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import type { SubpageScope } from '@/domain';
+import { selectTemplates, useEntities } from '@/data';
+import type { Id, SubpageScope, Template } from '@/domain';
 import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
-import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
 import { useCurrentSubpage } from './SubpageLinks';
-import { switchWorkspace, VIA_DRAFT_KEYS, WORKSPACES } from './switch-workspace';
+import { switchWorkspace, VIA_DRAFT_KEYS, VIA_WIKI_KEYS, WORKSPACES } from './switch-workspace';
 
 export interface Command {
   id: string;
@@ -29,6 +31,8 @@ export interface Command {
   shortcut?: string;
   /** The shortcut also works while something is being typed. */
   whileTyping?: boolean;
+  /** Only found by its words, and not in the list of all commands. */
+  isHidden?: boolean;
   run: () => void;
 }
 
@@ -38,20 +42,30 @@ export function useCommands(): Command[] {
   const { open } = usePeek();
   const theme = useResolvedTheme();
   const subpage = useCurrentSubpage();
+  const templates = useEntities(selectTemplates);
   /** What is created goes onto the page that is shown, if it can be there. */
   const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
+  const newConcept = (template?: Template) =>
+    openNewConcept({
+      template,
+      subpageId: onPage('concepts'),
+      open: (id: Id) => open({ type: 'concept', id }),
+    });
   return [
     {
       id: 'new-concept',
-      label: 'New concept',
+      label: `New ${CONCEPT_WORDS.one}`,
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
-      run: () =>
-        openNewConcept({
-          subpageId: onPage('concepts'),
-          open: (id) => open({ type: 'concept', id }),
-        }),
+      run: () => newConcept(),
     },
+    ...templates.map((template) => ({
+      id: `new-from-${template.id}`,
+      isHidden: true,
+      label: `New ${CONCEPT_WORDS.one} from “${template.name}”`,
+      icon: LayoutTemplate,
+      run: () => newConcept(template),
+    })),
     ...(HAS_QUESTIONS
       ? [
           {
@@ -80,6 +94,13 @@ export function useCommands(): Command[] {
       icon: ArrowLeftRight,
       shortcut: SHORTCUTS.switchWorkspace.keys,
       run: () => void switchWorkspace(VIA_DRAFT_KEYS),
+    },
+    {
+      id: 'go-wiki',
+      label: `Go to ${WORKSPACES[VIA_WIKI_KEYS].name}`,
+      icon: ArrowLeftRight,
+      shortcut: SHORTCUTS.goWiki.keys,
+      run: () => void switchWorkspace(VIA_WIKI_KEYS),
     },
     {
       id: 'go-render',

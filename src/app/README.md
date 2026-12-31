@@ -14,12 +14,12 @@ Puts the features together. Nothing imports from here.
 - `shell/` is the frame: sidebar, side panel, save state, app-wide shortcuts. `pages.ts` lists the pages for sidebar, command
   palette and shortcuts, and `commands.ts` what else can be done from everywhere. `StartupError.tsx` and `RouteError.tsx` appear when
   something is broken. They must not need what may be the reason, and always offer to download the data (`RescueButton.tsx`).
-- `shell/switch-workspace.ts` goes to the [other workspace](../../docs/decisions/0018-draft.md) and to [Render](../../docs/decisions/0020-render.md), and `WorkspaceSwitcher.tsx` shows all three. A fourth name has no room in a narrow sidebar. That loads the page anew, which ends whatever is still on its way, such as an image that is being
-  downloaded: whoever starts something like that says so (`finishBeforeLeaving` in `shared/lib/unfinished.ts`). Every page of the router exists in both, except those in `aboutQuestions` (`router.tsx`).
+- `shell/switch-workspace.ts` goes to another workspace ([Draft](../../docs/decisions/0018-draft.md), [the Wiki](../../docs/decisions/0022-wiki-and-diagrams.md)) and to [Render](../../docs/decisions/0020-render.md), and `WorkspaceSwitcher.tsx` shows all of them in a menu. That loads the page anew, which ends whatever is still on its way, such as an image that is being
+  downloaded: whoever starts something like that says so (`finishBeforeLeaving` in `shared/lib/unfinished.ts`). Every page of the router exists in all of them, except those in `aboutQuestions`, which only the main one has, and in `aboutConnections`, which the Wiki lacks (`router.tsx`).
 - `command-palette/` searches and runs commands. Titles are in memory and appear at once (`results.ts`). Texts are searched by the server
   (`text-search.ts`) and arrive later, so they come last, and nothing that was seen moves. A hit in an answer or a note never shows its
   words: `describe` in `results.ts` decides that. `FilterRow.tsx` has the filters and templates (`features/search`) and says what cannot be a filter now.
 
 `features/drawings` puts its canvas on top of the shell, which is `inert` meanwhile.
 
-The side panel (`shell/PeekPanel.tsx`) shows a concept or question by rendering the panel its feature exports.
+The side panel (`shell/PeekPanel.tsx`) shows a concept or question by rendering the panel its feature exports. In the Wiki, `usePeek` opens the page of a wiki instead.

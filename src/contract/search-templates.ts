@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { isSearchFiltered, SEARCH_TYPES, type Id, type SearchFilter, type Space } from '@/domain';
+import {
+  isSearchFiltered,
+  SEARCH_TYPES,
+  SPACES,
+  whyNeverFound,
+  type Id,
+  type SearchFilter,
+  type Space,
+} from '@/domain';
 import type { Settings } from './api';
 
 /**
@@ -30,7 +38,7 @@ const searchTemplateSchema = z
   .strictObject({
     name: z.string().regex(/\S/),
     /** Boards, topics and pages are only in one of them. */
-    workspace: z.enum(['main', 'draft']),
+    workspace: z.enum(SPACES),
     order: z.number(),
     filters: z.strictObject({
       types: z.array(z.enum(SEARCH_TYPES)),
@@ -42,7 +50,7 @@ const searchTemplateSchema = z
   })
   // The app offers neither.
   .refine(({ filters }) => isSearchFiltered(filters))
-  .refine(({ workspace, filters }) => workspace === 'main' || !filters.types.includes('question'));
+  .refine(({ workspace, filters }) => whyNeverFound(workspace, filters) === null);
 
 /** What a setting says. Null when it is none, was deleted, or is from a version that knows more. */
 export function readSearchTemplate(name: string, value: unknown): SearchTemplate | null {

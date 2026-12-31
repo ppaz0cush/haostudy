@@ -18,6 +18,7 @@ import { withIds, type Selection } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
 import { acceptBlocks } from './blocks';
 import type { NewText, SentBlock } from './schema';
+import { requireDiagramsKept } from './diagrams';
 import { drawingsFor } from './target';
 
 /** New for every text, because the blocks of a document that two people extend must not get the same ids. */
@@ -73,7 +74,10 @@ export function writeText(
   const blocksBefore = before ? (JSON.parse(before.blocks) as DocBlock[]) : [];
   requireUniqueIds(blocks);
   // It returns as it was. What was deleted for good since is missing in it, and says so.
-  if (!isEarlier) requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
+  if (!isEarlier) {
+    requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
+    requireDiagramsKept(blocksBefore, blocks);
+  }
 
   const text = JSON.stringify(isEarlier ? blocks : withStoredLinks(blocks, copy.space));
   if (text !== before?.blocks) {

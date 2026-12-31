@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom';
 import { createNewConcept, transact, useEntities } from '@/data';
 import { onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
+import { CONCEPT_WORDS, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
 import type { DocumentEditor } from './editor-schema';
@@ -70,15 +71,11 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
 type Linkable = Exclude<MentionOption, { type: 'none' }>;
 
 function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void {
-  const target =
-    option.type === 'new'
-      ? { type: 'concept' as const, id: createInSameTopics(option.title, ownerId) }
-      : option;
   editor.insertInlineContent(
     [
       {
         type: 'link',
-        href: peekHref(target),
+        href: hrefOfOption(option, ownerId),
         content: [
           { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
         ],
@@ -88,11 +85,21 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
   );
 }
 
+/** Where it leads. A new one is created for that. */
+const hrefOfOption = (option: Linkable, ownerId: Id): string =>
+  peekHref(
+    option.type === 'new'
+      ? { type: 'concept', id: createInSameTopics(option.title, ownerId) }
+      : option,
+  );
+
 function createInSameTopics(title: string, ownerId: Id): Id {
   const { concepts, questions } = useEntities.getState();
-  const topicIds = (concepts.get(ownerId) ?? questions.get(ownerId))?.topicIds;
-  return transact({ label: 'Create concept' }, (tx) => createNewConcept(tx, { title, topicIds }))
-    .id;
+  const { topicIds, subpageIds } = concepts.get(ownerId) ?? questions.get(ownerId) ?? {};
+  return transact({ label: `Create ${CONCEPT_WORDS.one}` }, (tx) =>
+    // In the Wiki, one that a text mentions stays with it.
+    createNewConcept(tx, { title, topicIds, ...(IS_WIKI && { subpageIds }) }),
+  ).id;
 }
 
 function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionOption>) {

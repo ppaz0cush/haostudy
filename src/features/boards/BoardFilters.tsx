@@ -1,4 +1,4 @@
-import { Flag } from 'lucide-react';
+import { CalendarPlus, Clock, Flag } from 'lucide-react';
 import { useRef } from 'react';
 import type { BoardField, BoardFilter } from '@/domain';
 import {
@@ -12,6 +12,7 @@ import {
 import { AdvancedFilter, type ConditionFields, type TableView } from '@/features/table-views';
 import { TopicFilter } from '@/features/topics';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { DateFilterButton } from '@/shared/ui/DateFilterButton';
 import { ChoiceFilter } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
 
@@ -65,6 +66,18 @@ export function BoardFilters({ view }: BoardFiltersProps) {
         fields={conditionFields}
         value={liveFilter('advanced')}
         onChange={(advanced) => setFilter({ advanced })}
+      />
+      <DateFilterButton
+        icon={Clock}
+        label="Modified"
+        value={liveFilter('updated')}
+        onChange={(updated) => setFilter({ updated })}
+      />
+      <DateFilterButton
+        icon={CalendarPlus}
+        label="Created"
+        value={liveFilter('created')}
+        onChange={(created) => setFilter({ created })}
       />
     </>
   );

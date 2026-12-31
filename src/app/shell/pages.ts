@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookText,
   Bot,
   GraduationCap,
   MessageCircleQuestion,
@@ -10,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { SubpageScope } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
 export interface AppPage {
@@ -60,9 +61,19 @@ const PAGES: readonly AppPage[] = [
     shortcut: SHORTCUTS.goRevision.keys,
   },
 ];
-export const MAIN_PAGES = PAGES.filter(
-  ({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path),
-);
+const OF_WIKI: readonly AppPage[] = [
+  {
+    path: routes.knowledge,
+    scope: 'concepts',
+    label: 'Wiki',
+    command: 'Go to Wiki',
+    icon: BookText,
+    shortcut: SHORTCUTS.goKnowledge.keys,
+  },
+];
+export const MAIN_PAGES = IS_WIKI
+  ? OF_WIKI
+  : PAGES.filter(({ path }) => HAS_QUESTIONS || !ABOUT_QUESTIONS.includes(path));
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [

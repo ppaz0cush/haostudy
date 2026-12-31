@@ -8,7 +8,7 @@ import {
 } from '@/data';
 import { createTopic, moveBy, reorder, type Id } from '@/domain';
 import { topicActions } from '@/features/topics';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
@@ -17,8 +17,14 @@ import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
+const GROUPED = IS_WIKI
+  ? 'wikis'
+  : `${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards`;
+
 const move = (ids: readonly Id[], id: Id, by: number) =>
-  transact({ label: 'Reorder topics' }, (tx) => reorder(tx, 'topics', moveBy(ids, id, by)));
+  transact({ label: `Reorder ${TOPIC_WORDS.many}` }, (tx) =>
+    reorder(tx, 'topics', moveBy(ids, id, by)),
+  );
 
 export function TopicSettings() {
   const topics = useEntities(selectTopics);
@@ -28,8 +34,8 @@ export function TopicSettings() {
 
   return (
     <SettingGroup
-      title="Topics"
-      description={`Subjects that group ${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards. Their order is the order in every list of topics.`}
+      title={TOPIC_WORDS.title}
+      description={`Subjects that group ${GROUPED}. Their order is the order in every list of ${TOPIC_WORDS.many}.`}
     >
       <ul>
         {topics.map((topic, index) => (
@@ -41,7 +47,7 @@ export function TopicSettings() {
                 openMenu(
                   event.currentTarget,
                   colorEntries(topic.color, (color) =>
-                    topicActions.update(topic.id, { color }, 'Change topic color'),
+                    topicActions.update(topic.id, { color }, `Change ${TOPIC_WORDS.one} color`),
                   ),
                 )
               }
@@ -54,7 +60,9 @@ export function TopicSettings() {
                 label="Topic name"
                 value={topic.name}
                 required
-                onCommit={(name) => topicActions.update(topic.id, { name }, 'Rename topic')}
+                onCommit={(name) =>
+                  topicActions.update(topic.id, { name }, `Rename ${TOPIC_WORDS.one}`)
+                }
                 className="font-medium"
               />
             </div>
@@ -64,13 +72,17 @@ export function TopicSettings() {
                 value={topic.description}
                 placeholder="Description"
                 onCommit={(description) =>
-                  topicActions.update(topic.id, { description }, 'Edit topic description')
+                  topicActions.update(
+                    topic.id,
+                    { description },
+                    `Edit ${TOPIC_WORDS.one} description`,
+                  )
                 }
                 className="text-fg-muted"
               />
             </div>
             <span className="shrink-0 text-xs text-fg-faint">
-              {plural(concepts.get(topic.id)?.length ?? 0, 'concept')}
+              {plural(concepts.get(topic.id)?.length ?? 0, CONCEPT_WORDS.one)}
               {HAS_QUESTIONS && `, ${plural(questions.get(topic.id)?.length ?? 0, 'question')}`}
             </span>
             <IconButton
@@ -93,7 +105,7 @@ export function TopicSettings() {
                   },
                   { type: 'separator' },
                   {
-                    label: 'Delete topic',
+                    label: `Delete ${TOPIC_WORDS.one}`,
                     icon: Trash2,
                     danger: true,
                     onSelect: () => topicActions.remove(topic),
@@ -108,10 +120,12 @@ export function TopicSettings() {
         icon={Plus}
         className="mt-3"
         onClick={() =>
-          transact({ label: 'Add topic' }, (tx) => createTopic(tx, { name: 'New topic' }))
+          transact({ label: `Add ${TOPIC_WORDS.one}` }, (tx) =>
+            createTopic(tx, { name: `New ${TOPIC_WORDS.one}` }),
+          )
         }
       >
-        Add topic
+        Add {TOPIC_WORDS.one}
       </Button>
     </SettingGroup>
   );

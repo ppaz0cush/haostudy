@@ -5,12 +5,12 @@ import {
   type TableName,
   type WireRecord,
 } from '@/contract';
-import type { Drawing, Id, RichDocument } from '@/domain';
+import type { Drawing, Id, RichDocument, Space } from '@/domain';
 import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
 import { ApiError } from '../../server/http/errors.ts';
 import { requireValid } from '../../server/records/validate.ts';
-import { isCurrent, isOfDraft, isPutAside } from '../../server/workspaces/workspaces.ts';
+import { isCurrent, isPutAside, spaceOf } from '../../server/workspaces/workspaces.ts';
 import { sha256Of } from '../checksum.ts';
 import { findDamageIn } from '../data/damage.ts';
 import { withoutMention } from './mentions.ts';
@@ -58,10 +58,14 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
 }
 
 /** Nothing for the present data of the main workspace, where almost everything is. */
+const PLACES: Readonly<Record<Space, { present: string; putAside: string }>> = {
+  main: { present: '', putAside: ' in the data' },
+  draft: { present: ' in Draft', putAside: ' in data of Draft' },
+  wiki: { present: ' in the Wiki', putAside: ' in data of the Wiki' },
+};
 function placeOf(workspace: WorkspaceRow): string {
-  const isDraft = isOfDraft(workspace);
-  if (isCurrent(workspace)) return isDraft ? ' in Draft' : '';
-  return ` in ${isDraft ? 'data of Draft' : 'the data'} that was put aside (${workspace.id})`;
+  const { present, putAside } = PLACES[spaceOf(workspace)];
+  return isCurrent(workspace) ? present : `${putAside} that was put aside (${workspace.id})`;
 }
 
 function checkDatabase({ db }: Source): Finding[] {

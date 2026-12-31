@@ -8,6 +8,8 @@ import {
   type Topic,
   type Tx,
 } from '@/domain';
+import { TOPIC_WORDS } from '@/shared/config/space';
+import { capitalize } from '@/shared/lib/format';
 import { NO_GROUP, type GroupKey, type TableGrouping } from '@/shared/ui/data-table';
 
 const SET: Record<SubpageScope, (tx: Tx, id: Id, topicIds: readonly Id[]) => void> = {
@@ -16,7 +18,11 @@ const SET: Record<SubpageScope, (tx: Tx, id: Id, topicIds: readonly Id[]) => voi
   boards: (tx, id, topicIds) => updateBoard(tx, id, { topicIds }),
 };
 
-const NO_TOPIC: GroupKey = { key: NO_GROUP, label: 'No topic', order: Number.MAX_SAFE_INTEGER };
+const NO_TOPIC: GroupKey = {
+  key: NO_GROUP,
+  label: `No ${TOPIC_WORDS.one}`,
+  order: Number.MAX_SAFE_INTEGER,
+};
 const groupOf = ({ id, name, color, order }: Topic): GroupKey => ({
   key: id,
   label: name,
@@ -31,7 +37,7 @@ export function useTopicGrouping<T extends { topicIds: readonly Id[] }>(
   const topics = useEntities((state) => state.topics);
   return {
     id: 'topic',
-    label: 'Topic',
+    label: capitalize(TOPIC_WORDS.one),
     getGroups: ({ topicIds }) => {
       const known = topicIds.flatMap((id) => topics.get(id) ?? []);
       return known.length > 0 ? known.map(groupOf) : [NO_TOPIC];

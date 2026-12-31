@@ -5,13 +5,14 @@ import { lastPlace } from './ordering';
 
 export function createTemplate(
   tx: Tx,
-  draft: Pick<Template, 'name'> & Partial<Pick<Template, 'documentId'>>,
+  draft: Pick<Template, 'name'> & Partial<Pick<Template, 'documentId' | 'topicIds'>>,
 ): Template {
   const now = nowIso();
   const template: Template = {
     id: createId('tpl'),
     name: draft.name.trim(),
     documentId: draft.documentId ?? null,
+    topicIds: draft.topicIds ?? [],
     order: lastPlace(tx.list('templates')),
     createdAt: now,
     updatedAt: now,
@@ -23,7 +24,7 @@ export function createTemplate(
 export function updateTemplate(
   tx: Tx,
   id: Id,
-  patch: Partial<Pick<Template, 'name' | 'documentId' | 'order'>>,
+  patch: Partial<Pick<Template, 'name' | 'documentId' | 'topicIds' | 'order'>>,
 ): void {
   tx.update('templates', id, { ...patch, updatedAt: nowIso() });
 }

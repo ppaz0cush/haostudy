@@ -28,7 +28,7 @@ function publicDoor() {
 /** What the cookie of a session is called at an address, see `cookieName` in server/auth/access.ts. */
 export const cookieNameAt = (origin: string): string => `haostudy_session_${new URL(origin).port}`;
 
-/** What other programs and computers do, in one of the two workspaces. */
+/** What other programs and computers do, in one of the workspaces. */
 export interface Elsewhere {
   /** Uses the API as a program with a key does. */
   request: <T>(method: string, path: string, body?: object) => Promise<T>;
@@ -40,6 +40,7 @@ export interface TestServer extends Elsewhere {
   url: string;
   db: Database;
   inDraft: Elsewhere;
+  inWiki: Elsewhere;
   /** Everything as after the first start with the demo content. Returns the cookie of a browser that is signed in. */
   reset: () => Promise<string>;
   /** Removes the password, all sessions and all data. */
@@ -89,10 +90,15 @@ export async function startTestServer(
   }>('src/data/testing-demo.ts');
   const { token: session } = await createSession(db, 'browser', 'Test');
   const template = await fillServer(origin, `${cookieNameAt(origin)}=${session}`, dataset);
-  const { results: drafts } = await db
-    .prepare("SELECT id FROM workspaces WHERE status = 'draft-current'")
-    .all();
-  const draft = String(drafts[0]!.id);
+  /** They are there from the beginning, and empty. */
+  const others = (
+    await db
+      .prepare(
+        "SELECT id, status FROM workspaces WHERE status IN ('draft-current', 'current-wiki')",
+      )
+      .all()
+  ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
+  const originals = JSON.stringify([template, ...others.map(({ id }) => id)]);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns
@@ -119,10 +125,14 @@ export async function startTestServer(
         .toReversed()
         .map(({ name }) =>
           db
-            .prepare(`DELETE FROM ${String(name)} WHERE workspace_id NOT IN (?1, ?2)`)
-            .bind(template, draft),
+            .prepare(
+              `DELETE FROM ${String(name)} WHERE workspace_id NOT IN (SELECT value FROM json_each(?1))`,
+            )
+            .bind(originals),
         ),
-      db.prepare('DELETE FROM workspaces WHERE id NOT IN (?1, ?2)').bind(template, draft),
+      db
+        .prepare('DELETE FROM workspaces WHERE id NOT IN (SELECT value FROM json_each(?1))')
+        .bind(originals),
     ]);
   /** Something for one test, which it may change. */
   const copyOf = (original: string, status: string) => {
@@ -176,6 +186,7 @@ export async function startTestServer(
   return {
     ...at(''),
     inDraft: at('/draft'),
+    inWiki: at('/wiki'),
     url: origin,
     db,
     async reset() {
@@ -185,7 +196,7 @@ export async function startTestServer(
         db.prepare('PRAGMA defer_foreign_keys = on'),
         ...hideAll(),
         ...copyOf(template, 'current'),
-        ...copyOf(draft, 'draft-current'),
+        ...others.flatMap(({ id, status }) => copyOf(id, status)),
       ]);
       return (await createSession(db, 'browser', 'Test')).token;
     },
@@ -193,8 +204,7 @@ export async function startTestServer(
       await db.batch([
         db.prepare('PRAGMA defer_foreign_keys = on'),
         ...hideAll(),
-        // It is there from the beginning.
-        ...copyOf(draft, 'draft-current'),
+        ...others.flatMap(({ id, status }) => copyOf(id, status)),
       ]);
     },
     async setPassword(password) {

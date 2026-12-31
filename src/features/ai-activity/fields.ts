@@ -118,7 +118,12 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     subpageIds: 'Pages',
     order: 'Order',
   } satisfies LabelsOf<SavedView>,
-  template: { name: 'Name', documentId: 'Text', order: 'Order' } satisfies LabelsOf<Template>,
+  template: {
+    name: 'Name',
+    documentId: 'Text',
+    topicIds: 'Topics',
+    order: 'Order',
+  } satisfies LabelsOf<Template>,
   /** Of a template of the search. Any other setting is one value, which needs no label. */
   setting: {
     name: 'Name',

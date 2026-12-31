@@ -18,7 +18,7 @@ import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { toast } from '@/shared/ui/toast';
-import { noteDrawingOnPage } from './drawing-session';
+import { isNaming, noteDrawingOnPage } from './drawing-session';
 import type {
   DrawingEditorProps,
   DrawingHandle,
@@ -43,10 +43,12 @@ export interface DrawingMode {
 
 interface DrawingOnPageProps extends Pick<
   OnPageProps,
-  'view' | 'onView' | 'nameOfLink' | 'focusId'
+  'view' | 'onView' | 'nameOfLink' | 'focusId' | 'arriving' | 'onArrived' | 'onPasteLinks'
 > {
   id: Id;
   onLink: DrawingEditorProps['onLink'];
+  /** Whether the page wants to draw, where that is not chosen for each drawing. */
+  wantsEditing?: boolean;
   /** After something was drawn and saved. */
   onDrawn: () => void;
   /** Ctrl+K while something is selected. */
@@ -118,7 +120,11 @@ function Canvas({
   onView,
   nameOfLink,
   focusId,
+  arriving,
+  onArrived,
+  onPasteLinks,
   onLink,
+  wantsEditing,
   onDrawn,
   onLinkKey,
   handle,
@@ -136,12 +142,17 @@ function Canvas({
   useImperativeHandle(handle, () => ({
     setLink: (ids, link) => canvas.current?.setLink(ids, link),
     reveal: (elementId) => canvas.current?.reveal(elementId),
+    take: (ids) => canvas.current?.take(ids) ?? null,
     focus: () => canvas.current?.focus(),
   }));
 
   /** Nobody has asked for it when an empty drawing begins with it. */
   const [wanted, setWanted] = useState<'asked' | 'empty' | null>(
-    drawing.content.scene === null ? 'empty' : null,
+    arriving || wantsEditing
+      ? 'asked'
+      : drawing.content.scene === null && wantsEditing === undefined
+        ? 'empty'
+        : null,
   );
   const { isBusy, isHolding, letGo, noteBusy, waitForImages } = useImages();
   const isReserved = useReservation(id, wanted !== null, () => {
@@ -154,20 +165,29 @@ function Canvas({
     });
   });
   const isEditing = wanted !== null && isReserved;
-  const setEditing = (next: boolean) => {
-    if (next) return setWanted('asked');
+  const stop = () =>
     waitForImages(() => {
       flush();
       setSelection(null);
       setWanted(null);
     });
-  };
+  const setEditing = (next: boolean) => (next ? setWanted('asked') : stop());
+
+  const [followed, setFollowed] = useState(wantsEditing);
+  if (followed !== wantsEditing) {
+    setFollowed(wantsEditing);
+    if (wantsEditing) setWanted('asked');
+  }
+  const stopWithPage = useEffectEvent(stop);
+  useEffect(() => {
+    if (wantsEditing === false) stopWithPage();
+  }, [wantsEditing]);
 
   const isNearlyFull = useIsNearlyFull(drawing.content);
 
-  // The keys are for the canvas now, and not for the button that was pressed.
+  // The keys are for the canvas now, and not for the button that was pressed. Who is writing, such as the name of a new layer, goes on with that.
   useEffect(() => {
-    if (isEditing) canvas.current?.focus();
+    if (isEditing && !isNaming()) canvas.current?.focus();
   }, [isEditing]);
 
   const isOutdated = !isEditing && drawing.content.scene !== null && !hasCurrentPreview(drawing);
@@ -235,6 +255,9 @@ function Canvas({
             onSelect: setSelection,
             nameOfLink,
             focusId,
+            arriving,
+            onArrived,
+            onPasteLinks,
             handle: canvas,
           }}
         />

@@ -2,6 +2,8 @@ import {
   blocksToMarkdown,
   CALLOUT_BLOCK,
   cellContent,
+  BOX_NOTE_BLOCK,
+  DIAGRAM_BLOCK,
   DRAWING_BLOCK,
   isTable,
   onOneLine,
@@ -81,6 +83,8 @@ const PLAIN = [
   'checkListItem',
   'toggleListItem',
   CALLOUT_BLOCK,
+  DIAGRAM_BLOCK,
+  BOX_NOTE_BLOCK,
 ];
 
 /** Lets a document refer to the files and pages of the backup, and says what Markdown cannot show. */

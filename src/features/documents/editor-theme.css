@@ -103,6 +103,21 @@
   content: '';
 }
 
+/* The editor leaves a click alone only if it is on a button itself. On the icon in it, it would select the diagram and scroll
+   away before the click is over. */
+.doc-editor .bn-editor .doc-diagram button * {
+  pointer-events: none;
+}
+
+.doc-editor .doc-hidden,
+.doc-editor-part .bn-trailing-block {
+  display: none;
+}
+.doc-editor-part.doc-editor-last .bn-editor::after {
+  display: block;
+  height: 45vh;
+}
+
 .doc-editor .bn-editor.bn-editor {
   padding-inline: 0;
   background: transparent;

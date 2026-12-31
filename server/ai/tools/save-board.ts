@@ -20,6 +20,7 @@ What is on a board only the user changes. He makes boards, places concepts, draw
     version: which.version,
     ...boardChangeSchema.shape,
   }),
+  about: 'boards',
   ifWrong: ONLY_THE_USER_DRAWS,
   covers: ['PATCH /boards/{id}'],
   run({ editor, origin, space }, board) {

@@ -5,7 +5,12 @@
 }
 
 /* The app says what a link of its own leads to. Links to websites keep what Excalidraw shows about them. */
-.excalidraw-hyperlinkContainer:has(> a[href^='/concepts/'], > a[href^='/questions/']) {
+.excalidraw-hyperlinkContainer:has(
+  > a[href^='/concepts/'],
+  > a[href^='/questions/'],
+  > a[href^='/articles/'],
+  > a[href^='/notes/']
+) {
   display: none;
 }
 /* A narrow canvas has its tools there. Whoever only looks has none, and the bar would be empty. */

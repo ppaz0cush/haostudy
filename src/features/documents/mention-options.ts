@@ -2,7 +2,7 @@ import type { EntityState } from '@/data';
 import { isSameName, rankByText, type Id, type LinkedItem } from '@/domain';
 
 /**
- * What the list behind “@” offers: a concept or question, or a new concept with this title. “none” is not shown. It comes
+ * What the list behind “@” offers: a concept or question, or a new one with this title. “none” is not shown. It comes
  * first when nothing fits, so that Enter ends the line of somebody who writes “as @levelsio says”, and creates nothing.
  */
 export type MentionOption =

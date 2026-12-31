@@ -10,6 +10,7 @@ import {
   type Fact,
   type QuestionField,
 } from './conditions';
+import { ANY_DATE, matchesDate, type DateFilter } from './date-filter';
 import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
@@ -28,6 +29,8 @@ export interface QuestionFilter {
   /** Only questions not reviewed within this many days. Never-reviewed questions match too. */
   notReviewedForDays: number | null;
   answer: 'any' | 'with' | 'without';
+  updated: DateFilter;
+  created: DateFilter;
   archived: boolean;
   advanced: Conditions<QuestionField>;
 }
@@ -43,6 +46,8 @@ export const EMPTY_QUESTION_FILTER: QuestionFilter = {
   confidences: [],
   notReviewedForDays: null,
   answer: 'any',
+  updated: ANY_DATE,
+  created: ANY_DATE,
   archived: false,
   advanced: NO_CONDITIONS,
 };
@@ -89,6 +94,7 @@ export function filterQuestions(
   const staleBefore =
     filter.notReviewedForDays === null ? null : daysBefore(now, filter.notReviewedForDays);
   const meetsConditions = matchConditions(filter.advanced, factsAt(now));
+  const today = new Date(now);
   const result: Question[] = [];
   for (const question of questions) {
     if ((question.archivedAt !== null) !== filter.archived) continue;
@@ -103,6 +109,8 @@ export function filterQuestions(
       (question.answerDocumentId !== null) !== (filter.answer === 'with')
     )
       continue;
+    if (!matchesDate(question.updatedAt, filter.updated, today)) continue;
+    if (!matchesDate(question.createdAt, filter.created, today)) continue;
     if (words.length > 0 && !containsWords(wordsOf(question), words)) continue;
     if (!meetsConditions(question)) continue;
     result.push(question);

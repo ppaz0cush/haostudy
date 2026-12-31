@@ -66,6 +66,8 @@ export function markAsOutside(tr: Transaction): Transaction {
   return tr.setMeta(key, true).setMeta('addToHistory', false).setMeta('preventAutolink', true);
 }
 
+export const isOutside = (tr: Transaction): boolean => tr.getMeta(key) === true;
+
 /** Restores what was done elsewhere if undo or redo has reversed it. */
 export const keepOutsideText = createExtension({
   key: 'keepOutsideText',
@@ -81,7 +83,7 @@ export const keepOutsideText = createExtension({
           corrections: [],
         }),
         apply: (tr, value, state) => {
-          if (tr.getMeta(key) === true) return followOutside(tr, value, state);
+          if (isOutside(tr)) return followOutside(tr, value, state);
           if (!tr.docChanged) return value;
           const history = getHistory(tr);
           return history

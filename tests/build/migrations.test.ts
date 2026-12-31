@@ -40,6 +40,9 @@ const CHECKSUMS = {
   '0016_draft.sql': '01eeb07f6db1c424574db832a03f153c422fd2dbac9a350f73014ec492ebd140',
   '0017_view_display.sql': 'b2afef2dbf4d7b10fbcfe6a6160edb5fdac275b42951f9026b929c8e2a32bfdb',
   '0018_render.sql': '77a12de54359b19371c7412c73b62fe69307abdba78ea841a5e908315ea5c211',
+  '0019_wiki.sql': '96b22819bf0f8d52d15b0da3f8831ed5a5406336093bec30f97ca0518461bd37',
+  '0020_dates_and_template_topics.sql':
+    'cdf2a207245797d44fc88e4229085a5400361dae0303563f0f960ba7b46df4f3',
 };
 
 interface Column {
@@ -351,6 +354,38 @@ describe('migrations', () => {
     const named = `-- loses: concept_references, questions.difficulty\n${drop}
       ALTER TABLE questions DROP COLUMN difficulty;`;
     expect(() => tryWithData([...released, named])).not.toThrow();
+  });
+
+  it('give the Wiki a workspace of its own, which the version before never takes for the main one', () => {
+    const statuses = (database: DatabaseSync, condition: string) =>
+      database
+        .prepare(`SELECT status FROM workspaces WHERE ${condition} ORDER BY status`)
+        .all()
+        .map(({ status }) => String(status));
+    const example = examples.find(({ file, sql }) => sql && file.includes('18'))!;
+    const database = new DatabaseSync(':memory:');
+    database.exec(example.sql!);
+    const applied = database.prepare('SELECT name FROM d1_migrations').all();
+    const wiki = files.indexOf('0019_wiki.sql');
+    const before = released.filter(
+      (_, index) => index < wiki && !applied.some(({ name }) => name === files[index]),
+    );
+    apply(database, before);
+    const present = statuses(database, 'true');
+    expect(present).toEqual(expect.arrayContaining(['current', 'draft-current']));
+    applyWithoutLoss(database, { name: files[wiki]!, sql: released[wiki]! });
+
+    expect(statuses(database, 'true')).toEqual([...present, 'current-wiki'].toSorted());
+    // This is how that version looks for the main workspace and Draft.
+    expect(statuses(database, "status LIKE '%current'")).toEqual(['current', 'draft-current']);
+    // What reads the records only knows the newest tables.
+    apply(database, released.slice(wiki + 1));
+    const { id } = readWorkspaces(database).find(({ status }) => status === 'current-wiki')!;
+    const records = readRecords(database, id);
+    expect(PARENTS_FIRST.filter((table) => readStored(records, table).length > 0)).toEqual([]);
+    const second = `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
+      SELECT 'wsp_2', status, 1, 'a', 1, 'a', created_at FROM workspaces WHERE id = '${id}'`;
+    expect(() => database.exec(second)).toThrow('UNIQUE');
   });
 
   it('leave a database in which the version before can still delete everything', () => {

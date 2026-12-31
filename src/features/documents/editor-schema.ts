@@ -1,6 +1,7 @@
 import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
-import type { DocBlock } from '@/domain';
+import { DIAGRAM_BLOCK, type DocBlock } from '@/domain';
 import { createCalloutBlock } from './CalloutBlock';
+import { createDiagramSpec, readInside } from './DiagramBlock';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 
@@ -31,6 +32,7 @@ export const schema = BlockNoteSchema.create().extend({
     },
     callout: createCalloutBlock(),
     drawing: createDrawingBlock(),
+    diagram: createDiagramSpec(),
   },
 });
 
@@ -38,7 +40,35 @@ export type DocumentEditor = typeof schema.BlockNoteEditor;
 
 export type EditorBlock = DocumentEditor['document'][number];
 
-/** Our stored blocks have the same structure as BlockNote's; this is where the types meet. */
+/**
+ * For the editor, a diagram is one block without anything below it, and what is in it is only a property. If its layers and notes were blocks of the editor, even hidden
+ * ones, then Backspace, Tab and moving could pull other text into the diagram, or its parts out of it.
+ */
+function packed(block: DocBlock): DocBlock {
+  if (block.type === DIAGRAM_BLOCK) {
+    const props = { ...block.props, inside: JSON.stringify(block.children) };
+    return { ...block, props, children: [] };
+  }
+  const children = eachPart(block.children, packed);
+  return children === block.children ? block : { ...block, children };
+}
+
+function unpacked(block: DocBlock): DocBlock {
+  if (block.type === DIAGRAM_BLOCK) {
+    const { inside, ...props } = block.props;
+    return { ...block, props, children: readInside(inside) };
+  }
+  const children = eachPart(block.children, unpacked);
+  return children === block.children ? block : { ...block, children };
+}
+
+/** The same list when nothing in it is different, as in every text without a diagram. */
+function eachPart(blocks: DocBlock[], change: (block: DocBlock) => DocBlock): DocBlock[] {
+  const next = blocks.map(change);
+  return next.some((block, index) => block !== blocks[index]) ? next : blocks;
+}
+
+/** Except for diagrams, our stored blocks have the same structure as BlockNote's. This is where the types meet. */
 export const toEditor = (blocks: readonly DocBlock[]) =>
-  blocks as unknown as PartialBlock<typeof schema.blockSchema>[];
-export const fromEditor = (blocks: unknown) => blocks as DocBlock[];
+  eachPart(blocks as DocBlock[], packed) as unknown as PartialBlock<typeof schema.blockSchema>[];
+export const fromEditor = (blocks: unknown) => eachPart(blocks as DocBlock[], unpacked);

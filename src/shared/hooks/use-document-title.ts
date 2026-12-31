@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { SPACE } from '../config/space';
 
-const APP = SPACE === 'draft' ? 'Draft' : 'HaoStudy';
+const APP = { main: 'HaoStudy', draft: 'Draft', wiki: 'Wiki' }[SPACE];
 
 export function useDocumentTitle(title: string | undefined): void {
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
+import { DIAGRAM_BLOCK } from './diagrams';
 import { DRAWING_BLOCK } from './drawings';
 import { isFoldable } from './vocabulary';
 
@@ -24,6 +25,7 @@ export const copyBlocks = (
  */
 export const headingsOf = (blocks: readonly DocBlock[]): DocBlock[] =>
   blocks.flatMap((block, index) => {
+    if (block.type === DIAGRAM_BLOCK) return [];
     if (block.type !== 'heading') return headingsOf(block.children);
     const next = block.children[0] ?? blocks[index + 1];
     const below = [

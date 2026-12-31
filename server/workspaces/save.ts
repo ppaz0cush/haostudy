@@ -15,7 +15,7 @@ import { SQL } from '../records/statements';
 import { isStorable } from '../records/validate';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
-import { requireSuitable } from './draft';
+import { requireSuitable } from './spaces';
 import { areShared, planAlignment, planForOther, type Part } from './shared-kinds';
 import {
   findWorkspace,

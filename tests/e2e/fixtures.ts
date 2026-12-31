@@ -122,3 +122,16 @@ export async function emptySpot(page: Page): Promise<{ x: number; y: number }> {
   if (!canvas) throw new Error('There is no canvas');
   return { x: canvas.x + canvas.width * 0.55, y: canvas.y + canvas.height - 40 };
 }
+
+/** The button that says in which workspace the page is, and opens the others. */
+export const workspaceButton = (page: Page): Locator =>
+  page.getByRole('button', { name: /^Workspace: / });
+
+/** The link to a workspace, in the menu that this opens. */
+export async function workspaceLink(
+  page: Page,
+  name: 'Main' | 'Draft' | 'Wiki' | 'Render',
+): Promise<Locator> {
+  await workspaceButton(page).click();
+  return page.getByRole('group', { name: 'Workspaces' }).getByRole('link', { name });
+}

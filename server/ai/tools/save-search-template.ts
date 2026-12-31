@@ -14,6 +14,8 @@ import {
   isSameSearch,
   isSearchFiltered,
   SEARCH_TYPES,
+  SPACES,
+  whyNeverFound,
   type SearchFilter,
 } from '@/domain';
 import { ApiError } from '../../http/errors';
@@ -37,10 +39,10 @@ function describe({ filters, ...template }: SearchTemplate, settings: Settings) 
   };
 }
 
-/** Those of both workspaces. */
+/** Those of all workspaces. */
 export const describeSearchTemplates = (settings: Settings) =>
-  [...searchTemplatesIn(settings, 'main'), ...searchTemplatesIn(settings, 'draft')].map(
-    (template) => describe(template, settings),
+  SPACES.flatMap((space) => searchTemplatesIn(settings, space)).map((template) =>
+    describe(template, settings),
   );
 
 export const saveSearchTemplateTool = defineChange({
@@ -59,7 +61,7 @@ This is neither what a text starts with (save_template) nor a tab above a table 
       .meta({ description: 'Short, such as "Kafka questions". A new one needs it' }),
     types: z.array(z.enum(SEARCH_TYPES)).optional().meta({
       description:
-        'Only these kinds. A subpage is a page of the user, which only has a name. Draft has no questions',
+        'Only these kinds. A subpage is a page of the user, which only has a name. Draft has no questions, and the Wiki has neither questions nor boards',
     }),
     ...places,
     titles: z.enum(['yes', 'only']).optional().meta({
@@ -101,9 +103,8 @@ This is neither what a text starts with (save_template) nor a tab above a table 
     if (!isSearchFiltered(filters)) {
       throw new ApiError('bad_request', 'A search template needs at least one filter');
     }
-    if (space === 'draft' && filters.types.includes('question')) {
-      throw new ApiError('bad_request', 'types: Draft has no questions');
-    }
+    const problem = whyNeverFound(space, filters);
+    if (problem) throw new ApiError('bad_request', `types: ${problem}`);
     await requireThere(editor, filters, before?.filters);
 
     // An AI that did not get the answer asks for the same once more.

@@ -15,12 +15,16 @@ async function open(path: string) {
 }
 
 describe('the main workspace has its pages below /main', () => {
-  it.each(['/main', '/main/concepts/cpt_1', '/main/made-up', '/draft/boards', '/mainland'])(
-    '%s is the app',
-    async (path) => {
-      expect(await open(path)).toEqual({ status: 200, isPage: true });
-    },
-  );
+  it.each([
+    '/main',
+    '/main/concepts/cpt_1',
+    '/main/made-up',
+    '/draft/boards',
+    '/wiki/concepts',
+    '/mainland',
+  ])('%s is the app', async (path) => {
+    expect(await open(path)).toEqual({ status: 200, isPage: true });
+  });
 
   it.each(['/', '/questions/qst_1?x=y', '/settings/ai', '/connect'])(
     'and %s still is, where it always was',
@@ -38,6 +42,8 @@ describe('the main workspace has its pages below /main', () => {
       expect(await open(path), path).toEqual({ status: 404, isPage: false });
     }
     expect(await open(`${API_PATH}/health`)).toEqual({ status: 200, isPage: false });
-    expect(await open(`/draft${API_PATH}/health`)).toEqual({ status: 200, isPage: false });
+    for (const base of ['/draft', '/wiki']) {
+      expect(await open(`${base}${API_PATH}/health`)).toEqual({ status: 200, isPage: false });
+    }
   });
 });

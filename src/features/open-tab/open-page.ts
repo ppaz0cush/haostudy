@@ -31,13 +31,13 @@ function findOccupation(): 'drawing' | 'writing' | null {
 }
 
 /** The address inside of the app that shows what was asked for. */
-function findPath({ id, view, path, space = SPACE }: PageRequest): string {
+function findPath({ id, view, path, space }: PageRequest): string {
   if ((id === undefined) === (path === undefined)) throw new Error('Give either an id or a path');
   if (id !== undefined) return findPathOf(id, view);
-  const inWorkspace = space === SPACE ? pathOf(path!) : null;
+  const inWorkspace = space === undefined || space === SPACE ? pathOf(path!) : null;
   if (inWorkspace === null || !isPage(inWorkspace.replace(/[?#].*/, ''))) {
     throw new Error(
-      `"${path}" is not a page of the app, or not one of the workspace that is open: ${SPACE}. Only the user goes to the other one`,
+      `"${path}" is not a page of the app, or not one of the workspace that is open: ${SPACE}. Only the user goes to another one`,
     );
   }
   return inWorkspace;

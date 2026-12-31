@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { Position } from '@/contract';
-import { inDraft } from '../workspaces/draft';
+import type { Space } from '@/domain';
+import { inSpace } from '../workspaces/spaces';
 import {
   activateWorkspace,
   createWorkspace,
@@ -30,8 +31,8 @@ export async function startWorkspace(): Promise<Started> {
   return begin(env.DB);
 }
 
-/** An empty Draft beside it. */
-export const startDraft = (): Promise<Started> => begin(inDraft(env).DB);
+/** An empty Draft or Wiki beside it. */
+export const startSpace = (space: Space): Promise<Started> => begin(inSpace(env, space).DB);
 
 async function begin(db: D1Database): Promise<Started> {
   await activateWorkspace(db, await createWorkspace(db, null));

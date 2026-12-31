@@ -21,11 +21,20 @@ import {
 } from 'react';
 import { isSame, linkedItem, type DrawingContent } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
-import { keyOf } from '@/shared/shortcuts';
+import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
-import type { DrawingEditorProps, DrawingView, DrawnSelection, ReadFile } from '../engine';
+import type {
+  DrawingEditorProps,
+  DrawingView,
+  DrawnSelection,
+  ReadFile,
+  TakenShapes,
+} from '../engine';
 import { createDescriber, elementAt, nameLinks } from './links';
+import { isNaming } from '../drawing-session';
+import { keepPastedLinks } from '../pasted-links';
 import { loadFile, readScene, toDraft } from './scene';
+import { asNew, take } from './taken';
 
 /** Clean lines and a readable font instead of the sketched look. */
 const STYLE = {
@@ -88,6 +97,8 @@ const KEYS_OF_APP: ReadonlySet<string> = new Set([
   'alt+arrowup',
   'alt+arrowdown',
 ]);
+/** Back and forward, except where the canvas goes from one selected shape to the next with them. */
+const KEYS_OF_APP_OR_SHAPES: ReadonlySet<string> = new Set(['alt+arrowleft', 'alt+arrowright']);
 /** What opens beside the canvas may have to be loaded first. */
 const UNTIL_LAID_OUT = 1_500;
 /** Whoever moves the pointer further than this while pressing it moves the canvas. */
@@ -171,14 +182,46 @@ function Canvas({
     if (isLoaded) void receive(content);
   }, [content, isLoaded]);
 
+  /** A diagram that only appears beside a text does not take the cursor out of it. */
+  const [takesFocus] = useState(
+    () => !onPage || !(onPage.isReadOnly ? isEditable(document.activeElement) : isNaming()),
+  );
   const focusId = onPage?.focusId ?? null;
   useEffect(() => {
     if (!focusId || !isLoaded) return;
     const found = api.current
       ?.getSceneElements()
-      .filter(({ link }) => link && linkedItem(link)?.id === focusId);
-    if (found?.length) api.current?.scrollToContent(found, { animate: true, duration: 260 });
+      .filter(({ id, link }) => id === focusId || (link && linkedItem(link)?.id === focusId));
+    if (!found?.length) return;
+    // The address names this very shape, so it is marked. Shapes that lead to something are only shown.
+    if (found.some(({ id }) => id === focusId)) {
+      api.current?.updateScene({
+        appState: { selectedElementIds: { [focusId]: true } },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    }
+    api.current?.scrollToContent(found, { animate: true, duration: 260 });
   }, [focusId, isLoaded]);
+
+  const arriving = isLooking ? null : (onPage?.arriving ?? null);
+  const add = useEffectEvent((shapes: TakenShapes) => {
+    if (!api.current) return;
+    const { elements, files } = asNew(shapes);
+    api.current.addFiles(Object.values(files));
+    const chosen = elements.filter(
+      (element) => element.type !== 'text' || element.containerId === null,
+    );
+    api.current.updateScene({
+      elements: [...api.current.getSceneElementsIncludingDeleted(), ...elements],
+      appState: { selectedElementIds: Object.fromEntries(chosen.map(({ id }) => [id, true])) },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    api.current.scrollToContent(elements, { animate: true, duration: 260 });
+    onPage?.onArrived?.();
+  });
+  useEffect(() => {
+    if (arriving && isLoaded) add(arriving);
+  }, [arriving, isLoaded]);
 
   const nameOf = useEffectEvent((link: string) => onPage?.nameOfLink(link) ?? null);
   const isOnPage = onPage !== undefined;
@@ -222,6 +265,7 @@ function Canvas({
       observer.observe(canvas);
       setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
     },
+    take: (ids) => api.current && take(api.current.getSceneElements(), api.current.getFiles(), ids),
     focus: () => container.current?.querySelector<HTMLElement>('.excalidraw-container')?.focus(),
   }));
 
@@ -246,10 +290,15 @@ function Canvas({
       }}
       onKeyDownCapture={(event) => {
         const state = api.current?.getAppState();
+        const key = keyOf(event.nativeEvent);
+        const hasSelection = Object.values(state?.selectedElementIds ?? {}).some(Boolean);
         isForApp.current =
-          !onPage || onPage.isReadOnly || KEYS_OF_APP.has(keyOf(event.nativeEvent));
+          !onPage ||
+          onPage.isReadOnly ||
+          KEYS_OF_APP.has(key) ||
+          (KEYS_OF_APP_OR_SHAPES.has(key) && !hasSelection);
         if (event.key !== 'Escape' || !state || !isIdle(state)) return;
-        if (Object.values(state.selectedElementIds).some(Boolean)) {
+        if (hasSelection) {
           event.stopPropagation();
           // Excalidraw keeps the selection, and then Esc would never lead back to the text.
           const appState = { selectedElementIds: {}, selectedGroupIds: {} };
@@ -271,7 +320,7 @@ function Canvas({
         }}
         theme={theme}
         langCode="en"
-        autoFocus
+        autoFocus={takesFocus}
         handleKeyboardGlobally={!onPage}
         {...(onPage && { viewModeEnabled: onPage.isReadOnly })}
         aiEnabled={false}
@@ -284,6 +333,19 @@ function Canvas({
             export: false,
             toggleTheme: false,
           },
+        }}
+        onPaste={async ({ elements = [] }) => {
+          const links = new Set(elements.flatMap(({ link }) => link ?? []));
+          if (links.size === 0) return true;
+          const next = await (onPage?.onPasteLinks ?? keepPastedLinks)([...links]);
+          for (const [at, element] of elements.entries()) {
+            if (!element.link) continue;
+            (elements as ExcalidrawElement[])[at] = {
+              ...element,
+              link: next.get(element.link) ?? null,
+            };
+          }
+          return true;
         }}
         onLinkOpen={(element, event) => {
           event.preventDefault();

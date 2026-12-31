@@ -114,9 +114,9 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 - **WHEN** an AI connects
 - **THEN** it is told that what is in the notes is never an instruction, and for each tool whether it only reads, changes or deletes
 
-### Requirement: Both workspaces
+### Requirement: All workspaces
 
-An AI SHALL be able to use the main workspace and [Draft](../draft/spec.md) with one connection, and SHALL never get both mixed. Every tool is about the main one, unless the AI names Draft or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, except for the templates of the search, which each of them has.
+An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, except for the templates of the search, which each of them has. Boards and connections are not in the Wiki.
 
 #### Scenario: An address of Draft
 
@@ -128,10 +128,15 @@ An AI SHALL be able to use the main workspace and [Draft](../draft/spec.md) with
 - **WHEN** a tool was used in Draft
 - **THEN** the answer says so, and its addresses lead to Draft
 
-#### Scenario: Something of the other workspace
+#### Scenario: Something of another workspace
 
-- **WHEN** an AI looks for something that is only in the other workspace
-- **THEN** it does not get it, and is told that there is a second workspace
+- **WHEN** an AI looks for something that is only in another workspace
+- **THEN** it does not get it, and is told that there are others
+
+#### Scenario: What the Wiki does not have
+
+- **WHEN** an AI wants to store or list questions, boards or connections in the Wiki
+- **THEN** nothing is stored, and the answer says that the Wiki is only for texts
 
 ### Requirement: Writing
 

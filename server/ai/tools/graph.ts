@@ -40,7 +40,7 @@ export const getGraphTool = defineTool({
   title: 'Graph',
   description: `What is around a concept or question, over one or several steps: the nearest concepts first, and all connections between them as sentences ("Cache-aside uses Redis"). Use it to understand how things belong together, whatever board they are on. For the texts and descriptions, and for the notes on the connections of one concept, use fetch.
 
-\`total\` says how many concepts there are; when that is more than you got, set a higher \`limit\`, or ask for one \`direction\` or some \`kindIds\`.`,
+\`total\` says how many concepts there are; when that is more than you got, set a higher \`limit\`, or ask for one \`direction\` or some \`kindIds\`. The Wiki has no connections.`,
   effect: 'reads',
   input: z.strictObject({
     of: of.max(2_000),
@@ -51,6 +51,7 @@ export const getGraphTool = defineTool({
     }),
     limit,
   }),
+  about: 'relationships',
   covers: ['GET /graph'],
   async run({ env, origin }, { kindIds, ...request }) {
     const graph = await getGraph(env.DB, {

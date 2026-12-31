@@ -25,7 +25,7 @@ changes. `BoardWorkspace.tsx` shows one or the other, and everything in the firs
 | Of drawings                                       | File                 |
 | ------------------------------------------------- | -------------------- |
 | The page, and what happens when a shape is opened | `DrawnBoard.tsx`     |
-| The bar at a selected shape                       | `LinkBar.tsx`        |
+| The bar at a selected shape                       | `LinkActions.tsx`    |
 | Choosing or creating what a shape leads to        | `link-picker.tsx`    |
 | Zoom and position, of both types                  | `board-viewports.ts` |
 

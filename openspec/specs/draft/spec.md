@@ -2,13 +2,13 @@
 
 ## Purpose
 
-A second workspace for brainstorming and temporary notes. It works like the main one, but nothing in it is practiced, nothing of it turns up there, and most of it can be thrown away at once.
+A second workspace for brainstorming and temporary notes, beside the main one and the [Wiki](../wiki/spec.md). It works like the main one, but nothing in it is practiced, nothing of it turns up there, and most of it can be thrown away at once. What is said here about going from one workspace to another, and about keeping them apart, is true for all three.
 
 ## Requirements
 
 ### Requirement: Everything but questions
 
-The app SHALL have a second workspace called Draft under `/draft`, with the same concepts, connections, boards, drawings, texts, topics, pages, templates, saved views, side panel, search, history and trash as the main one. It SHALL have no questions, no practice and no revision, and mention none of them.
+The app SHALL have a second workspace called Draft under `/draft`, with the same concepts, connections, boards, drawings, texts with diagrams, topics, pages, templates, saved views, side panel, search, history and trash as the main one. It SHALL have no questions, no practice and no revision, and mention none of them.
 
 #### Scenario: The first time
 
@@ -25,16 +25,16 @@ The app SHALL have a second workspace called Draft under `/draft`, with the same
 - **WHEN** a program or an AI wants to store a question, a review, an attempt or a page for questions in Draft
 - **THEN** the server refuses it and says that questions belong in the main workspace
 
-### Requirement: Nothing gets into the other workspace
+### Requirement: Nothing gets into another workspace
 
-What is in one workspace SHALL NOT appear in the other one: not in lists, numbers, the search, the history, the trash or the AI activity, not with its address, and not for a program or an AI that asks about the other one. The password, the settings, who has access, the space for files and the kinds of connections SHALL be the same for both.
+What is in one workspace SHALL NOT appear in another one: not in lists, numbers, the search, the history, the trash or the AI activity, not with its address, and not for a program or an AI that asks about another one. The password, the settings, who has access and the space for files SHALL be the same for all.
 
 #### Scenario: Searching
 
-- **WHEN** the user searches in one workspace for words that are only in the other one
+- **WHEN** the user searches in one workspace for words that are only in another one
 - **THEN** nothing is found
 
-#### Scenario: The address of something in the other workspace
+#### Scenario: The address of something in another workspace
 
 - **WHEN** the user opens a concept with an address that names the wrong workspace
 - **THEN** the app says that it does not exist
@@ -44,14 +44,14 @@ What is in one workspace SHALL NOT appear in the other one: not in lists, number
 - **WHEN** the user clicks a link in Draft whose address has `/main` in it, or is a whole one without a workspace
 - **THEN** it opens the main workspace in a new tab
 
-#### Scenario: Concepts that were copied in the other workspace
+#### Scenario: Concepts that were copied in another workspace
 
 - **WHEN** the user pastes them on a board
 - **THEN** none is placed, and the app says in which workspace they are
 
 ### Requirement: The kinds of connections are shared
 
-Both workspaces SHALL have the same kinds of connections, whoever changes them and wherever. The settings SHALL say so where the kinds are, and count only the connections of the workspace in which they are open.
+The main workspace and Draft SHALL have the same kinds of connections, whoever changes them and wherever. The settings SHALL say so where the kinds are, and count only the connections of the workspace in which they are open.
 
 #### Scenario: Changing a kind
 
@@ -72,27 +72,27 @@ Both workspaces SHALL have the same kinds of connections, whoever changes them a
 
 ### Requirement: Going from one to the other
 
-The sidebar SHALL say in which workspace the user is and lead to the other one, as G and D and Ctrl+K do. [Render](../render/spec.md) is beside both. Draft SHALL have a color there, and its name in the title of the tab, because everything else looks the same.
+The sidebar SHALL say at the top in which workspace the user is, with an icon and a color, and open a menu that says what each is for and leads to it, as Ctrl+K does. G and D lead to Draft and back, G and W to the Wiki and back. [Render](../render/spec.md) is in the same menu. The title of the tab SHALL name Draft and the Wiki, because everything else looks much the same.
 
 #### Scenario: There and back
 
-- **WHEN** the user goes to the other workspace and comes back
+- **WHEN** the user goes to another workspace and comes back
 - **THEN** he is where he was, with the same page and side panel
 
 #### Scenario: Right after writing
 
-- **WHEN** the user goes to the other workspace right after typing or pasting an image
+- **WHEN** the user goes to another workspace right after typing or pasting an image
 - **THEN** all of it is saved before, also an image that is still being read or downloaded, unless it needs more than ten seconds
-- **AND** the sidebar shows at once that the other workspace was chosen
+- **AND** the sidebar shows at once which workspace was chosen
 
 #### Scenario: Without a connection
 
 - **WHEN** the server cannot be reached
 - **THEN** the app stays where it is and says why, and the user can go on writing
 
-#### Scenario: Both at once
+#### Scenario: Several at once
 
-- **WHEN** the user opens the other workspace in a new tab with Ctrl+click
+- **WHEN** the user opens another workspace in a new tab with Ctrl+click
 - **THEN** both can be used at the same time, and what is written in one tab stays in its workspace
 
 ### Requirement: Mark as High
@@ -136,9 +136,9 @@ The sidebar SHALL say in which workspace the user is and lead to the other one, 
 
 ### Requirement: Backups of Draft
 
-A backup from the settings SHALL contain the workspace in which it is made. The one of Draft SHALL have no settings, and the app SHALL NOT remind of it.
+A backup from the settings SHALL contain the workspace in which it is made. Those of Draft and of the Wiki SHALL have no settings, and the app SHALL NOT remind of them.
 
 #### Scenario: The wrong workspace
 
-- **WHEN** the user wants to restore a backup in the other workspace
+- **WHEN** the user wants to restore a backup in another workspace
 - **THEN** the app refuses it and says where it belongs, and nothing is changed

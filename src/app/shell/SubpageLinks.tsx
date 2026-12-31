@@ -19,7 +19,12 @@ export function useCurrentSubpage(): Subpage | undefined {
 }
 
 /** A main page, such as Knowledge, the pages that the user has put into it, and those in these. */
-export function SubpageLinks({ page, scope }: { page: AppPage; scope: SubpageScope }) {
+interface SubpageLinksProps {
+  page: AppPage;
+  scope: SubpageScope;
+}
+
+export function SubpageLinks({ page, scope }: SubpageLinksProps) {
   const navigate = useNavigate();
   const all = useEntities((state) => state.subpages);
   const { foldedScopes, expandedSubpages } = useShell();

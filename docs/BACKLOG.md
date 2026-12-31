@@ -9,7 +9,9 @@ Ordered by expected value. Remove an entry when it is done; its behavior then be
 
 ## Later, when the need is confirmed
 
-- **Diagrams from text** (Mermaid) as another kind of block, when drawing them is too slow. Ask him first whether an AI may write them: it does not draw ([decision 0017](decisions/0017-only-the-user-draws.md)), but this would be a text.
+- **Diagrams that are written as text** (Mermaid) as another kind of block, when drawing them is too slow. Ask him first whether an AI may write them: it does not draw ([decision 0017](decisions/0017-only-the-user-draws.md)), but this would be a text.
+- **Layers for boards that are drawings,** as [diagrams in texts](decisions/0022-wiki-and-diagrams.md) have them.
+- **An outline for answers to questions.** Concepts and templates have a page for reading, with an outline that also changes the headings. A question only has its headings at the side. The page would have to hide them together with the answer.
 - **Spaced repetition.** Suggest due questions from the review history (`QuestionReview`), which is recorded already.
 - **AI assistance.** Suggest connections, missing concepts and questions. The user reviews every suggestion.
 - **Import** of many Markdown files or a whole Notion workspace at once. One page at a time can be pasted.
@@ -30,6 +32,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
   `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
   gone. Only a history of our own could undo a step completely or not at all.
 
+- "Mentioned in" does not know the boxes of a diagram in a text that lead to a concept or question, only the shapes of a board and what is written in the notes (`server/mentions/mentions.ts`).
 - After the canvas of a drawing was closed, the drawing is sometimes not selected any more, so Ctrl+C copies nothing until it is selected again: about 1 of 60 times in a scenario
   that presses keys without any pause (`rememberCursor` in `features/drawings/DrawingHost.tsx`).
 

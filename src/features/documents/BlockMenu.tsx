@@ -5,15 +5,27 @@ import {
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
+import { use } from 'react';
 import { selectTemplates, useEntities } from '@/data';
-import { DRAWING_BLOCK, type Template } from '@/domain';
+import {
+  createDiagramBlock,
+  DIAGRAM_BLOCK,
+  diagramsIn,
+  DRAWING_BLOCK,
+  freeName,
+  readDiagram,
+  sectionsOf,
+  sectionWith,
+  type Template,
+} from '@/domain';
 import { createEmptyDrawing, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
-import type { DocumentEditor } from './editor-schema';
+import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
+import { openDiagram, TextPlaceContext } from './open-diagram';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
@@ -21,8 +33,35 @@ interface Entry extends BlockType {
   template?: Template;
 }
 
+/** It is called like the section that it is made for, and begins with one empty layer. */
+function newDiagram(editor: DocumentEditor) {
+  const blocks = fromEditor(editor.document);
+  const { id } = editor.getTextCursorPosition().block;
+  const section = sectionWith(blocks, sectionsOf(blocks), id)?.text;
+  const taken = diagramsIn(blocks).map(({ name }) => name);
+  return createDiagramBlock(freeName(section || 'Diagram', taken), createEmptyDrawing());
+}
+
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
-export function BlockMenu({ editor }: { editor: DocumentEditor }) {
+export function BlockMenu({
+  editor,
+  onInserted,
+}: {
+  editor: DocumentEditor;
+  /** Stores the text, before something opens that is a part of it. */
+  onInserted: () => void;
+}) {
+  const place = use(TextPlaceContext);
+  const addDiagram = () => {
+    const diagram = newDiagram(editor);
+    const [packed] = toEditor([diagram]);
+    const { id } = insertOrUpdateBlockForSlashMenu(editor, {
+      type: packed!.type,
+      props: packed!.props,
+    } as never);
+    onInserted();
+    openDiagram(place, readDiagram({ ...diagram, id }));
+  };
   const templates = useEntities(selectTemplates).map((template) => ({
     label: template.name,
     icon: LayoutTemplate,
@@ -43,7 +82,7 @@ export function BlockMenu({ editor }: { editor: DocumentEditor }) {
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry)}
+      onItemClick={(entry) => insert(editor, entry, addDiagram)}
     />
   );
 }
@@ -55,7 +94,11 @@ const isAfterMethod = ({ selection: { $from } }: Pick<Transaction, 'selection'>)
 /** These open something or have content from the start, which the editor knows best. */
 const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 
-function insert(editor: DocumentEditor, { type, props, template }: Entry): void {
+function insert(
+  editor: DocumentEditor,
+  { type, props, template }: Entry,
+  onDiagram: () => void,
+): void {
   if (template) {
     void insertTemplate(editor, template);
   } else if (BY_EDITOR.includes(type)) {
@@ -66,6 +109,8 @@ function insert(editor: DocumentEditor, { type, props, template }: Entry): void 
     const drawingId = createEmptyDrawing();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
+  } else if (type === DIAGRAM_BLOCK) {
+    onDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
   }

@@ -1,4 +1,4 @@
-import { linkedItem, type DrawingContent } from '@/domain';
+import { linkedItem, noteOfLink, type DrawingContent } from '@/domain';
 import type { DrawnElement } from '../schema';
 import { COLORS, isFrame, isLinear, isShape, KINDS, type Color, type Kind } from './elements';
 import { readElements, type Element } from './scene';
@@ -68,10 +68,12 @@ function colorOf(element: Element): Color | undefined {
 function notesOn(element: Element, text: Element | undefined): string[] {
   const { type, strokeColor, backgroundColor, points = [], groupIds, angle } = element;
   const isPainted = !isFrame(element) && type !== 'image' && !colorOf(element);
+  const note = noteOfLink(element.link ?? '');
   const degrees = Math.round((angle * 180) / Math.PI);
   return [
     ...(type in OTHER_KINDS || Object.values(KINDS).some((known) => known === type) ? [] : [type]),
     ...(isPainted ? [`color ${strokeColor}, filled with ${backgroundColor}`] : []),
+    ...(note ? [`opens the note with the key "${note}" in the text that shows this`] : []),
     ...(degrees === 0 ? [] : [`turned by ${degrees} degrees`]),
     ...(element.strokeStyle === 'solid' ? [] : [element.strokeStyle]),
     ...(element.opacity === 100 ? [] : [`${element.opacity} % opaque`]),

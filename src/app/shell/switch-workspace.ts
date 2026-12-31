@@ -5,14 +5,16 @@ import { RENDER_PATH, TAB, type Tab } from '@/shared/config/space';
 import { whenFinished } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 
-/** Both workspaces, and Render, which is none but lies beside them. */
+/** The workspaces, and Render, which is none but lies beside them. */
 export const WORKSPACES: Readonly<Record<Tab, { name: string; path: string }>> = {
   main: { name: 'Main', path: BASES.main.pages },
   draft: { name: 'Draft', path: BASES.draft.pages },
+  wiki: { name: 'Wiki', path: BASES.wiki.pages },
   render: { name: 'Render', path: RENDER_PATH },
 };
-/** Where the keys lead: to Draft, and from there back to the main workspace. */
+/** Where the keys lead: to Draft or the Wiki, and from there back to the main workspace. */
 export const VIA_DRAFT_KEYS: Tab = TAB === 'draft' ? 'main' : 'draft';
+export const VIA_WIKI_KEYS: Tab = TAB === 'wiki' ? 'main' : 'wiki';
 
 /** The one that the user has chosen last. Already the other one while this page is still being left, so that he sees that it was heard. */
 export const useChosenWorkspace = create<{ space: Tab }>()(() => ({ space: TAB }));

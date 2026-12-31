@@ -3,6 +3,7 @@ import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 import { selectTemplates, useEntities } from '@/data';
+import type { Template } from '@/domain';
 import { routes } from '@/navigation';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
@@ -17,9 +18,26 @@ const BUTTON = 'min-w-0 truncate rounded px-1 hover:bg-hover hover:text-fg';
  * Offers the templates below the first line of an empty text. It takes no room of its own, so nothing moves when the
  * user begins to write and it disappears.
  */
-export function StartLine({ editor, ref }: { editor: DocumentEditor; ref: Ref<HTMLDivElement> }) {
+export function StartLine({
+  editor,
+  onStart,
+  ref,
+}: {
+  editor: DocumentEditor;
+  onStart?: ((template: Template) => void) | undefined;
+  ref: Ref<HTMLDivElement>;
+}) {
   const navigate = useNavigate();
-  const templates = useEntities(selectTemplates).filter(({ documentId }) => documentId !== null);
+  const templates = useEntities(selectTemplates)
+    .filter(({ documentId }) => documentId !== null)
+    .map((template) => ({
+      id: template.id,
+      name: template.name,
+      onStart: () =>
+        void insertTemplate(editor, template).then((isDone) => {
+          if (isDone) onStart?.(template);
+        }),
+    }));
   const isShown = useEditorState({ editor, selector: () => isUntouched(editor), on: 'change' });
   if (!isShown || templates.length === 0) return null;
 
@@ -34,11 +52,7 @@ export function StartLine({ editor, ref }: { editor: DocumentEditor; ref: Ref<HT
       {templates.slice(0, MAX_SHOWN).map((template, index) => (
         <Fragment key={template.id}>
           {index > 0 && <span aria-hidden>·</span>}
-          <button
-            type="button"
-            className={BUTTON}
-            onClick={() => void insertTemplate(editor, template)}
-          >
+          <button type="button" className={BUTTON} onClick={template.onStart}>
             {template.name}
           </button>
         </Fragment>
@@ -52,7 +66,7 @@ export function StartLine({ editor, ref }: { editor: DocumentEditor; ref: Ref<HT
           openMenu(event.currentTarget, [
             ...templates.slice(MAX_SHOWN).map((template) => ({
               label: template.name,
-              onSelect: () => void insertTemplate(editor, template),
+              onSelect: template.onStart,
             })),
             {
               label: 'Edit templates…',

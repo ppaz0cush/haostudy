@@ -1,23 +1,25 @@
 import { ArrowDown, ArrowUp, Ellipsis, Plus } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { selectTemplates, transact, useDocument, useEntities } from '@/data';
 import { moveBy, reorder, type Id } from '@/domain';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS } from '@/shared/config/space';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { SettingGroup } from '@/shared/ui/SettingRow';
+import { JUST_ADDED } from './just-added';
 import { templateActions, templateMenu } from './template-actions';
-import { JUST_ADDED, TemplateEditor } from './TemplateEditor';
+
+const KIND = HAS_QUESTIONS ? 'concept or answer' : CONCEPT_WORDS.one;
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: 'Reorder templates' }, (tx) => reorder(tx, 'templates', moveBy(ids, id, by)));
 
-/** All templates, or the one in the address. */
+/** All templates. Each has a page of its own, which was here before 2027. */
 export function TemplateSettings() {
   const { itemId = '' } = useParams();
-  const template = useEntities((state) => state.templates.get(itemId));
-  return template ? <TemplateEditor key={template.id} template={template} /> : <TemplateList />;
+  const isTemplate = useEntities((state) => state.templates.has(itemId));
+  return isTemplate ? <Navigate to={routes.template(itemId)} replace /> : <TemplateList />;
 }
 
 function TemplateList() {
@@ -27,7 +29,7 @@ function TemplateList() {
   return (
     <SettingGroup
       title="Templates"
-      description={`What a new text can start with. An empty ${HAS_QUESTIONS ? 'concept or answer' : 'concept'} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
+      description={`What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`}
     >
       <ul>
         {templates.map((template, index) => (

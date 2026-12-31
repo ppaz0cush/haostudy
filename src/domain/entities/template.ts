@@ -9,5 +9,7 @@ export interface Template extends Timestamps {
   name: string;
   /** Null as long as nothing was written in it. */
   documentId: Id | null;
+  /** What a concept is filed under when it is started with this. The first one gives it its color. */
+  topicIds: readonly Id[];
   order: number;
 }

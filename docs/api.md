@@ -42,11 +42,14 @@ api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: appl
 
 Only the pages of the app are under `/main`: the user opens `/main/concepts/<id>`, and you ask for `/api/v1/concepts/<id>`.
 
-The second workspace of the user, Draft, has the same routes under `/draft/api/v1`. It is for what does not last, has no questions, and neither of both knows what is in the other one
-([why](decisions/0018-draft.md)). Only the kinds of connection are shared: what you change under `/connection-kinds` changes in both.
+The user has two more workspaces with the same routes, and none of the three knows what is in another one:
+
+- **Draft,** under `/draft/api/v1`, is for what does not last, and has no questions ([why](decisions/0018-draft.md)). Only the kinds of connection are shared with the main one: what you change under `/connection-kinds` changes in both.
+- **The Wiki,** under `/wiki/api/v1`, is for texts about system design. A wiki is a concept there (`/concepts`), and what is called a topic elsewhere is a tag (`/topics`). It has no questions, boards and connections: storing one is refused with the
+  reason, and lists of them are empty ([why](decisions/0022-wiki-and-diagrams.md)).
 
 ```bash
-export HAOSTUDY=http://localhost:5180/draft/api/v1
+export HAOSTUDY=http://localhost:5180/wiki/api/v1
 ```
 
 ## Reading
@@ -58,6 +61,8 @@ api GET '/search?query=cache&types=concept&topicIds=top_redis,top_kafka'  # the 
 api GET /concepts/cpt_redis                             # with its text, connections, boards and questions
 api GET '/concepts/cpt_redis?include=document'          # only with its text
 api GET '/questions?topicIds=top_redis&needsPractice=true&sort=practice'
+api GET '/concepts?updated=7&timeZone=Europe/Berlin'   # changed in the last 7 days, today included
+api GET '/boards?created=2027-01-01..2027-01-31'        # from one day to another. Each end can be left out, as in 2027-01-01..
 api GET /views                                          # what the user looks at often. `filter.advanced` is a parameter of /questions, as JSON
 api GET /subpages                                       # the pages that the user has made. /concepts?subpageId=… (or /questions, /boards) has what is on one
 api GET '/graph?of=cpt_redis&depth=2'                   # what is connected to it, over two steps
@@ -84,7 +89,8 @@ api PATCH /concepts/cpt_… -d '{"status":"learning"}'    # everything else stay
 api PATCH /boards/brd_… -d '{"priority":"high"}'        # what is said about a board, not what is on it
 api POST /views -d '{"name":"By status","of":"concepts","display":"board","groupBy":"status"}'   # cards in columns
 api POST /views -d '{"name":"Redis, long ago","of":"questions","filter":{"topicIds":["top_redis"],"notReviewedForDays":30}}'
-api POST /templates -d '{"name":"Incident","markdown":"## What happened\n\n## Why"}'
+api POST /views -d '{"name":"This week","of":"concepts","filter":{"updated":{"type":"last","days":7}}}'
+api POST /templates -d '{"name":"Incident","topicIds":["top_redis"],"markdown":"## What happened\n\n## Why"}'   # with topics for the concepts that start with it
 ```
 
 **One paragraph of a text**, without touching the others:
@@ -101,6 +107,8 @@ says what the user knew on that day.
 ## Rules
 
 - **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole.
+- **A day is one of the user's,** and only he knows where he is. `updated` and `created` take the days of the `timeZone` that you send, a name such as `Europe/Berlin`, and those of UTC without
+  it. "The last 7 days" is counted when you ask. A saved view has no time zone: the app shows it with the days of the computer that it runs on.
 - **Markdown is GitHub's**, with boxes for hints (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) and parts that can be folded
   (`<details>` with a `<summary>`, and a blank line before what is inside). Text within them can be found like any other.
 - **Markdown cannot express everything** that a text can have, such as colors, underlined words or the width of an image. Whoever would

@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { selectConceptsByTopic, selectQuestionsByTopic, useEntities } from '@/data';
 import { COLORS, type Id } from '@/domain';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, TOPIC_WORDS } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -29,14 +29,16 @@ export function TopicEditor({ topicId, onDone, onDeleted, backLabel }: TopicEdit
     <OptionEditor
       label="Topic name"
       name={topic.name}
-      onRename={(name) => topicActions.update(topicId, { name }, 'Rename topic')}
+      onRename={(name) => topicActions.update(topicId, { name }, `Rename ${TOPIC_WORDS.one}`)}
       onDone={onDone}
       backLabel={backLabel}
     >
       <RadioGroup
         label="Color"
         value={topic.color}
-        onValueChange={(color) => topicActions.update(topicId, { color }, 'Change topic color')}
+        onValueChange={(color) =>
+          topicActions.update(topicId, { color }, `Change ${TOPIC_WORDS.one} color`)
+        }
         options={COLORS.map((color) => ({
           value: color,
           label: <Dot tone={color} className="size-3.5" />,

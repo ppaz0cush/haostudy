@@ -1,8 +1,10 @@
 import { z } from '@hono/zod-openapi';
+import type { TableName } from '@/contract';
 import { MOST_DAYS, PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
 import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
+import { whyNever } from '../../workspaces/spaces';
 import { urlOf } from '../addresses';
 import { LIST_KINDS, LISTS, type ListKind } from '../lists';
 import { fitting, MAX_ANSWER, shortRecord } from '../size';
@@ -16,6 +18,9 @@ const only = ({ description }: z.ZodType) => described(z.boolean().optional(), d
 /** Without what applies otherwise, because that would also be sent to the kinds that do not have the filter. */
 const choice = <T extends z.ZodType>(field: z.ZodDefault<T>) =>
   described(field.unwrap().optional(), field.description);
+
+/** The list reads it, and says what is wrong. */
+const inText = ({ description }: z.ZodType) => described(z.string().optional(), description);
 
 const FILTERS = {
   text: inApi.text,
@@ -41,6 +46,9 @@ const FILTERS = {
   document: choice(inApi.document),
   answer: choice(inApi.answer),
   isolated: only(inApi.isolated),
+  updated: inText(inApi.updated),
+  created: inText(inApi.created),
+  timeZone: inText(inApi.timeZone),
   archived: choice(inApi.archived),
   kindIds: described(
     ids,
@@ -64,6 +72,18 @@ export const filtersOf = (kinds: readonly ListKind[]) =>
       return [name, described(field, `For ${having.join(', ')}. ${field.description}`)];
     }),
   ) as typeof FILTERS;
+
+/** What some workspaces never have. An empty list would sound as if the user had not made any yet. */
+const NOT_EVERYWHERE: Partial<Record<ListKind, TableName>> = {
+  questions: 'questions',
+  reviews: 'questionReviews',
+  attempts: 'attempts',
+  boards: 'boards',
+  board_nodes: 'boardNodes',
+  board_frames: 'boardFrames',
+  connections: 'relationships',
+  connection_kinds: 'relationshipTypes',
+};
 
 /** Enough to see what there is, when it is much. */
 const TITLES = new Set(['id', 'type', 'title', 'name', 'reads', 'archivedAt']);
@@ -104,6 +124,9 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
     'GET /mentions',
   ],
   async run({ env, origin, space }, { kind, onlyTitles, ...filter }) {
+    const table = NOT_EVERYWHERE[kind];
+    const why = table && whyNever(space, table);
+    if (why) return { items: [], total: 0, next: null, note: why };
     const page = await LISTS[kind].find(env.DB, filter);
     const { items, total, next } = page;
     const all = items.map((item) => {

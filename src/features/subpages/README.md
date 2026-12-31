@@ -1,6 +1,6 @@
 # subpages
 
-Pages that the user puts into Knowledge, Questions and Boards, such as Java, and into these, such as Concurrency. The app calls them pages; the code
+Pages that the user puts into Knowledge, Questions and Boards, and into the list of the Wiki, such as Java, and into these, such as Concurrency. The app calls them pages; the code
 calls them subpages, because everything else in the app has pages as well.
 
 - What is on a page was put there by hand, and may be on several. A page does not show what is only on one in it, and the main page shows everything.

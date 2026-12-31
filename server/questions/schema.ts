@@ -29,6 +29,7 @@ import {
   topicIdsField,
 } from '../shared/fields';
 import { advancedFilter, wordsFilter } from '../shared/conditions';
+import { datesFilter } from '../shared/dates';
 import type { Complete, Found } from '../shared/selection';
 
 const SCALE = '1 blank, 2 weak, 3 partial, 4 good, 5 fluent';
@@ -119,6 +120,7 @@ export const questionQuery = z.strictObject({
   answer: z.enum(['any', 'with', 'without']).default('any').meta({
     description: 'Whether there is a text with the answer',
   }),
+  ...datesFilter,
   archived: archivedFilter,
   advanced: advancedFilter(QUESTION_FIELDS),
   sort: z.enum(['modified', 'created', 'title', 'practice']).default('modified').meta({

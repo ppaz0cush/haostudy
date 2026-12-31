@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { startAi } from '../../testing/ai';
 import { startProgram, type Program } from '../../testing/program';
+import { concept } from '../../testing/records';
 
 type Item = Record<string, unknown>;
 
@@ -53,6 +54,34 @@ it('saves a view of boards by their priority', async () => {
   expect((boards as Item[]).map(({ name }) => name)).toEqual(['Now']);
 });
 
+it('saves days as list_records takes them, and an empty text or 0 takes them away', async () => {
+  const updatedAt = new Date().toISOString();
+  await program.store([
+    concept('cpt_new', { createdAt: updatedAt, updatedAt }),
+    concept('cpt_old', { updatedAt }),
+  ]);
+  const dates = { created: '7', updated: '2026-01-02..' };
+  const found = await ai.ask('list_records', {
+    kind: 'concepts',
+    timeZone: 'Asia/Tokyo',
+    ...dates,
+  });
+  expect((found.items as Item[]).map((item) => item['id'])).toEqual(['cpt_new']);
+  const view = { job, name: 'New', of: 'concepts' };
+  const { id, version } = await ai.ask('save_view', { ...view, ...dates });
+  const { filter } = await program.ask<{ filter: object }>('GET', `/views/${id as string}`);
+  expect(filter).toMatchObject({
+    created: { type: 'last', days: 7 },
+    updated: { type: 'between', from: '2026-01-02', to: null },
+  });
+  const { metadata } = await ai.ask('fetch', { id });
+  const { concepts, filter: told } = metadata as Item;
+  expect(told).toEqual(dates);
+  expect((concepts as Item[]).map((item) => item['id'])).toEqual(['cpt_new']);
+  const changed = await ai.ask('save_view', { job, id, version, created: '', updated: '0' });
+  expect(changed.filter).toEqual({});
+});
+
 it('changes only what is sent, and nothing takes a filter away', async () => {
   const { id, version } = await ai.ask('save_view', {
     job,
@@ -92,6 +121,7 @@ it('says in its own words what is wrong', async () => {
     [{ name: 'x' }, 'of: '],
     [{ name: 'x', of: 'concepts', notReviewedForDays: 30 }, 'only for questions'],
     [{ name: 'x', of: 'questions', notReviewedForDays: 999_999_999 }, 'notReviewedForDays'],
+    [{ name: 'x', of: 'concepts', updated: 'last week' }, 'updated: has to be a number of days'],
     [{ name: 'x', of: 'concepts', columns: ['confidence'] }, 'columns: "confidence" is not'],
     [{ name: 'x', of: 'concepts', topicIds: ['Kafka'] }, 'filter: '],
     [{ name: 'x', of: 'concepts', advanced: 'topics = Kafka' }, 'advanced: has to be JSON'],

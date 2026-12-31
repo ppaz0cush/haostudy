@@ -4,7 +4,7 @@ import { CALLOUT_KINDS } from './callouts';
 /** The type that a property needs, or the only values that it can have. */
 type PropertyRule = 'text' | 'number' | 'boolean' | readonly (string | number)[];
 
-interface BlockKind {
+export interface BlockKind {
   /** Code is plain text. Pictures and lines have no text at all. */
   content: 'inline' | 'plain' | 'table' | 'none';
   props: Readonly<Record<string, PropertyRule>>;
@@ -37,6 +37,8 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   audio: { content: 'none', props: file },
   file: { content: 'none', props: file },
   drawing: { content: 'none', props: { drawingId: 'text', caption: 'text', width: 'number' } },
+  diagram: { content: 'none', props: { name: 'text' } },
+  boxNote: { content: 'inline', props: { key: 'text' } },
 };
 
 /** Whether the user can close it, so that only its first line is left. */

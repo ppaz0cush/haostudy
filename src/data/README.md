@@ -6,7 +6,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | File                                                     | Responsibility                                                                                                                                                  |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entity-store.ts`, `indexes.ts`                          | All metadata in memory, and derived lookups such as "questions by concept"                                                                                      |
-| `transactions.ts`, `revert.ts`                           | `transact`, undo and redo per scope, and what undoing leaves alone                                                                                              |
+| `transactions.ts`, `revert.ts`                           | `transact`, `changeText`, undo and redo per scope, and what undoing leaves alone                                                                                |
 | `documents.ts`, `drawings.ts`, `attachments.ts`          | Content that is loaded on demand                                                                                                                                |
 | `content-cache.ts`, `read-content.ts`                    | Showing content that others may change, and reading it for other purposes                                                                                       |
 | `persistence/queue.ts`                                   | What waits to be saved: batches, retries, and what the server refuses                                                                                           |
@@ -52,6 +52,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 - Use `transact({ label, scope? }, (tx) => operation(tx, …))`. The label appears in undo messages. Use `boardScope(id)` for what is done
   on a board, so that Ctrl+Z on other boards leaves it alone.
+- Use `changeText(label, documentId, edit)` for a change to a text from outside of its editor, such as a heading in the outline or a layer of a diagram. It is a step like all others, and undoing it leaves alone what was written since.
 - `undo` and `redo` take one history or several, and then the newest step of all of them. Redo is over in all of them as
   soon as something new happens in one. Something new on a board also ends redo of the general history, which every page shows.
 - Steps that are not stored, like hiding a concept while exploring, are kept by the feature. `takeTurn` and `historyTurns` give them their
@@ -97,8 +98,9 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 **Replacing everything**
 
-- This tab has one workspace, the main one or Draft, from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of Draft has a name of its own (`draft` in `lib/persisted-store.ts`,
-  `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for both.
+- This tab has one workspace, the main one, Draft or the Wiki, from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of Draft and the Wiki has a name of its own (`draft` or `wiki` in `lib/persisted-store.ts`,
+  `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for all.
+- The Wiki has no connections, so nothing may create the kind of connection there that the others always have: the server refuses it, and with it everything that is sent together with it.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one. They finish saving into the
   data that was put aside, in the normal way (`finishLate`), and start again. Two states of a workspace must never share an id.
 - What a closed tab has left for data that was put aside stays in its journal, and is recovered when the user has brought that data back.

@@ -5,6 +5,7 @@ import {
   isSameSearch,
   itemsOnBoards,
   matchSearch,
+  whyNeverFound,
   type SearchFilter,
   type SearchType,
 } from './search-filter';
@@ -83,4 +84,13 @@ describe('the filters of the search', () => {
     expect(isSameSearch(filter, { ...filter, topicIds: ['a'] })).toBe(false);
     expect(isSameSearch(filter, { ...filter, titlesOnly: true })).toBe(false);
   });
+});
+
+it('says what a workspace does not have, so that no template of the search is useless', () => {
+  const ask = (filter: Partial<SearchFilter>) => ({ ...EMPTY_SEARCH_FILTER, ...filter });
+  expect(whyNeverFound('main', ask({ types: ['question'], boardIds: ['b'] }))).toBeNull();
+  expect(whyNeverFound('draft', ask({ types: ['question'] }))).toMatch(/Draft/);
+  expect(whyNeverFound('draft', ask({ boardIds: ['b'] }))).toBeNull();
+  expect(whyNeverFound('wiki', ask({ boardIds: ['b'] }))).toMatch(/no boards/);
+  expect(whyNeverFound('wiki', ask({ types: ['concept'], topicIds: ['t'] }))).toBeNull();
 });

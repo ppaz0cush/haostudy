@@ -3,7 +3,7 @@ export interface Shortcut {
   keys: string;
   label: string;
   group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
-  /** Draft has none, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
+  /** Only the main workspace has questions, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
   isAboutQuestions?: true;
 }
 
@@ -22,9 +22,12 @@ export const SHORTCUTS = {
   undo: { keys: 'mod+z', label: 'Undo', group: 'General' },
   redo: { keys: 'mod+shift+z', label: 'Redo', group: 'General' },
   toggleSidebar: { keys: 'mod+\\', label: 'Toggle sidebar', group: 'General' },
+  onlySection: { keys: 'mod+.', label: 'Only this section', group: 'General' },
   closePanel: { keys: 'escape', label: 'Close panel or selection', group: 'General' },
   previousItem: { keys: 'alt+arrowup', label: 'Previous item in panel', group: 'General' },
   nextItem: { keys: 'alt+arrowdown', label: 'Next item in panel', group: 'General' },
+  pageBack: { keys: 'alt+arrowleft', label: 'Back to the place before', group: 'General' },
+  pageForward: { keys: 'alt+arrowright', label: 'Forward again', group: 'General' },
   expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
   startWith: { keys: 'tab', label: 'Choose a template in an empty text', group: 'General' },
   editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
@@ -35,6 +38,7 @@ export const SHORTCUTS = {
   goRevision: { keys: 'g r', label: 'Revision', group: 'Go to', isAboutQuestions: true },
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
   switchWorkspace: { keys: 'g d', label: 'Draft, or back from it', group: 'Go to' },
+  goWiki: { keys: 'g w', label: 'Wiki, or back from it', group: 'Go to' },
   goRender: { keys: 'g v', label: 'Render, or back from it', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
@@ -101,6 +105,7 @@ const KEY_LABELS: Record<string, string> = {
   arrowup: '↑',
   arrowdown: '↓',
   arrowleft: '←',
+  arrowright: '→',
 };
 
 /** "mod+shift+z" becomes "Ctrl Shift Z". */

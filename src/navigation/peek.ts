@@ -2,6 +2,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
 import { askAgain, blockIn, useRequests, type PassageTarget } from './passage';
+import { IS_WIKI } from '@/shared/config/space';
 import { routes } from './routes';
 
 export type PeekType = 'concept' | 'question';
@@ -61,7 +62,9 @@ export function usePeek() {
     passage,
     open: (next: PeekTarget, options: { replace?: boolean } = {}) => {
       const isPage = pathname === peekHref({ type: next.type, id: next.id });
-      if (next.blockId) askAgain(isPage ? 'page' : 'panel');
+      if (next.blockId) askAgain(isPage || IS_WIKI ? 'page' : 'panel');
+      // Its texts have an outline and diagrams beside them, which need the whole page.
+      if (IS_WIKI) return void navigate(peekHref(next));
       if (next.blockId && isPage) {
         // The text is in front of the reader already, and a second one beside it would only confuse.
         const { search, hash } = window.location;

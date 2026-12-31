@@ -32,7 +32,7 @@ export {
   watchComputer,
 } from './computer';
 export { summarize, summarizeCurrent, type ContentSummary } from './content-summary';
-export { copyText } from './copy-text';
+export { copyContent, copyText } from './copy-text';
 export {
   createDocument,
   getCachedDocument,
@@ -127,6 +127,7 @@ export {
   undo,
   undoHandle,
   useHistory,
+  changeText,
   useHistoryEpoch,
   type TransactOptions,
   type UndoResult,

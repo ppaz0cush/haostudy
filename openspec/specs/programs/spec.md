@@ -26,6 +26,12 @@ The server SHALL let a program with a key read and search everything, and create
 - **WHEN** a program asks what mentions a concept or a question
 - **THEN** it gets every concept and question whose text links to it, with the blocks that contain the link
 
+#### Scenario: What was changed lately
+
+- **WHEN** a program or an AI asks for the concepts, questions or boards that were changed or created in the last days, or from one day to another
+- **THEN** it gets those that the app shows with the same filter, when it names the time zone of the user
+- **AND** without a time zone, days begin and end in UTC
+
 #### Scenario: Deleting a concept
 
 - **WHEN** a program deletes a concept
@@ -40,7 +46,13 @@ The server SHALL let a program with a key read and search everything, and create
 #### Scenario: Draft
 
 - **WHEN** a program puts `/draft` in front of the path of a route
-- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
+- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the other workspaces
+
+#### Scenario: The Wiki
+
+- **WHEN** a program puts `/wiki` in front of the path of a route
+- **THEN** the route is about the Wiki, and knows nothing of the others
+- **AND** a question, a board, a connection, or a page or view of them is refused with the reason
 
 #### Scenario: The main workspace
 

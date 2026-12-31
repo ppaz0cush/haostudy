@@ -61,7 +61,11 @@ export const connection = createConnection({
 });
 
 /** Whoever is not signed in should not find anything in this browser. */
-const forgetCopy = () => browserCopy.remove().catch(console.warn);
+function forgetCopy(): Promise<void> {
+  // Notes of boxes that were copied (features/reading/copied-notes.ts). All else that is kept there is only how things look.
+  localStorage.removeItem('haostudy:copied-notes');
+  return browserCopy.remove().catch(console.warn);
+}
 
 export const readAccount = (): Promise<AccountStatus> => connection.get('/account');
 

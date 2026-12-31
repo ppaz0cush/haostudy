@@ -1,4 +1,7 @@
 import type { DocBlock } from '../entities/document';
+import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from './diagrams';
+import { DRAWING_BLOCK } from './drawings';
+import { inlineContent, inlineToText } from './plain-text';
 import { isSameContent } from './same-content';
 
 const byId = (blocks: readonly DocBlock[]) => new Map(blocks.map((block) => [block.id, block]));
@@ -27,15 +30,62 @@ export function withUniqueIds(
   return blocks.map(unique);
 }
 
+const hasDiagram = ({ type, children }: DocBlock): boolean =>
+  type === DIAGRAM_BLOCK || children.some(hasDiagram);
+
+/** Without what is nested in it. */
+const alone = (block: DocBlock): DocBlock => ({ ...block, children: [] });
+
+/** Both have given it another name. It can only have one, so it says both. */
+function bothTitles(mine: DocBlock, theirs: DocBlock): DocBlock {
+  const join = (a: string, b: string) => [...new Set([a, b])].filter(Boolean).join(' / ');
+  if (mine.type === BOX_NOTE_BLOCK) {
+    const [a, b] = [mine, theirs].map((block) => inlineToText(inlineContent(block)).trim());
+    return { ...mine, content: [{ type: 'text', text: join(a!, b!), styles: {} }] };
+  }
+  const name = mine.type === DIAGRAM_BLOCK ? 'name' : 'caption';
+  const [a, b] = [mine, theirs].map(({ props }) => String(props[name] ?? ''));
+  return { ...mine, props: { ...mine.props, [name]: join(a!, b!) } };
+}
+
+/**
+ * A diagram is not one piece like other blocks: two notes of it, or a note and the name of a layer, are often changed at the same time, also within one tab. Two
+ * versions of the whole diagram would show the same drawings twice. So what is in it is combined one by one, and the same goes for blocks around a diagram.
+ */
+function combineInside(
+  /** Undefined when nobody knows which side has changed it, because both have moved it here. */
+  base: DocBlock | undefined,
+  mine: DocBlock,
+  theirs: DocBlock,
+  isPart: boolean,
+): DocBlock[] {
+  const [own, other] = [alone(mine), alone(theirs)];
+  const isDiagram = mine.type === DIAGRAM_BLOCK;
+  const children = combine(base?.children ?? [], mine.children, theirs.children, isDiagram);
+  const isChanged = (block: DocBlock) => !base || !isSameContent(block, alone(base));
+  if (isSameContent(own, other) || !isChanged(other)) return [{ ...own, children }];
+  if (!isChanged(own)) return [{ ...other, children }];
+  if (isDiagram || isPart) return [{ ...bothTitles(own, other), children }];
+  return [{ ...own, children }, other];
+}
+
 /**
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
  * that one side deleted remains if the other side changed it.
  */
-export function mergeBlocks(
+export const mergeBlocks = (
   base: readonly DocBlock[],
   mine: readonly DocBlock[],
   theirs: readonly DocBlock[],
+): DocBlock[] =>
+  withUniqueIds(combine(base, mine, theirs, false), [base, mine, theirs].flatMap(allIds));
+
+function combine(
+  base: readonly DocBlock[],
+  mine: readonly DocBlock[],
+  theirs: readonly DocBlock[],
+  isInDiagram: boolean,
 ): DocBlock[] {
   const before = byId(base);
   const here = byId(mine);
@@ -51,6 +101,10 @@ export function mergeBlocks(
     }
     if (isSameContent(own, other) || isSameContent(other, original)) return [own];
     if (isSameContent(own, original)) return [other];
+    const isPart = isInDiagram && [DRAWING_BLOCK, BOX_NOTE_BLOCK].includes(own.type);
+    if (own.type === other.type && (isPart || hasDiagram(own) || hasDiagram(other))) {
+      return combineInside(original, own, other, isPart);
+    }
     return [own, other];
   };
 
@@ -72,5 +126,5 @@ export function mergeBlocks(
     ids.splice(previous ? ids.indexOf(previous.id) + 1 : 0, 0, id);
     listed.add(id);
   });
-  return withUniqueIds(ids.flatMap(resolve), [base, mine, theirs].flatMap(allIds));
+  return ids.flatMap(resolve);
 }

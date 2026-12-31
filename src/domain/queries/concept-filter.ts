@@ -9,6 +9,7 @@ import {
   type Conditions,
   type Fact,
 } from './conditions';
+import { ANY_DATE, matchesDate, type DateFilter } from './date-filter';
 import { matchLinks, type LinkMatch } from './link-match';
 import { containsWords, queryWords } from './text';
 
@@ -20,6 +21,8 @@ export interface ConceptFilter {
   priorities: Priority[];
   document: 'any' | 'with' | 'without';
   connections: 'any' | 'isolated';
+  updated: DateFilter;
+  created: DateFilter;
   archived: boolean;
   advanced: Conditions<ConceptField>;
 }
@@ -32,6 +35,8 @@ export const EMPTY_CONCEPT_FILTER: ConceptFilter = {
   priorities: [],
   document: 'any',
   connections: 'any',
+  updated: ANY_DATE,
+  created: ANY_DATE,
   archived: false,
   advanced: NO_CONDITIONS,
 };
@@ -57,10 +62,12 @@ export function filterConcepts(
   concepts: Iterable<Concept>,
   filter: ConceptFilter,
   isConnected: (id: Id) => boolean,
+  now: number = Date.now(),
 ): Concept[] {
   const words = queryWords(filter.text);
   const hasTopics = matchLinks(filter.topicIds, filter.topicMatch);
   const meetsConditions = matchConditions(filter.advanced, factsWith(isConnected));
+  const today = new Date(now);
   const result: Concept[] = [];
   for (const concept of concepts) {
     if ((concept.archivedAt !== null) !== filter.archived) continue;
@@ -70,6 +77,8 @@ export function filterConcepts(
     if (filter.document !== 'any' && (concept.documentId !== null) !== (filter.document === 'with'))
       continue;
     if (filter.connections === 'isolated' && isConnected(concept.id)) continue;
+    if (!matchesDate(concept.updatedAt, filter.updated, today)) continue;
+    if (!matchesDate(concept.createdAt, filter.created, today)) continue;
     if (words.length > 0 && !containsWords(wordsOf(concept), words)) continue;
     if (!meetsConditions(concept)) continue;
     result.push(concept);

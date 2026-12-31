@@ -1,6 +1,7 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { fitSnapshot, readBackup, useComputer, useLastBackup } from '@/data';
+import type { Space } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -18,14 +19,16 @@ async function planRestore(file: File): Promise<ImportPlan> {
   return { snapshot, source, settings, notes: [...missing, ...repairs] };
 }
 
-const ABOUT = {
-  main: 'One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app. Draft has a backup of its own, which you download there.',
+const ABOUT: Readonly<Record<Space, string>> = {
+  main: 'One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app. Draft and the Wiki have backups of their own, which you download there.',
   draft:
     'One file with everything in Draft: concepts, documents, drawings, images and boards. It is a ZIP archive that you can also open without this app.',
-} as const;
+  wiki: 'One file with everything in the Wiki: wikis, documents, drawings and images. It is a ZIP archive that you can also open without this app.',
+};
 
 function describeDownload(isMadeDaily: boolean, lastAt: string | null): string {
   if (SPACE === 'draft') return 'The backup of the main workspace does not contain Draft.';
+  if (SPACE === 'wiki') return 'The backup of the main workspace does not contain the Wiki.';
   if (isMadeDaily) return 'To keep one yourself, or to move to another computer.';
   return lastAt ? `The last backup is from ${formatDateTime(lastAt)}` : 'There is no backup yet.';
 }

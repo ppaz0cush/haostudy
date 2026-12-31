@@ -1,101 +1,138 @@
-import { Globe, House, NotebookPen, type LucideIcon } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import {
+  BookText,
+  Check,
+  ChevronsUpDown,
+  Globe,
+  House,
+  NotebookPen,
+  type LucideIcon,
+} from 'lucide-react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { TAB, type Tab } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
-import { SHORTCUTS } from '@/shared/shortcuts';
+import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
+import { Kbd } from '@/shared/ui/Kbd';
+import { openPopover } from '@/shared/ui/overlays';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
 
-const ORDER = ['main', 'draft', 'render'] as const;
-/** Draft looks like the main workspace, and what is in Render is public. So both have a color. */
-const TONES = { main: undefined, draft: 'amber', render: 'purple' } as const;
+const ORDER = ['main', 'draft', 'wiki', 'render'] as const;
+/** Everything else looks the same in the workspaces, and what is in Render is public. So they have a color. */
+const TONES = { main: undefined, draft: 'amber', wiki: 'teal', render: 'purple' } as const;
 const ICONS: Readonly<Record<Tab, LucideIcon>> = {
   main: House,
   draft: NotebookPen,
+  wiki: BookText,
   render: Globe,
 };
+const ABOUT: Readonly<Record<Tab, string>> = {
+  main: 'Everything you learn',
+  draft: 'For thinking, not to keep',
+  wiki: 'System design, with diagrams',
+  render: 'HTML pages with a public link',
+};
+/** The keys that lead to another one also lead back. */
+const KEYS = {
+  main: undefined,
+  draft: SHORTCUTS.switchWorkspace.keys,
+  wiki: SHORTCUTS.goWiki.keys,
+  render: SHORTCUTS.goRender.keys,
+} as const;
+const keysTo = (space: Tab) => (space === TAB ? undefined : (KEYS[space] ?? KEYS[TAB]));
 
-/** The keys lead back to the main workspace from where they have led to. */
-function keysTo(tab: Tab): string | undefined {
-  const { switchWorkspace: draft, goRender: render } = SHORTCUTS;
-  if (tab === 'main') return { main: undefined, draft: draft.keys, render: render.keys }[TAB];
-  return tab === 'draft' ? draft.keys : render.keys;
-}
-
-/** Links, so that several can be open in tabs of the browser. */
-const follow = (event: MouseEvent, tab: Tab) => {
+/** Links, so that several workspaces can be open in tabs. */
+const follow = (event: MouseEvent, space: Tab, close: () => void) => {
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  if (tab !== TAB) void switchWorkspace(tab);
+  close();
+  if (space !== TAB) void switchWorkspace(space);
 };
 
-/** Says where the user is, and leads to the other places. */
-export function WorkspaceSwitcher() {
-  const chosen = useChosenWorkspace(({ space }) => space);
+function moveFocus(event: KeyboardEvent<HTMLElement>): void {
+  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+  if (step === 0) return;
+  event.preventDefault();
+  const links = [...event.currentTarget.querySelectorAll('a')];
+  const at = links.findIndex((link) => link === document.activeElement);
+  links.at((at + step) % links.length)?.focus();
+}
+
+function Workspaces({ close }: { close: () => void }) {
   return (
-    <div
-      role="group"
-      aria-label="Workspace"
-      // In a narrow sidebar, the space around the names gives way.
-      className="flex max-w-46 min-w-0 flex-1 rounded-md bg-active p-0.5"
-    >
-      {ORDER.map((tab) => {
-        const isCurrent = tab === chosen;
-        const { name, path } = WORKSPACES[tab];
-        const link = (
+    <div role="group" aria-label="Workspaces" onKeyDown={moveFocus} className="w-72 p-1.5">
+      {ORDER.map((space) => {
+        const { name, path } = WORKSPACES[space];
+        const isCurrent = space === TAB;
+        const keys = keysTo(space);
+        return (
           <a
-            key={tab}
+            key={space}
             href={path}
+            aria-label={name}
             aria-current={isCurrent ? 'page' : undefined}
-            data-tone={TONES[tab]}
-            onClick={(event) => follow(event, tab)}
-            className={cn(
-              'flex h-6 flex-auto items-center justify-center rounded-sm px-0.5 font-medium text-fg-muted hover:text-fg',
-              isCurrent && 'bg-raised text-fg shadow-sm ring-1 ring-line-strong',
-              isCurrent &&
-                tab !== 'main' &&
-                'bg-tone-bg text-tone-fg ring-tone-line hover:text-tone-fg',
-            )}
+            onClick={(event) => follow(event, space, close)}
+            className="flex items-center gap-3 rounded-md p-2 outline-none hover:bg-hover focus-visible:bg-hover"
           >
-            {name}
+            <Tile space={space} className="size-8" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-fg">{name}</span>
+              <span className="block truncate text-xs text-fg-faint">{ABOUT[space]}</span>
+            </span>
+            {isCurrent && <Check size={15} aria-hidden className="text-accent" />}
+            {keys && <Kbd>{formatShortcut(keys)}</Kbd>}
           </a>
-        );
-        return isCurrent ? (
-          link
-        ) : (
-          <Tooltip key={tab} label={`Go to ${name}`} shortcut={keysTo(tab)}>
-            {link}
-          </Tooltip>
         );
       })}
     </div>
   );
 }
 
-/** The same in the narrow sidebar. */
-export function WorkspaceSwitcherIcons() {
-  return ORDER.map((tab) => {
-    const isCurrent = tab === TAB;
-    const { name, path } = WORKSPACES[tab];
-    const Icon = ICONS[tab];
-    const label = isCurrent ? name : `Go to ${name}`;
-    return (
-      <Tooltip key={tab} label={label} shortcut={isCurrent ? undefined : keysTo(tab)} side="right">
-        <a
-          href={path}
-          aria-label={label}
-          aria-current={isCurrent ? 'page' : undefined}
-          data-tone={TONES[tab]}
-          onClick={(event) => follow(event, tab)}
-          className={cn(
-            'flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg',
-            isCurrent && 'bg-active text-fg',
-            isCurrent && tab !== 'main' && 'bg-tone-bg text-tone-fg hover:text-tone-fg',
-          )}
-        >
-          <Icon size={16} aria-hidden />
-        </a>
-      </Tooltip>
-    );
-  });
+function Tile({ space, className }: { space: Tab; className: string }) {
+  const Icon = ICONS[space];
+  return (
+    <span
+      data-tone={TONES[space]}
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-md',
+        space === 'main' ? 'bg-active text-fg-muted' : 'bg-tone-bg text-tone-fg',
+        className,
+      )}
+    >
+      <Icon size={15} aria-hidden />
+    </span>
+  );
+}
+
+/** Says in which workspace the user is, and leads to the others. */
+export function WorkspaceSwitcher({ iconOnly = false }: { iconOnly?: boolean }) {
+  // Already the other one while this page is being left, so that he sees that it was heard.
+  const space = useChosenWorkspace((state) => state.space);
+  const { name } = WORKSPACES[space];
+  const button = (
+    <button
+      type="button"
+      aria-label={`Workspace: ${name}`}
+      aria-haspopup="dialog"
+      onClick={(event) => openPopover(event.currentTarget, (close) => <Workspaces close={close} />)}
+      className={cn(
+        'flex items-center rounded-md hover:bg-hover',
+        !iconOnly && 'h-8 min-w-0 gap-2 pr-1.5 pl-1',
+      )}
+    >
+      <Tile space={space} className={iconOnly ? 'size-7' : 'size-6'} />
+      {!iconOnly && (
+        <>
+          <span className="truncate font-semibold text-fg">{name}</span>
+          <ChevronsUpDown size={13} aria-hidden className="shrink-0 text-fg-faint" />
+        </>
+      )}
+    </button>
+  );
+  return iconOnly ? (
+    <Tooltip label={`Workspace: ${name}`} side="right">
+      {button}
+    </Tooltip>
+  ) : (
+    button
+  );
 }

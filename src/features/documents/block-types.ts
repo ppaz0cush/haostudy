@@ -21,9 +21,10 @@ import {
   Table,
   TextQuote,
   Video,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { CALLOUT_BLOCK, CALLOUT_KINDS, DRAWING_BLOCK } from '@/domain';
+import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK, DRAWING_BLOCK } from '@/domain';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -122,7 +123,16 @@ const PARTS: readonly BlockType[] = [
   },
 ];
 
+const DIAGRAM: BlockType = {
+  label: 'Diagram',
+  icon: Workflow,
+  type: DIAGRAM_BLOCK,
+  hint: 'With layers and notes',
+  aliases: ['layers', 'boxes', 'levels'],
+};
+
 const MEDIA: readonly BlockType[] = [
+  DIAGRAM,
   {
     label: 'Drawing',
     icon: PenTool,

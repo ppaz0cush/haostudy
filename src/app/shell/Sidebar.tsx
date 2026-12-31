@@ -1,8 +1,9 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
+import { TemplateLinks } from '@/features/knowledge';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
-import { SPACE } from '@/shared/config/space';
+import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -14,7 +15,7 @@ import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
-import { WorkspaceSwitcher, WorkspaceSwitcherIcons } from './WorkspaceSwitcher';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -45,7 +46,7 @@ export function Sidebar() {
           shortcut={SHORTCUTS.toggleSidebar.keys}
           onClick={toggleSidebar}
         />
-        <WorkspaceSwitcherIcons />
+        <WorkspaceSwitcher iconOnly />
         <IconButton
           icon={Search}
           label="Search"
@@ -58,7 +59,7 @@ export function Sidebar() {
         {SPACE === 'draft' && <DraftActions iconOnly />}
         <div className="mt-auto flex flex-col items-center gap-1">
           <UpdateNotice iconOnly />
-          {/* A backup does not contain Draft, so there is nothing to remind of. */}
+          {/* Each workspace has backups of its own. The app only reminds of those of the main one. */}
           {SPACE === 'main' && <BackupReminder iconOnly />}
           <span className="flex h-7 items-center">
             <SaveIndicator iconOnly />
@@ -110,6 +111,7 @@ export function Sidebar() {
           );
         })}
         {SPACE === 'draft' && <DraftActions />}
+        {IS_WIKI && <TemplateLinks />}
       </div>
       <UpdateNotice />
       {SPACE === 'main' && <BackupReminder />}

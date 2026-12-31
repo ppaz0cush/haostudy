@@ -24,8 +24,8 @@ export function EditorToolbar() {
 
 function Toolbar() {
   const blocks = useSelectedBlocks();
-  // Nothing in it applies to a drawing, and without a button it is a small empty ring above the picture.
-  if (blocks.every((block) => block.type === 'drawing')) return null;
+  // Nothing in it applies to a drawing or diagram, and without a button it is a small empty ring above the picture.
+  if (blocks.every((block) => ['drawing', 'diagram'].includes(block.type))) return null;
   return (
     <FormattingToolbar>
       {getFormattingToolbarItems().map((item) => {

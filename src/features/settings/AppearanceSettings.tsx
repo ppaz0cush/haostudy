@@ -1,4 +1,5 @@
 import { NODE_SHAPES, type NodeShape, type Preferences } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { Segmented, Stepper, Switch } from '@/shared/ui/controls';
@@ -94,49 +95,53 @@ export function AppearanceSettings() {
           ]}
         />
       </SettingGroup>
-      <SettingGroup title="Boards and exploration">
-        <ChoiceRow
-          name="boardLabels"
-          label="Connection labels"
-          description="“When needed” shows custom labels, and the others on hover or selection."
-          options={[
-            { value: 'auto', label: 'When needed' },
-            { value: 'always', label: 'Always' },
-          ]}
-        />
-        <SettingRow label="Shape of new concepts">
-          <select
-            aria-label="Shape of new concepts"
-            value={newNodeShape}
-            onChange={(event) => setPreferences({ newNodeShape: event.target.value as NodeShape })}
-            className="h-7 rounded-md border border-line-strong bg-raised px-1.5"
-          >
-            {NODE_SHAPES.map((shape) => (
-              <option key={shape} value={shape}>
-                {capitalize(shape)}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SwitchRow name="boardGrid" label="Show grid" />
-        <SwitchRow name="boardSnap" label="Snap to grid" />
-        <SwitchRow name="boardMinimap" label="Show overview map" />
-        <SettingRow
-          label="Exploration starts with"
-          description="How far from a concept its surroundings are shown at first."
-        >
-          <Stepper
-            label="Steps"
-            value={explorationDepth}
-            min={1}
-            max={3}
-            format={(steps) => plural(steps, 'step')}
-            onValueChange={(next) =>
-              setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
-            }
+      {!IS_WIKI && (
+        <SettingGroup title="Boards and exploration">
+          <ChoiceRow
+            name="boardLabels"
+            label="Connection labels"
+            description="“When needed” shows custom labels, and the others on hover or selection."
+            options={[
+              { value: 'auto', label: 'When needed' },
+              { value: 'always', label: 'Always' },
+            ]}
           />
-        </SettingRow>
-      </SettingGroup>
+          <SettingRow label="Shape of new concepts">
+            <select
+              aria-label="Shape of new concepts"
+              value={newNodeShape}
+              onChange={(event) =>
+                setPreferences({ newNodeShape: event.target.value as NodeShape })
+              }
+              className="h-7 rounded-md border border-line-strong bg-raised px-1.5"
+            >
+              {NODE_SHAPES.map((shape) => (
+                <option key={shape} value={shape}>
+                  {capitalize(shape)}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+          <SwitchRow name="boardGrid" label="Show grid" />
+          <SwitchRow name="boardSnap" label="Snap to grid" />
+          <SwitchRow name="boardMinimap" label="Show overview map" />
+          <SettingRow
+            label="Exploration starts with"
+            description="How far from a concept its surroundings are shown at first."
+          >
+            <Stepper
+              label="Steps"
+              value={explorationDepth}
+              min={1}
+              max={3}
+              format={(steps) => plural(steps, 'step')}
+              onValueChange={(next) =>
+                setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
+              }
+            />
+          </SettingRow>
+        </SettingGroup>
+      )}
     </>
   );
 }

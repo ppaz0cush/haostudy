@@ -7,12 +7,16 @@ import {
   type WireRecords,
 } from '@/contract';
 import { fromWire } from '@/data/server/wire';
-import { DEFINITIONS, type Field } from '../../server/records/definitions.ts';
+import {
+  DEFINITIONS,
+  stillExists,
+  type Field,
+  type ListField,
+} from '../../server/records/definitions.ts';
 import type { WorkspaceRow as StoredWorkspace } from '../../server/workspaces/workspaces.ts';
 import { quoteName } from './tables.ts';
 
 type Row = Record<string, SQLOutputValue>;
-type Parts = Extract<Field, { kind: 'ids' }>;
 
 /** Everything in one workspace, as the API sends it. */
 export type WireTables = { [T in TableName]: WireRecords[T][] };
@@ -22,7 +26,7 @@ export interface WorkspaceRow extends Pick<StoredWorkspace, 'id' | 'status'> {
   keptAt: string | null;
 }
 
-/** Those of the main workspace and of Draft. */
+/** Those of all workspaces, the main one first. */
 export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
   (
     db
@@ -65,10 +69,11 @@ function readerOf(db: DatabaseSync, workspaceId: string, field: Field): (row: Ro
   return (row) => (lists.get(row.id) ?? []).map((item) => item[field.item]);
 }
 
-const readLists = (db: DatabaseSync, workspaceId: string, { table, owner }: Parts): Row[] =>
+const readLists = (db: DatabaseSync, workspaceId: string, field: ListField): Row[] =>
   db
     .prepare(
-      `SELECT * FROM ${quoteName(table)} WHERE workspace_id = ? ORDER BY ${quoteName(owner)}, position`,
+      `SELECT * FROM ${quoteName(field.table)} l WHERE workspace_id = ? AND ${stillExists(field)}
+       ORDER BY ${quoteName(field.owner)}, position`,
     )
     .all(workspaceId);
 

@@ -2,6 +2,7 @@ import {
   documentIdFor,
   documentToPlainText,
   isSame,
+  losesDiagrams,
   mergeBlocks,
   nowIso,
   type DocBlock,
@@ -60,7 +61,17 @@ function save(
     updatedAt: now,
   };
   cache.put(id, document);
-  persistence.enqueue([{ table: 'documents', id, value: document, base, keepsVersion }]);
+  const isLosing = base !== undefined && losesDiagrams(base.blocks, content);
+  persistence.enqueue([
+    // Undefined, and not false: what was typed since is put together with this, and must not take the mark away.
+    {
+      table: 'documents',
+      id,
+      value: document,
+      base,
+      keepsVersion: keepsVersion || isLosing || undefined,
+    },
+  ]);
 }
 
 /**

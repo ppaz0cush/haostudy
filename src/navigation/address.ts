@@ -11,7 +11,7 @@ export const hrefOf = (path: string): string =>
 
 export const openTab = (path: string): void => void window.open(hrefOf(path), '_blank');
 
-/** The path in this workspace that an address leads to, however it is written. Null when it leads to another website, or to the other workspace. */
+/** The path in this workspace that an address leads to, however it is written. Null when it leads to another website, or to another workspace. */
 export function pathOf(address: string): string | null {
   const { origin } = window.location;
   const url = URL.parse(address, origin);

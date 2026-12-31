@@ -68,7 +68,7 @@ export const templateRoutes = createRouter()
       tags,
       summary: 'Change a template',
       description:
-        'Its name and its place. Its text is changed like any other, with the id of the template: see PUT /documents/{id} and the blocks',
+        'Its name, its place and its topics. Its text is changed like any other, with the id of the template: see PUT /documents/{id} and the blocks',
       request: { params, headers: changeHeaders, body: body(templateChangeSchema) },
       responses: answers(templateSchema, 'The template as it is now'),
     }),

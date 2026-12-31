@@ -18,10 +18,12 @@ interface DrawingViewProps {
   caption: string;
   /** Unset for the natural size of the drawing. */
   width?: number | undefined;
+  /** Instead of opening the canvas on top of the page. */
+  onOpen?: () => void;
 }
 
 /** The picture of a drawing. Clicking it opens the canvas. */
-export function DrawingView({ id, caption, width }: DrawingViewProps) {
+export function DrawingView({ id, caption, width, onOpen }: DrawingViewProps) {
   const entry = useDrawing(id);
   switch (entry.status) {
     case 'loading':
@@ -43,7 +45,7 @@ export function DrawingView({ id, caption, width }: DrawingViewProps) {
             <Unavailable message={`This drawing could not be shown. ${reason}`} />
           )}
         >
-          <Picture drawing={entry.value} caption={caption} width={width} />
+          <Picture drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
         </ErrorBoundary>
       );
   }
@@ -97,7 +99,12 @@ function usePicture(drawing: Drawing) {
   return { picture, last, problem, isBeingMade: !preview };
 }
 
-function Picture({ drawing, caption, width }: Omit<DrawingViewProps, 'id'> & { drawing: Drawing }) {
+function Picture({
+  drawing,
+  caption,
+  width,
+  onOpen,
+}: Omit<DrawingViewProps, 'id'> & { drawing: Drawing }) {
   const { id, content, preview } = drawing;
   const { picture, last, problem, isBeingMade } = usePicture(drawing);
   const isEmpty = content.scene === null;
@@ -106,7 +113,7 @@ function Picture({ drawing, caption, width }: Omit<DrawingViewProps, 'id'> & { d
   return (
     <button
       type="button"
-      onClick={() => openDrawing(id)}
+      onClick={onOpen ?? (() => openDrawing(id))}
       data-picture-of={id}
       aria-label={description ? `Open drawing: ${description}` : 'Open drawing'}
       className="block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"

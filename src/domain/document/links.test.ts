@@ -21,6 +21,7 @@ describe('what a link leads to', () => {
     ['/main/concepts/cpt_flash-sale', flashSale],
     ['https://study.example/main/concepts/cpt_flash-sale?peek=question:qst_1#block-1', flashSale],
     ['/draft/concepts/cpt_flash-sale', flashSale],
+    ['/wiki/concepts/cpt_flash-sale#block-1', flashSale],
     ['/boards/brd_1', null],
     ['/mainland/concepts/cpt_flash-sale', null],
     ['/main/draft/concepts/cpt_flash-sale', null],
@@ -57,13 +58,15 @@ it('finds what a drawing leads to, whichever form its address has', () => {
     '/main/concepts/cpt_b#block',
     'https://study.example/main/questions/qst_c?peek=concept:cpt_x',
     'https://study.example/draft/concepts/cpt_d',
-    '/mainland/concepts/cpt_e',
+    '/wiki/concepts/cpt_e',
+    '/mainland/concepts/cpt_f',
   ].map((link) => ({ link }));
   expect(linksInDrawing(JSON.stringify({ elements })).map(({ id }) => id)).toEqual([
     'cpt_a',
     'cpt_b',
     'qst_c',
     'cpt_d',
+    'cpt_e',
   ]);
 });
 
@@ -84,6 +87,7 @@ describe('a link is stored without the address of the main workspace', () => {
     '/concepts/cpt_1',
     '/draft/concepts/cpt_1',
     'https://study.example/draft/concepts/cpt_1',
+    '/wiki/concepts/cpt_1',
     '/mainland/concepts/cpt_1',
     // Other websites, which would lead somewhere else without it.
     'https://docs.example.com/main/concepts/intro',
@@ -95,12 +99,15 @@ describe('a link is stored without the address of the main workspace', () => {
     expect(storedLink(href, 'main')).toBe(href);
   });
 
-  it('but in Draft, only an address with the website is clear without it', () => {
-    expect(storedLink('/main/concepts/cpt_1', 'draft')).toBe('/main/concepts/cpt_1');
-    expect(storedLink('https://study.example/main/concepts/cpt_1', 'draft')).toBe(
-      'https://study.example/concepts/cpt_1',
-    );
-  });
+  it.each(['draft', 'wiki'] as const)(
+    'but in %s, only an address with the website is clear without it',
+    (space) => {
+      expect(storedLink('/main/concepts/cpt_1', space)).toBe('/main/concepts/cpt_1');
+      expect(storedLink('https://study.example/main/concepts/cpt_1', space)).toBe(
+        'https://study.example/concepts/cpt_1',
+      );
+    },
+  );
 
   it('everywhere in a text, whose words stay as they are', () => {
     const text = (path: string) =>

@@ -1,6 +1,6 @@
 import { TABLE_NAMES, type RecordChange, type TableName, type WireRecords } from '@/contract';
 import type { Id, Space, Tx } from '@/domain';
-import { isOfDraft, type WorkspaceRow } from '../workspaces/workspaces';
+import { spaceOf, type WorkspaceRow } from '../workspaces/workspaces';
 import { versionAt, type Found } from './selection';
 
 type AnyRecord = WireRecords[TableName];
@@ -32,7 +32,7 @@ export class WorkingCopy implements Tx {
   }
 
   get space(): Space {
-    return isOfDraft(this.#workspace) ? 'draft' : 'main';
+    return spaceOf(this.#workspace);
   }
 
   get<K extends TableName>(table: K, id: Id): WireRecords[K] | undefined {

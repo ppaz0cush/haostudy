@@ -1,4 +1,4 @@
-import { File, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
+import { File, FileText, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
 import {
@@ -12,8 +12,10 @@ import {
   type SearchFilter,
   type SearchType,
 } from '@/domain';
+import { showConceptsWith } from '@/features/knowledge';
 import { PLACES } from '@/features/subpages';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
+import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
@@ -26,7 +28,7 @@ const MOST_LISTED = 20;
 const PASSAGE = { before: 40, length: 180 };
 
 const ICONS = {
-  concept: Lightbulb,
+  concept: IS_WIKI ? FileText : Lightbulb,
   question: MessageCircleQuestion,
   topic: Hash,
   subpage: File,
@@ -77,6 +79,11 @@ const { compare } = new Intl.Collator();
 export function useTitleResults(search: TitleSearch): TitleResults {
   const { query, filter, onBoards, hasCommands } = search;
   const { page, panel } = useOpening();
+  const navigate = useNavigate();
+  const showTag = (id: string) => {
+    showConceptsWith(id);
+    void navigate(routes.knowledge);
+  };
   const entities = useEntities();
   // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
   // again with every key. Nothing reports that.
@@ -88,7 +95,8 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     : [];
 
   const isNarrowed = narrowsSearch(filter);
-  if (!query && !isNarrowed) return { results: commands, total: null };
+  const listed = commands.filter((_, index) => !allCommands[index]?.isHidden);
+  if (!query && !isNarrowed) return { results: listed, total: null };
 
   const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
   const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;
@@ -122,7 +130,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
   const found = [
     find(
       'concept',
-      'Concepts',
+      IS_WIKI ? 'Wiki' : 'Concepts',
       [...entities.concepts.values()].filter(isActive),
       LIMIT,
       ({ title }) => title,
@@ -148,11 +156,15 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     ),
     find(
       'topic',
-      'Topics',
+      TOPIC_WORDS.title,
       topics,
       4,
       ({ name }) => name,
-      ({ id, name, color }) => ({ label: name, tone: color, run: page(routes.topic(id)) }),
+      ({ id, name, color }) => ({
+        label: name,
+        tone: color,
+        run: IS_WIKI ? () => showTag(id) : page(routes.topic(id)),
+      }),
     ),
     find(
       'board',
@@ -178,7 +190,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
   return {
     results: [
       ...found.flatMap(({ results }) => results),
-      ...(query ? rankByText(commands, query, ({ label }) => label, LIMIT) : commands),
+      ...(query ? rankByText(commands, query, ({ label }) => label, LIMIT) : listed),
     ],
     total: query ? null : found.reduce((sum, { total }) => sum + total, 0),
   };

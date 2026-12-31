@@ -1,24 +1,34 @@
 import { File, Tags, Workflow } from 'lucide-react';
 import type { EntityState } from '@/data';
 import type { Id, SearchFilter, SearchType } from '@/domain';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { capitalize } from '@/shared/lib/format';
 import type { Choices } from '@/shared/ui/choices';
 
 export const TYPES: Choices<SearchType> = [
-  { value: 'concept', label: 'Concepts' },
+  { value: 'concept', label: `${CONCEPT_WORDS.title}s` },
   ...(HAS_QUESTIONS ? [{ value: 'question', label: 'Questions' } as const] : []),
-  { value: 'board', label: 'Boards' },
-  { value: 'topic', label: 'Topics' },
+  ...(IS_WIKI ? [] : [{ value: 'board', label: 'Boards' } as const]),
+  { value: 'topic', label: TOPIC_WORDS.title },
   { value: 'subpage', label: 'Pages' },
 ];
 
 /** The filters for which something of the user is chosen: only what is there is found. */
-export const PLACES = [
+const ALL_PLACES = [
   { key: 'boardIds', label: 'Board', icon: Workflow, collection: 'boards', gone: 'Deleted board' },
-  { key: 'topicIds', label: 'Topic', icon: Tags, collection: 'topics', gone: 'Deleted topic' },
+  {
+    key: 'topicIds',
+    label: capitalize(TOPIC_WORDS.one),
+    icon: Tags,
+    collection: 'topics',
+    gone: `Deleted ${TOPIC_WORDS.one}`,
+  },
   { key: 'subpageIds', label: 'Page', icon: File, collection: 'subpages', gone: 'Deleted page' },
 ] as const;
-export type Place = (typeof PLACES)[number];
+export type Place = (typeof ALL_PLACES)[number];
+export const PLACES: readonly Place[] = ALL_PLACES.filter(
+  ({ key }) => !IS_WIKI || key !== 'boardIds',
+);
 
 /** What a filter can lead to. */
 export type Named = Pick<EntityState, Place['collection']>;

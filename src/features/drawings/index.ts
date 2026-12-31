@@ -1,4 +1,4 @@
-export { DrawingHost } from './DrawingHost';
+export { DrawingHost, useCloseWithBack } from './DrawingHost';
 export {
   DrawingOnPage,
   type DrawingHandle,
@@ -9,3 +9,7 @@ export {
 export { DrawingPicture } from './DrawingPicture';
 export { DrawingView } from './DrawingView';
 export { createEmptyDrawing, currentDrawing, openDrawing, useOpenDrawing } from './drawing-session';
+export type { DrawingView as DrawingPosition } from './engine';
+export type { PasteLinks, TakenShapes } from './engine';
+export { LinkBar } from './LinkBar';
+export { keepPastedLinks } from './pasted-links';

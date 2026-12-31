@@ -173,7 +173,7 @@ Usually a disk or a sudden end of the computer.
    ```bash
    sqlite3 ~/haostudy-damaged/state/v3/d1/*/<long name>.sqlite .recover | sqlite3 rescued.sqlite
    npm run tool -- integrity --from rescued.sqlite                      # names what refers to something that is lost
-   npm run tool -- compare ~/.haostudy rescued.sqlite --content         # what is newer or missing
+   npm run tool -- compare ~/.haostudy rescued.sqlite --content         # what is newer or missing, in every workspace
    ```
 
    Add single texts in the app. Without any backup, `npm run tool -- restore rescued.sqlite` takes all of it.

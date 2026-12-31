@@ -1,10 +1,32 @@
 import { copyDrawing } from '@/data';
-import { DRAWING_BLOCK, type Id } from '@/domain';
+import { copyBlocks, DRAWING_BLOCK, referencedDrawingIds, type Id } from '@/domain';
 import { openDrawing } from '@/features/drawings';
+import { readInside } from './DiagramBlock';
 import { reportCopyFailure } from './DrawingBlock';
 import type { DocumentEditor } from './editor-schema';
 
 const DRAWING_ID = /(?<=data-drawing-id=")drw_[0-9a-z]+(?=")/g;
+const INSIDE = 'data-inside';
+
+/** The blocks of a copied text. What is in its diagrams is hidden in one property of each. */
+function readCopied(html: string) {
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  return { body, diagrams: [...body.querySelectorAll(`[${INSIDE}]`)] };
+}
+
+/**
+ * The editor gives a new id only to what is there twice while it pastes. When somebody presses the keys twice, both copies arrive later, and one of them would have
+ * the ids of the original: deleting the copy would delete that instead.
+ */
+function renewIds(body: Element): void {
+  const next = new Map<string, string>();
+  for (const element of body.querySelectorAll('[data-id]')) {
+    const id = element.getAttribute('data-id')!;
+    // A block has two elements with the same id.
+    next.set(id, next.get(id) ?? crypto.randomUUID());
+    element.setAttribute('data-id', next.get(id)!);
+  }
+}
 
 /**
  * Pasted drawings become independent copies: each gets a record of its own before its block
@@ -12,7 +34,13 @@ const DRAWING_ID = /(?<=data-drawing-id=")drw_[0-9a-z]+(?=")/g;
  */
 export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): boolean {
   const html = event.clipboardData?.getData('blocknote/html') ?? '';
-  const ids = new Set<Id>(html.match(DRAWING_ID));
+  if (!html.includes('drw_')) return false;
+  const found = readCopied(html);
+  const blocksOf = (diagram: Element) => readInside(diagram.getAttribute(INSIDE));
+  const ids = new Set<Id>([
+    ...(html.match(DRAWING_ID) ?? []),
+    ...found.diagrams.flatMap((diagram) => referencedDrawingIds(blocksOf(diagram))),
+  ]);
   if (ids.size === 0) return false;
   const paste = async () => {
     const copies = new Map<Id, Id>();
@@ -24,8 +52,13 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
         reportCopyFailure(error);
       }
     }
+    // Its layers and notes get ids of their own, or a change of the copy would also change the original.
+    for (const diagram of found.diagrams) {
+      diagram.setAttribute(INSIDE, JSON.stringify(copyBlocks(blocksOf(diagram), copies)));
+    }
+    renewIds(found.body);
     editor.pasteHTML(
-      html.replace(DRAWING_ID, (id) => copies.get(id) ?? id),
+      found.body.innerHTML.replace(DRAWING_ID, (id) => copies.get(id) ?? id),
       true,
     );
   };

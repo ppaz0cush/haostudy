@@ -10,6 +10,7 @@ import {
   type SqlFact,
   valueSql,
 } from '../shared/conditions';
+import { hasDates } from '../shared/dates';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { editRecord, type Editor } from '../shared/edit';
 import { changeDates, hasOneOf, ORDERS } from '../shared/fields';
@@ -78,6 +79,7 @@ export async function listBoards(
       ...matchesLinks('boards', 'topicIds', filter.topicIds, filter.topicMatch),
       ...meetsConditions({ combinator: 'and', rules: [chosenConcepts(filter)] }, FACTS),
       ...hasOneOf('t.priority', filter.priority),
+      ...hasDates(filter),
       ...(filter.text ? [hasWords('boards', filter.text)] : []),
       ...meetsConditions(filter.advanced, FACTS),
     ],

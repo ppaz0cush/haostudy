@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ANY_DATE,
   BOARD_FIELDS,
   COLORS,
   COMBINATORS,
@@ -67,6 +68,16 @@ export const conditionsSchema = <F extends string>(fields: readonly F[]) => {
 /** With a default, because the version before does not know it: a view that was saved after going back to it lacks it. */
 const advanced = <F extends string>(fields: readonly F[]) =>
   conditionsSchema(fields).default(NO_CONDITIONS);
+
+const day = z.string().nullable();
+/** With a default for the same reason. */
+const dates = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('any') }),
+    z.object({ type: z.literal('last'), days: z.number() }),
+    z.object({ type: z.literal('between'), from: day, to: day }),
+  ])
+  .default(ANY_DATE);
 
 const savedView = {
   id,
@@ -206,6 +217,8 @@ export const COLLECTION_SCHEMAS = {
         priorities: z.array(z.enum(PRIORITIES)),
         document: z.enum(['any', 'with', 'without']),
         connections: z.enum(['any', 'isolated']),
+        updated: dates,
+        created: dates,
         archived: z.boolean(),
         advanced: advanced(CONCEPT_FIELDS),
       }),
@@ -224,6 +237,8 @@ export const COLLECTION_SCHEMAS = {
         confidences: z.array(z.literal([0, ...CONFIDENCE_LEVELS])),
         notReviewedForDays: z.number().nullable(),
         answer: z.enum(['any', 'with', 'without']),
+        updated: dates,
+        created: dates,
         archived: z.boolean(),
         advanced: advanced(QUESTION_FIELDS),
       }),
@@ -239,6 +254,8 @@ export const COLLECTION_SCHEMAS = {
         conceptMatch: z.enum(LINK_MATCHES),
         // The version before this filter saves views without it, if somebody goes back to that one.
         priorities: z.array(z.enum(PRIORITIES)).default([]),
+        updated: dates,
+        created: dates,
         advanced: advanced(BOARD_FIELDS),
       }),
     }),
@@ -247,6 +264,7 @@ export const COLLECTION_SCHEMAS = {
     id,
     name: z.string(),
     documentId: id.nullable(),
+    topicIds: ids,
     order: z.number(),
     ...timestamps,
   }),

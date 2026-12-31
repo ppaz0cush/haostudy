@@ -1,10 +1,18 @@
-import { isEmptyDocument, replaceWithMarkdown, type DocBlock, type Id } from '@/domain';
+import {
+  blocksToMarkdown,
+  isEmptyDocument,
+  markdownToBlocks,
+  replaceWithMarkdown,
+  type DocBlock,
+  type Id,
+} from '@/domain';
 import type { TableName } from '@/contract';
 import { ApiError } from '../http/errors';
 import { edit, requireExpected, type Editor } from '../shared/edit';
 import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
+import { withMarkdownInside } from './diagrams';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
 import { partsOf, replaceIn, withoutNested } from './parts';
@@ -230,6 +238,15 @@ export function blockReplacement(
       let written: DocBlock[] = [];
       let removed: DocBlock[] = [];
       const blocks = replaceIn(before, blockId, (block) => {
+        const inside =
+          markdown !== undefined &&
+          withMarkdownInside(block, markdownToBlocks(markdown, idPrefix), idPrefix);
+        if (inside) {
+          if (!discardFormatting) requireNothingLost(inside.endangered);
+          written = [inside.block];
+          removed = [block];
+          return written;
+        }
         const own = withoutNested(block);
         let keepsNested = !keepsLeftOut && sent[0]?.children === undefined;
         if (markdown === undefined) {
@@ -241,7 +258,16 @@ export function blockReplacement(
           const { blocks: parsed, endangered } = replaceWithMarkdown([own], markdown, idPrefix);
           if (!discardFormatting) requireNothingLost(endangered);
           written = parsed;
-          keepsNested = parsed[0]?.children.length === 0;
+          const [head] = parsed;
+          keepsNested = head?.children.length === 0;
+          if (head && !keepsNested && block.children.length > 0) {
+            // What is nested is replaced as well, so nothing of it may disappear without a word.
+            const nested = blocksToMarkdown(head.children);
+            const inner = replaceWithMarkdown(block.children, nested, newIdPrefix());
+            if (!discardFormatting) requireNothingLost(inner.endangered);
+            // What is still there stays as it is, with everything that Markdown cannot say.
+            written = [{ ...head, children: inner.blocks }, ...parsed.slice(1)];
+          }
         }
         const [first, ...others] = written;
         if (!first) {

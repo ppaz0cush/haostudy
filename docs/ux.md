@@ -7,7 +7,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 1. **Speed is the feature.** Feedback within a frame. No spinners for data that is in memory; loading indicators
    appear only after a moment. Never wait for a save.
 2. **Create with a name, refine later.** No forms with required fields. Everything has a default.
-3. **Do not lose the place.** Details open beside the current page. Filters, scroll position and zoom survive.
+3. **Do not lose the place.** Details open beside the current page; in the Wiki, where they are long texts themselves, on a page of their own. Filters, scroll position and zoom survive.
 4. **Undo instead of asking.** Deleting is immediate and offers Undo. Only replacing the whole workspace and
    deleting for good ask first. Where nobody can know what goes along, as with "Clean up" and "Delete board and its
    concepts…", a list shows it, and there is Undo as well.
@@ -26,12 +26,15 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
+| A page for a long text       | `ReadingPage`: outline, text and diagram, at most two of them beside each other   |
+| Several drawings of a thing  | A diagram with layers in the text, never several drawings one below the other     |
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
 | Rows as cards in columns     | Nothing to do: every `TableWorkspace` has it, from its groupings and columns      |
 | Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
 | Filter with "and", "or"      | `AdvancedFilter`: one list of conditions with groups, for what the buttons cannot |
+| Filter by days               | `DateFilterButton`: today, the last days, or from one day to another              |
 | Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
 | A long list in a dialog      | `BoxedList`, with checkboxes when the user can choose                             |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
@@ -58,7 +61,7 @@ Otherwise the text ends up in the next record.
 
 Nothing moves while the user is busy with something else. What comes and goes, such as "Update view", has its space reserved, and
 a number that changes with every keystroke does not stand next to tabs. Opening the side panel makes the page narrower: what wraps
-there would push the content down, so filters that are not in use become icons. Only in a small window do the buttons of a page go on below: what cannot be reached is worse. A title is complete as long as there is room, and what stands
+there would push the content down, so filters that are not in use become icons, first those that are needed less often (`isMinor`). Only in a small window do the buttons of a page go on below: what cannot be reached is worse. A title is complete as long as there is room, and what stands
 behind it gives way first (`PageHeader`).
 
 ## What everything new has
@@ -71,7 +74,8 @@ behind it gives way first (`PageHeader`).
   loading or broken.
 - **Everything** can also be done by an AI that is connected: with a tool (`server/ai/README.md`), under a name that the user knows from the screen. Changes that an AI makes
   can be taken back as one.
-- **Everything is in Draft as well,** the second workspace, without any work, unless it is about questions, practice or revision: then it asks `HAS_QUESTIONS` before it shows itself (`src/shared/config/space.ts`).
+- **Everything is in every workspace,** in Draft and in the Wiki as well, without any work, unless the user asks to hide it in one. What is about questions, practice or revision asks `HAS_QUESTIONS` before it shows itself, and what the Wiki does not
+  have, such as boards and connections, asks `IS_WIKI` (`src/shared/config/space.ts`). In words, a concept is a wiki and a topic a tag there: `CONCEPT_WORDS`, `TOPIC_WORDS`.
 - **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
 
 ## Keyboard

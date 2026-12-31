@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
+import { SPACES, type Space } from '@/domain';
 import { UNUSED_LISTS } from '../../server/records/definitions.ts';
+import { STATUS_IN } from '../../server/workspaces/workspaces.ts';
 import { sha256Of } from '../checksum.ts';
 import type { Source } from './source.ts';
 import {
@@ -42,6 +44,8 @@ const BOOKKEEPING = [
   'files_total',
   'changes',
   'content_versions',
+  'ai_jobs',
+  'ai_changes',
   'settings',
 ];
 /** They belong to no workspace, so what the settings download does not have them. */
@@ -49,6 +53,17 @@ const BESIDE_WORKSPACES = ['render_pages'];
 /** An old database can still have something in them that no record knows any more. */
 const UNUSED = Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table));
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
+
+/** Comes after the name of a row whose place matters, because the same thing can be in several workspaces. */
+const PLACE: Readonly<Record<Space, string>> = {
+  main: '',
+  draft: ' in Draft',
+  wiki: ' in the Wiki',
+};
+
+/** Whose present data both have. What the settings of the main workspace download, and `data.json`, has no other. */
+export const spacesIn = (...sources: readonly Pick<Source, 'contains'>[]): readonly Space[] =>
+  sources.some(({ contains }) => contains === 'content') ? ['main'] : SPACES;
 
 /**
  * Compares two databases row by row, value by value and position by position. SQLite does it, because it compares numbers
@@ -68,6 +83,7 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
     const old = readTables(before.db).filter(isCompared);
     const present = readTables(after.db).filter(isCompared);
     const newColumns: string[] = [];
+    const spaces = scope === 'content' ? spacesIn(before, after) : null;
     const tables = old.map((table): TableComparison => {
       const other = present.find(({ name }) => name === table.name);
       if (!other) return tableIsGone(before.db, table.name);
@@ -76,9 +92,9 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
           .filter((column) => !table.columns.includes(column))
           .map((column) => `${table.name}.${column}`),
       );
-      return compareTable(db, table, other, scope);
+      return compareTable(db, table, other, spaces);
     });
-    const files = await compareFiles(before, after, scope);
+    const files = await compareFiles(before, after, spaces);
     return {
       isSame:
         tables.every((it) => it.missing.length + it.added.length + it.changed.length === 0) &&
@@ -100,22 +116,39 @@ function tableIsGone(db: DatabaseSync, table: string): TableComparison {
   return { table, before: rows, after: 0, missing: ['the whole table'], added: [], changed: [] };
 }
 
-function compareTable(db: DatabaseSync, table: Table, other: Table, scope: Scope): TableComparison {
-  const isContent = scope === 'content' && table.columns.includes('workspace_id');
+/** The present data of these workspaces, each with its place. The ids of the workspaces are different on two servers. */
+const presentIn = (spaces: readonly Space[], side: string): string =>
+  spaces
+    .map(
+      (space) =>
+        `SELECT id AS place_id, '${PLACE[space]}' AS place FROM ${side}.workspaces
+         WHERE status = '${STATUS_IN[space].replace('$1', 'current')}'`,
+    )
+    .join(' UNION ALL ');
+
+/** Everything as it is stored, or only what is present in some workspaces. */
+function compareTable(
+  db: DatabaseSync,
+  table: Table,
+  other: Table,
+  spaces: readonly Space[] | null,
+): TableComparison {
+  const isContent = spaces !== null && table.columns.includes('workspace_id');
   const ignored = isContent ? BOOKKEEPING_COLUMNS : [];
   const shared = table.columns.filter(
     (column) => other.columns.includes(column) && !ignored.includes(column),
   );
   const key = table.key.filter((column) => shared.includes(column));
   const from = (side: 'before' | 'after') =>
-    `(SELECT * FROM ${side}.${quoteName(table.name)}${
-      isContent
-        ? ` WHERE workspace_id = (SELECT id FROM ${side}.workspaces WHERE status = 'current')`
-        : ''
-    })`;
-  const matches = key.map((name) => `b.${quoteName(name)} IS a.${quoteName(name)}`).join(' AND ');
+    isContent
+      ? `(SELECT * FROM ${side}.${quoteName(table.name)} JOIN (${presentIn(spaces, side)}) ON place_id = workspace_id)`
+      : `${side}.${quoteName(table.name)}`;
+  const matches = [...key, ...(isContent ? ['place'] : [])]
+    .map((name) => `b.${quoteName(name)} IS a.${quoteName(name)}`)
+    .join(' AND ');
   const rowName = (side: 'a' | 'b') =>
-    key.map((name) => `${side}.${quoteName(name)}`).join(` || ' ' || `);
+    key.map((name) => `${side}.${quoteName(name)}`).join(` || ' ' || `) +
+    (isContent ? ` || ${side}.place` : '');
   const list = (sql: string) => db.prepare(sql).all();
   const count = (side: 'before' | 'after') =>
     Number(list(`SELECT count(*) AS n FROM ${from(side)}`)[0]!.n);
@@ -147,9 +180,7 @@ function compareTable(db: DatabaseSync, table: Table, other: Table, scope: Scope
     changed: changed.flatMap((row) => {
       const columns = rest.filter((_, index) => {
         const [old, present] = [row[`b${index}`], row[`a${index}`]];
-        return scope === 'content'
-          ? !isSameContent(old, present)
-          : !isDeepStrictEqual(old, present);
+        return spaces ? !isSameContent(old, present) : !isDeepStrictEqual(old, present);
       });
       return columns.length === 0 ? [] : [{ row: String(row.row_name), columns }];
     }),
@@ -168,19 +199,19 @@ function isSameContent(before: unknown, after: unknown): boolean {
   }
 }
 
-const FILES = {
-  everything: 'SELECT sha256 FROM files ORDER BY sha256',
-  content: `SELECT DISTINCT sha256 FROM attachments
-    WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') ORDER BY sha256`,
-};
+const filesOf = (spaces: readonly Space[] | null): string =>
+  spaces
+    ? `SELECT DISTINCT sha256 FROM attachments
+       JOIN (${presentIn(spaces, 'main')}) ON place_id = workspace_id ORDER BY sha256`
+    : 'SELECT sha256 FROM files ORDER BY sha256';
 
 /** Every file that the first can read. What it has lost already is a matter of its integrity. */
 async function compareFiles(
   before: Source,
   after: Source,
-  scope: Scope,
+  spaces: readonly Space[] | null,
 ): Promise<Comparison['files']> {
-  const known = before.db.prepare(FILES[scope]).all() as { sha256: string }[];
+  const known = before.db.prepare(filesOf(spaces)).all() as { sha256: string }[];
   const result: Comparison['files'] = { checked: 0, missing: [], damaged: [] };
   for (const { sha256 } of known) {
     const expected = await before.readFile(sha256);

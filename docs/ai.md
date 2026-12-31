@@ -13,6 +13,7 @@ history, the trash and the settings. Ask it in your own words, for example:
 - "Look at my board about Kafka. What is missing, and what is wrong? Do not tell me the solution, ask me."
 - "Which of my concepts are connected with nothing, and with what could I connect them?"
 - "What did I delete last week?"
+- "Which concepts have I changed in the last seven days?"
 - "Look at this" together with an address that you have copied in the app. Addresses of one paragraph work, too.
 
 It finds only what is saved on the server. What you have written without a connection arrives there when you are online again.
@@ -35,12 +36,13 @@ bring back what is in the trash or in the history. What is open in the app shows
 **It does not draw. You do,** because you learn by it. No AI makes a board, puts concepts on it, draws, or connects concepts. It sees all of that: every concept on a board with its place and its connections, and every shape of a drawing with its words, what the arrows connect
 and what it leads to, without a screenshot. So it can be your tutor and say what is missing, what does not fit and what you could draw next. It can also rename a board, change its description, priority, topics and pages, and delete it, alone or with the concepts that are only on it (up to 50 things at once, more only in the app). It cannot see what is in an image.
 
-**It works in Draft, too,** with the same connection. Say so, or send it an address from there:
+**It works in Draft and in the Wiki, too,** with the same connection. Say so, or send it an address from there:
 
 - "Put these ten ideas about saving money into Draft."
 - "Look at this board in Draft" with its address. "What have I forgotten?"
+- "Write a wiki about consistent hashing, with the tag Caching."
 
-Without that, it is about your main workspace, and what is in one is never found in the other. Only the kinds of connections are shared. Its addresses have `/main` in them, and older ones without it still work. Draft has no questions, so nothing is practiced there. An AI can give a concept or a board the priority High, but
+Without that, it is about your main workspace, and what is in one is never found in another. Only the kinds of connections are shared, by the main one and Draft. Its addresses have `/main` in them, and older ones without it still work. Draft has no questions, so nothing is practiced there. The Wiki has only texts, with tags and pages, so an AI cannot put questions, boards or connections there. An AI can give a concept or a board the priority High, but
 "Clean up" is only yours.
 
 **Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. Before an AI can replace a part of a text, a description, a note or a list, it has to read what is there. If you have changed something since, it has to read it again.

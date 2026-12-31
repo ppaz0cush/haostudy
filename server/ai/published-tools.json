@@ -2,7 +2,7 @@
   "get_overview": {
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "search": {
@@ -39,7 +39,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "fetch": {
@@ -52,7 +52,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "list_records": {
@@ -109,6 +109,15 @@
     "isolated": {
       "type": "boolean"
     },
+    "updated": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string"
+    },
+    "timeZone": {
+      "type": "string"
+    },
     "archived": {
       "type": "string",
       "values": "no yes any"
@@ -143,7 +152,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "get_graph": {
@@ -166,7 +175,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "read_text": {
@@ -183,7 +192,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "get_file": {
@@ -196,7 +205,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "get_history": {
@@ -215,7 +224,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "list_trash": {
@@ -233,7 +242,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "preview_deletion": {
@@ -243,7 +252,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "get_settings": {},
@@ -296,7 +305,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "edit_text": {
@@ -334,7 +343,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_questions": {
@@ -428,7 +437,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_topic": {
@@ -460,7 +469,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_subpage": {
@@ -489,7 +498,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_connection_kind": {
@@ -525,7 +534,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_view": {
@@ -611,6 +620,12 @@
     "isolated": {
       "type": "boolean"
     },
+    "updated": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string"
+    },
     "archived": {
       "type": "string",
       "values": "no yes"
@@ -624,7 +639,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_template": {
@@ -636,6 +651,9 @@
     },
     "name": {
       "type": "string"
+    },
+    "topicIds": {
+      "type": "string[]"
     },
     "order": {
       "type": "number"
@@ -649,7 +667,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "save_search_template": {
@@ -691,7 +709,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "record_practice": {
@@ -734,7 +752,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "change_settings": {
@@ -811,7 +829,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "restore": {
@@ -839,7 +857,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "list_ai_activity": {
@@ -860,7 +878,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "undo_ai_job": {
@@ -873,7 +891,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft"
+      "values": "main draft wiki"
     }
   },
   "get_screen": {},

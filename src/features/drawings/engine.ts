@@ -1,6 +1,8 @@
 import type { ComponentType, Ref } from 'react';
 import type { DrawingContent, Id, JsonValue } from '@/domain';
 
+export type PasteLinks = (links: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
+
 /** What an engine hands over when something was drawn. */
 export interface DrawingDraft {
   formatVersion: number;
@@ -31,12 +33,17 @@ export interface DrawnSelection {
   box: { left: number; top: number; right: number; bottom: number };
 }
 
+/** A copy of shapes on their way to another drawing. Only the engine knows what it is. */
+export type TakenShapes = object;
+
 /** What can be done with a canvas from outside. */
 export interface DrawingHandle {
   /** One step for undo. Null takes the link away. */
   setLink: (ids: readonly string[], link: string | null) => void;
   /** Moves the canvas only as far as needed to show an element, once something beside it has taken its room. */
   reveal: (elementId: string) => void;
+  /** Null when none of them is there. */
+  take: (ids: readonly string[]) => TakenShapes | null;
   focus: () => void;
 }
 
@@ -54,8 +61,13 @@ export interface OnPageProps {
   /** Without it, everything is shown. Read once. */
   view: DrawingView | undefined;
   onView: (view: DrawingView) => void;
-  /** A concept or question. What leads there is shown in the middle. */
+  /** A concept or question, or a shape. It, or what leads there, is shown in the middle. */
   focusId: Id | null;
+  /** Shapes from another drawing. They are added as soon as one can draw. */
+  arriving?: TakenShapes | null | undefined;
+  onArrived?: (() => void) | undefined;
+  /** Says what becomes of the links of pasted shapes. Null takes one away. */
+  onPasteLinks?: PasteLinks | undefined;
   /** Null when nothing is selected, or something is happening to it. */
   onSelect: (selection: DrawnSelection | null) => void;
   /** What the user calls the place that a link leads to; null for an address outside of the app. */

@@ -1,6 +1,7 @@
 export * from './board-filter';
 export * from './concept-filter';
 export * from './conditions';
+export * from './date-filter';
 export * from './force-layout';
 export * from './frame-layout';
 export * from './frames';

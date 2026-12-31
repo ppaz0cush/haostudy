@@ -8,7 +8,7 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ### Requirement: Addresses
 
-Every page SHALL have an address that says in which workspace it is: under `/main` for the main one, and under `/draft` for [Draft](../draft/spec.md). An address without either SHALL lead to the same place under `/main`, for ever. What programs and AIs use SHALL stay at its addresses without `/main`.
+Every page SHALL have an address that says in which workspace it is: under `/main` for the main one, under `/draft` for [Draft](../draft/spec.md), and under `/wiki` for the [Wiki](../wiki/spec.md). An address without any of them SHALL lead to the same place under `/main`, for ever. What programs and AIs use SHALL stay at its addresses without `/main`.
 
 #### Scenario: An address from before
 
@@ -33,7 +33,7 @@ Every page SHALL have an address that says in which workspace it is: under `/mai
 
 ### Requirement: Sidebar
 
-The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards. At the top it SHALL lead to the other workspace and to [Render](../render/spec.md); in [Draft](../draft/spec.md), it leads to Knowledge and Boards only.
+The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. At the top it SHALL lead to the other workspaces and to [Render](../render/spec.md). In [Draft](../draft/spec.md) it leads to Knowledge and Boards only, and in the [Wiki](../wiki/spec.md) to the wikis and their templates.
 
 #### Scenario: Where am I?
 
@@ -57,7 +57,7 @@ accents, only the beginning of a word, several words in any order.
 #### Scenario: Open a result
 
 - **WHEN** the user chooses a concept or question
-- **THEN** it opens in the side panel on top of the current page
+- **THEN** it opens in the side panel on top of the current page, and a wiki on a page of its own
 
 #### Scenario: Words inside of a text
 
@@ -65,6 +65,11 @@ accents, only the beginning of a word, several words in any order.
 - **THEN** the result shows the passage around the words with the words emphasized
 - **AND** choosing it opens the concept at this passage, which is marked for a moment, also in a new tab with Ctrl+Enter
 - **AND** when that concept is the page itself, the page goes to the passage instead of opening the same text beside it
+
+#### Scenario: Words in a diagram
+
+- **WHEN** the words are only in the note of a box
+- **THEN** choosing the result opens the text with the diagram and this note
 
 #### Scenario: Words in an answer
 
@@ -187,7 +192,7 @@ belong to the workspace in which they were made, and contain no words. He SHALL 
 
 ### Requirement: Stable addresses
 
-The app SHALL give every concept, question, board, page of the user, topic tab and exploration an address that survives renaming, reloads and the back button.
+The app SHALL give every concept, question, template, board, page of the user, topic tab and exploration an address that survives renaming, reloads and the back button.
 
 #### Scenario: Side panel
 
@@ -196,7 +201,8 @@ The app SHALL give every concept, question, board, page of the user, topic tab a
 
 ### Requirement: Address of a passage
 
-The app SHALL give every block of a text an address: that of its concept or question, followed by `#` and the id of the block. It
+The app SHALL give every block of a text an address: that of its concept, question or template, followed by `#` and the id of the block. Diagrams, their layers and the notes of
+boxes have such addresses as well, and a box has that of its layer with `?box=` in it (see `diagrams`). It
 stays the same when the text around it changes. Opening it SHALL scroll to the passage and mark it for a moment, on the page and
 in the side panel.
 

@@ -1,8 +1,10 @@
 /**
- * There are two workspaces: the main one, and Draft for thinking and for notes that do not last. They share everything that the app can do, and no data: nothing
- * of one is ever found, counted or linked in the other. Nothing in Draft is practiced, so it has no questions. Why: docs/decisions/0018-draft.md
+ * There are three workspaces: the main one, Draft for thinking and for notes that do not last, and the Wiki for system design and the like. They share everything
+ * that the app can do, and no data: nothing of one is ever found, counted or linked in another. Only the main one is practiced, so the others have no questions,
+ * and the Wiki has nothing but texts with their diagrams: a wiki is what is called a concept elsewhere. Why: docs/decisions/0018-draft.md, 0022-wiki-and-diagrams.md
  */
-export type Space = 'main' | 'draft';
+export const SPACES = ['main', 'draft', 'wiki'] as const;
+export type Space = (typeof SPACES)[number];
 
 /**
  * What comes before the paths of a workspace: before those of its pages, and before those of its API. The API of the main one is at the root for
@@ -11,6 +13,7 @@ export type Space = 'main' | 'draft';
 export const BASES: Readonly<Record<Space, { pages: string; api: string }>> = {
   main: { pages: '/main', api: '' },
   draft: { pages: '/draft', api: '/draft' },
+  wiki: { pages: '/wiki', api: '/wiki' },
 };
 
 /**
@@ -18,7 +21,7 @@ export const BASES: Readonly<Record<Space, { pages: string; api: string }>> = {
  * which is what texts and drawings contain: "/concepts/cpt_1".
  */
 export function splitPath(path: string): { space: Space | null; inside: string } {
-  const [base = '', space] = /^\/(main|draft)(?=[/?#]|$)/.exec(path) ?? [];
+  const [base = '', space] = /^\/(main|draft|wiki)(?=[/?#]|$)/.exec(path) ?? [];
   const inside = path.slice(base.length);
   return {
     space: (space as Space | undefined) ?? null,
@@ -34,8 +37,21 @@ export const pathIn = (space: Space, inside: string): string =>
   BASES[space][inside.startsWith('/api/') ? 'api' : 'pages'] + inside;
 
 const ONLY_IN_MAIN: readonly string[] = ['questions', 'questionReviews', 'attempts'];
+const NEVER_IN_WIKI: readonly string[] = [
+  ...ONLY_IN_MAIN,
+  'boards',
+  'boardFrames',
+  'boardNodes',
+  'relationships',
+  'relationshipTypes',
+];
 
 /** Whether a record can only be in the main workspace: questions with all practice, and the pages and views that show them. */
 export const isAboutQuestions = (table: string, record: object | null): boolean =>
   ONLY_IN_MAIN.includes(table) ||
   (record !== null && 'scope' in record && record.scope === 'questions');
+
+/** Whether a record can never be in the Wiki, which has nothing but texts: questions, boards, connections, and the pages and views that show them. */
+export const isNeverInWiki = (table: string, record: object | null): boolean =>
+  NEVER_IN_WIKI.includes(table) ||
+  (record !== null && 'scope' in record && record.scope !== 'concepts');

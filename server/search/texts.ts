@@ -35,11 +35,11 @@ export const askForState = (db: D1Database): D1PreparedStatement => db.prepare(S
 const PROGRESS = 'FROM search_progress WHERE workspace_id = ?1';
 
 /**
- * Every step looks at what is there itself, because another search can have done the same a moment ago. The main workspace and Draft both keep their texts, whichever
- * is searched. Otherwise all of them would be prepared again after each change between the two.
+ * Every step looks at what is there itself, because another search can have done the same a moment ago. All workspaces keep their texts, whichever
+ * is searched. Otherwise all of them would be prepared again whenever the user goes from one to another.
  */
 const FORGET_UNKNOWN = `DELETE FROM search_progress WHERE workspace_id NOT IN (
-    SELECT id FROM workspaces WHERE status LIKE '%current'
+    SELECT id FROM workspaces WHERE status LIKE '%current%'
   ) OR (workspace_id = ?1 AND NOT EXISTS (
     SELECT 1 FROM workspaces w JOIN search_progress p ON p.workspace_id = w.id WHERE w.id = ?1 AND ${IS_KNOWN}
   ))`;

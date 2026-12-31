@@ -130,6 +130,15 @@ const everyBlock: DocBlock[] = [
   block('audio', undefined, { url: attachmentUrl('att_empty'), name: 'silence.mp3' }),
   block('drawing', undefined, { drawingId: 'drw_1', caption: 'How it works' }),
   block('drawing', undefined, { drawingId: 'drw_unfinished', caption: '' }),
+  block('diagram', undefined, { name: 'Kiến trúc <all> & "more"' }, [
+    block('drawing', undefined, { drawingId: 'drw_layer', caption: 'Overview' }),
+    block('drawing', undefined, { drawingId: 'drw_layer_2', caption: 'Details 🔍' }),
+    block('boxNote', [text('Máy chủ <1>')], { key: 'k1' }, [
+      block('paragraph', [text('What the box is about')]),
+      block('image', undefined, { url: attachmentUrl('att_image'), caption: 'In a note' }),
+    ]),
+    block('boxNote', [], { key: 'k2' }),
+  ]),
 ];
 
 const fromTheFuture: DocBlock[] = [
@@ -384,8 +393,15 @@ export function awkwardContent(): WorkspaceSnapshot {
         },
       ],
       templates: [
-        { id: 'tpl_1', name: 'Story: <b>?', documentId: 'doc_template', order: 1, ...dates },
-        { id: 'tpl_empty', name: '', documentId: null, order: 0, ...dates },
+        {
+          id: 'tpl_1',
+          name: 'Story: <b>?',
+          documentId: 'doc_template',
+          topicIds: ['top_2', 'top_1'],
+          order: 1,
+          ...dates,
+        },
+        { id: 'tpl_empty', name: '', documentId: null, topicIds: [], order: 0, ...dates },
       ],
     },
     documents: [
@@ -399,6 +415,13 @@ export function awkwardContent(): WorkspaceSnapshot {
     drawings: [
       drawing('drw_1', { attachmentId: 'att_preview', width: 200, height: 80, contentKey: 'k' }),
       drawing('drw_unfinished', null),
+      drawing('drw_layer', {
+        attachmentId: 'att_preview',
+        width: 200,
+        height: 80,
+        contentKey: 'k',
+      }),
+      drawing('drw_layer_2', null),
       drawing('drw_alone', null),
       drawing('drw_board', null),
     ],

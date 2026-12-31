@@ -1,4 +1,5 @@
 import {
+  ANY_DATE,
   COLLECTION_NAMES,
   STARTING_TEMPLATE_TEXTS,
   STARTING_TEMPLATES,
@@ -286,6 +287,17 @@ const MIGRATIONS: readonly Migration[] = [
         ...view,
         ...(view.layout && { layout: { display: 'table', ...view.layout } }),
       }),
+    },
+  },
+  {
+    version: 19,
+    description: 'Views have filters for dates, and templates have topics',
+    tables: {
+      savedViews: (view: { filter?: object }) => ({
+        ...view,
+        ...(view.filter && { filter: { updated: ANY_DATE, created: ANY_DATE, ...view.filter } }),
+      }),
+      templates: (template: object) => ({ topicIds: [], ...template }),
     },
   },
 ];

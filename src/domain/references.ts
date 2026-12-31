@@ -40,7 +40,7 @@ export const REFERENCES = {
   questionReviews: { questionId: 'questions' },
   attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
   savedViews: { subpageIds: 'subpages' },
-  templates: { documentId: 'documents' },
+  templates: { documentId: 'documents', topicIds: 'topics' },
 } as const satisfies {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | Content>>;
 };

@@ -17,6 +17,8 @@ interface FilterButtonProps {
   summary: string;
   onOpen: (anchor: HTMLElement) => void;
   onClear: () => void;
+  /** One that is used less. It becomes an icon first, so that the others keep their names and all of them fit into one line. */
+  isMinor?: boolean;
 }
 
 const look = (active: boolean) =>
@@ -54,6 +56,7 @@ export function FilterButton({
   summary,
   onOpen,
   onClear,
+  isMinor = false,
 }: FilterButtonProps) {
   const active = summary !== '';
   const name = active ? `${label}: ${summary}` : (title ?? `Filter by ${label.toLowerCase()}`);
@@ -68,7 +71,9 @@ export function FilterButton({
           className="flex h-full items-center gap-1.5 rounded-md px-2 hover:text-fg"
         >
           <Icon size={12} aria-hidden />
-          <span className={cn(!active && '@max-5xl:sr-only')}>{label}</span>
+          <span className={cn(!active && (isMinor ? '@max-[86rem]:sr-only' : '@max-5xl:sr-only'))}>
+            {label}
+          </span>
           {active && <span className="max-w-44 truncate font-medium">{summary}</span>}
         </button>
       </Tooltip>

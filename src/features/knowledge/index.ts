@@ -24,6 +24,8 @@ export { useLastConnection } from './last-connection';
 export { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 export { KnowledgeFilter } from './KnowledgeFilter';
 export { noteJustCreated, openNewConcept } from './new-concept';
+export { showConceptsWith } from './concept-table';
+export { TemplateLinks } from './TemplateLinks';
 export { choiceDefaultEntry } from './new-record-default';
 export { openNewQuestion, openNewQuestionFor } from './new-question';
 export { DateProperties, dateColumns, openDatesEditor } from './record-dates';
