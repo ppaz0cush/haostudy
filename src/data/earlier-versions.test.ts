@@ -283,6 +283,29 @@ describe('data from earlier versions', () => {
     expect(found).toEqual(versionOf(file) < 16 ? [] : [['Hàng đợi 📨', 'teal', 'Kafka']]);
   });
 
+  it.each(FILES)('%s: a view shows every day until somebody has chosen some', async (file) => {
+    const { collections } = await (await openTab()).readBackup(backupIn(file));
+    const chosen = collections.savedViews
+      .filter(({ filter }) => filter.updated.type !== 'any' || filter.created.type !== 'any')
+      .map(({ name, filter }) => [name, filter.updated, filter.created]);
+    const days = [
+      { type: 'last', days: 30 },
+      { type: 'between', from: '2026-01-01', to: null },
+    ];
+    expect(chosen).toEqual(versionOf(file) < 19 ? [] : [['With Kafka', ...days]]);
+  });
+
+  it.each(FILES)('%s: a template has the topics that it was given', async (file) => {
+    const { templates, topics } = (await (await openTab()).readBackup(backupIn(file))).collections;
+    const names = new Map(topics.map(({ id, name }) => [id, name]));
+    const given = templates
+      .filter(({ topicIds }) => topicIds.length > 0)
+      .map(({ name, topicIds }) => [name, ...topicIds.map((id) => names.get(id))]);
+    expect(given).toEqual(
+      versionOf(file) < 19 ? [] : [['Design problem', 'Messaging', 'Databases']],
+    );
+  });
+
   it.each(FILES)('%s: is stored as completely as it was read', async (file) => {
     const app = await openApp();
     const { missingFiles: _, ...restored } = await app.readBackup(backupIn(file));
