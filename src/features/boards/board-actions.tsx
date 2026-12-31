@@ -26,7 +26,7 @@ import {
   type Concept,
   type Id,
 } from '@/domain';
-import { createEmptyDrawing } from '@/features/drawings';
+import { createEmptyDrawing, createMindmap } from '@/features/drawings';
 import { openHistory } from '@/features/history';
 import { openDatesEditor, PRIORITY_CHOICES } from '@/features/knowledge';
 import { choosePagesEntry } from '@/features/subpages';
@@ -289,10 +289,14 @@ export function openNewBoard(
 
 const BOARD_TYPES = [
   { value: 'graph', label: 'Knowledge graph' },
+  { value: 'mindmap', label: 'Mindmap' },
   { value: 'drawing', label: 'Drawing' },
 ] as const;
 const ABOUT = {
   graph: 'Concepts, and the connections between them.',
+  mindmap: HAS_QUESTIONS
+    ? 'Branches that arrange themselves. Any of them can lead to a concept or question.'
+    : 'Branches that arrange themselves. Any of them can lead to a concept.',
   drawing: HAS_QUESTIONS
     ? 'Shapes, words and arrows. Any of them can open a concept or question.'
     : 'Shapes, words and arrows. Any of them can open a concept.',
@@ -308,12 +312,17 @@ function NewBoardForm({
   const [type, setType] = useState<keyof typeof ABOUT>('graph');
   return (
     <form
-      className="flex w-72 flex-col gap-2 p-2"
+      className="flex w-80 flex-col gap-2 p-2"
       onSubmit={(event) => {
         event.preventDefault();
         const name = textIn(event.currentTarget, 'name');
         if (!name) return;
-        const drawingIds = type === 'drawing' ? [createEmptyDrawing()] : [];
+        const isMindmap = type === 'mindmap';
+        const drawingIds = isMindmap
+          ? [createMindmap(name)]
+          : type === 'drawing'
+            ? [createEmptyDrawing()]
+            : [];
         onCreated(
           transact({ label: 'Create board' }, (tx) =>
             createNewBoard(tx, {
@@ -321,6 +330,7 @@ function NewBoardForm({
               topicIds,
               subpageIds: subpageIds.filter((id) => tx.get('subpages', id)),
               drawingIds,
+              isMindmap,
             }),
           ),
         );

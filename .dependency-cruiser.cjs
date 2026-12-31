@@ -50,7 +50,7 @@ const LIBRARY_OWNERS = {
   '@blocknote/': '^src/features/documents/',
   '@tiptap/': '^src/features/documents/',
   '@shikijs/': '^src/features/documents/',
-  '@xyflow/react': '^src/features/(graph-canvas|boards|exploration)/',
+  '@xyflow/react': '^src/features/(graph-canvas|boards|exploration|drawings/mindmap)/',
   '@excalidraw/': '^src/features/drawings/excalidraw/',
   '@dagrejs/dagre': '^src/features/graph-canvas/',
 };

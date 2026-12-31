@@ -1,5 +1,6 @@
 import type { ComponentType, Ref } from 'react';
 import type { DrawingContent, Id, JsonValue } from '@/domain';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 export type PasteLinks = (links: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
 
@@ -45,6 +46,32 @@ export interface DrawingHandle {
   /** Null when none of them is there. */
   take: (ids: readonly string[]) => TakenShapes | null;
   focus: () => void;
+  /**
+   * For keys that are pressed beside the canvas. Returns false where only the canvas itself knows what was done in it; a mindmap
+   * has it in one order with what was done to the knowledge.
+   */
+  undo: () => boolean;
+  redo: () => boolean;
+}
+
+/** What a mindmap needs of the rest of the app. Whoever shows one brings it along. */
+export interface MapSupport {
+  /** The histories that belong to undo, and what is open: undo never takes back that it was created. */
+  scopes: readonly string[];
+  openId?: Id;
+  /** Finds what a branch leads to, or creates a concept for it. */
+  pickLink: (
+    anchor: PopupAnchor,
+    words: string,
+    options: { onChosen: (link: string) => void; onCreated: (link: string) => void },
+  ) => void;
+  /** Returns the link to it. */
+  createConcept: (title: string) => string;
+  /** Returns the id of the connection. Null where concepts have none. */
+  connect: ((sourceId: Id, targetId: Id) => Id | null) | null;
+  connectionKinds: (id: Id) => MenuEntry[];
+  connectionMenu: (id: Id, anchor: PopupAnchor) => MenuEntry[];
+  removeConnection: (id: Id) => void;
 }
 
 /** How much of the drawing is shown. */
@@ -91,6 +118,8 @@ export interface DrawingEditorProps {
   onClose: () => void;
   onLink: (link: string, event: { ctrlKey: boolean; metaKey: boolean }, elementId: string) => void;
   onPage?: OnPageProps;
+  /** Only used by mindmaps. Until it is there, a branch cannot lead to anything new. */
+  mapSupport?: MapSupport | undefined;
 }
 
 interface DrawingPicture {

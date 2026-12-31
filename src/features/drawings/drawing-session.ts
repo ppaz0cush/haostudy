@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createDrawing } from '@/data';
-import { EMPTY_DRAWING, type Id } from '@/domain';
+import { EMPTY_DRAWING, EMPTY_MINDMAP, readMindmap, writeMindmap, type Id } from '@/domain';
 
 interface OpenDrawing {
   id: Id | null;
@@ -48,3 +48,10 @@ export function noteBusy(isBusy: boolean): void {
 export const isNaming = (): boolean => document.activeElement?.matches('input, textarea') ?? false;
 
 export const createEmptyDrawing = (): Id => createDrawing(EMPTY_DRAWING);
+
+/** With this in the middle. An empty one says itself what to do first. */
+export function createMindmap(words = ''): Id {
+  const map = readMindmap(null);
+  map.root.text = words.trim();
+  return createDrawing({ ...EMPTY_MINDMAP, scene: writeMindmap(map), plainText: map.root.text });
+}

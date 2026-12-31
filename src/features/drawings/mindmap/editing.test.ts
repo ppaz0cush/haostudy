@@ -1,0 +1,207 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findBranch, toOutline, writeMindmap, type JsonValue, type Mindmap } from '@/domain';
+import { createEditing } from './editing';
+import type { Look } from './layout';
+
+const look: Look = {
+  measure: (text, size) => text.length * size * 0.55,
+  wordsOf: ({ text }) => text,
+  isMarked: () => false,
+  labels: new Map(),
+};
+
+const SCENE: JsonValue = {
+  branches: [
+    { id: 'root', text: 'Cache' },
+    { id: 'a', parent: 'root', text: 'Redis', side: 'right' },
+    { id: 'b', parent: 'root', text: 'Queue', side: 'left' },
+  ],
+  lines: [],
+};
+
+/** The history of the knowledge, with steps that somebody else takes. */
+function fakeHistory() {
+  let turn = 0;
+  const general = { undo: 0, redo: 0, changedAt: 0 };
+  return {
+    general,
+    change: () => Object.assign(general, { undo: ++turn, changedAt: turn, redo: 0 }),
+    takeTurn: () => ++turn,
+    turns: () => general,
+    undo: vi.fn(() => Object.assign(general, { undo: 0, redo: ++turn })),
+    redo: vi.fn(() => Object.assign(general, { redo: 0, undo: ++turn })),
+  };
+}
+
+let saved: Mindmap[];
+let writing: boolean[];
+let history: ReturnType<typeof fakeHistory>;
+let editing: ReturnType<typeof createEditing>;
+const start = (scene: JsonValue = SCENE) => {
+  saved = [];
+  writing = [];
+  history = fakeHistory();
+  history.change();
+  editing = createEditing(scene, history.takeTurn());
+  editing.surroundWith({
+    look: () => look,
+    history,
+    onChange: (map) => saved.push(map),
+    onWriting: (isWriting) => writing.push(isWriting),
+  });
+};
+beforeEach(() => start());
+
+const state = () => editing.store.getState();
+const words = (map: Mindmap | undefined = state().map) => map && toOutline(map.root);
+const BEFORE = '- Cache\n  - Redis\n  - Queue';
+
+describe('writing on a mindmap', () => {
+  it('reports every letter, so that nothing is lost when the page is closed', () => {
+    editing.add('a', 'child');
+    expect(saved).toEqual([]);
+    editing.change('S');
+    editing.change('Sets 🚀');
+    expect(saved.map(words)).toEqual([
+      '- Cache\n  - Redis\n    - S\n  - Queue',
+      '- Cache\n  - Redis\n    - Sets 🚀\n  - Queue',
+    ]);
+  });
+
+  it('is one step for undo together with creating the branch', () => {
+    editing.add('a', 'sibling');
+    editing.change('Memcached');
+    editing.finish();
+    expect(words()).toBe('- Cache\n  - Redis\n  - Memcached\n  - Queue');
+    editing.undo();
+    expect(words()).toBe(BEFORE);
+    editing.redo();
+    expect(words()).toBe('- Cache\n  - Redis\n  - Memcached\n  - Queue');
+  });
+
+  it.each(['finish', 'cancel'] as const)(
+    'leaves nothing behind when nothing is written, %s',
+    (end) => {
+      editing.add('a', 'child');
+      editing.change('S');
+      editing.change('  ');
+      editing[end]();
+      expect(words()).toBe(BEFORE);
+      expect(words(saved.at(-1))).toBe(BEFORE);
+      expect(state()).toMatchObject({ past: [], selectedId: 'a' });
+      expect(writing).toEqual([true, false]);
+    },
+  );
+
+  it('goes on with a child or a sibling', () => {
+    editing.add('a', 'child');
+    editing.change('Sets');
+    editing.finish('child');
+    editing.change('SADD');
+    editing.finish('sibling');
+    editing.change('SREM');
+    editing.finish();
+    expect(words()).toBe('- Cache\n  - Redis\n    - Sets\n      - SADD\n      - SREM\n  - Queue');
+  });
+
+  it('gives back what was there with Escape, and when everything was deleted', () => {
+    for (const end of ['cancel', 'finish'] as const) {
+      editing.write('a', '');
+      if (end === 'cancel') editing.change('Other');
+      editing[end]();
+      expect(words()).toBe(BEFORE);
+    }
+    expect(words(saved.at(-1))).toBe(BEFORE);
+    expect(state().past).toEqual([]);
+  });
+
+  it('changes nothing by looking, selecting, or opening a text', () => {
+    editing.select('a');
+    editing.write('a');
+    editing.finish();
+    editing.select(null);
+    editing.reveal('b');
+    editing.undo();
+    expect(saved).toEqual([]);
+  });
+
+  it('has written what was open before something else happens', () => {
+    editing.write('a');
+    editing.change('Redis 8');
+    editing.add('b', 'child');
+    editing.change('Kafka');
+    editing.select(null);
+    expect(words()).toBe('- Cache\n  - Redis 8\n  - Queue\n    - Kafka');
+  });
+});
+
+describe('a branch that leads to a concept', () => {
+  const branch = (id: string) => findBranch(state().map.root, id);
+
+  it('keeps words of its own, and is called like the concept when there are none', () => {
+    editing.link('a', '/concepts/cpt_1', 'Redis Cluster');
+    expect(branch('a')).toMatchObject({ text: 'Redis', link: '/concepts/cpt_1' });
+    expect(branch('a')!.isNamed).toBeUndefined();
+    editing.link('b', '/concepts/cpt_2', 'Queue');
+    expect(branch('b')).toMatchObject({ text: 'Queue', isNamed: true });
+    editing.write('b');
+    editing.change('Waiting line');
+    editing.finish();
+    expect(branch('b')).toEqual(expect.not.objectContaining({ isNamed: true }));
+    editing.write('b', '');
+    editing.finish();
+    expect(branch('b')!.isNamed).toBe(true);
+  });
+});
+
+describe('undo', () => {
+  it('goes back step by step, also through what was done to the knowledge', () => {
+    editing.remove('b');
+    history.change();
+    editing.undo();
+    expect(history.undo).toHaveBeenCalledOnce();
+    expect(words()).toBe('- Cache\n  - Redis');
+    editing.undo();
+    expect(words()).toBe(BEFORE);
+    editing.redo();
+    expect(words()).toBe('- Cache\n  - Redis');
+    editing.redo();
+    expect(history.redo).toHaveBeenCalledOnce();
+  });
+
+  it('never takes back what was done before the map was opened', () => {
+    editing.undo();
+    editing.undo();
+    expect(history.undo).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back what was there before another computer changed it', () => {
+    editing.remove('b');
+    saved = [];
+    editing.receive({ branches: [{ id: 'root', text: 'From elsewhere' }], lines: [] });
+    editing.undo();
+    expect(words()).toBe('- From elsewhere');
+    expect(saved).toEqual([]);
+  });
+});
+
+it('draws one line between two branches, and none that says the same', () => {
+  const id = editing.addLine('a', 'b');
+  expect(editing.addLine('b', 'a')).toBe(id);
+  editing.setLineText(id, ' vì sao ');
+  expect(state().map.lines).toEqual([{ id, from: 'a', to: 'b', text: 'vì sao' }]);
+  editing.remove('a');
+  expect(state().map.lines).toEqual([]);
+});
+
+it('stores nothing but what is on it', () => {
+  start(null);
+  expect(writeMindmap(state().map)).toBeNull();
+  editing.addLoose({ x: 10, y: 20 });
+  editing.change('Loose');
+  editing.finish();
+  expect(state().map.isFree).toBe(true);
+  editing.sort();
+  expect(state().map.isFree).toBeUndefined();
+  expect(words()).toBe('- \n  - Loose');
+});

@@ -51,9 +51,10 @@ function rescueCircles(root: Branch, branches: readonly Branch[]): void {
 export function writeMindmap({ root, lines, ...rest }: Mindmap): JsonValue {
   if (!root.text && !root.link && root.children.length === 0) return null;
   const branches: StoredBranch[] = [];
-  walkBranches(root, ({ children: _, ...branch }, parent) =>
-    branches.push({ ...branch, ...(parent && { parent: parent.id }) }),
-  );
+  walkBranches(root, (branch, parent) => {
+    const { children: _children, ...stored } = branch;
+    branches.push({ ...stored, ...(parent && { parent: parent.id }) });
+  });
   // Without the properties that are undefined, as it will be when it comes back.
   return JSON.parse(JSON.stringify({ ...rest, branches, lines })) as JsonValue;
 }

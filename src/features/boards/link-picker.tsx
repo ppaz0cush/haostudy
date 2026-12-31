@@ -13,10 +13,17 @@ interface LinkPickerOptions {
   onCreated: (link: string) => void;
 }
 
-/** Creates a concept for something that is drawn, with the topic of the board. Returns the link to it. */
-export function createLinkedConcept(board: Board, title: string): string {
-  const { id } = transact({ label: `Create “${title}”`, scope: boardScope(board.id) }, (tx) =>
-    createNewConcept(tx, { title, topicIds: board.topicIds.slice(0, 1) }),
+/** Where something is drawn: a new concept gets the first topic, and belongs to this history. */
+export interface DrawnIn {
+  topicIds: readonly Id[];
+  scope: string;
+}
+export const onBoard = ({ id, topicIds }: Board): DrawnIn => ({ topicIds, scope: boardScope(id) });
+
+/** Creates a concept for something that is drawn. Returns the link to it. */
+export function createLinkedConcept({ topicIds, scope }: DrawnIn, title: string): string {
+  const { id } = transact({ label: `Create “${title}”`, scope }, (tx) =>
+    createNewConcept(tx, { title, topicIds: topicIds.slice(0, 1) }),
   );
   noteJustCreated(id);
   return routes.concept(id);
@@ -36,22 +43,22 @@ export const conceptNamed = (
 /** Finds the concept or question that something drawn leads to, or creates a concept. */
 export function openLinkPicker(
   anchor: PopupAnchor,
-  board: Board,
+  place: DrawnIn,
   words: string,
   options: LinkPickerOptions,
 ): void {
   openPopover(anchor, (close) => (
-    <LinkPicker board={board} words={words} onDone={close} {...options} />
+    <LinkPicker place={place} words={words} onDone={close} {...options} />
   ));
 }
 
 function LinkPicker({
-  board,
+  place,
   words,
   onDone,
   onChosen,
   onCreated,
-}: LinkPickerOptions & { board: Board; words: string; onDone: () => void }) {
+}: LinkPickerOptions & { place: DrawnIn; words: string; onDone: () => void }) {
   const { concepts, questions, topics } = useEntities();
   const topicOf = (ids: readonly Id[]) => {
     const topic = topics.get(ids[0] ?? '');
@@ -83,7 +90,7 @@ function LinkPicker({
       options={options}
       value={[]}
       onChange={([link]) => link && onChosen(link)}
-      onCreate={(title) => onCreated(createLinkedConcept(board, title))}
+      onCreate={(title) => onCreated(createLinkedConcept(place, title))}
       onDone={onDone}
     />
   );

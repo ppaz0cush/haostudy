@@ -289,10 +289,14 @@ export function undoHandle(scope: string = APP_SCOPE): UndoHandle {
  * of the general history. 0 where there is no such step.
  */
 export const takeTurn = (): number => ++lastTurn;
-export function historyTurns(): { undo: number; redo: number; changedAt: number } {
+export function historyTurns(
+  scopes: Scopes = APP_SCOPE,
+  openId?: Id,
+): { undo: number; redo: number; changedAt: number } {
   const turnOf = (direction: Direction) =>
-    nextStep(useHistoryStore.getState(), APP_SCOPE, direction)?.entry.turn ?? 0;
-  return { undo: turnOf('undo'), redo: turnOf('redo'), changedAt: stacksOf(APP_SCOPE).changedAt };
+    nextStep(useHistoryStore.getState(), scopes, direction, openId)?.entry.turn ?? 0;
+  const changedAt = Math.max(...[scopes].flat().map((scope) => stacksOf(scope).changedAt));
+  return { undo: turnOf('undo'), redo: turnOf('redo'), changedAt };
 }
 
 /** What `undo` and `redo` with the same arguments would do. */

@@ -18,10 +18,10 @@ import {
   sectionWith,
   type Template,
 } from '@/domain';
-import { createEmptyDrawing, openDrawing } from '@/features/drawings';
+import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
-import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
+import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
@@ -105,8 +105,8 @@ function insert(
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
       ?.onItemClick();
-  } else if (type === DRAWING_BLOCK) {
-    const drawingId = createEmptyDrawing();
+  } else if (type === DRAWING_BLOCK || type === MINDMAP) {
+    const drawingId = type === MINDMAP ? createMindmap() : createEmptyDrawing();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
   } else if (type === DIAGRAM_BLOCK) {

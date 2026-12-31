@@ -25,7 +25,8 @@ import { useEntities, type EntityState } from './entity-store';
 const adjacency = memoizeLatest((relationships: EntityState['relationships']) =>
   buildAdjacency(relationships.values()),
 );
-export const selectAdjacency = (state: EntityState): Adjacency => adjacency(state.relationships);
+export const selectAdjacency = (state: Pick<EntityState, 'relationships'>): Adjacency =>
+  adjacency(state.relationships);
 
 type Index<T> = ReadonlyMap<Id, readonly T[]>;
 

@@ -8,8 +8,15 @@ export {
 } from './DrawingOnPage';
 export { DrawingPicture } from './DrawingPicture';
 export { DrawingView } from './DrawingView';
-export { createEmptyDrawing, currentDrawing, openDrawing, useOpenDrawing } from './drawing-session';
+export {
+  createEmptyDrawing,
+  createMindmap,
+  currentDrawing,
+  openDrawing,
+  useOpenDrawing,
+} from './drawing-session';
+export { loadEngine } from './engines';
 export type { DrawingView as DrawingPosition } from './engine';
-export type { PasteLinks, TakenShapes } from './engine';
+export type { MapSupport, PasteLinks, TakenShapes } from './engine';
 export { LinkBar } from './LinkBar';
 export { keepPastedLinks } from './pasted-links';

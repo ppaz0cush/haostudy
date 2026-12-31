@@ -19,7 +19,7 @@ export function fromOutline(text: string): Branch[] {
     const words = line.trim().replace(BULLET, '');
     if (!words) continue;
     const [space = ''] = /^\s*/.exec(line) ?? [];
-    const indent = [...space].reduce((sum, letter) => sum + (letter === '\t' ? TAB : 1), 0);
+    const indent = space.replaceAll('\t', ' '.repeat(TAB)).length;
     const branch = createBranch(words);
     above = above.filter((one) => one.indent < indent);
     (above.at(-1)?.branch.children ?? found).push(branch);

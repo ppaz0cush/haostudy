@@ -66,10 +66,7 @@ export const createDrawing = (content: DrawingContent): Id => create(content, nu
  */
 export function replaceLostDrawing(id: Id, content: DrawingContent): void {
   const now = nowIso();
-  store(
-    { id, content, preview: null, conflicts: [], createdAt: now, updatedAt: now },
-    undefined,
-  );
+  store({ id, content, preview: null, conflicts: [], createdAt: now, updatedAt: now }, undefined);
 }
 
 /**

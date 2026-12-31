@@ -1,8 +1,10 @@
+import { MINDMAP_FORMAT } from '@/domain';
 import type { DrawingEngine } from './engine';
 
 /** Keep an engine as long as drawings in its format exist. */
 const ENGINES: Record<string, () => Promise<DrawingEngine>> = {
   excalidraw: () => import('./excalidraw').then(({ excalidrawEngine }) => excalidrawEngine),
+  [MINDMAP_FORMAT]: () => import('./mindmap').then(({ mindmapEngine }) => mindmapEngine),
 };
 
 export const canDraw = (format: string): boolean => format in ENGINES;
