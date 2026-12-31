@@ -1,9 +1,16 @@
-import { useEffect } from 'react';
-import type { DocBlock, Id } from '@/domain';
+import { useEffect, useEffectEvent } from 'react';
+import { placeInDiagram, visibleDiagrams, type DocBlock, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { scrollTo } from '@/shared/lib/scroll-to';
+import { openDiagram, type TextPlace } from './open-diagram';
 
 const MARK_TIME = 2600;
+
+/** The diagram that is in the text itself, for one that is in a note of another. */
+const outermost = (blocks: readonly DocBlock[], id: Id): Id =>
+  visibleDiagrams(blocks).find(
+    (diagram) => diagram.id === id || diagram.notes.some((note) => hasBlock(note.blocks, id)),
+  )?.id ?? id;
 
 const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
@@ -59,8 +66,11 @@ export function useShownPassage(
   text: HTMLElement | null,
   passage: PassageTarget | null | undefined,
   stored: readonly DocBlock[] | null,
+  place: TextPlace,
 ): void {
-  const { blockId, request } = passage ?? {};
+  const { blockId: wanted, request } = passage ?? {};
+  const found = (wanted && stored && placeInDiagram(stored, wanted)) || null;
+  const blockId = found && stored ? outermost(stored, found.diagram.id) : wanted;
   const isThere = blockId !== undefined && stored !== null && hasBlock(stored, blockId);
   useEffect(() => {
     const content = isThere && request !== undefined && text && contentOf(text, blockId);
@@ -70,4 +80,13 @@ export function useShownPassage(
     const isLong = content.offsetHeight > window.innerHeight / 2;
     return scrollTo(text, content, isLong ? 'start' : 'center');
   }, [text, blockId, request, isThere]);
+
+  // Beside the text, the page has opened it already.
+  const isInside = found !== null && wanted !== found.diagram.id && !place.open;
+  const openInside = useEffectEvent(() => {
+    if (found && wanted) openDiagram(place, found.diagram, wanted);
+  });
+  useEffect(() => {
+    if (isInside) openInside();
+  }, [isInside, wanted, request]);
 }

@@ -1,5 +1,6 @@
 import type { Id } from '@/domain';
 import type { DrawingPosition } from '@/features/drawings';
+import { IS_WIKI } from '@/shared/config/space';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 
 /** In percent of the page. */
@@ -13,17 +14,18 @@ export const useReader = createPersistedStore<{
   divider: number;
   noteWidth: number;
   foldedSections: readonly Id[];
-  /** In every article: only the headings and the chosen section, nothing around them. */
+  /** In every text: only the headings and the chosen section, nothing around them. */
   onlySection: boolean;
-  /** In every article, for texts, headings and diagrams together. */
+  /** In every text, with its headings and diagrams together. */
   isEditing: boolean;
-}>('article-reader', {
-  left: z.enum(['outline', 'notes']).catch('outline'),
+}>('reader', {
+  // The Wiki is for reading. Elsewhere, a text is written as soon as it is open.
+  left: z.enum(['outline', 'notes']).catch(IS_WIKI ? 'outline' : 'notes'),
   divider: z.number().min(DIVIDER.min).max(DIVIDER.max).catch(DIVIDER.initial),
   noteWidth: z.number().min(NOTE_WIDTH.min).max(NOTE_WIDTH.max).catch(NOTE_WIDTH.defaultWidth),
   foldedSections: z.array(z.string()).catch([]),
   onlySection: z.boolean().catch(false),
-  isEditing: z.boolean().catch(false),
+  isEditing: z.boolean().catch(!IS_WIKI),
 });
 
 export const toggleOnlySection = (): void =>

@@ -8,20 +8,15 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { changeWiki, createNewConcept, homeOf, transact, useEntities, useWiki } from '@/data';
-import { addArticle, nowIso, onOneLine, withoutTemplates, type Id } from '@/domain';
-import { peekHref, routes } from '@/navigation';
-import { IS_WIKI } from '@/shared/config/space';
+import { createNewConcept, transact, useEntities } from '@/data';
+import { onOneLine, type Id } from '@/domain';
+import { peekHref } from '@/navigation';
+import { CONCEPT_WORDS, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
 import type { DocumentEditor } from './editor-schema';
 import { ItemIcon } from './ItemIcon';
-import {
-  articleOptions,
-  continuesWord,
-  mentionOptions,
-  type MentionOption,
-} from './mention-options';
+import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
 
 const TRIGGER = '@';
 /** The editor refers to the list, and to its options, with these ids for screen readers. */
@@ -60,9 +55,7 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
       triggerCharacter={TRIGGER}
       shouldOpen={startsWord}
       getItems={async (query) => {
-        const options = IS_WIKI
-          ? articleOptions(query, withoutTemplates(useWiki.getState().articles), homeOf(ownerId))
-          : mentionOptions(query, useEntities.getState(), ownerId);
+        const options = mentionOptions(query, useEntities.getState(), ownerId);
         // An empty list that is still open would take the next Enter.
         if (options.length === 0) editor.getExtension(SuggestionMenu)?.closeMenu();
         return options;
@@ -92,24 +85,21 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
   );
 }
 
-/** Where it leads. A new one is created for that; in the Wiki it is on the same pages. */
-function hrefOfOption(option: Linkable, ownerId: Id): string {
-  if (option.type === 'article') return routes.article(option.id);
-  if (option.type !== 'new') return peekHref(option);
-  const { title } = option;
-  if (!IS_WIKI) return peekHref({ type: 'concept', id: createInSameTopics(title, ownerId) });
-  const homeId = homeOf(ownerId);
-  const subpageIds = useWiki.getState().articles.get(homeId)?.subpageIds ?? [];
-  return routes.article(
-    changeWiki('Create wiki', (tx) => addArticle(tx, { now: nowIso(), title, subpageIds })).id,
+/** Where it leads. A new one is created for that. */
+const hrefOfOption = (option: Linkable, ownerId: Id): string =>
+  peekHref(
+    option.type === 'new'
+      ? { type: 'concept', id: createInSameTopics(option.title, ownerId) }
+      : option,
   );
-}
 
 function createInSameTopics(title: string, ownerId: Id): Id {
   const { concepts, questions } = useEntities.getState();
-  const topicIds = (concepts.get(ownerId) ?? questions.get(ownerId))?.topicIds;
-  return transact({ label: 'Create concept' }, (tx) => createNewConcept(tx, { title, topicIds }))
-    .id;
+  const { topicIds, subpageIds } = concepts.get(ownerId) ?? questions.get(ownerId) ?? {};
+  return transact({ label: `Create ${CONCEPT_WORDS.one}` }, (tx) =>
+    // In the Wiki, one that a text mentions stays with it.
+    createNewConcept(tx, { title, topicIds, ...(IS_WIKI && { subpageIds }) }),
+  ).id;
 }
 
 function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionOption>) {

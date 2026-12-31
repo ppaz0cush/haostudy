@@ -1,11 +1,12 @@
 import type { Direction, Id, Subpage } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
 
-const at = (blockId: Id | undefined) => (blockId ? `#${encodeURIComponent(blockId)}` : '');
+/** A passage in a text, and a box in the layer of a diagram that it names. */
+const at = (blockId?: Id, boxId?: string) =>
+  `${boxId ? `?box=${encodeURIComponent(boxId)}` : ''}${blockId ? `#${encodeURIComponent(blockId)}` : ''}`;
 
-/** Which page has these records. In the trial of the Wiki, its pages have the kind of those in Knowledge. */
+/** Which page has these records. */
 const MAIN = {
-  concepts: IS_WIKI ? '/articles' : '/knowledge',
+  concepts: '/knowledge',
   questions: '/questions',
   boards: '/boards',
 } as const;
@@ -16,9 +17,9 @@ export const routes = {
   /** A page that the user has put into Knowledge, Questions or Boards. */
   subpage: ({ scope, id }: Pick<Subpage, 'scope' | 'id'>) => `${MAIN[scope]}/pages/${id}`,
   /** With a block, the address of a passage in the text. */
-  concept: (id: Id, blockId?: Id) => `/concepts/${id}${at(blockId)}`,
+  concept: (id: Id, blockId?: Id, boxId?: string) => `/concepts/${id}${at(blockId, boxId)}`,
   questions: '/questions',
-  question: (id: Id, blockId?: Id) => `/questions/${id}${at(blockId)}`,
+  question: (id: Id, blockId?: Id, boxId?: string) => `/questions/${id}${at(blockId, boxId)}`,
   attempt: (questionId: Id, id: Id) => `/questions/${questionId}/attempts/${id}`,
   boards: '/boards',
   board: (id: Id, focusConceptId?: Id) =>
@@ -33,18 +34,6 @@ export const routes = {
     if (options.fromBoardId) query.set('from', options.fromBoardId);
     return `/explore/${centerId}${query.size > 0 ? `?${query}` : ''}`;
   },
-  /** All articles of the Wiki. */
-  articles: '/articles',
-  article: (id: Id, { blockId, diagramId, layerId, boxId, noteId }: ArticlePlace = {}) => {
-    const query = new URLSearchParams();
-    if (diagramId) query.set('diagram', diagramId);
-    if (layerId) query.set('layer', layerId);
-    if (boxId) query.set('box', boxId);
-    if (noteId) query.set('note', noteId);
-    return `/articles/${id}${query.size > 0 ? `?${query}` : ''}${at(blockId)}`;
-  },
-  /** What a box of a diagram is about. It opens in its article, wherever the box is. */
-  note: (id: Id) => `/notes/${id}`,
   topic: (id: Id, tab: TopicTab = 'fundamentals') => `/topics/${id}/${tab}`,
   revision: '/revision',
   practice: '/revision/practice',
@@ -58,14 +47,13 @@ export const routes = {
   },
   aiJob: (id: Id) => `/ai-activity/${id}`,
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
-  template: (id: Id) => `/settings/templates/${id}`,
+  template: (id: Id, blockId?: Id, boxId?: string) => `/templates/${id}${at(blockId, boxId)}`,
 } as const;
 
-const IN_WIKI: readonly string[] = ['articles', 'article', 'note'];
 const FIRST_PARTS = new Set(
   Object.entries(routes).flatMap(([name, route]) =>
     // Its pages are below the main ones.
-    name === 'subpage' || (!IS_WIKI && IN_WIKI.includes(name))
+    name === 'subpage'
       ? []
       : (typeof route === 'string'
           ? route
@@ -76,16 +64,6 @@ const FIRST_PARTS = new Set(
 
 /** Whether an address that somebody else has written, such as an AI assistant, belongs to a page of the app. */
 export const isPage = (path: string): boolean => FIRST_PARTS.has(path.split('/')[1]);
-
-/** What of an article is shown. */
-export interface ArticlePlace {
-  blockId?: Id | undefined;
-  diagramId?: Id | undefined;
-  layerId?: Id | undefined;
-  /** An element of the drawing, which is shown in the middle. */
-  boxId?: string | undefined;
-  noteId?: Id | undefined;
-}
 
 export interface ExploreOptions {
   depth?: number;

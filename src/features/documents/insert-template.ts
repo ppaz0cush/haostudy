@@ -21,19 +21,19 @@ export function isUntouched(editor: DocumentEditor): boolean {
 
 /**
  * Inserts a copy of the template at the cursor, as one step for undo, and puts the cursor where there is something to
- * write first.
+ * write first. Says whether it is there.
  */
 export async function insertTemplate(
   editor: DocumentEditor,
   { name, documentId }: Template,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const blocks = documentId ? await copyText(documentId) : [];
     // The user may have left the page meanwhile.
-    if (!editor.domElement) return;
+    if (!editor.domElement) return false;
     if (isEmptyDocument(blocks)) {
       toast({ title: `“${name}” is empty`, description: 'Write in it under Settings, Templates.' });
-      return;
+      return false;
     }
     editor.transact(() => {
       const { block } = editor.getTextCursorPosition();
@@ -44,8 +44,10 @@ export async function insertTemplate(
     });
     editor.focus();
     openAroundCursor(editor);
+    return true;
   } catch (error) {
     toast({ title: `“${name}” could not be inserted`, description: reasonOf(error) });
+    return false;
   }
 }
 

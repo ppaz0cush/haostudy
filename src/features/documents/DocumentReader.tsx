@@ -8,6 +8,7 @@ import {
   inlineToText,
   isFoldable,
   isTable,
+  readDiagram,
   type DocBlock,
 } from '@/domain';
 import { DiagramFigure } from './DiagramBlock';
@@ -119,7 +120,7 @@ function Block({ block }: { block: DocBlock }) {
   return (
     <div data-block={block.id} className={markedClass} style={look}>
       <BlockContent block={block} />
-      {block.children.length > 0 && (
+      {block.children.length > 0 && block.type !== DIAGRAM_BLOCK && (
         <div className="pl-6">
           <Blocks blocks={block.children} />
         </div>
@@ -202,7 +203,7 @@ function BlockContent({ block }: { block: DocBlock }) {
       );
     }
     case DIAGRAM_BLOCK:
-      return <DiagramFigure diagramId={String(props.diagramId ?? '')} />;
+      return <DiagramFigure diagram={readDiagram(block)} />;
     default:
       return (
         <div role="note" className="doc-unknown">

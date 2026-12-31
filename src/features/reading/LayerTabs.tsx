@@ -1,7 +1,6 @@
 import { ChevronDown, Layers, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { changeWiki } from '@/data';
-import { patch, type DiagramLayer, type Id } from '@/domain';
+import { renameLayer, type Diagram, type DiagramLayer, type Id } from '@/domain';
 import { layerCount, LayerNumber, layerTab } from '@/features/documents';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
@@ -9,19 +8,19 @@ import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { createLayer, layerMenu } from './diagram-actions';
-import { useIsEditing } from './wiki-view';
+import type { TextAccess } from './text-access';
 
 interface LayerTabsProps {
-  articleId: Id;
-  diagramId: Id;
-  layers: readonly DiagramLayer[];
+  text: TextAccess;
+  diagram: Diagram;
+  isEditing: boolean;
   currentId: Id;
   onChoose: (id: Id) => void;
 }
 
 /** The layers of a diagram, from the overview to the details. */
-export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }: LayerTabsProps) {
-  const isEditing = useIsEditing();
+export function LayerTabs({ text, diagram, isEditing, currentId, onChoose }: LayerTabsProps) {
+  const { layers } = diagram;
   const [renaming, setRenaming] = useState<Id | null>(null);
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -32,14 +31,14 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
       anchor,
       layerMenu({
         layer,
-        layers,
-        articleId,
-        onRename: () => setRenaming(layer.id),
-        onDuplicated: ({ id }) => onChoose(id),
+        diagram,
+        text,
+        onRename: () => setRenaming(layer.blockId),
+        onDuplicated: onChoose,
         onDeleted: () => {
           const index = layers.indexOf(layer);
           const next = layers[index - 1] ?? layers[index + 1];
-          if (layer.id === currentId && next) onChoose(next.id);
+          if (layer.blockId === currentId && next) onChoose(next.blockId);
         },
       }),
     );
@@ -54,7 +53,7 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
         {layerCount(layers.length)}
       </span>
       {layers.map((layer, index) => {
-        const { id, name } = layer;
+        const { blockId: id, name } = layer;
         const isCurrent = id === currentId;
         return (
           <div
@@ -75,7 +74,7 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
                   required
                   autoFocus
                   onCommit={(next) =>
-                    changeWiki('Rename layer', (tx) => patch(tx, 'layers', id, { name: next }))
+                    text.change?.('Rename layer', (blocks) => renameLayer(blocks, id, next))
                   }
                   onDone={() => setRenaming(null)}
                 />
@@ -116,7 +115,8 @@ export function LayerTabs({ articleId, diagramId, layers, currentId, onChoose }:
           size="sm"
           label="New layer"
           onClick={() => {
-            const { id } = createLayer(diagramId);
+            const id = createLayer(text, diagram);
+            if (!id) return;
             onChoose(id);
             setRenaming(id);
           }}

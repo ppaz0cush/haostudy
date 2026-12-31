@@ -3,6 +3,7 @@ import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 import { selectTemplates, useEntities } from '@/data';
+import type { Template } from '@/domain';
 import { routes } from '@/navigation';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
@@ -13,35 +14,30 @@ const MAX_SHOWN = 5;
 
 const BUTTON = 'min-w-0 truncate rounded px-1 hover:bg-hover hover:text-fg';
 
-/** Something else to start with than the templates of texts, such as a whole article. */
-export interface Starter {
-  id: string;
-  name: string;
-  onStart: () => void;
-}
-
 /**
  * Offers the templates below the first line of an empty text. It takes no room of its own, so nothing moves when the
  * user begins to write and it disappears.
  */
 export function StartLine({
   editor,
-  starters,
+  onStart,
   ref,
 }: {
   editor: DocumentEditor;
-  starters?: readonly Starter[] | undefined;
+  onStart?: ((template: Template) => void) | undefined;
   ref: Ref<HTMLDivElement>;
 }) {
   const navigate = useNavigate();
-  const ofTexts = useEntities(selectTemplates)
+  const templates = useEntities(selectTemplates)
     .filter(({ documentId }) => documentId !== null)
     .map((template) => ({
       id: template.id,
       name: template.name,
-      onStart: () => void insertTemplate(editor, template),
+      onStart: () =>
+        void insertTemplate(editor, template).then((isDone) => {
+          if (isDone) onStart?.(template);
+        }),
     }));
-  const templates = starters ?? ofTexts;
   const isShown = useEditorState({ editor, selector: () => isUntouched(editor), on: 'change' });
   if (!isShown || templates.length === 0) return null;
 
@@ -61,32 +57,26 @@ export function StartLine({
           </button>
         </Fragment>
       ))}
-      {(!starters || starters.length > MAX_SHOWN) && (
-        <button
-          type="button"
-          aria-label="More templates"
-          title="More templates"
-          className={BUTTON}
-          onClick={(event) =>
-            openMenu(event.currentTarget, [
-              ...templates.slice(MAX_SHOWN).map((template) => ({
-                label: template.name,
-                onSelect: template.onStart,
-              })),
-              ...(starters
-                ? []
-                : [
-                    {
-                      label: 'Edit templates…',
-                      onSelect: () => void navigate(routes.settings('templates')),
-                    },
-                  ]),
-            ])
-          }
-        >
-          <Ellipsis size={14} aria-hidden />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label="More templates"
+        title="More templates"
+        className={BUTTON}
+        onClick={(event) =>
+          openMenu(event.currentTarget, [
+            ...templates.slice(MAX_SHOWN).map((template) => ({
+              label: template.name,
+              onSelect: template.onStart,
+            })),
+            {
+              label: 'Edit templates…',
+              onSelect: () => void navigate(routes.settings('templates')),
+            },
+          ])
+        }
+      >
+        <Ellipsis size={14} aria-hidden />
+      </button>
     </div>
   );
 }

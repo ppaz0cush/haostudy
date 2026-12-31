@@ -1,4 +1,4 @@
-export { DrawingHost } from './DrawingHost';
+export { DrawingHost, useCloseWithBack } from './DrawingHost';
 export {
   DrawingOnPage,
   type DrawingHandle,

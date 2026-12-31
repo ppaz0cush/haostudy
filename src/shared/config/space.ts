@@ -15,6 +15,11 @@ export const TOPIC_WORDS = IS_WIKI
   ? { one: 'tag', many: 'tags', title: 'Tags' }
   : { one: 'topic', many: 'topics', title: 'Topics' };
 
+/** The same record is called a wiki there. */
+export const CONCEPT_WORDS = IS_WIKI
+  ? { one: 'wiki', title: 'Wiki' }
+  : { one: 'concept', title: 'Concept' };
+
 /** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0020-render.md */
 export const RENDER_PATH = '/render';
 /** The places of the app between which the user goes at the top left. */

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { DIVIDER, useReader } from './wiki-view';
+import { DIVIDER, useReader } from './reading-view';
 
 const STEP = 2;
 const set = (value: number) =>

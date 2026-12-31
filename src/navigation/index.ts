@@ -5,11 +5,4 @@ export { BackButton } from './BackButton';
 export { linkTarget, useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
 export { PeekLink } from './PeekLink';
-export {
-  isPage,
-  routes,
-  TOPIC_TABS,
-  type ArticlePlace,
-  type SettingsSection,
-  type TopicTab,
-} from './routes';
+export { isPage, routes, TOPIC_TABS, type SettingsSection, type TopicTab } from './routes';

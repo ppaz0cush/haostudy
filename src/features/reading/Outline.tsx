@@ -1,30 +1,28 @@
 import { ChevronDown, ChevronRight, Ellipsis, Plus, Workflow } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { useWiki } from '@/data';
-import { layersOf, type Article, type Diagram, type Id, type Section } from '@/domain';
+import { renameHeading, type Diagram, type Id, type Section } from '@/domain';
 import { layerCount } from '@/features/documents';
-import { copyLink, routes, type ArticlePlace } from '@/navigation';
+import { copyLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
-import { createSection, renameSection, sectionMenu } from './section-actions';
-import { useIsEditing, useReader } from './wiki-view';
+import { useReader } from './reading-view';
+import { createSection, sectionMenu } from './section-actions';
+import type { Go, TextAccess } from './text-access';
 
 const STEP = 18;
 
 interface OutlineProps {
-  article: Article;
+  text: TextAccess;
+  isEditing: boolean;
   sections: readonly Section[];
-  /** Those before the first heading. */
-  firstDiagramIds: readonly Id[];
-  /** Diagrams that no place in the text shows. */
-  hidden: readonly Diagram[];
+  diagrams: readonly Diagram[];
   presentId: Id | null;
   presentDiagramId: Id | null;
   onChoose: (sectionId: Id) => void;
-  onGo: (place: ArticlePlace) => void;
+  onGo: Go;
 }
 
 /** The headings to show, and whether there are others below them. */
@@ -39,19 +37,17 @@ function withoutFolded(sections: readonly Section[], folded: readonly Id[]) {
   });
 }
 
-/** The headings of an article with their diagrams. They are changed here as well as in the text. */
+/** The headings of a text with their diagrams. They are changed here as well as in the text. */
 export function Outline({
-  article,
+  text: access,
+  isEditing,
   sections,
-  firstDiagramIds,
-  hidden,
+  diagrams,
   presentId,
   presentDiagramId,
   onChoose,
   onGo,
 }: OutlineProps) {
-  const articleId = article.id;
-  const isEditing = useIsEditing();
   const folded = useReader((state) => state.foldedSections);
   const [renaming, setRenaming] = useState<Id | null>(null);
   /** Behind which section a new one is being named, or at the end. */
@@ -62,13 +58,14 @@ export function Outline({
   }, [presentId]);
 
   const rows = withoutFolded(sections, folded);
-  const diagram = (diagramId: Id) => (
+  const inSections = new Set(sections.flatMap(({ diagramIds }) => diagramIds));
+  const diagramRow = (diagram: Diagram) => (
     <DiagramRow
-      key={diagramId}
-      id={diagramId}
-      articleId={articleId}
-      isPresent={diagramId === presentDiagramId}
-      onOpen={() => onGo({ diagramId })}
+      key={diagram.id}
+      diagram={diagram}
+      address={access.addressOf?.(diagram.id)}
+      isPresent={diagram.id === presentDiagramId}
+      onOpen={() => onGo(diagram.id)}
     />
   );
   /** The new section appears behind everything that belongs to the one before it. */
@@ -84,7 +81,7 @@ export function Outline({
         placeholder="Name of the section"
         wrap
         autoFocus
-        onCommit={(text) => onChoose(createSection(articleId, adding.id, text))}
+        onCommit={(text) => onChoose(createSection(access, adding.id, text))}
         onDone={() => setAdding(null)}
       />
     </li>
@@ -93,7 +90,8 @@ export function Outline({
   return (
     <>
       <ul aria-label="Outline" className="-ml-1.5">
-        {firstDiagramIds.map((id) => diagram(id))}
+        {/* Those before the first heading. */}
+        {diagrams.filter(({ id }) => !inSections.has(id)).map(diagramRow)}
         {rows.map(({ section, hasParts }) => {
           const { blockId, text, diagramIds } = section;
           const isFolded = folded.includes(blockId);
@@ -102,10 +100,9 @@ export function Outline({
             openMenu(
               anchor,
               sectionMenu({
-                article,
+                text: access,
                 section,
                 isEditing,
-                hidden,
                 onRename: () => setRenaming(blockId),
                 onAdd: () => setAdding({ id: blockId }),
                 onGo,
@@ -152,7 +149,11 @@ export function Outline({
                           required
                           wrap
                           autoFocus
-                          onCommit={(next) => renameSection(articleId, blockId, next)}
+                          onCommit={(next) =>
+                            access.change?.('Rename heading', (blocks) =>
+                              renameHeading(blocks, blockId, next),
+                            )
+                          }
                           onDone={() => setRenaming(null)}
                         />
                       </div>
@@ -187,7 +188,7 @@ export function Outline({
                   </div>
                 </div>
                 {!isFolded && diagramIds.length > 0 && (
-                  <ul>{diagramIds.map((id) => diagram(id))}</ul>
+                  <ul>{diagrams.filter(({ id }) => diagramIds.includes(id)).map(diagramRow)}</ul>
                 )}
               </li>
             </Fragment>
@@ -235,17 +236,14 @@ function Toggle({
 }
 
 interface DiagramRowProps {
-  id: Id;
-  articleId: Id;
+  diagram: Diagram;
+  address: string | undefined;
   isPresent: boolean;
   onOpen: () => void;
 }
 
 /** A diagram below the heading that it belongs to. */
-function DiagramRow({ id, articleId, isPresent, onOpen }: DiagramRowProps) {
-  const name = useWiki((state) => state.diagrams.get(id)?.name);
-  const count = layersOf(useWiki((state) => state.layers).values(), id).length;
-  if (name === undefined) return null;
+function DiagramRow({ diagram, address, isPresent, onOpen }: DiagramRowProps) {
   return (
     <li className="mt-0.5 pl-9.5">
       <button
@@ -253,10 +251,9 @@ function DiagramRow({ id, articleId, isPresent, onOpen }: DiagramRowProps) {
         aria-current={isPresent ? 'true' : undefined}
         onClick={onOpen}
         onContextMenu={(event) => {
+          if (!address) return;
           event.preventDefault();
-          openMenu({ x: event.clientX, y: event.clientY }, [
-            copyLink(routes.article(articleId, { diagramId: id })),
-          ]);
+          openMenu({ x: event.clientX, y: event.clientY }, [copyLink(address)]);
         }}
         className={cn(
           'flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs',
@@ -264,8 +261,8 @@ function DiagramRow({ id, articleId, isPresent, onOpen }: DiagramRowProps) {
         )}
       >
         <Workflow size={13} aria-hidden className="shrink-0 text-accent" />
-        <span className="min-w-0 truncate">{name}</span>
-        <span className="ml-auto shrink-0 text-fg-faint">{layerCount(count)}</span>
+        <span className="min-w-0 truncate">{diagram.name || 'Diagram'}</span>
+        <span className="ml-auto shrink-0 text-fg-faint">{layerCount(diagram.layers.length)}</span>
       </button>
     </li>
   );

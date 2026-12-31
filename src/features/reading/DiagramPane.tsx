@@ -1,16 +1,18 @@
 import { Ellipsis, Layers, Link2, Pencil, StickyNote, Trash2, Unlink } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useWiki } from '@/data';
 import {
-  diagramsOf,
-  layersOf,
-  wikiLink,
+  addBoxNotes,
+  diagramsIn,
+  noteLink,
+  noteOfLink,
+  renameDiagram,
+  visibleDiagrams,
+  type BoxNote,
   type Diagram,
   type DiagramLayer,
+  type DocBlock,
   type Id,
-  type Section,
 } from '@/domain';
-import { createBoxNote } from '@/features/documents';
 import {
   DrawingOnPage,
   LinkBar,
@@ -19,125 +21,135 @@ import {
   type SelectedShapes,
   type TakenShapes,
 } from '@/features/drawings';
-import { copyLink, openTab, routes, useFollowLink, type ArticlePlace } from '@/navigation';
+import { copyLink, linkTarget, useFollowLink } from '@/navigation';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
+import { toast } from '@/shared/ui/toast';
 import { nameOfBoxLink, openBoxLinkPicker } from './box-links';
-import { BoxNotePanel } from './BoxNotePanel';
-import { removeDiagram, renameDiagram } from './diagram-actions';
-import { pasteIntoDiagram } from './pasted-notes';
+import { BoxNotePanel, nameOfNote } from './BoxNotePanel';
+import { pasteIntoDiagram, rememberNotes } from './copied-notes';
+import { removeDiagram } from './diagram-actions';
 import { LayerTabs } from './LayerTabs';
-import { useIsEditing, useLayerViews } from './wiki-view';
+import { useIsEditing, useLayerViews } from './reading-view';
+import type { Go, TextAccess } from './text-access';
 
 interface DiagramPaneProps {
-  articleId: Id;
+  text: TextAccess;
   diagram: Diagram;
   layer: DiagramLayer;
+  note: BoxNote | undefined;
+  /** The box of the drawing that is shown in the middle. */
   boxId: string | null;
-  noteId: Id | null;
-  sections: readonly Section[];
-  /** Goes to another place in this article. */
-  onGo: (place: ArticlePlace) => void;
+  onGo: Go;
   /** Shows a section of the text. */
   onRead: (blockId: Id) => void;
+  /** Leaves the diagram. */
+  onLeave: () => void;
+  onDrawn: () => void;
   /** The parts of the bar that belong to the page. */
-  leading: ReactNode;
+  leading?: ReactNode;
   trailing: ReactNode;
 }
 
 /** A diagram with its layers, and the note of the box that was opened. */
 export function DiagramPane({
-  articleId,
+  text,
   diagram,
   layer,
+  note,
   boxId,
-  noteId,
-  sections,
   onGo,
   onRead,
+  onLeave,
+  onDrawn,
   leading,
   trailing,
 }: DiagramPaneProps) {
-  const layers = layersOf(useWiki((state) => state.layers).values(), diagram.id);
-  const here = { diagramId: diagram.id, layerId: layer.id };
+  const isEditing = useIsEditing() && text.change !== null;
   /** Shapes on their way to another layer. */
   const [moving, setMoving] = useState<{ layerId: Id; shapes: TakenShapes } | null>(null);
   return (
     <div className="flex min-h-0 flex-1">
       <LayerCanvas
-        key={layer.id}
-        articleId={articleId}
+        key={layer.blockId}
+        text={text}
+        diagram={diagram}
         layer={layer}
-        otherLayers={layers.filter(({ id }) => id !== layer.id)}
-        arriving={moving?.layerId === layer.id ? moving.shapes : null}
+        isEditing={isEditing}
+        arriving={moving?.layerId === layer.blockId ? moving.shapes : null}
         onArrived={() => setMoving(null)}
         onCopyTo={(layerId, shapes) => {
           setMoving({ layerId, shapes });
-          onGo({ diagramId: diagram.id, layerId });
+          onGo(layerId);
         }}
         boxId={boxId}
-        sections={sections}
-        onNote={(id) => onGo({ ...here, noteId: id })}
+        onGo={onGo}
         onRead={onRead}
+        onDrawn={onDrawn}
         header={
           <>
             <Bar
-              articleId={articleId}
+              text={text}
               diagram={diagram}
+              isEditing={isEditing}
               leading={leading}
               trailing={trailing}
               onGo={onGo}
+              onLeave={onLeave}
             />
             <LayerTabs
-              articleId={articleId}
-              diagramId={diagram.id}
-              layers={layers}
-              currentId={layer.id}
-              onChoose={(layerId) => onGo({ diagramId: diagram.id, layerId })}
+              text={text}
+              diagram={diagram}
+              isEditing={isEditing}
+              currentId={layer.blockId}
+              onChoose={onGo}
             />
           </>
         }
       />
-      {noteId && <BoxNotePanel key={noteId} id={noteId} onClose={() => onGo(here)} />}
+      {note && (
+        <BoxNotePanel
+          key={note.blockId}
+          text={text}
+          note={note}
+          isEditing={isEditing}
+          onClose={() => onGo(layer.blockId)}
+        />
+      )}
     </div>
   );
 }
 
-interface BarProps {
-  articleId: Id;
-  diagram: Diagram;
-  leading: ReactNode;
-  trailing: ReactNode;
-  onGo: (place: ArticlePlace) => void;
+interface BarProps extends Pick<
+  DiagramPaneProps,
+  'text' | 'diagram' | 'onGo' | 'onLeave' | 'leading' | 'trailing'
+> {
+  isEditing: boolean;
 }
 
-function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
-  const isEditing = useIsEditing();
+function Bar({ text, diagram, isEditing, leading, trailing, onGo, onLeave }: BarProps) {
   const [isRenaming, setRenaming] = useState(false);
   const { id, name } = diagram;
   const entries = (): MenuEntry[] => {
-    const { boxNotes, diagrams } = useWiki.getState();
-    const notes = [...boxNotes.values()]
-      .filter(({ diagramId }) => diagramId === id)
-      .toSorted((a, b) => a.title.localeCompare(b.title));
-    const others = diagramsOf(diagrams.values(), articleId).filter((other) => other.id !== id);
+    const notes = diagram.notes.toSorted((a, b) => a.title.localeCompare(b.title));
+    const others = visibleDiagrams(text.blocks).filter((other) => other.id !== id);
     return [
       ...(isEditing
         ? [{ label: 'Rename diagram', icon: Pencil, onSelect: () => setRenaming(true) }]
         : []),
-      copyLink(routes.article(articleId, { diagramId: id })),
+      ...(text.addressOf ? [copyLink(text.addressOf(id))] : []),
       ...(others.length > 0
         ? [
             {
               type: 'submenu' as const,
               label: 'Other diagrams',
               items: others.map((other) => ({
-                label: other.name,
-                onSelect: () => onGo({ diagramId: other.id }),
+                label: other.name || 'Diagram',
+                onSelect: () => onGo(other.id),
               })),
             },
           ]
@@ -149,8 +161,8 @@ function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
               label: 'Notes of boxes',
               icon: StickyNote,
               items: notes.map((note) => ({
-                label: note.title.trim() || 'Untitled note',
-                onSelect: () => onGo({ diagramId: id, noteId: note.id }),
+                label: nameOfNote(note),
+                onSelect: () => onGo(note.blockId),
               })),
             },
           ]
@@ -162,7 +174,7 @@ function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
               label: 'Delete diagram',
               icon: Trash2,
               danger: true,
-              onSelect: () => void removeDiagram(diagram, () => onGo({})),
+              onSelect: () => void removeDiagram(text, diagram, onLeave),
             },
           ]
         : []),
@@ -178,7 +190,9 @@ function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
             value={name}
             required
             autoFocus
-            onCommit={(next) => renameDiagram(id, next)}
+            onCommit={(next) =>
+              text.change?.('Rename diagram', (blocks) => renameDiagram(blocks, id, next))
+            }
             onDone={() => setRenaming(false)}
           />
         ) : (
@@ -187,7 +201,7 @@ function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
             onDoubleClick={() => isEditing && setRenaming(true)}
             className="truncate font-medium"
           >
-            {name}
+            {name || 'Diagram'}
           </h2>
         )}
       </div>
@@ -201,52 +215,60 @@ function Bar({ articleId, diagram, leading, trailing, onGo }: BarProps) {
   );
 }
 
-interface LayerCanvasProps {
-  articleId: Id;
-  layer: DiagramLayer;
-  otherLayers: readonly DiagramLayer[];
+const findNote = (blocks: readonly DocBlock[], key: string): Id | undefined =>
+  diagramsIn(blocks)
+    .flatMap(({ notes }) => notes)
+    .find((note) => note.key === key)?.blockId;
+
+interface LayerCanvasProps extends Pick<
+  DiagramPaneProps,
+  'text' | 'diagram' | 'layer' | 'boxId' | 'onGo' | 'onRead' | 'onDrawn'
+> {
+  isEditing: boolean;
   arriving: TakenShapes | null;
   onArrived: () => void;
   onCopyTo: (layerId: Id, shapes: TakenShapes) => void;
-  boxId: string | null;
-  sections: readonly Section[];
-  onNote: (id: Id) => void;
-  onRead: (blockId: Id) => void;
   header: ReactNode;
 }
 
 function LayerCanvas({
-  articleId,
+  text,
+  diagram,
   layer,
-  otherLayers,
+  isEditing,
   arriving,
   onArrived,
   onCopyTo,
   boxId,
-  sections,
-  onNote,
+  onGo,
   onRead,
+  onDrawn,
   header,
 }: LayerCanvasProps) {
   const canvas = useRef<DrawingHandle>(null);
   const area = useRef<HTMLDivElement>(null);
   const follow = useFollowLink();
-  const isEditing = useIsEditing();
-  const [view] = useState(() => useLayerViews.getState().byLayer[layer.id]);
+  const { blockId: layerId } = layer;
+  const [view] = useState(() => useLayerViews.getState().byLayer[layerId]);
   const rememberView = useDebouncedCallback(
     (next: { x: number; y: number; zoom: number }) =>
-      useLayerViews.setState(({ byLayer }) => ({ byLayer: { ...byLayer, [layer.id]: next } })),
+      useLayerViews.setState(({ byLayer }) => ({ byLayer: { ...byLayer, [layerId]: next } })),
     UI.viewportSaveDelay,
     { isInput: false },
   );
 
   const open = (href: string, elementId?: string, event = { ctrlKey: false, metaKey: false }) => {
-    const link = wikiLink(href);
-    if (link && (event.ctrlKey || event.metaKey)) return openTab(href);
-    if (link?.type === 'note') {
-      onNote(link.id);
+    const key = noteOfLink(href);
+    if (key) {
+      const note = diagram.notes.find((one) => one.key === key);
+      if (!note) toast({ title: 'This note no longer exists' });
+      else onGo(note.blockId);
       if (elementId) canvas.current?.reveal(elementId);
-    } else if (link?.id === articleId && link.blockId) onRead(link.blockId);
+      return;
+    }
+    const target = linkTarget(href);
+    const isHere = target?.id === text.ownerId && target.blockId !== undefined;
+    if (isHere && !event.ctrlKey && !event.metaKey) onRead(target.blockId!);
     else follow(href, event);
   };
   const setLink = ({ ids }: SelectedShapes, link: string | null) => {
@@ -257,43 +279,55 @@ function LayerCanvas({
     const { left = 0, top = 0 } = area.current?.getBoundingClientRect() ?? {};
     openBoxLinkPicker(
       { x: left + Math.max(8, box.left), y: top + Math.max(8, box.bottom + 8) },
-      { articleId, sections, onChosen: (link) => setLink(shapes, link) },
+      { text, diagram, onChosen: (link) => setLink(shapes, link) },
     );
   };
 
   return (
-    <div ref={area} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      ref={area}
+      onCopyCapture={() => rememberNotes(diagram)}
+      onCutCapture={() => rememberNotes(diagram)}
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
       <DrawingOnPage
         key={layer.drawingId}
         id={layer.drawingId}
         view={view}
         onView={rememberView.call}
-        nameOfLink={(href) => nameOfBoxLink(href, sections, articleId)}
+        nameOfLink={(href) => nameOfBoxLink(href, text, diagram)}
         focusId={boxId}
         arriving={arriving}
         onArrived={onArrived}
-        onPasteLinks={(links) => pasteIntoDiagram(links, layer.diagramId)}
+        onPasteLinks={(links) => pasteIntoDiagram(links, text, diagram)}
         onLink={(href, event, elementId) => open(href, elementId, event)}
         onLinkKey={choose}
-        // The store of the Wiki notices by itself what was drawn.
-        onDrawn={() => {}}
+        onDrawn={onDrawn}
         handle={canvas}
         renderHeader={() => header}
         wantsEditing={isEditing}
         renderSelection={(selection) => (
           <BoxBar
             selection={selection}
-            nameOf={(href) => nameOfBoxLink(href, sections, articleId)}
-            place={{ articleId, diagramId: layer.diagramId, layerId: layer.id }}
-            otherLayers={otherLayers}
-            onCopyTo={({ ids }, layerId) => {
+            nameOf={(href) => nameOfBoxLink(href, text, diagram)}
+            address={text.addressOf?.(layerId, selection.shapes.ids[0])}
+            otherLayers={diagram.layers.filter(({ blockId }) => blockId !== layerId)}
+            onCopyTo={({ ids }, otherId) => {
               const shapes = canvas.current?.take(ids);
-              if (shapes) onCopyTo(layerId, shapes);
+              if (shapes) onCopyTo(otherId, shapes);
             }}
             onAddNote={(shapes) => {
-              const note = createBoxNote(layer.diagramId, shapes.words);
-              canvas.current?.setLink(shapes.ids, routes.note(note.id));
-              onNote(note.id);
+              // The words of the box are the first title of its note.
+              const note = { key: crypto.randomUUID(), title: shapes.words, blocks: [] };
+              let blockId: Id | undefined;
+              text.change?.('Add note', (blocks) => {
+                const next = addBoxNotes(blocks, diagram.id, [note]);
+                blockId = findNote(next, note.key);
+                return next;
+              });
+              if (!blockId) return;
+              canvas.current?.setLink(shapes.ids, noteLink(note.key));
+              onGo(blockId);
               if (shapes.ids[0]) canvas.current?.reveal(shapes.ids[0]);
             }}
             onOpen={(shapes, link) => open(link, shapes.ids[0])}
@@ -309,7 +343,8 @@ function LayerCanvas({
 interface BoxBarProps {
   selection: DrawnSelection;
   nameOf: (href: string) => string | null;
-  place: { articleId: Id; diagramId: Id; layerId: Id };
+  /** Of what is selected. */
+  address: string | undefined;
   otherLayers: readonly DiagramLayer[];
   onCopyTo: (shapes: SelectedShapes, layerId: Id) => void;
   onAddNote: (shapes: SelectedShapes) => void;
@@ -322,7 +357,7 @@ interface BoxBarProps {
 function BoxBar({
   selection,
   nameOf,
-  place,
+  address,
   otherLayers,
   onCopyTo,
   onAddNote,
@@ -330,16 +365,12 @@ function BoxBar({
   onUnlink,
   onChoose,
 }: BoxBarProps) {
-  // So that its names are current.
-  useWiki();
   const { shapes, box } = selection;
-  const { link, ids } = shapes;
+  const { link } = shapes;
   const latest = useRef(selection);
   useEffect(() => {
     latest.current = selection;
   });
-  const { articleId, diagramId, layerId } = place;
-  const [boxId] = ids;
   return (
     <LinkBar box={box}>
       {link ? (
@@ -347,7 +378,7 @@ function BoxBar({
           <Button
             size="sm"
             variant="ghost"
-            icon={wikiLink(link)?.type === 'note' ? StickyNote : Link2}
+            icon={noteOfLink(link) ? StickyNote : Link2}
             className="min-w-0"
             onClick={() => onOpen(shapes, link)}
           >
@@ -379,16 +410,16 @@ function BoxBar({
         label="More for this selection"
         onClick={(event) =>
           openMenu(event.currentTarget, [
-            copyLink(routes.article(articleId, { diagramId, layerId, boxId })),
+            ...(address ? [copyLink(address)] : []),
             ...(otherLayers.length > 0
               ? [
                   {
                     type: 'submenu' as const,
                     label: 'Copy to layer',
                     icon: Layers,
-                    items: otherLayers.map(({ id, name }) => ({
+                    items: otherLayers.map(({ blockId, name }) => ({
                       label: name,
-                      onSelect: () => onCopyTo(latest.current.shapes, id),
+                      onSelect: () => onCopyTo(latest.current.shapes, blockId),
                     })),
                   },
                 ]

@@ -69,12 +69,18 @@ export const readDiagram = ({ id, props, children }: DocBlock): Diagram => ({
   ),
 });
 
-/** The diagrams of a text, in their order, also those within other blocks. Notes can have some as well. */
+/** The diagrams of a text, in their order, also those within other blocks and in the notes of others. */
 export const diagramsIn = (blocks: readonly DocBlock[]): Diagram[] =>
   blocks.flatMap((block) => [
     ...(block.type === DIAGRAM_BLOCK ? [readDiagram(block)] : []),
     ...diagramsIn(block.children),
   ]);
+
+/** Only those that somebody sees who reads the text. */
+export const visibleDiagrams = (blocks: readonly DocBlock[]): Diagram[] =>
+  blocks.flatMap((block) =>
+    block.type === DIAGRAM_BLOCK ? [readDiagram(block)] : visibleDiagrams(block.children),
+  );
 
 /** Where in a diagram a block is, for somebody who looks for it. */
 export function placeInDiagram(
@@ -152,17 +158,20 @@ export const renameDiagram = (blocks: readonly DocBlock[], id: Id, name: string)
   );
 
 /** Behind another layer, or behind all. */
-export const addLayer = (
+export function addLayer(
   blocks: readonly DocBlock[],
   diagramId: Id,
   { name, drawingId, behindId }: Omit<DiagramLayer, 'blockId'> & { behindId?: Id | undefined },
-) =>
-  changeChildren(blocks, diagramId, (children) => {
+): { blocks: readonly DocBlock[]; blockId: Id } {
+  const layer = drawingBlock(drawingId, name);
+  const next = changeChildren(blocks, diagramId, (children) => {
     const behind = children.findLastIndex(({ id, type }) =>
       behindId ? id === behindId : type === DRAWING_BLOCK,
     );
-    return children.toSpliced(behind + 1, 0, drawingBlock(drawingId, name));
+    return children.toSpliced(behind + 1, 0, layer);
   });
+  return { blocks: next, blockId: layer.id };
+}
 
 export const renameLayer = (blocks: readonly DocBlock[], blockId: Id, name: string) =>
   changeBlock(blocks, blockId, (block) =>

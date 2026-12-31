@@ -65,7 +65,7 @@ describe('a diagram in a text', () => {
       { name: 'Kiến trúc 🏛️', layers: LAYERS, notes: ['k_n1:Server:one', 'k_n2:Queue:two'] },
     ]);
     let text: readonly DocBlock[] = renameDiagram(TEXT, 'dgm', 'Plan');
-    text = addLayer(text, 'dgm', { name: 'Between', drawingId: 'drw_new', behindId: 'l1' });
+    text = addLayer(text, 'dgm', { name: 'Between', drawingId: 'drw_new', behindId: 'l1' }).blocks;
     text = renameLayer(text, 'l2', 'Deep');
     text = renameBoxNote(text, 'n1', 'Máy chủ');
     text = addBoxNotes(text, 'dgm', [{ key: 'k3', title: '', blocks: [paragraph('p', 'three')] }]);
@@ -181,7 +181,7 @@ describe('two versions of a diagram', () => {
   });
 
   it('keep a layer that one has added and a note that the other has removed', () => {
-    const mine = addLayer(TEXT, 'dgm', { name: 'New', drawingId: 'drw_3' });
+    const mine = addLayer(TEXT, 'dgm', { name: 'New', drawingId: 'drw_3' }).blocks;
     const merged = mergeBlocks(TEXT, mine, removeBlock(TEXT, 'n2'));
     expect(summary(merged)[0]).toMatchObject({
       layers: [...LAYERS, 'New:drw_3'],

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { retryDrawing, useDrawing } from '@/data';
 import type { Id } from '@/domain';
@@ -57,18 +57,19 @@ function useSession(id: Id, format: string | null): Session {
 }
 
 /** Going back in the browser means the canvas, because it hides the page that would change. */
-function useCloseWithBack(): void {
+export function useCloseWithBack(close: () => void): void {
+  const closeNow = useEffectEvent(close);
   const { state, reset } = useBlocker(({ historyAction }) => historyAction === NavigationType.Pop);
   useEffect(() => {
     if (state !== 'blocked') return;
     reset();
-    closeDrawing();
+    closeNow();
   }, [state, reset]);
 }
 
 function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
-  useCloseWithBack();
+  useCloseWithBack(closeDrawing);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
   const [restoreCursor] = useState(() => rememberCursor(id));
   useEffect(() => restoreCursor, [restoreCursor]);
