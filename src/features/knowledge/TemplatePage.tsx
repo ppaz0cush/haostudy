@@ -1,5 +1,5 @@
-import { Ellipsis, LayoutTemplate, Tags } from 'lucide-react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, Ellipsis, LayoutTemplate, Tags } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { transact, useEntities } from '@/data';
 import { updateTemplate, type Id, type Template } from '@/domain';
 import { EditableDocument } from '@/features/documents';
@@ -7,7 +7,7 @@ import { openHistory } from '@/features/history';
 import { ReadingPage } from '@/features/reading';
 import { JUST_ADDED, templateActions, templateMenu } from '@/features/templates';
 import { openTopicPicker, TopicTags } from '@/features/topics';
-import { BackButton, routes, usePeek } from '@/navigation';
+import { routes, usePeek } from '@/navigation';
 import { TOPIC_WORDS } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { live } from '@/shared/lib/live';
@@ -51,7 +51,13 @@ function OpenTemplate({ template }: { template: Template }) {
         <PageHeader
           title={
             <span className="flex items-center gap-1.5">
-              <BackButton fallback={list} />
+              <Link
+                to={list}
+                className="-ml-1 flex items-center gap-1 rounded-md px-1 text-fg-muted hover:text-fg"
+              >
+                <ArrowLeft size={14} aria-hidden />
+                All templates
+              </Link>
               <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
                 <LayoutTemplate size={13} aria-hidden /> Template
               </span>

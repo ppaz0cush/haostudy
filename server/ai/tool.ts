@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
-import { spaceAt, type Space } from '@/domain';
+import type { TableName } from '@/contract';
+import { SPACES, spaceAt, type Space } from '@/domain';
 import { openJob } from '../activity/jobs';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
@@ -7,7 +8,7 @@ import type { Env } from '../env';
 import { checksum } from '../http/changes';
 import { ApiError } from '../http/errors';
 import type { Editor } from '../shared/edit';
-import { inDraft } from '../workspaces/draft';
+import { inSpace, whyNever } from '../workspaces/spaces';
 
 /** What a tool does to the data. It decides who may use it, and what an AI is told about it. */
 export type Effect = 'reads' | 'changes' | 'deletes';
@@ -19,7 +20,7 @@ export interface ToolContext {
   env: Env;
   /** Who asks. Whether it may change something was checked before. */
   session: Session;
-  /** The website. An answer names an address on it with `urlOf`, because those of both workspaces differ. */
+  /** The website. An answer names an address on it with `urlOf`, because those of the workspaces differ. */
   origin: string;
   /** Which workspace it is about. `env` only knows this one. */
   space: Space;
@@ -55,8 +56,10 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
   output?: z.ZodObject;
   /** Is said together with what is wrong with an input. For what an AI could not guess, such as why it cannot do something here. */
   ifWrong?: string;
-  /** Draft has nothing like it, or it is the same in both workspaces. All other tools can be used for either. */
+  /** The others have nothing like it, or it is the same in all workspaces. All other tools can be used for each of them. */
   isOnlyForMain?: true;
+  /** What it is all about, if not every workspace has that. Where there is none, an AI hears why instead of "not found". */
+  about?: TableName;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
   covers: readonly Route[];
   run: (context: C, input: z.output<S>) => Promise<object>;
@@ -64,40 +67,44 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
 
 export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
-const workspace = z.enum(['main', 'draft']).optional().meta({
+const workspace = z.enum(SPACES).optional().meta({
   description:
-    'Only "draft", when the user speaks of Draft: his second workspace, for thinking and for notes that do not last. Then send it with every call',
+    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for thinking and for notes that do not last. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic',
 });
 
 /** What a tool calls the thing that it is about, which can be an address. */
 const ADDRESSES = ['id', 'of'];
-const leadsToDraft = (given: Record<string, unknown>): boolean =>
-  ADDRESSES.some((name) => {
+/** The workspace that an address among them leads to. One without a workspace in it says nothing about that. */
+const spaceOfAddress = (given: Record<string, unknown>): Space | undefined =>
+  ADDRESSES.flatMap((name) => {
     const address = given[name];
-    if (typeof address !== 'string' || !address.includes('/')) return false;
-    return spaceAt(URL.parse(address.trim(), 'http://localhost')?.pathname ?? '') === 'draft';
-  });
+    if (typeof address !== 'string' || !address.includes('/')) return [];
+    return spaceAt(URL.parse(address.trim(), 'http://localhost')?.pathname ?? '');
+  }).find((space) => space !== 'main');
 
-/** Says where else something can be, because nobody would guess it. */
+/** Where else something can be, because nobody would guess it. */
+const ELSEWHERE: Readonly<Record<Space, string>> = {
+  main: 'If it is in Draft or in the Wiki, send `workspace`: "draft" or "wiki"',
+  draft:
+    'This was about Draft. For the main workspace, leave `workspace` out, and for the Wiki send "wiki"',
+  wiki: 'This was about the Wiki. For the main workspace, leave `workspace` out, and for Draft send "draft"',
+};
 const explain = (error: unknown, space: Space): unknown =>
   error instanceof ApiError && error.code === 'not_found'
-    ? new ApiError(
-        'not_found',
-        space === 'draft'
-          ? `${error.message}. This was about Draft. For the main workspace, leave \`workspace\` out`
-          : `${error.message}. If it is in Draft, send \`workspace\`: "draft"`,
-      )
+    ? new ApiError('not_found', `${error.message}. ${ELSEWHERE[space]}`)
     : error;
 
-/** One tool for both workspaces. It knows nothing of that: it gets a database that has only one of them. */
+/** One tool for all workspaces. It knows nothing of that: it gets a database that has only one of them. */
 export const forEachWorkspace = (tool: Tool): Tool => ({
   ...tool,
   input: tool.input.extend({ workspace }),
   async run(context, { workspace: chosen, ...given }) {
-    const space = chosen === 'draft' || leadsToDraft(given) ? 'draft' : 'main';
+    const space = spaceOfAddress(given) ?? (chosen as Space | undefined) ?? 'main';
+    const why = tool.about && whyNever(space, tool.about);
+    if (why) throw new ApiError('bad_request', `Nothing was done. ${why}`);
     try {
       if (space === 'main') return await tool.run(context, given);
-      const answer = await tool.run({ ...context, space, env: inDraft(context.env) }, given);
+      const answer = await tool.run({ ...context, space, env: inSpace(context.env, space) }, given);
       const { value, content } = answer instanceof Answer ? answer : new Answer(answer);
       return new Answer({ workspace: space, ...value }, ...content);
     } catch (error) {

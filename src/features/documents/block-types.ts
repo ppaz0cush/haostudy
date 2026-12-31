@@ -128,7 +128,7 @@ const DIAGRAM: BlockType = {
   icon: Workflow,
   type: DIAGRAM_BLOCK,
   hint: 'With layers and notes',
-  aliases: ['layers', 'whiteboard', 'canvas', 'architecture', 'design', 'boxes'],
+  aliases: ['layers', 'boxes', 'levels'],
 };
 
 const MEDIA: readonly BlockType[] = [
@@ -138,7 +138,7 @@ const MEDIA: readonly BlockType[] = [
     icon: PenTool,
     type: DRAWING_BLOCK,
     hint: 'Boxes and arrows',
-    aliases: ['whiteboard', 'excalidraw', 'canvas', 'sketch', 'architecture', 'design'],
+    aliases: ['whiteboard', 'excalidraw', 'diagram', 'canvas', 'sketch', 'architecture', 'design'],
   },
   {
     label: 'Image',

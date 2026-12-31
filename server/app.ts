@@ -42,7 +42,7 @@ import { templateRoutes } from './templates/routes';
 import { subpageRoutes } from './subpages/routes';
 import { topicRoutes } from './topics/routes';
 import { viewRoutes } from './views/routes';
-import { inDraft } from './workspaces/draft';
+import { inSpace } from './workspaces/spaces';
 import { workspaceRoutes } from './workspaces/routes';
 
 /** A tab that was opened before an update would store records in a form that is outdated. */
@@ -97,16 +97,16 @@ const sendPage = createMiddleware<AppEnv>(async (context, next) => {
   return answer;
 });
 
-/** Draft has the same routes below a path of its own. A second table of them would take twice as long to prepare whenever the server starts. */
+/** Every workspace has the same routes below a path of its own. A table of them for each would take so much longer to prepare whenever the server starts. */
 function routeOf(request: Request): string {
   const path = getPath(request);
-  const { api } = BASES.draft;
+  const { api } = BASES[spaceAt(path)];
   return path.startsWith(`${api}${API_PATH}/`) ? path.slice(api.length) : path;
 }
 
-/** From here on, a request about Draft knows nothing else. */
+/** From here on, a request about one workspace knows nothing else. */
 const chooseWorkspace = createMiddleware<AppEnv>(async (context, next) => {
-  if (spaceAt(getPath(context.req.raw)) === 'draft') context.env = inDraft(context.env);
+  context.env = inSpace(context.env, spaceAt(getPath(context.req.raw)));
   await next();
 });
 

@@ -37,7 +37,7 @@ function findPath({ id, view, path, space }: PageRequest): string {
   const inWorkspace = space === undefined || space === SPACE ? pathOf(path!) : null;
   if (inWorkspace === null || !isPage(inWorkspace.replace(/[?#].*/, ''))) {
     throw new Error(
-      `"${path}" is not a page of the app, or not one of the workspace that is open: ${SPACE}. Only the user goes to the other one`,
+      `"${path}" is not a page of the app, or not one of the workspace that is open: ${SPACE}. Only the user goes to another one`,
     );
   }
   return inWorkspace;

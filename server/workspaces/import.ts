@@ -1,7 +1,7 @@
 import type { TableName, WireRecord } from '@/contract';
 import { ApiError } from '../http/errors';
 import { pack, putLists, putRecords } from '../records/write';
-import { requireSuitable } from './draft';
+import { requireSuitable } from './spaces';
 import { isRefusedByGuard, requireWorkspace } from './workspaces';
 
 /**

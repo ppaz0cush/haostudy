@@ -15,13 +15,13 @@ export interface LinkedItem {
  */
 export function linkedItem(href: string): LinkedItem | null {
   const address =
-    /^(?:https?:\/\/[^/]+)?(?:\/(?:main|draft))?\/(concept|question)s\/([\w-]+)(?:[?#].*)?$/;
+    /^(?:https?:\/\/[^/]+)?(?:\/(?:main|draft|wiki))?\/(concept|question)s\/([\w-]+)(?:[?#].*)?$/;
   const [, type, id] = address.exec(href) ?? [];
   return id ? { type: type as LinkedItem['type'], id } : null;
 }
 
 const LINK_IN_JSON =
-  /"((?:https?:\/\/[^"/]+)?(?:\/(?:main|draft))?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
+  /"((?:https?:\/\/[^"/]+)?(?:\/(?:main|draft|wiki))?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
 
 /**
  * The concepts and questions that something drawn leads to, each of them once. Takes the drawing as JSON, because only its
@@ -60,7 +60,7 @@ const WEBSITE_OF_MAIN =
 export function storedLink(href: string, writtenIn: Space): string {
   const [website = ''] = WEBSITE_OF_MAIN.exec(href) ?? [];
   const { space, inside } = splitPath(href.slice(website.length));
-  // Without a website, "/concepts/cpt_1" means the workspace in which it is written. So in Draft, only /main says that it leads out of it.
+  // Without a website, "/concepts/cpt_1" means the workspace in which it is written. So in the others, only /main says that it leads out of them.
   return space === 'main' && (website || writtenIn === 'main') ? website + inside : href;
 }
 

@@ -7,7 +7,7 @@ import {
   type Settings,
   type WorkspaceSnapshot,
 } from '@/data';
-import { HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -100,10 +100,10 @@ function Comparison({ snapshot }: { snapshot: WorkspaceSnapshot }) {
   const current = summarizeCurrent();
   const date = (value: string | null) => (value ? formatDateTime(value) : 'Never');
   const rows = [
-    ['Concepts', next.concepts, current.concepts],
-    ['Connections', next.relationships, current.relationships],
+    [IS_WIKI ? 'Wikis' : 'Concepts', next.concepts, current.concepts],
+    ...(IS_WIKI ? [] : [['Connections', next.relationships, current.relationships] as const]),
     ...(HAS_QUESTIONS ? [['Questions', next.questions, current.questions] as const] : []),
-    ['Boards', next.boards, current.boards],
+    ...(IS_WIKI ? [] : [['Boards', next.boards, current.boards] as const]),
     ['Last changed', date(next.changedAt), date(current.changedAt)],
   ] as const;
   const isOlder = (next.changedAt ?? '') < (current.changedAt ?? '');

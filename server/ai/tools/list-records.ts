@@ -1,8 +1,10 @@
 import { z } from '@hono/zod-openapi';
+import type { TableName } from '@/contract';
 import { MOST_DAYS, PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
 import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
+import { whyNever } from '../../workspaces/spaces';
 import { urlOf } from '../addresses';
 import { LIST_KINDS, LISTS, type ListKind } from '../lists';
 import { fitting, MAX_ANSWER, shortRecord } from '../size';
@@ -71,6 +73,18 @@ export const filtersOf = (kinds: readonly ListKind[]) =>
     }),
   ) as typeof FILTERS;
 
+/** What some workspaces never have. An empty list would sound as if the user had not made any yet. */
+const NOT_EVERYWHERE: Partial<Record<ListKind, TableName>> = {
+  questions: 'questions',
+  reviews: 'questionReviews',
+  attempts: 'attempts',
+  boards: 'boards',
+  board_nodes: 'boardNodes',
+  board_frames: 'boardFrames',
+  connections: 'relationships',
+  connection_kinds: 'relationshipTypes',
+};
+
 /** Enough to see what there is, when it is much. */
 const TITLES = new Set(['id', 'type', 'title', 'name', 'reads', 'archivedAt']);
 
@@ -110,6 +124,9 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
     'GET /mentions',
   ],
   async run({ env, origin, space }, { kind, onlyTitles, ...filter }) {
+    const table = NOT_EVERYWHERE[kind];
+    const why = table && whyNever(space, table);
+    if (why) return { items: [], total: 0, next: null, note: why };
     const page = await LISTS[kind].find(env.DB, filter);
     const { items, total, next } = page;
     const all = items.map((item) => {

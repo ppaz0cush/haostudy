@@ -11,7 +11,14 @@
   // The files of the app do not go through the server. Whatever is no file does, see `sendPage` in server/app.ts.
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/draft/api/*", "/mcp", "/oauth/*", "/.well-known/*"],
+    "run_worker_first": [
+      "/api/*",
+      "/draft/api/*",
+      "/wiki/api/*",
+      "/mcp",
+      "/oauth/*",
+      "/.well-known/*",
+    ],
   },
   "d1_databases": [
     {

@@ -22,6 +22,7 @@ import { makeBackup, type MadeBackup } from '../../tools/backup/make.ts';
 import { checkFiles, readManifest } from '../../tools/backup/manifest.ts';
 import { verify } from '../../tools/backup/verify.ts';
 import type { Report } from '../../tools/command.ts';
+import { compare as compareCommand } from '../../tools/commands/compare.ts';
 import { restore } from '../../tools/commands/restore.ts';
 import { requireAllData } from '../../tools/data/check.ts';
 import { keepCopy } from '../../tools/data/copies.ts';
@@ -111,8 +112,8 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
-    // The present data, what was put aside, and Draft.
-    expect(manifest.counts).toMatchObject({ workspaces: 3, settings: 1, content_versions: 3 });
+    // The present data, what was put aside, Draft and the Wiki.
+    expect(manifest.counts).toMatchObject({ workspaces: 4, settings: 1, content_versions: 3 });
     expect(manifest.counts).not.toHaveProperty('sessions');
     expect(manifest.counts).not.toHaveProperty('search_texts');
 
@@ -133,10 +134,15 @@ describe('a backup', () => {
     const { data, file } = await shared();
     const empty = temporaryFolder();
     await runRestore(file, empty, 'without-history');
-    expect(await comparePlaces(data.path, empty.path, 'content')).toMatchObject({
-      isSame: true,
-      files: { checked: 4 },
-    });
+    const { tables, files } = await comparePlaces(data.path, empty.path, 'content');
+    expect(files).toEqual({ checked: 4, missing: [], damaged: [] });
+    // Only Draft can be different, because it is not in there. Everything of the main workspace is the same.
+    const different = tables.flatMap(({ missing, added, changed }) => [
+      ...missing,
+      ...added,
+      ...changed.map(({ row }) => row),
+    ]);
+    expect(different.filter((row) => !row.endsWith(' in Draft'))).toEqual([]);
     expect(valuesOf(empty, 'SELECT record_id FROM content_versions')).toEqual([]);
     expect(valuesOf(empty, "SELECT value FROM settings WHERE name = 'preferences.theme'")).toEqual([
       '"dark"',
@@ -353,8 +359,28 @@ describe('what Settings downloads', () => {
     writeFileSync(download, new Uint8Array(await file.arrayBuffer()));
     expect(await verify(download)).toMatchObject({ manifest: null, problems: [] });
     const empty = temporaryFolder();
-    await runRestore(download, empty);
+    expect((await runRestore(download, empty)).text).toContain('Draft and the Wiki are empty now');
     const result = await comparePlaces(data.path, empty.path, 'content');
     expect(describeComparison(result)).toContain('The same');
+
+    // It says nothing about what it does not have. The installation has it, so that one must not be compared with less.
+    for (const status of ['draft-current', 'current-wiki']) {
+      changeByHand(
+        data,
+        `INSERT INTO topics SELECT id, 'top_place', 'Caching', '', 'blue', 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
+        status,
+      );
+    }
+    const words = (after: string) => ({
+      words: [data.path, after],
+      option: () => undefined,
+      has: (name: string) => name === 'content',
+    });
+    const withDownload = (await compareCommand.run(words(download))) as Report;
+    expect(withDownload.isFine).toBe(true);
+    expect(withDownload.text).toContain('This says nothing about Draft and the Wiki');
+    const withInstallation = (await compareCommand.run(words(empty.path))) as Report;
+    expect(withInstallation.isFine).toBe(false);
+    expect(withInstallation.text).toContain('top_place in the Wiki');
   });
 });

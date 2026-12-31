@@ -42,7 +42,7 @@ const record = described<WireRecord>('A record as it is stored');
 const sizeOf = (c: Context<AppEnv>) =>
   Number(c.req.header('Content-Length') ?? Number.POSITIVE_INFINITY);
 
-/** When the app is opened, both workspaces get the same kinds of connection. Nothing may keep it from opening. */
+/** When the app is opened, the main workspace and Draft get the same kinds of connection. Nothing may keep it from opening. */
 async function alignWhenOpening(c: Context<AppEnv>): Promise<boolean> {
   const session = c.get('session');
   if (session.kind !== 'browser') return false;

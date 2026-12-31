@@ -5,11 +5,12 @@ import { readTrashed, selectForReturn } from '../history/restoring/records';
 import { SQL } from '../records/statements';
 import { parseRows, prepareSelection, withIds } from '../shared/selection';
 import { WorkingCopy } from '../shared/working-copy';
-import { bothWorkspaces, otherWorkspace } from './draft';
-import { isCurrent, isOfDraft, type WorkspaceRow } from './workspaces';
+import { bothWorkspaces, otherWorkspace } from './spaces';
+import { isCurrent, spaceOf, type WorkspaceRow } from './workspaces';
 
 /**
- * The kinds of connection are the only records that both workspaces share. Each of them has its own copy, because its connections refer to it and because a version of
+ * The kinds of connection are the only records that two workspaces share: the main one and Draft. The Wiki has no connections, so nothing here ever looks at it. Each of
+ * the two has its own copy, because its connections refer to it and because a version of
  * the app from before has to find it. Whatever happens to one copy happens to the other in the same step, with a revision, a history and a trash of its own there, so
  * open tabs learn about it as from any other change. Why: docs/decisions/0021-shared-kinds.md
  */
@@ -37,9 +38,9 @@ export async function planForOther(
 ): Promise<Part | null> {
   const other = otherWorkspace(db);
   const workspace = await other
-    .prepare("SELECT * FROM workspaces WHERE status = 'current'")
+    ?.prepare("SELECT * FROM workspaces WHERE status = 'current'")
     .first<WorkspaceRow>();
-  if (!workspace) return null;
+  if (!other || !workspace) return null;
   const planned = await planKinds(other, workspace, changes);
   return planned.length > 0 ? { workspace, changes: planned, lost: [] } : null;
 }
@@ -135,8 +136,8 @@ const BOTH = `
   SELECT w.*,
     (SELECT json_group_array(json(${SQL[KINDS].record})) FROM relationship_types t WHERE t.workspace_id = w.id) AS kinds,
     (SELECT json_group_array(DISTINCT r.type_id) FROM relationships r
-     WHERE r.workspace_id = w.id AND w.status LIKE 'draft-%') AS used
-  FROM workspaces w WHERE w.status LIKE '%current'`;
+     WHERE r.workspace_id = w.id AND w.status = 'draft-current') AS used
+  FROM workspaces w WHERE w.status IN ('current', 'draft-current')`;
 
 /**
  * What makes the kinds of both workspaces the same where they are not: they were separate at first, are so in a version from before, and a backup brings those of
@@ -144,9 +145,15 @@ const BOTH = `
  * what Draft has had from the beginning is no reason for anything: when the user has deleted that in the main workspace, it goes.
  */
 export async function planAlignment(db: D1Database): Promise<Part[]> {
-  const { results } = await db.prepare(BOTH).all<WorkspaceRow & { kinds: string; used: string }>();
-  const [main, draft] = [false, true].map((ofDraft) => {
-    const row = results.find((one) => isOfDraft(one) === ofDraft);
+  const both = bothWorkspaces(db);
+  if (!both) return [];
+  const [mainDb, draftDb] = both;
+  // Only this one leaves the words of the question as they are.
+  const { results } = await mainDb
+    .prepare(BOTH)
+    .all<WorkspaceRow & { kinds: string; used: string }>();
+  const [main, draft] = (['main', 'draft'] as const).map((space) => {
+    const row = results.find((one) => spaceOf(one) === space);
     if (!row) return null;
     const { kinds, used, ...workspace } = row;
     const list = JSON.parse(kinds) as Kind[];
@@ -184,7 +191,6 @@ export async function planAlignment(db: D1Database): Promise<Part[]> {
   if (forMain.length + forDraft.length === 0) return [];
 
   const [ofMain, ofDraft] = [main.workspace, draft.workspace];
-  const [mainDb, draftDb] = bothWorkspaces(db);
   return [
     {
       workspace: ofMain,
@@ -201,8 +207,9 @@ export async function planAlignment(db: D1Database): Promise<Part[]> {
 
 /** Those of these kinds that connections in the other workspace have. */
 export async function findKindsUsedByOther(db: D1Database, ids: readonly Id[]): Promise<Id[]> {
-  if (ids.length === 0) return [];
-  const { results } = await otherWorkspace(db)
+  const other = otherWorkspace(db);
+  if (!other || ids.length === 0) return [];
+  const { results } = await other
     .prepare(
       `SELECT DISTINCT type_id AS id FROM relationships
        WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') AND type_id IN (SELECT value FROM json_each(?1))`,

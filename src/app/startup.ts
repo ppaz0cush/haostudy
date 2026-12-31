@@ -36,8 +36,8 @@ const gateway = withSimulation(createServerGateway(connection, browserCopy));
 export async function startApp(): Promise<StartState> {
   try {
     if (!(await startWorkspace(gateway))) {
-      // The others are there from the beginning (server/migrations), and nobody has to choose what is in them.
-      if (SPACE !== 'main') throw new Error('This workspace is missing on the server.');
+      // The others are there from the beginning (server/migrations/0016_draft.sql, 0019_wiki.sql), and nobody has to choose what is in them.
+      if (SPACE !== 'main') throw new Error(`The workspace “${SPACE}” is missing on the server.`);
       return { step: 'welcome' };
     }
   } catch (error) {
@@ -51,7 +51,7 @@ export async function startApp(): Promise<StartState> {
       return { step: 'error', error: reason };
     }
   }
-  // The backup that it reminds of contains no other workspace.
+  // The backup that it reminds of does not contain the others.
   if (SPACE === 'main') watchForChanges();
   startSettings();
   void watchComputer();

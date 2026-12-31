@@ -181,6 +181,7 @@ describe('everybody', () => {
       '/api/v1/account',
       '/api/v1/render/pages',
       '/draft/api/v1/workspace',
+      '/wiki/api/v1/workspace',
       '/mcp',
       '/%00',
       '/kafka%20',

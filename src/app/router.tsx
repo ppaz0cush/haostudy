@@ -55,7 +55,7 @@ const pages = [
   page('ai-activity', aiActivity, 'AiActivityPage'),
   page('ai-activity/:jobId', aiActivity, 'AiJobPage'),
   page('settings/:section?/:itemId?', settings, 'SettingsPage'),
-  ...(IS_WIKI ? [] : aboutConnections),
+  ...(IS_WIKI ? [page('topics/:topicId/:tab?', knowledge, 'WikiTag')] : aboutConnections),
   ...(HAS_QUESTIONS ? aboutQuestions : []),
 ];
 
