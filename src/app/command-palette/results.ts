@@ -63,9 +63,9 @@ export function useTitleResults(query: string): Result[] {
     ...rankByText(withoutTemplates(articles).values(), query, ({ title }) => title, LIMIT).map(
       (article): Result => ({
         id: article.id,
-        group: 'Articles',
+        group: 'Wiki',
         label: article.title,
-        hint: placeOfArticle(articles, article.id),
+        hint: placeOfArticle(article, entities.subpages),
         icon: ICONS.article,
         run: page(routes.article(article.id)),
       }),

@@ -7,13 +7,12 @@ import {
   articleTemplates,
   articleTitle,
   nowIso,
-  withDescendants,
   type Article,
   type Id,
 } from '@/domain';
 import { routes } from '@/navigation';
 import { textIn } from '@/shared/lib/form-text';
-import { plural, reasonOf } from '@/shared/lib/format';
+import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Checkbox } from '@/shared/ui/controls';
 import { LineInput } from '@/shared/ui/Input';
@@ -29,16 +28,16 @@ const templates = () => articleTemplates(useWiki.getState().articles);
 export async function createFromTemplate(
   template: Article,
   navigate: NavigateFunction,
-  parentId: Id | null = null,
+  subpageIds: readonly Id[] = [],
 ): Promise<void> {
   try {
     const id = await copyArticle(template.id, {
-      label: `New article from “${articleTitle(template)}”`,
-      root: () => ({ title: '', parentId, order: Number.MAX_SAFE_INTEGER }),
+      label: `New wiki from “${articleTitle(template)}”`,
+      changes: () => ({ title: '', subpageIds }),
     });
-    openToWrite(id, navigate, parentId);
+    openToWrite(id, navigate);
   } catch (error) {
-    toast({ title: 'The article could not be created', description: reasonOf(error) });
+    toast({ title: 'The wiki could not be created', description: reasonOf(error) });
   }
 }
 
@@ -50,9 +49,9 @@ export async function fillFromTemplate(id: Id, template: Article): Promise<void>
     await copyArticle(template.id, {
       label: `Start with “${articleTitle(template)}”`,
       into: id,
-      root: ({ topicIds }) => ({
+      changes: ({ topicIds }) => ({
         title: article.title,
-        parentId: article.parentId,
+        subpageIds: article.subpageIds,
         order: article.order,
         createdAt: article.createdAt,
         ...(article.isTemplate && { isTemplate: true }),
@@ -68,18 +67,18 @@ export async function fillFromTemplate(id: Id, template: Article): Promise<void>
 export function openNewArticle(
   anchor: PopupAnchor,
   navigate: NavigateFunction,
-  parentId: Id | null = null,
+  subpageIds: readonly Id[] = [],
 ): void {
   const all = templates();
-  if (all.length === 0) return createArticle(navigate, parentId);
+  if (all.length === 0) return createArticle(navigate, subpageIds);
   openMenu(anchor, [
-    { label: 'Blank article', icon: File, onSelect: () => createArticle(navigate, parentId) },
+    { label: 'Blank wiki', icon: File, onSelect: () => createArticle(navigate, subpageIds) },
     { type: 'separator' },
     { type: 'label', label: 'From a template' },
     ...all.map((template) => ({
       label: articleTitle(template),
       icon: LayoutTemplate,
-      onSelect: () => void createFromTemplate(template, navigate, parentId),
+      onSelect: () => void createFromTemplate(template, navigate, subpageIds),
     })),
   ]);
 }
@@ -112,7 +111,6 @@ export const templateItem = (
             <SaveArticle
               // A title may have been written since the menu was opened.
               article={useWiki.getState().articles.get(article.id) ?? article}
-              inner={withDescendants(useWiki.getState().articles, article.id).length - 1}
               navigate={navigate}
               onDone={close}
             />
@@ -121,31 +119,21 @@ export const templateItem = (
 
 function SaveArticle({
   article,
-  inner,
   navigate,
   onDone,
 }: {
   article: Article;
-  /** How many articles are in it. */
-  inner: number;
   navigate: NavigateFunction;
   onDone: () => void;
 }) {
   const [onlyHeadings, setOnlyHeadings] = useState(false);
-  const [withInner, setWithInner] = useState(true);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const title = textIn(event.currentTarget, 'name');
     if (!title) return;
     onDone();
-    const options = { label: 'Save as template', onlyHeadings, withInner };
-    const root = () => ({
-      title,
-      parentId: null,
-      isTemplate: true,
-      order: Number.MAX_SAFE_INTEGER,
-    });
-    copyArticle(article.id, { ...options, root }).then(
+    const changes = () => ({ title, isTemplate: true, subpageIds: [] });
+    copyArticle(article.id, { label: 'Save as template', onlyHeadings, changes }).then(
       (id) =>
         toast({
           title: `Saved the template “${title}”`,
@@ -169,17 +157,10 @@ function SaveArticle({
       <p className="mt-2 text-xs text-fg-faint">
         {onlyHeadings
           ? 'The headings and tags, without texts and diagrams.'
-          : 'The whole article: text, diagrams with all layers and notes, and tags.'}
+          : 'The whole wiki: text, diagrams with all layers and notes, and tags.'}
       </p>
       <div className="mt-2.5 flex flex-col gap-1.5">
         <Choice label="Only the headings" checked={onlyHeadings} onChange={setOnlyHeadings} />
-        {inner > 0 && (
-          <Choice
-            label={`With the ${plural(inner, 'article')} inside`}
-            checked={withInner}
-            onChange={setWithInner}
-          />
-        )}
       </div>
       <Button type="submit" variant="primary" className="mt-3 w-full">
         Save template

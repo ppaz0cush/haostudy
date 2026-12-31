@@ -2,14 +2,9 @@ import type { Id, IsoDateTime } from '../entities/common';
 import { createId } from '../ids';
 import { lastPlace, moveBy } from '../operations/ordering';
 import type { Article, BoxNote, Diagram, DiagramLayer, WikiTable, WikiTables } from './records';
-import { isInTemplate } from './templates';
 import type { WikiTx } from './transaction';
-import { articleTree, canMoveInto, withDescendants } from './tree';
 
 type Now = { now: IsoDateTime };
-
-const byId = <T extends { id: Id }>(records: readonly T[]) =>
-  new Map(records.map((record) => [record.id, record]));
 
 /** Changes fields without counting as writing in it. */
 export function patch<K extends WikiTable>(
@@ -22,68 +17,49 @@ export function patch<K extends WikiTable>(
   if (record) tx.put(table, { ...record, ...fields });
 }
 
-/** Behind its siblings when `beforeId` is missing. */
-function placeAmong(tx: WikiTx, id: Id, parentId: Id | null, beforeId: Id | null): void {
-  const siblings = (articleTree(byId(tx.list('articles'))).get(parentId) ?? []).filter(
-    (article) => article.id !== id,
-  );
-  const at = beforeId ? siblings.findIndex((article) => article.id === beforeId) : -1;
-  const ids = siblings.map((article) => article.id);
-  ids.splice(at < 0 ? ids.length : at, 0, id);
-  ids.forEach((articleId, order) => patch(tx, 'articles', articleId, { order, parentId }));
-}
-
 export function addArticle(
   tx: WikiTx,
   {
     now,
     title = '',
-    parentId = null,
     topicIds = [],
+    subpageIds = [],
     isTemplate = false,
-  }: Now & Partial<Pick<Article, 'title' | 'parentId' | 'topicIds' | 'isTemplate'>>,
+  }: Now & Partial<Pick<Article, 'title' | 'topicIds' | 'subpageIds' | 'isTemplate'>>,
 ): Article {
-  const id = createId('art');
   const article: Article = {
-    id,
-    parentId,
+    id: createId('art'),
     title,
     documentId: null,
     ...(isTemplate && { isTemplate }),
     topicIds,
-    order: 0,
+    subpageIds,
+    order: lastPlace(tx.list('articles')),
     createdAt: now,
     updatedAt: now,
   };
   tx.put('articles', article);
-  placeAmong(tx, id, parentId, null);
-  return tx.get('articles', id)!;
+  return article;
 }
 
-/** Returns false when it would be inside of itself. */
-export function moveArticle(
-  tx: WikiTx,
-  id: Id,
-  parentId: Id | null,
-  beforeId: Id | null = null,
-): boolean {
-  const articles = byId(tx.list('articles'));
-  if (!tx.get('articles', id) || !canMoveInto(articles, id, parentId)) return false;
-  // What comes out of a template is one of its own.
-  const isTemplate = parentId === null && isInTemplate(articles, id);
-  if (beforeId !== id) placeAmong(tx, id, parentId, beforeId);
-  const { isTemplate: _none, ...article } = tx.get('articles', id)!;
-  tx.put('articles', isTemplate ? { ...article, isTemplate } : article);
-  return true;
-}
-
-/** With everything in it. */
+/** With its diagrams. */
 export function deleteArticle(tx: WikiTx, id: Id): void {
-  for (const articleId of withDescendants(byId(tx.list('articles')), id)) {
-    for (const diagram of tx.list('diagrams')) {
-      if (diagram.ownerId === articleId) deleteDiagram(tx, diagram.id);
-    }
-    tx.remove('articles', articleId);
+  for (const diagram of tx.list('diagrams')) {
+    if (diagram.ownerId === id) deleteDiagram(tx, diagram.id);
+  }
+  tx.remove('articles', id);
+}
+
+/** Puts articles on pages, or takes them off. */
+export function putArticlesOn(
+  tx: WikiTx,
+  ids: readonly Id[],
+  { add = [], remove = [] }: { add?: readonly Id[]; remove?: readonly Id[] },
+): void {
+  for (const id of ids) {
+    const before = tx.get('articles', id)?.subpageIds ?? [];
+    const subpageIds = [...new Set([...before, ...add])].filter((page) => !remove.includes(page));
+    if (subpageIds.join() !== before.join()) patch(tx, 'articles', id, { subpageIds });
   }
 }
 

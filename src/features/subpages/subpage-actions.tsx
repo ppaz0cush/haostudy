@@ -1,9 +1,10 @@
-import { transact, undoHandle, useEntities } from '@/data';
+import { changeWiki, transact, undoHandle, undoWikiHandle, useEntities, useWiki } from '@/data';
 import {
   createSubpage,
   deleteSubpage,
   moveBy,
   moveSubpage,
+  putArticlesOn,
   putOnSubpages,
   reorder,
   subpagesIn,
@@ -12,8 +13,9 @@ import {
   type Subpage,
   type SubpageScope,
 } from '@/domain';
+import { IS_WIKI } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
-import { live, NOTHING_CHOSEN } from '@/shared/lib/live';
+import { live, NOTHING_CHOSEN, type Live } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { openPopover } from '@/shared/ui/overlays';
@@ -25,9 +27,32 @@ const nameOf = (id: Id): string => useEntities.getState().subpages.get(id)?.name
 
 const NONE: readonly Id[] = [];
 
+/** What is listed on pages: records of this kind, or the wikis. */
+const recordsOf = (
+  scope: SubpageScope,
+): ReadonlyMap<Id, { subpageIds: readonly Id[] } & ({ title: string } | { name: string })> =>
+  IS_WIKI ? useWiki.getState().articles : useEntities.getState()[scope];
+
+const pagesOf = (scope: SubpageScope, id: Id): Live<readonly Id[]> =>
+  IS_WIKI
+    ? live(useWiki, ({ articles }) => articles.get(id)?.subpageIds ?? NONE)
+    : live(useEntities, (state) => state[scope].get(id)?.subpageIds ?? NONE);
+
+function put(
+  label: string,
+  scope: SubpageScope,
+  ids: readonly Id[],
+  change: { add?: readonly Id[]; remove?: readonly Id[] },
+  undoScope?: string,
+): void {
+  if (IS_WIKI) changeWiki(label, (tx) => putArticlesOn(tx, ids, change));
+  else transact({ label, scope: undoScope }, (tx) => putOnSubpages(tx, scope, ids, change));
+}
+const undoPut = (undoScope?: string) => (IS_WIKI ? undoWikiHandle() : undoHandle(undoScope));
+
 function describe(scope: SubpageScope, ids: readonly Id[]): string {
   const [id] = ids;
-  const record = ids.length === 1 && id ? useEntities.getState()[scope].get(id) : undefined;
+  const record = ids.length === 1 && id ? recordsOf(scope).get(id) : undefined;
   if (!record) return plural(ids.length, PLACES[scope].noun);
   return `“${'title' in record ? record.title : record.name}”`;
 }
@@ -59,30 +84,26 @@ export const subpageActions = {
     transact({ label: 'Delete page' }, (tx) => deleteSubpage(tx, id));
     toast({
       title: `Deleted page “${name}”${inside > 0 ? ` and ${plural(inside, 'page')} in it` : ''}`,
-      description: `It is in the trash, with its views. What was on it is still in ${PLACES[scope].name}.`,
+      description: `${IS_WIKI ? '' : 'It is in the trash, with its views. '}What was on it is still in ${PLACES[scope].name}.`,
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },
 
   /** `undoScope` selects the undo history; a board has its own. */
   putOn(scope: SubpageScope, ids: readonly Id[], subpageId: Id, undoScope?: string): void {
-    transact({ label: 'Add to page', scope: undoScope }, (tx) =>
-      putOnSubpages(tx, scope, ids, { add: [subpageId] }),
-    );
+    put('Add to page', scope, ids, { add: [subpageId] }, undoScope);
     toast({
       title: `Added ${describe(scope, ids)} to “${nameOf(subpageId)}”`,
-      action: { label: 'Undo', onClick: undoHandle(undoScope) },
+      action: { label: 'Undo', onClick: undoPut(undoScope) },
     });
   },
 
   takeOff(ids: readonly Id[], { id, scope, name }: Subpage): void {
-    transact({ label: 'Remove from page' }, (tx) =>
-      putOnSubpages(tx, scope, ids, { remove: [id] }),
-    );
+    put('Remove from page', scope, ids, { remove: [id] });
     toast({
       title: `Removed ${describe(scope, ids)} from “${name}”`,
       description: `${ids.length === 1 ? 'It is' : 'They are'} still in ${PLACES[scope].name}.`,
-      action: { label: 'Undo', onClick: undoHandle() },
+      action: { label: 'Undo', onClick: undoPut() },
     });
   },
 
@@ -95,17 +116,11 @@ export const subpageActions = {
       });
       return;
     }
-    openSubpagePicker(
-      scope,
-      anchor,
-      live(useEntities, (state) => state[scope].get(id)?.subpageIds ?? NONE),
-      (subpageIds) =>
-        transact({ label: 'Set pages', scope: undoScope }, (tx) => {
-          const before = tx.get(scope, id)?.subpageIds ?? NONE;
-          const remove = before.filter((other) => !subpageIds.includes(other));
-          putOnSubpages(tx, scope, [id], { add: subpageIds, remove });
-        }),
-    );
+    openSubpagePicker(scope, anchor, pagesOf(scope, id), (subpageIds) => {
+      const before = recordsOf(scope).get(id)?.subpageIds ?? NONE;
+      const remove = before.filter((other) => !subpageIds.includes(other));
+      put('Set pages', scope, [id], { add: subpageIds, remove }, undoScope);
+    });
   },
 };
 

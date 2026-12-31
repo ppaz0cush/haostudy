@@ -39,9 +39,6 @@ export function matchesDate(at: IsoDateTime, filter: DateFilter, now: Date): boo
   return (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to);
 }
 
-export const isArticleFiltered = ({ text, topicIds, created, modified }: ArticleFilter): boolean =>
-  text.trim() !== '' || topicIds.length > 0 || created.type !== 'any' || modified.type !== 'any';
-
 /** Everything but the words, which the search compares. */
 export const matchesArticle = (
   article: Article,

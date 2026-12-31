@@ -1,4 +1,4 @@
-import { useWiki } from '@/data';
+import { useEntities, useWiki } from '@/data';
 import { articleTitle, wikiLink, withoutTemplates, type Id, type Section } from '@/domain';
 import { routes } from '@/navigation';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -20,7 +20,7 @@ export function nameOfBoxLink(href: string, sections: readonly Section[], here: 
     return section ? section.text : 'This part no longer exists';
   }
   const article = articles.get(link.id);
-  return article ? articleTitle(article) : 'This article no longer exists';
+  return article ? articleTitle(article) : 'This wiki no longer exists';
 }
 
 interface BoxLinkPickerOptions {
@@ -41,10 +41,11 @@ function BoxLinkPicker({
   onDone,
 }: BoxLinkPickerOptions & { onDone: () => void }) {
   const { articles, boxNotes, diagrams } = useWiki();
+  const subpages = useEntities((state) => state.subpages);
   return (
     <OptionPicker
-      label="Headings, notes and articles"
-      placeholder="Find a heading, note or article…"
+      label="Headings, notes and wikis"
+      placeholder="Find a heading, note or wiki…"
       multiple={false}
       options={[
         ...sections.map(({ blockId, text }) => ({
@@ -62,7 +63,7 @@ function BoxLinkPicker({
         ...[...withoutTemplates(articles).values()].map((article) => ({
           value: routes.article(article.id),
           label: articleTitle(article),
-          hint: placeOfArticle(articles, article.id) || 'Article',
+          hint: placeOfArticle(article, subpages) || 'Wiki',
         })),
       ]}
       value={[]}

@@ -1,19 +1,23 @@
 import type { Id, Timestamps } from '../entities/common';
 
-/** A page of the Wiki. Articles are inside of each other, as deep as the user likes. */
+/** What the app calls a wiki: a text with diagrams. They are all beside each other, on the pages that the user puts them on. */
 export interface Article extends Timestamps {
   id: Id;
-  /** Null for those at the top. */
-  parentId: Id | null;
   title: string;
   /** Null as long as nothing was written. */
   documentId: Id | null;
-  /** A pattern for new articles, with everything in it. Only for one at the top. */
+  /** A pattern for new ones. */
   isTemplate?: boolean;
   /** Its tags. */
   topicIds: readonly Id[];
+  /** The pages that it is on. */
+  subpageIds: readonly Id[];
   order: number;
 }
+
+/** What an article is called where it has no title yet. */
+export const articleTitle = ({ title }: Pick<Article, 'title'>): string =>
+  title.replace(/\s+/g, ' ').trim() || 'Untitled';
 
 /** Several drawings about the same thing, from the overview to the details. */
 export interface Diagram extends Timestamps {

@@ -43,6 +43,7 @@ const settingsPage = page('settings/:section?/:itemId?', settings, 'SettingsPage
 const ofWiki = [
   { index: true, element: <Navigate to={routes.articles} replace /> },
   page('articles', wiki, 'ArticlesPage'),
+  page('articles/pages/:subpageId', wiki, 'ArticlesPage'),
   page('articles/:articleId', wiki, 'ArticlePage'),
   page('notes/:noteId', wiki, 'NotePage'),
   settingsPage,

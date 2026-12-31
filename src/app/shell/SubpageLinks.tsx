@@ -19,7 +19,14 @@ export function useCurrentSubpage(): Subpage | undefined {
 }
 
 /** A main page, such as Knowledge, the pages that the user has put into it, and those in these. */
-export function SubpageLinks({ page, scope }: { page: AppPage; scope: SubpageScope }) {
+interface SubpageLinksProps {
+  page: AppPage;
+  scope: SubpageScope;
+  /** What is shown has its own place in the sidebar, although its address is below this page. */
+  isElsewhere: boolean;
+}
+
+export function SubpageLinks({ page, scope, isElsewhere }: SubpageLinksProps) {
   const navigate = useNavigate();
   const all = useEntities((state) => state.subpages);
   const { foldedScopes, expandedSubpages } = useShell();
@@ -103,7 +110,7 @@ export function SubpageLinks({ page, scope }: { page: AppPage; scope: SubpageSco
         level={0}
         to={page.path}
         label={page.label}
-        isCurrent={current ? !isOpen : isWithin}
+        isCurrent={current ? !isOpen : isWithin && !isElsewhere}
         before={<Icon size={15} aria-hidden className="mr-2 ml-2 shrink-0" />}
         after={
           <>

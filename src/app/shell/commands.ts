@@ -40,6 +40,7 @@ export function useCommands(): Command[] {
   const { open } = usePeek();
   const theme = useResolvedTheme();
   const subpage = useCurrentSubpage();
+  const onThisPage = subpage ? [subpage.id] : [];
   // Only the Wiki has articles.
   const templates = articleTemplates(useWiki((state) => state.articles));
   /** What is created goes onto the page that is shown, if it can be there. */
@@ -47,12 +48,12 @@ export function useCommands(): Command[] {
   return [
     {
       id: 'new-concept',
-      label: IS_WIKI ? 'New article' : 'New concept',
+      label: IS_WIKI ? 'New wiki' : 'New concept',
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
       run: () =>
         IS_WIKI
-          ? createArticle(navigate)
+          ? createArticle(navigate, onThisPage)
           : openNewConcept({
               subpageId: onPage('concepts'),
               open: (id) => open({ type: 'concept', id }),
@@ -60,9 +61,9 @@ export function useCommands(): Command[] {
     },
     ...templates.map((template) => ({
       id: `new-from-${template.id}`,
-      label: `New article from “${articleTitle(template)}”`,
+      label: `New wiki from “${articleTitle(template)}”`,
       icon: LayoutTemplate,
-      run: () => void createFromTemplate(template, navigate),
+      run: () => void createFromTemplate(template, navigate, onThisPage),
     })),
     ...(HAS_QUESTIONS
       ? [

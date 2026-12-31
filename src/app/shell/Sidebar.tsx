@@ -1,7 +1,7 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
-import { ArticleTree, TrialNotice } from '@/features/wiki';
+import { TemplateList, TrialNotice, useIsTemplateOpen } from '@/features/wiki';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
 import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
@@ -15,7 +15,7 @@ import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
 import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
-import { WorkspaceSwitcher, WorkspaceSwitcherIcons } from './WorkspaceSwitcher';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
@@ -25,6 +25,7 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
 export function Sidebar() {
   const { sidebarCollapsed, sidebarWidth } = useShell();
   const theme = useResolvedTheme();
+  const isTemplateOpen = useIsTemplateOpen();
   const themeButton = (
     <IconButton
       icon={theme === 'dark' ? Sun : Moon}
@@ -46,7 +47,7 @@ export function Sidebar() {
           shortcut={SHORTCUTS.toggleSidebar.keys}
           onClick={toggleSidebar}
         />
-        <WorkspaceSwitcherIcons />
+        <WorkspaceSwitcher iconOnly />
         <IconButton
           icon={Search}
           label="Search"
@@ -102,16 +103,19 @@ export function Sidebar() {
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-3">
         {MAIN_PAGES.map((page) => {
           const { path, label, icon: Icon, scope } = page;
-          if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
+          if (scope)
+            return (
+              <SubpageLinks key={path} page={page} scope={scope} isElsewhere={isTemplateOpen} />
+            );
           return (
-            <NavLink key={path} to={path} end={IS_WIKI} className={itemClass}>
+            <NavLink key={path} to={path} className={itemClass}>
               <Icon size={15} aria-hidden />
               {label}
             </NavLink>
           );
         })}
         {SPACE === 'draft' && <DraftActions />}
-        {IS_WIKI && <ArticleTree />}
+        {IS_WIKI && <TemplateList />}
       </div>
       <UpdateNotice />
       {IS_WIKI && <TrialNotice />}

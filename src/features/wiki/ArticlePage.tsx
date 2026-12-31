@@ -18,8 +18,8 @@ export function ArticlePage() {
     return (
       <EmptyState
         icon={FileText}
-        title="This article no longer exists"
-        action={<Button onClick={() => void navigate(routes.articles)}>All articles</Button>}
+        title="This wiki no longer exists"
+        action={<Button onClick={() => void navigate(routes.articles)}>All wikis</Button>}
         className="flex-1"
       />
     );

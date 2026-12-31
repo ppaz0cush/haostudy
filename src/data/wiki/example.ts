@@ -374,14 +374,22 @@ export function exampleRecords(): { records: NewRecord[]; wiki: StoredWikiRecord
   };
   records.push({ table: 'templates', id: templateId, value: template });
 
-  const articles: readonly [Id, Id | null, string, Id[], string][] = [
-    [CHAT, null, 'Design a chat app', ['top_wiki_design'], CHAT_TEXT],
-    [FAN_OUT, CHAT, 'Fan-out', ['top_wiki_design', 'top_wiki_messaging'], FAN_OUT_TEXT],
-    [QUEUE, FAN_OUT, 'Queue or log?', ['top_wiki_messaging'], QUEUE_TEXT],
+  const articles: readonly [Id, string, Id[], string][] = [
+    [CHAT, 'Design a chat app', ['top_wiki_design'], CHAT_TEXT],
+    [FAN_OUT, 'Fan-out', ['top_wiki_design', 'top_wiki_messaging'], FAN_OUT_TEXT],
+    [QUEUE, 'Queue or log?', ['top_wiki_messaging'], QUEUE_TEXT],
   ];
-  for (const [id, parentId, title, topicIds, markdown] of articles) {
+  for (const [id, title, topicIds, markdown] of articles) {
     const documentId = write(id, markdown);
-    const value: Article = { id, parentId, title, documentId, topicIds, order: 0, ...dates };
+    const value: Article = {
+      id,
+      title,
+      documentId,
+      topicIds,
+      subpageIds: [],
+      order: 0,
+      ...dates,
+    };
     wiki.push({ table: 'articles', id, value });
   }
 
@@ -452,11 +460,11 @@ export function exampleTemplate(now = nowIso()): {
   } as const;
   const article: Article = {
     id,
-    parentId: null,
     title: 'System design',
     documentId,
     isTemplate: true,
     topicIds: [],
+    subpageIds: [],
     order: 0,
     ...dates,
   };

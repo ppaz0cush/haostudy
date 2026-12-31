@@ -92,16 +92,16 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
   );
 }
 
-/** Where it leads. A new one is created for that; an article is created inside of this one. */
+/** Where it leads. A new one is created for that; in the Wiki it is on the same pages. */
 function hrefOfOption(option: Linkable, ownerId: Id): string {
   if (option.type === 'article') return routes.article(option.id);
   if (option.type !== 'new') return peekHref(option);
   const { title } = option;
   if (!IS_WIKI) return peekHref({ type: 'concept', id: createInSameTopics(title, ownerId) });
   const homeId = homeOf(ownerId);
-  const parentId = useWiki.getState().articles.has(homeId) ? homeId : null;
+  const subpageIds = useWiki.getState().articles.get(homeId)?.subpageIds ?? [];
   return routes.article(
-    changeWiki('Create article', (tx) => addArticle(tx, { now: nowIso(), title, parentId })).id,
+    changeWiki('Create wiki', (tx) => addArticle(tx, { now: nowIso(), title, subpageIds })).id,
   );
 }
 

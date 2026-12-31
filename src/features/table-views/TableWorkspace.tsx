@@ -21,8 +21,8 @@ import { ViewOptions } from './ViewOptions';
 import { ViewTabs } from './ViewTabs';
 
 interface TableWorkspaceProps<T extends { id: Id }, F> {
-  /** What a row is. Except for boards, it is also what the side panel opens. */
-  noun: PeekTarget['type'] | 'board';
+  /** What a row is. Except for boards and wikis, it is also what the side panel opens. */
+  noun: PeekTarget['type'] | 'board' | 'wiki';
   icon: LucideIcon;
   view: TableView<F>;
   rows: readonly T[];
@@ -91,7 +91,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
 
   /** Lets the side panel step through the rows in their visible order. */
   const rememberOrder = () => {
-    if (noun !== 'board') setPeekList(noun, arranged.orderedIds);
+    if (noun !== 'board' && noun !== 'wiki') setPeekList(noun, arranged.orderedIds);
   };
 
   const createButton = (
@@ -161,7 +161,7 @@ export function TableWorkspace<T extends { id: Id }, F>({
           openId={target?.type === noun ? target.id : null}
           onOpen={(row) => {
             rememberOrder();
-            if (noun === 'board') onOpen?.(row);
+            if (noun === 'board' || noun === 'wiki') onOpen?.(row);
             else open({ type: noun, id: row.id });
           }}
           selection={selection}

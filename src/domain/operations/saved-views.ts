@@ -63,9 +63,15 @@ export const ensureFirstView = (
   tx: Tx,
   scope: SavedView['scope'],
   subpageId: Id | null,
+  /** How it looks, where the table is none of those that are known here. */
+  look?: Pick<SavedView, 'filter' | 'layout'>,
 ): SavedView | undefined =>
   viewsOf(tx.list('savedViews'), scope, subpageId).length === 0
-    ? createSavedView(tx, plainView(scope, subpageId, 'All'), firstViewId(scope, subpageId))
+    ? createSavedView(
+        tx,
+        { ...plainView(scope, subpageId, 'All'), ...look } as ViewDraft,
+        firstViewId(scope, subpageId),
+      )
     : undefined;
 
 export function updateSavedView(

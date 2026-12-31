@@ -1,10 +1,10 @@
 import {
   BookOpen,
+  BookText,
   Bot,
   GraduationCap,
   MessageCircleQuestion,
   Settings,
-  TableOfContents,
   Trash2,
   Workflow,
   type LucideIcon,
@@ -64,9 +64,10 @@ const PAGES: readonly AppPage[] = [
 const OF_WIKI: readonly AppPage[] = [
   {
     path: routes.articles,
-    label: 'All articles',
-    command: 'Go to all articles',
-    icon: TableOfContents,
+    scope: 'concepts',
+    label: 'Wiki',
+    command: 'Go to Wiki',
+    icon: BookText,
   },
 ];
 export const MAIN_PAGES = IS_WIKI

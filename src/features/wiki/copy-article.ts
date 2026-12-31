@@ -17,9 +17,8 @@ interface CopyOptions {
   /** The name of the step for undo. */
   label: string;
   /** What is different about the copy itself. */
-  root: (source: Article) => Partial<Article>;
+  changes: (source: Article) => Partial<Article>;
   onlyHeadings?: boolean;
-  withInner?: boolean;
   /** An empty article that becomes the copy. */
   into?: Id;
 }
@@ -35,24 +34,21 @@ function noteBlocks(from: readonly DocBlock[], to: readonly DocBlock[], ids: Map
 }
 
 /**
- * Copies a whole article: its text, diagrams with their layers and notes, tags, and the articles in it. Links between them
- * lead to the copies. Nothing is added before everything could be read. Returns the id of the copy.
+ * Copies a whole article: its text, diagrams with their layers and notes, and tags. Links between them lead
+ * to the copies. Nothing is added before everything could be read. Returns the id of the copy.
  */
 export async function copyArticle(
   id: Id,
-  { label, root, onlyHeadings = false, withInner = true, into }: CopyOptions,
+  { label, changes, onlyHeadings = false, into }: CopyOptions,
 ): Promise<Id> {
-  const plan = planArticleCopy(useWiki.getState(), id, {
-    withInner,
-    withDiagrams: !onlyHeadings,
-  });
-  const { ids, rootId, articles, boxNotes, layers } = plan;
-  const source = articles.find((article) => article.id === rootId);
-  if (!source) throw new Error('This article no longer exists');
-  if (into) ids.set(rootId, into);
+  const source = useWiki.getState().articles.get(id);
+  if (!source) throw new Error('This wiki no longer exists');
+  const plan = planArticleCopy(useWiki.getState(), source, { withDiagrams: !onlyHeadings });
+  const { ids, boxNotes, layers } = plan;
+  if (into) ids.set(id, into);
 
   const texts: { documentId: Id; blocks: DocBlock[] }[] = [];
-  for (const { documentId } of [...articles, ...boxNotes]) {
+  for (const { documentId } of [source, ...boxNotes]) {
     if (!documentId) continue;
     const text = await readContent('documents', documentId);
     if (!text) throw new Error('A text is no longer stored');
@@ -72,6 +68,6 @@ export async function copyArticle(
   for (const { documentId, blocks } of texts) {
     saveDocument(documentId, withDiagrams(withTextLinks(blocks, relink), ids));
   }
-  changeWiki(label, (tx) => addArticleCopy(tx, plan, root(source), nowIso()));
-  return ids.get(rootId)!;
+  changeWiki(label, (tx) => addArticleCopy(tx, plan, changes(source), nowIso()));
+  return ids.get(id)!;
 }

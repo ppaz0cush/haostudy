@@ -31,7 +31,7 @@ function TemplateList() {
       title={IS_WIKI ? 'Text templates' : 'Templates'}
       description={
         IS_WIKI
-          ? 'Pieces of text that “/” inserts anywhere. Templates of whole articles are in the sidebar.'
+          ? 'Pieces of text that “/” inserts anywhere. Templates of whole wikis are in the sidebar.'
           : `What a new text can start with. An empty ${KIND} offers them in this order, and “/” inserts one anywhere. Changing a template does not change the texts that were started with it.`
       }
     >

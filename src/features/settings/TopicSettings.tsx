@@ -19,7 +19,7 @@ import { Dot } from '@/shared/ui/Tag';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const GROUPED = IS_WIKI
-  ? 'articles'
+  ? 'wikis'
   : `${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards`;
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
@@ -88,7 +88,7 @@ export function TopicSettings() {
                 ? plural(
                     [...articles.values()].filter(({ topicIds }) => topicIds.includes(topic.id))
                       .length,
-                    'article',
+                    'wiki',
                   )
                 : plural(concepts.get(topic.id)?.length ?? 0, 'concept')}
               {HAS_QUESTIONS && `, ${plural(questions.get(topic.id)?.length ?? 0, 'question')}`}

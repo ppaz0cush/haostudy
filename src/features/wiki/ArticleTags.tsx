@@ -19,7 +19,7 @@ export function ArticleTags({ id }: { id: Id }) {
         <button
           key={topic.id}
           type="button"
-          title={`All articles with ${topic.name}`}
+          title={`All wikis with ${topic.name}`}
           onClick={() => showArticlesWith(topic.id, navigate)}
           className="flex min-w-0 rounded hover:brightness-110"
         >

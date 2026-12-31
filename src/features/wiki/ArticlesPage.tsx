@@ -1,273 +1,134 @@
-import { CalendarPlus, Clock, FileText, Plus, Tags, Trash2 } from 'lucide-react';
+import { BookText, CalendarPlus, Clock, Tags, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useEntities, useWiki } from '@/data';
+import { withoutTemplates, type ArticleFilter, type Subpage } from '@/domain';
 import {
-  articleTitle,
-  isArticleFiltered,
-  matchesArticle,
-  NO_ARTICLE_FILTER,
-  withoutTemplates,
-  type Article,
-  type ArticleFilter,
-  type Id,
-} from '@/domain';
-import { TopicPicker, TopicTags } from '@/features/topics';
+  EMPTY_SUBPAGE,
+  SubpageButtons,
+  subpageActions,
+  SubpageFrame,
+  takeOffEntries,
+} from '@/features/subpages';
+import { TableWorkspace, useTableView, type TableView } from '@/features/table-views';
+import { TopicPicker } from '@/features/topics';
 import { routes } from '@/navigation';
-import { useDocumentTitle } from '@/shared/hooks/use-document-title';
-import { cn } from '@/shared/lib/cn';
-import { plural } from '@/shared/lib/format';
-import { live } from '@/shared/lib/live';
-import { keyOf, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
-import {
-  arrangeRows,
-  CELL_TEXT,
-  DataTable,
-  useTableKeys,
-  type DataTableColumn,
-  type DataTableHandle,
-} from '@/shared/ui/data-table';
-import { EmptyState } from '@/shared/ui/feedback';
 import { FilterButton } from '@/shared/ui/FilterButton';
-import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { SearchInput } from '@/shared/ui/Input';
 import { openPopover } from '@/shared/ui/overlays';
-import { PageHeader } from '@/shared/ui/PageHeader';
-import { RelativeTime } from '@/shared/ui/RelativeTime';
-import { SelectionBar } from '@/shared/ui/SelectionBar';
-import { chooseTags, deleteArticles, renameArticle } from './article-actions';
+import { chooseTags, deleteArticles } from './article-actions';
 import { articleMenu } from './article-menu';
+import { filterArticles, useArticleColumns, useArticleGroupings } from './article-table';
+import { articleTableView, SCOPE, subpageArticleTableView } from './article-table-store';
 import { DateFilterButton } from './DateFilterButton';
 import { openNewArticle } from './template-actions';
-import { setArticleFilter, useArticleList } from './wiki-view';
 
-const NOTHING: ReadonlySet<string> = new Set();
-/** Small and large letters are the same, and so are letters with and without accents. */
-const plain = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase();
-
-function matching(articles: readonly Article[], filter: ArticleFilter): Article[] {
-  const words = plain(filter.text).split(/\s+/).filter(Boolean);
-  const now = new Date();
-  return articles.filter((article) => {
-    const title = plain(articleTitle(article));
-    return words.every((word) => title.includes(word)) && matchesArticle(article, filter, now);
-  });
+/** Everything in the Wiki, or what is on a page that the user has put into it. */
+export function ArticlesPage() {
+  return (
+    <SubpageFrame scope={SCOPE}>{(subpage) => <ArticleTable subpage={subpage} />}</SubpageFrame>
+  );
 }
 
-/** The first page of the Wiki. */
-export function ArticlesPage() {
-  useDocumentTitle('All articles');
+function ArticleTable({ subpage }: { subpage: Subpage | undefined }) {
+  const subpageId = subpage?.id;
   const navigate = useNavigate();
-  const all = useWiki((state) => state.articles);
-  const articles = useMemo(() => withoutTemplates(all), [all]);
-  const topics = useEntities((state) => state.topics);
-  const { filter, layout } = useArticleList();
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [selection, setSelection] = useState(NOTHING);
-  const list = useRef<DataTableHandle>(null);
-  const goToTable = useTableKeys(list);
-  const search = useRef<HTMLInputElement>(null);
-  useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
-
-  const columns = useMemo((): DataTableColumn<Article>[] => {
-    const tagNames = (article: Article) =>
-      article.topicIds.flatMap((id) => topics.get(id)?.name ?? []).join(', ');
-    return [
-      {
-        id: 'title',
-        header: 'Title',
-        width: 320,
-        minWidth: 180,
-        grow: true,
-        hideable: false,
-        compare: (a, b) => articleTitle(a).localeCompare(articleTitle(b)),
-        text: articleTitle,
-        render: (article, key) =>
-          renaming === key ? (
-            <InlineEdit
-              label="Title"
-              value={article.title}
-              autoFocus
-              onCommit={(title) => renameArticle(article.id, title)}
-              onDone={() => setRenaming(null)}
-            />
-          ) : (
-            <span
-              className={cn(CELL_TEXT, 'font-medium', !article.title.trim() && 'text-fg-faint')}
-            >
-              {articleTitle(article)}
-            </span>
-          ),
-      },
-      {
-        id: 'tags',
-        header: 'Tags',
-        width: 220,
-        compare: (a, b) => tagNames(a).localeCompare(tagNames(b)),
-        render: ({ topicIds }) => <TopicTags ids={topicIds} />,
-        edit: ({ id }, anchor) => chooseTags(anchor, id),
-      },
-      {
-        id: 'modified',
-        header: 'Modified',
-        width: 110,
-        descendingFirst: true,
-        compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
-        render: ({ updatedAt }) => <RelativeTime at={updatedAt} className="text-fg-muted" />,
-      },
-      {
-        id: 'created',
-        header: 'Created',
-        width: 110,
-        descendingFirst: true,
-        compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
-        render: ({ createdAt }) => <RelativeTime at={createdAt} className="text-fg-muted" />,
-      },
-    ];
-  }, [renaming, topics]);
-
-  const found = useMemo(() => matching([...articles.values()], filter), [articles, filter]);
-  const table = {
-    sorting: [...layout.sorting],
-    hiddenColumns: [...layout.hiddenColumns],
-    columnOrder: [...layout.columnOrder],
-    columnWidths: { ...layout.columnWidths },
-    groupBy: null,
-  };
-  const rows = arrangeRows(found, columns, table);
-  // What is filtered away is not selected any more, so nobody deletes what he does not see.
-  const selected = found.filter(({ id }) => selection.has(id)).map(({ id }) => id);
-  const isFiltered = isArticleFiltered(filter);
-  const visit = ({ id }: { id: Id }) => void navigate(routes.article(id));
+  const articles = useWiki((state) => state.articles);
+  const view = useTableView(subpageId ? subpageArticleTableView(subpageId) : articleTableView);
+  const { filter } = view;
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const columns = useArticleColumns({ renamingKey, onRenamed: () => setRenamingKey(null) });
+  const groupings = useArticleGroupings();
+  const rows = useMemo(() => {
+    const all = [...withoutTemplates(articles).values()];
+    const listed = subpageId ? all.filter((one) => one.subpageIds.includes(subpageId)) : all;
+    return filterArticles(listed, filter);
+  }, [articles, filter, subpageId]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="All articles"
-        meta={
-          isFiltered
-            ? `${found.length} of ${plural(articles.size, 'article')}`
-            : plural(articles.size, 'article')
-        }
-        actions={
-          <Button
-            variant="primary"
-            icon={Plus}
-            onClick={(event) => openNewArticle(event.currentTarget, navigate)}
-          >
-            New article
-          </Button>
-        }
-      />
-      {selected.length > 0 ? (
-        <SelectionBar
-          label={plural(selected.length, 'article')}
-          onClear={() => setSelection(NOTHING)}
-        >
-          <Button
-            size="sm"
-            variant="danger"
-            icon={Trash2}
-            onClick={() => void deleteArticles(selected)}
-          >
+    <TableWorkspace
+      noun="wiki"
+      icon={BookText}
+      view={view}
+      rows={rows}
+      columns={columns}
+      groupings={groupings}
+      filters={<ArticleFilters view={view} />}
+      onOpen={({ id }) => void navigate(routes.article(id))}
+      onCreate={(anchor) => openNewArticle(anchor, navigate, subpageId ? [subpageId] : [])}
+      // It is about the one that was clicked, also with others selected. Those have the bar above the table.
+      getMenu={(_, anchor, key, article) => [
+        ...articleMenu(article, { navigate, anchor, onRename: () => setRenamingKey(key) }),
+        ...takeOffEntries([article.id], subpage),
+      ]}
+      rowKeys={{
+        [SHORTCUTS.tableRename.keys]: (_, __, key) => setRenamingKey(key),
+        [SHORTCUTS.tableTopics.keys]: ({ id }, cell) => chooseTags(cell('tags'), id),
+        [SHORTCUTS.tableSubpages.keys]: ({ id }, cell) =>
+          subpageActions.choose(SCOPE, cell('subpages'), [id]),
+      }}
+      renderBulkActions={(ids) => (
+        <>
+          <SubpageButtons scope={SCOPE} ids={ids} subpage={subpage} />
+          <Button size="sm" variant="danger" icon={Trash2} onClick={() => deleteArticles(ids)}>
             Delete
           </Button>
-        </SelectionBar>
-      ) : (
-        <div className="@container flex min-h-11 shrink-0 flex-wrap items-center gap-1.5 px-3 py-1.5">
-          <SearchInput
-            ref={search}
-            onKeyDown={goToTable}
-            value={filter.text}
-            onValueChange={(text) => setArticleFilter({ text })}
-            placeholder="Filter by title"
-            aria-label="Filter articles"
-            className="w-64"
-          />
-          <FilterButton
-            icon={Tags}
-            label="Tags"
-            summary={filter.topicIds.flatMap((id) => topics.get(id)?.name ?? []).join(', ')}
-            onOpen={(anchor) =>
-              openPopover(anchor, () => (
-                <TopicPicker
-                  value={live(useArticleList, (state) => state.filter.topicIds)}
-                  onChange={(topicIds) => setArticleFilter({ topicIds })}
-                  canCreate={false}
-                />
-              ))
-            }
-            onClear={() => setArticleFilter({ topicIds: [] })}
-          />
-          <DateFilterButton icon={Clock} label="Modified" field="modified" />
-          <DateFilterButton icon={CalendarPlus} label="Created" field="created" />
-          {isFiltered && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => useArticleList.setState({ filter: NO_ARTICLE_FILTER })}
-            >
-              Clear all
-            </Button>
-          )}
-        </div>
+        </>
       )}
-      <DataTable
-        ref={list}
-        label="Articles"
-        rows={rows}
-        columns={columns}
-        layout={table}
-        onLayoutChange={(patch) =>
-          useArticleList.setState((state) => ({ layout: { ...state.layout, ...patch } }))
-        }
-        onOpen={visit}
-        openId={null}
-        selection={new Set(selected)}
-        onSelectionChange={setSelection}
-        getMenu={(article, anchor, key) =>
-          articleMenu(article, { navigate, anchor, onRename: () => setRenaming(key) })
-        }
-        onRowKey={(event, article, cell, key) => {
-          if (keyOf(event.nativeEvent) === SHORTCUTS.tableRename.keys) setRenaming(key);
-          else if (keyOf(event.nativeEvent) === SHORTCUTS.tableTopics.keys)
-            chooseTags(cell('tags'), article.id);
-          else return;
-          event.preventDefault();
-        }}
-        scrollKey="articles"
-        empty={
-          isFiltered ? (
-            <EmptyState
-              icon={FileText}
-              title="No article matches"
-              description="Take a filter away to see more."
-              action={
-                <Button onClick={() => useArticleList.setState({ filter: NO_ARTICLE_FILTER })}>
-                  Clear all filters
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState
-              icon={FileText}
-              title="No articles yet"
-              description="An article has a text, diagrams beside it, and other articles inside of it."
-              action={
-                <Button onClick={(event) => openNewArticle(event.currentTarget, navigate)}>
-                  New article
-                </Button>
-              }
-            />
-          )
-        }
+      emptyTitle={subpage && EMPTY_SUBPAGE.title}
+      emptyDescription={
+        subpage
+          ? EMPTY_SUBPAGE.describe('wiki', 'Wiki')
+          : 'A wiki has a text, and diagrams with layers beside it.'
+      }
+    />
+  );
+}
+
+function ArticleFilters({ view }: { view: TableView<ArticleFilter> }) {
+  const { filter, setFilter, liveFilter } = view;
+  const topics = useEntities((state) => state.topics);
+  const search = useRef<HTMLInputElement>(null);
+  useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
+  return (
+    <>
+      <SearchInput
+        ref={search}
+        value={filter.text}
+        onValueChange={(text) => setFilter({ text })}
+        placeholder="Filter by title"
+        aria-label="Filter wikis"
+        className="w-64"
       />
-    </div>
+      <FilterButton
+        icon={Tags}
+        label="Tags"
+        summary={filter.topicIds.flatMap((id) => topics.get(id)?.name ?? []).join(', ')}
+        onOpen={(anchor) =>
+          openPopover(anchor, () => (
+            <TopicPicker
+              value={liveFilter('topicIds')}
+              onChange={(topicIds) => setFilter({ topicIds })}
+              canCreate={false}
+            />
+          ))
+        }
+        onClear={() => setFilter({ topicIds: [] })}
+      />
+      <DateFilterButton
+        icon={Clock}
+        label="Modified"
+        value={liveFilter('modified')}
+        onChange={(modified) => setFilter({ modified })}
+      />
+      <DateFilterButton
+        icon={CalendarPlus}
+        label="Created"
+        value={liveFilter('created')}
+        onChange={(created) => setFilter({ created })}
+      />
+    </>
   );
 }

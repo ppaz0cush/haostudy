@@ -1,12 +1,5 @@
 import type { EntityState } from '@/data';
-import {
-  articleTitle,
-  isSameName,
-  rankByText,
-  type Article,
-  type Id,
-  type LinkedItem,
-} from '@/domain';
+import { isSameName, rankByText, type Article, type Id, type LinkedItem } from '@/domain';
 
 /**
  * What the list behind “@” offers: a concept or question, or an article in the Wiki, or a new one with this title. “none” is not shown. It comes
@@ -81,15 +74,11 @@ export function articleOptions(
   const found = title
     ? rankByText(items, title, (article) => article.title, MAX_OPTIONS)
     : items.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_OPTIONS);
-  const options = found.map((article): MentionOption => {
-    const parent = article.parentId ? articles.get(article.parentId) : undefined;
-    return {
-      type: 'article',
-      id: article.id,
-      title: article.title,
-      ...(parent && { hint: articleTitle(parent) }),
-    };
-  });
+  const options = found.map(({ id, title: name }): MentionOption => ({
+    type: 'article',
+    id,
+    title: name,
+  }));
   const isNew = !items.some((article) => isSameName(article.title, title));
   if (!title || !isNew || isSentence(title)) return options;
   return [

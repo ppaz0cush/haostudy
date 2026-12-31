@@ -6,13 +6,11 @@ import {
   addDiagramTo,
   addSection,
   addDiagram,
-  ancestorsOf,
-  articleTree,
   deleteArticle,
   matchesDate,
-  moveArticle,
   moveSection,
   planArticleCopy,
+  putArticlesOn,
   renamedLink,
   nestSection,
   pastedLink,
@@ -58,59 +56,41 @@ function change<T>(records: WikiRecords, edit: (tx: WikiTx) => T) {
   return { records: apply(records, changes()), changes: changes(), result };
 }
 
-/** A with B and C in it, and D in B. */
 function example() {
-  return change(NOTHING, (tx) => {
-    const a = addArticle(tx, { now, title: 'A' }).id;
-    const b = addArticle(tx, { now, title: 'B', parentId: a }).id;
-    const c = addArticle(tx, { now, title: 'C', parentId: a }).id;
-    const d = addArticle(tx, { now, title: 'D', parentId: b }).id;
-    return { a, b, c, d };
-  });
+  return change(NOTHING, (tx) => ({
+    a: addArticle(tx, { now, title: 'A', subpageIds: ['spg_1'] }).id,
+    b: addArticle(tx, { now, title: 'B' }).id,
+  }));
 }
-const titles = (articles: readonly Article[] | undefined) => articles?.map(({ title }) => title);
+const titles = (articles: Iterable<Article>) => [...articles].map(({ title }) => title);
 
-describe('the tree of articles', () => {
-  it('sorts, moves and never puts an article into itself', () => {
+describe('articles', () => {
+  it('are put on pages and taken off, each only once', () => {
     const { records, result } = example();
-    const { a, b, c, d } = result;
-    const moved = change(records, (tx) => {
-      expect(moveArticle(tx, a, d)).toBe(false);
-      expect(moveArticle(tx, a, a)).toBe(false);
-      expect(moveArticle(tx, c, a, b)).toBe(true);
-      expect(moveArticle(tx, d, null, a)).toBe(true);
-    }).records;
-    const tree = articleTree(moved.articles);
-    expect(titles(tree.get(null))).toEqual(['D', 'A']);
-    expect(titles(tree.get(a))).toEqual(['C', 'B']);
-    expect(titles(ancestorsOf(records.articles, d))).toEqual(['A', 'B']);
+    const { a, b } = result;
+    const step = change(records, (tx) =>
+      putArticlesOn(tx, [a, b], { add: ['spg_1', 'spg_2'], remove: ['spg_3'] }),
+    );
+    expect(step.records.articles.get(a)?.subpageIds).toEqual(['spg_1', 'spg_2']);
+    expect(step.records.articles.get(b)?.subpageIds).toEqual(['spg_1', 'spg_2']);
+    expect(change(records, (tx) => putArticlesOn(tx, [a], { add: ['spg_1'] })).changes).toEqual([]);
+    const off = change(step.records, (tx) => putArticlesOn(tx, [a], { remove: ['spg_1'] }));
+    expect(off.records.articles.get(a)?.subpageIds).toEqual(['spg_2']);
   });
 
-  it('shows articles at the top when what they are in is gone or a loop', () => {
-    const { records, result } = example();
-    const broken = change(records, (tx) => {
-      patch(tx, 'articles', result.a, { parentId: result.b });
-      patch(tx, 'articles', result.c, { parentId: 'gone' });
-    }).records;
-    const tree = articleTree(broken.articles);
-    const shown = [...tree.values()].flat();
-    expect(new Set(titles(shown))).toEqual(new Set(['A', 'B', 'C', 'D']));
-    expect(titles(tree.get(null))).toEqual(expect.arrayContaining(['A', 'B', 'C']));
-  });
-
-  it('deletes everything inside, and brings all of it back', () => {
+  it('are deleted with their diagrams, and all of it comes back', () => {
     const { records, result } = example();
     const full = change(records, (tx) =>
       addDiagram(tx, {
         now,
         ownerType: 'article',
-        ownerId: result.d,
+        ownerId: result.b,
         name: 'X',
         drawingId: 'drw_1',
       }),
     ).records;
     const deleted = change(full, (tx) => deleteArticle(tx, result.b));
-    expect(titles([...deleted.records.articles.values()])).toEqual(['A', 'C']);
+    expect(titles(deleted.records.articles.values())).toEqual(['A']);
     expect(deleted.records.layers.size).toBe(0);
     expect(apply(deleted.records, revertWiki(deleted.records, deleted.changes))).toEqual(full);
   });
@@ -227,11 +207,10 @@ describe('a template is a whole article', () => {
   const { tx, changes } = startWikiTx(NOTHING);
   const plain = addArticle(tx, { now, title: 'Mine' });
   const template = addArticle(tx, { now, title: 'Pattern', isTemplate: true });
-  const inner = addArticle(tx, { now, title: 'Inner', parentId: template.id });
   const diagram = addDiagram(tx, {
     now,
     ownerType: 'article',
-    ownerId: inner.id,
+    ownerId: template.id,
     name: 'D',
     drawingId: 'drw_1',
   });
@@ -242,30 +221,23 @@ describe('a template is a whole article', () => {
     return apply(records, step.changes());
   };
 
-  it('and is not among the others, with what is in it', () => {
+  it('and is not among the others', () => {
     expect([...withoutTemplates(records.articles).keys()]).toEqual([plain.id]);
   });
 
-  it('and what is taken out of it is one, too', () => {
-    const moved = after((step) => moveArticle(step, inner.id, null));
-    expect(moved.articles.get(inner.id)?.isTemplate).toBe(true);
-    expect([...withoutTemplates(moved.articles).keys()]).toEqual([plain.id]);
-  });
-
   it('and is copied with everything, under other names', () => {
-    const plan = planArticleCopy(records, template.id, { withInner: true, withDiagrams: true });
+    const plan = planArticleCopy(records, template, { withDiagrams: true });
     plan.ids.set('drw_1', 'drw_2');
     const copied = after((step) => addArticleCopy(step, plan, { title: 'New' }, now));
     const root = copied.articles.get(plan.ids.get(template.id)!)!;
-    expect(root).toMatchObject({ title: 'New', parentId: null });
+    expect(root).toMatchObject({ title: 'New' });
     expect(root.isTemplate).toBeUndefined();
-    expect(copied.articles.get(plan.ids.get(inner.id)!)?.parentId).toBe(root.id);
-    expect(copied.diagrams.get(plan.ids.get(diagram.id)!)?.ownerId).toBe(plan.ids.get(inner.id));
+    expect(copied.diagrams.get(plan.ids.get(diagram.id)!)?.ownerId).toBe(root.id);
     expect([...copied.layers.values()].map(({ drawingId }) => drawingId)).toEqual([
       'drw_1',
       'drw_2',
     ]);
-    expect(copied.diagrams.get(diagram.id)?.ownerId).toBe(inner.id);
+    expect(copied.diagrams.get(diagram.id)?.ownerId).toBe(template.id);
   });
 
   it('and links in it are renamed, but no others', () => {

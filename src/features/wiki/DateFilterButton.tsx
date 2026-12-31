@@ -1,12 +1,11 @@
 import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import type { ArticleFilter, DateFilter } from '@/domain';
-import { live, useLive, type Live } from '@/shared/lib/live';
+import type { DateFilter } from '@/domain';
+import { useLive, type Live } from '@/shared/lib/live';
 import { FilterButton } from '@/shared/ui/FilterButton';
 import { Input } from '@/shared/ui/Input';
 import { openPopover } from '@/shared/ui/overlays';
 import { cn } from '@/shared/lib/cn';
-import { setArticleFilter, useArticleList } from './wiki-view';
 
 const PERIODS = [
   { days: 1, label: 'Today' },
@@ -33,30 +32,24 @@ function describe(filter: DateFilter): string {
 interface DateFilterButtonProps {
   icon: LucideIcon;
   label: string;
-  field: 'created' | 'modified';
+  value: Live<DateFilter>;
+  onChange: (value: DateFilter) => void;
 }
 
 /** Shows only what is from a time, such as the last seven days or between two dates. */
-export function DateFilterButton({ icon, label, field }: DateFilterButtonProps) {
-  const value = useArticleList((state) => state.filter[field]);
-  const change = (next: DateFilter) =>
-    setArticleFilter({ [field]: next } satisfies Partial<ArticleFilter>);
+export function DateFilterButton({ icon, label, value, onChange }: DateFilterButtonProps) {
+  const current = useLive(value);
   return (
     <FilterButton
       icon={icon}
       label={label}
-      summary={describe(value)}
+      summary={describe(current)}
       onOpen={(anchor) =>
         openPopover(anchor, (close) => (
-          <Periods
-            label={label}
-            value={live(useArticleList, (state) => state.filter[field])}
-            onChange={change}
-            onDone={close}
-          />
+          <Periods label={label} value={value} onChange={onChange} onDone={close} />
         ))
       }
-      onClear={() => change({ type: 'any' })}
+      onClear={() => onChange({ type: 'any' })}
     />
   );
 }

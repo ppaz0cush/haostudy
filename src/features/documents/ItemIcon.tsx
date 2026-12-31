@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 const LOOK = {
   concept: { Icon: Lightbulb, name: 'Concept' },
   question: { Icon: MessageCircleQuestion, name: 'Question' },
-  article: { Icon: FileText, name: 'Article' },
+  article: { Icon: FileText, name: 'Wiki' },
   board: { Icon: PenTool, name: 'Board' },
 };
 

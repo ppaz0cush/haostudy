@@ -13,15 +13,16 @@ import {
   test,
   visit,
   waitUntilSaved,
+  workspaceButton,
+  workspaceLink,
 } from './fixtures';
 import type { Elsewhere } from './server';
 import { createElsewhere, drawBoard, readStored } from './stored';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-const switcher = (page: Page) => page.getByRole('group', { name: 'Workspace' });
-const goTo = (page: Page, workspace: 'Main' | 'Draft') =>
-  switcher(page).getByRole('link', { name: workspace }).click();
+const goTo = async (page: Page, workspace: 'Main' | 'Draft') =>
+  (await workspaceLink(page, workspace)).click();
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const grid = (page: Page, name: 'Concepts' | 'Boards') => page.getByRole('grid', { name });
 /** In the table of Draft, which is short enough to be shown completely. */
@@ -105,16 +106,13 @@ test('the switcher leads to an empty workspace without questions, and back to th
   page,
 }) => {
   await visit(page, '/knowledge?peek=concept:cpt_redis');
-  await expect(switcher(page).getByRole('link', { name: 'Main' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(workspaceButton(page)).toHaveText('Main');
   await goTo(page, 'Draft');
   await expect(page).toHaveURL('/draft/knowledge');
   await expect(page).toHaveTitle(/Draft/);
   await expect(page.getByText('No concepts yet')).toBeVisible();
   // At the bottom are the icons for AI activity, trash and settings.
-  const links = ['Main', 'Draft', 'Wiki', 'Knowledge', 'Boards', '', '', ''];
+  const links = ['Knowledge', 'Boards', '', '', ''];
   await expect(sidebar(page).getByRole('link')).toHaveText(links);
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('option', { name: 'New concept' })).toBeVisible();
@@ -324,9 +322,8 @@ test('both can be open in two tabs, and what is written in one stays there', asy
 }) => {
   await visit(page, '/knowledge');
   const opened = context.waitForEvent('page');
-  await switcher(page)
-    .getByRole('link', { name: 'Draft' })
-    .click({ modifiers: ['Control'] });
+  await (await workspaceLink(page, 'Draft')).click({ modifiers: ['Control'] });
+  await page.keyboard.press('Escape');
   const draft = await opened;
   const second = await context.newPage();
   await visit(second, '/draft/knowledge');
@@ -370,10 +367,7 @@ test.describe('with a drawing', () => {
     await pasteImage(page);
     await goTo(page, 'Main');
     // It shows at once that it was heard.
-    await expect(switcher(page).getByRole('link', { name: 'Main' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(workspaceButton(page)).toHaveText('Main');
     await expect(page).toHaveURL('/knowledge');
     const { content } = await readStored(inDraft, 'drawings', 'drw_brd_flow');
     const { scene, files } = JSON.parse(String(content));

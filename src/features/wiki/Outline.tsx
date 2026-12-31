@@ -1,4 +1,4 @@
-import { Ellipsis, Plus, Workflow } from 'lucide-react';
+import { ChevronDown, ChevronRight, Ellipsis, Plus, Workflow } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useWiki } from '@/data';
 import { layersOf, type Article, type Diagram, type Id, type Section } from '@/domain';
@@ -9,7 +9,6 @@ import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
-import { Toggle } from './ArticleTree';
 import { createSection, renameSection, sectionMenu } from './section-actions';
 import { useIsEditing, useReader } from './wiki-view';
 
@@ -209,6 +208,29 @@ export function Outline({
         </button>
       )}
     </>
+  );
+}
+
+function Toggle({
+  label,
+  isOpen,
+  onToggle,
+}: {
+  label: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const Chevron = isOpen ? ChevronDown : ChevronRight;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={isOpen}
+      onClick={onToggle}
+      className="flex size-5.5 shrink-0 items-center justify-center rounded-md text-fg-faint hover:bg-hover hover:text-fg"
+    >
+      <Chevron size={13} aria-hidden />
+    </button>
   );
 }
 

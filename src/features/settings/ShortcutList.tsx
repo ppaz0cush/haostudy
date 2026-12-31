@@ -7,7 +7,7 @@ import { Kbd } from '@/shared/ui/Kbd';
 const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   search: SHORTCUTS.search.label,
   help: SHORTCUTS.help.label,
-  newConcept: 'New article',
+  newConcept: 'New wiki',
   save: SHORTCUTS.save.label,
   undo: SHORTCUTS.undo.label,
   redo: SHORTCUTS.redo.label,
@@ -26,7 +26,9 @@ const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   tableOpen: SHORTCUTS.tableOpen.label,
   tableRename: SHORTCUTS.tableRename.label,
   tableSelect: SHORTCUTS.tableSelect.label,
+  tableViews: SHORTCUTS.tableViews.label,
   tableTopics: 'Set tags',
+  tableSubpages: SHORTCUTS.tableSubpages.label,
 };
 
 const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): Shortcut[] => {

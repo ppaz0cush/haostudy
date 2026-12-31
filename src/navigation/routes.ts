@@ -3,8 +3,12 @@ import { IS_WIKI } from '@/shared/config/space';
 
 const at = (blockId: Id | undefined) => (blockId ? `#${encodeURIComponent(blockId)}` : '');
 
-/** Which page has these records. */
-const MAIN = { concepts: '/knowledge', questions: '/questions', boards: '/boards' } as const;
+/** Which page has these records. In the trial of the Wiki, its pages have the kind of those in Knowledge. */
+const MAIN = {
+  concepts: IS_WIKI ? '/articles' : '/knowledge',
+  questions: '/questions',
+  boards: '/boards',
+} as const;
 
 /** Every internal URL is built here. Paths are stable: they contain ids, never titles. */
 export const routes = {

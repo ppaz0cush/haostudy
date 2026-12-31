@@ -1,18 +1,21 @@
 import { ArrowLeft, ArrowRight, Ellipsis, LayoutTemplate, Workflow } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useWiki } from '@/data';
-import { ancestorsOf, articleTitle, isInTemplate, type Article, type Diagram } from '@/domain';
+import { useEntities } from '@/data';
+import { articleTitle, type Article, type Diagram } from '@/domain';
+import { subpageActions, SubpageTags } from '@/features/subpages';
 import { routes } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { Segmented } from '@/shared/ui/controls';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
+import { ValueButton } from '@/shared/ui/Property';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { isJustCreated, noteTitleBegun, renameArticle } from './article-actions';
 import { articleMenu } from './article-menu';
+import { SCOPE } from './article-table-store';
 import { ArticleTags } from './ArticleTags';
 import { Modes } from './Modes';
 import { createFromTemplate } from './template-actions';
@@ -41,9 +44,14 @@ export function ArticleHeader({
   onSwitchAlone,
 }: ArticleHeaderProps) {
   const navigate = useNavigate();
-  const articles = useWiki((state) => state.articles);
+  const subpages = useEntities((state) => state.subpages);
   const { id } = article;
-  const isTemplate = isInTemplate(articles, id);
+  const { isTemplate } = article;
+  // The first of the pages that it is on. All of them are below the title.
+  const first = article.subpageIds.map((one) => subpages.get(one)).find(Boolean);
+  const pages = [first?.parentId ? subpages.get(first.parentId) : undefined, first].filter(
+    (page) => page !== undefined,
+  );
   return (
     <PageHeader
       title={
@@ -69,16 +77,16 @@ export function ArticleHeader({
               Wiki
             </Link>
           )}
-          {ancestorsOf(articles, id).map((above) => (
-            <Fragment key={above.id}>
+          {pages.map((page) => (
+            <Fragment key={page.id}>
               <span aria-hidden className="text-fg-faint">
                 /
               </span>
               <Link
-                to={routes.article(above.id)}
+                to={routes.subpage(page)}
                 className="min-w-0 truncate hover:text-fg hover:underline"
               >
-                {articleTitle(above)}
+                {page.name}
               </Link>
             </Fragment>
           ))}
@@ -94,7 +102,7 @@ export function ArticleHeader({
           <Modes onSwitchAlone={onSwitchAlone} />
           <IconButton
             icon={Ellipsis}
-            label="Article actions"
+            label="Wiki actions"
             onClick={({ currentTarget: anchor }) =>
               openMenu(anchor, [
                 ...(hidden.length > 0
@@ -151,6 +159,7 @@ export function ArticleTitle({ article, isAlone }: { article: Article; isAlone: 
       {!isAlone && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">
           <ArticleTags id={id} />
+          {!article.isTemplate && <ArticlePages article={article} />}
           <span>
             Modified <RelativeTime at={updatedAt} />
           </span>
@@ -160,5 +169,24 @@ export function ArticleTitle({ article, isAlone }: { article: Article; isAlone: 
         </div>
       )}
     </header>
+  );
+}
+
+/** The pages that it is on. */
+function ArticlePages({ article: { id, subpageIds } }: { article: Article }) {
+  const isEditing = useIsEditing();
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
+      <SubpageTags ids={subpageIds} linked />
+      {isEditing && (
+        <ValueButton
+          label="Pages"
+          onOpen={(anchor) => subpageActions.choose(SCOPE, anchor, [id])}
+          className="whitespace-nowrap text-fg-faint"
+        >
+          {subpageIds.length > 0 ? '+' : 'Add to page'}
+        </ValueButton>
+      )}
+    </span>
   );
 }

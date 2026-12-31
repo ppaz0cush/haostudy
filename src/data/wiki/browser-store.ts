@@ -1,5 +1,5 @@
 import type { StoredRecords, TableName } from '@/contract';
-import type { Id, WikiRecords, WikiTable } from '@/domain';
+import type { Article, Id, WikiRecords, WikiTable } from '@/domain';
 
 /**
  * Where the trial of the Wiki keeps everything: one database of this browser, which nothing else knows. It goes away together with
@@ -70,6 +70,25 @@ export async function inStore<T>(
 
 export const request = done;
 
+/** In the first days of the trial, articles were inside of each other. Whatever was in a template is one, too. */
+type EarlierArticle = Article & { parentId?: Id | null };
+
+function flattened(articles: ReadonlyMap<Id, EarlierArticle>): ReadonlyMap<Id, Article> {
+  const isOfTemplate = ({ isTemplate, parentId }: EarlierArticle, depth = 0): boolean => {
+    const parent = parentId ? articles.get(parentId) : undefined;
+    return (
+      Boolean(isTemplate) || (parent !== undefined && depth < 50 && isOfTemplate(parent, depth + 1))
+    );
+  };
+  return new Map(
+    [...articles].map(([id, article]) => {
+      const { parentId: _none, ...rest } = article;
+      const isTemplate = isOfTemplate(article) && { isTemplate: true };
+      return [id, { ...rest, ...isTemplate, subpageIds: rest.subpageIds ?? [] }];
+    }),
+  );
+}
+
 export async function readWiki(): Promise<WikiRecords> {
   const all = await inStore('readonly', (store) =>
     done(store('wiki').getAll() as IDBRequest<StoredWikiRecord[]>),
@@ -77,7 +96,7 @@ export async function readWiki(): Promise<WikiRecords> {
   const of = (table: WikiTable) =>
     new Map(all.filter((record) => record.table === table).map(({ id, value }) => [id, value]));
   return {
-    articles: of('articles'),
+    articles: flattened(of('articles') as ReadonlyMap<Id, EarlierArticle>),
     diagrams: of('diagrams'),
     layers: of('layers'),
     boxNotes: of('boxNotes'),
