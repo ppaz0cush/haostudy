@@ -150,7 +150,7 @@ async function deleteFiles(folder: DataFolder, files: readonly UnusedFile[]): Pr
       // Open tabs still believe that the files are there. Data that was put aside has not changed, and with a new head
       // it would refuse what a tab has not saved there yet.
       db
-        .prepare(`${LOAD_AGAIN} AND status LIKE '%current'`)
+        .prepare(`${LOAD_AGAIN} AND status LIKE '%current%'`)
         .bind(`clean-files-${crypto.randomUUID()}`),
     ]);
     for (const { sha256 } of files) await contents.delete(keyOfFile(sha256));

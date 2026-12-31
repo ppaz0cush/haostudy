@@ -10,7 +10,7 @@ import { copyDatabase } from '../../tools/data/copies.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
 import { withServer } from '../../tools/data/server.ts';
-import { compare } from '../../tools/stored/compare.ts';
+import { compare, type Comparison, type Scope } from '../../tools/stored/compare.ts';
 import { checkIntegrity } from '../../tools/stored/integrity.ts';
 import { withSource } from '../../tools/places.ts';
 import { describeSchema, findSchemaDifferences } from '../../tools/stored/schema.ts';
@@ -23,6 +23,15 @@ const problemsOf = async (folder: DataFolder) =>
   (await check(folder)).filter(({ isProblem }) => isProblem).map(({ check: name }) => name);
 
 const CURRENT = "workspace_id = (SELECT id FROM workspaces WHERE status = 'current')";
+
+/** A record that every workspace can have. */
+const addTopic = (folder: DataFolder, status: string, color = 'blue') =>
+  changeByHand(
+    folder,
+    `INSERT INTO topics SELECT id, 'top_place', 'Caching', '', ?, 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
+    color,
+    status,
+  );
 
 const kindsOfVersions = (folder: DataFolder) =>
   withSource(folder.path, ({ db }) =>
@@ -87,15 +96,22 @@ describe('integrity', () => {
     expect(await problemsOf(folder)).toContain(problem);
   });
 
-  it('looks into Draft as well, and says that it is there', async () => {
+  it('looks into Draft and the Wiki as well, and says where it is', async () => {
     const folder = await filledData();
+    addTopic(folder, 'draft-current', 'odd');
+    addTopic(folder, 'current-wiki', 'odd');
     changeByHand(
       folder,
-      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_related' AND ${CURRENT.replace('current', 'draft-current')}`,
+      `INSERT INTO workspaces SELECT 'wsp_old_wiki', 'kept-wiki', revision, head, log_revision, log_head, source, created_at, created_at, tidied_at
+       FROM workspaces WHERE status = 'current-wiki'`,
     );
+    addTopic(folder, 'kept-wiki', 'odd');
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
-    expect(problems.map(({ title }) => title)).toEqual([
-      'Records do not have the form that the app expects in Draft',
+    const title = 'Records do not have the form that the app expects';
+    expect(problems.map((found) => found.title).toSorted()).toEqual([
+      `${title} in Draft`,
+      `${title} in data of the Wiki that was put aside (wsp_old_wiki)`,
+      `${title} in the Wiki`,
     ]);
   });
 
@@ -207,6 +223,38 @@ describe('comparing', () => {
       expect((await compare(before, source, 'everything')).isSame).toBe(false);
       await before.close();
     });
+  });
+
+  it('sees what is different in Draft and the Wiki, also when only the present data counts', async () => {
+    const [before, after] = [await filledData(), await filledData()];
+    const compareNow = (scope: Scope) =>
+      withSource(before.path, (old) =>
+        withSource(after.path, (present) => compare(old, present, scope)),
+      );
+    // On another server, the same data is in workspaces with other ids.
+    for (const folder of [before, after]) {
+      for (const status of ['current', 'draft-current', 'current-wiki']) addTopic(folder, status);
+    }
+    const lostIn = (result: Comparison) => result.tables.flatMap(({ missing }) => missing);
+    expect((await compareNow('content')).isSame).toBe(true);
+
+    for (const status of ['draft-current', 'current-wiki']) {
+      const place = `workspace_id = (SELECT id FROM workspaces WHERE status = '${status}')`;
+      changeByHand(after, `DELETE FROM topics WHERE id = 'top_place' AND ${place}`);
+    }
+    expect(lostIn(await compareNow('content'))).toEqual([
+      'top_place in Draft',
+      'top_place in the Wiki',
+    ]);
+    expect(lostIn(await compareNow('everything'))).toHaveLength(2);
+
+    addTopic(after, 'draft-current');
+    addTopic(after, 'current-wiki', 'red');
+    const { tables, isSame } = await compareNow('content');
+    expect(isSame).toBe(false);
+    expect(tables.flatMap(({ changed }) => changed)).toEqual([
+      { row: 'top_place in the Wiki', columns: ['color'] },
+    ]);
   });
 
   it('allows a new table and a new column', async () => {

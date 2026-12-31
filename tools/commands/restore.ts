@@ -16,7 +16,8 @@ export const restore: Command = {
 before is moved to the folder “replaced” and never deleted. The password and the keys stay those of this installation.
 
   --data <folder>     Where to restore it. Otherwise HAOSTUDY_DATA, or ~/.haostudy
-  --without-history   Uses only the present data of a backup (data.json), for example when database.sql is damaged
+  --without-history   Uses only the present data of a backup (data.json), for example when database.sql is damaged. That is
+                      only the main workspace: Draft and the Wiki are empty afterwards
   --despite-damage    Restores a backup with damaged or missing files. They are listed
 
 ${PLACES}`,
@@ -47,6 +48,11 @@ ${PLACES}`,
             isFine: missing.length === 0,
             text: [
               `${source.description} was restored to ${folder.path}: ${describeCounts(countAll(source.db))}. Everything was read back and compared.`,
+              ...(source.contains === 'content'
+                ? [
+                    'It has only the main workspace. Draft and the Wiki are empty now, because their backups are separate.',
+                  ]
+                : []),
               ...(missing.length > 0
                 ? [`Files that could not be restored:\n  ${missing.join('\n  ')}`]
                 : []),

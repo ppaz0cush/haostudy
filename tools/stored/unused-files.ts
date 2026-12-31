@@ -22,7 +22,7 @@ export interface FileRecord {
   sha256: string;
 }
 
-/** The same backup may have been restored in both workspaces, and then only one of them may still need the file. */
+/** The same backup may have been restored in several workspaces, and then only one of them may still need the file. */
 export const keyOfRecord = ({ workspaceId, id }: Pick<FileRecord, 'workspaceId' | 'id'>): string =>
   `${workspaceId} ${id}`;
 

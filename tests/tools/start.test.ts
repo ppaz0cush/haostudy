@@ -21,7 +21,7 @@ const FILE = '9ba2b04bf514d9facfd57ed57d849e77241a7adc99d1c1545d06688b43d84248.s
 
 const countIn = (file: string, table: string) =>
   readDatabase(file, (db) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n);
-/** Without Draft, which is there from the beginning. */
+/** Without Draft and the Wiki, which are there from the beginning. */
 const MAIN = "workspaces WHERE status = 'current'";
 
 describe('the place of the data', () => {
@@ -48,7 +48,13 @@ describe('starting', () => {
 
   it.each<[string, (folder: DataFolder) => unknown]>([
     ['in the main workspace', addWorkspace],
-    ['only in Draft', (folder) => changeByHand(folder, 'UPDATE workspaces SET revision = 2')],
+    ...(['draft-current', 'current-wiki'] as const).map(
+      (status): [string, (folder: DataFolder) => unknown] => [
+        `only in the one that is ${status}`,
+        (folder) =>
+          changeByHand(folder, 'UPDATE workspaces SET revision = 2 WHERE status = ?', status),
+      ],
+    ),
   ])(
     'refuses when it would be empty although there is data under another name, %s',
     async (_, addData) => {
