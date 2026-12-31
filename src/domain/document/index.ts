@@ -1,6 +1,8 @@
 export * from './callouts';
 export * from './copy-blocks';
+export * from './diagrams';
 export * from './drawings';
+export * from './edit-sections';
 export * from './lines';
 export * from './links';
 export * from './markdown-fidelity';
@@ -12,5 +14,6 @@ export * from './passage';
 export * from './plain-text';
 export * from './replace-with-markdown';
 export * from './same-content';
+export * from './sections';
 export * from './unknown-content';
 export * from './vocabulary';

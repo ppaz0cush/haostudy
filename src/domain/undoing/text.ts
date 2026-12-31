@@ -1,5 +1,6 @@
 import type { Id } from '../entities';
 import type { DocBlock } from '../entities/document';
+import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from '../document/diagrams';
 import { referencedDrawingIds } from '../document/drawings';
 import { withUniqueIds } from '../document/merge-blocks';
 import { isEmptyDocument } from '../document/plain-text';
@@ -59,6 +60,64 @@ export interface TextTakenBack {
  * ever lost, and what was there before is there again. Whatever is not as it was before is named.
  */
 export function takeBackText(
+  from: readonly DocBlock[],
+  to: readonly DocBlock[],
+  now: readonly DocBlock[],
+  options: Options = {},
+): TextTakenBack {
+  const { settled, stayed, deleted } = takeBackInDiagrams(from, to, now, options);
+  if (settled.size === 0) return takeBackBlocks(from, to, now, options);
+  // For everything else, these blocks have never been different.
+  const settle = (blocks: readonly DocBlock[]) =>
+    blocks.map((block) => settled.get(block.id) ?? block);
+  const { pressed } = options;
+  const rest = takeBackBlocks(settle(from), settle(to), settle(now), {
+    ...options,
+    ...(pressed && { pressed: settle(pressed) }),
+  });
+  return {
+    blocks: rest.blocks,
+    stayed: [...new Set([...rest.stayed, ...stayed])],
+    deleted: [...rest.deleted, ...deleted],
+  };
+}
+
+/**
+ * A diagram consists of layers and notes that are written one by one, so it is not one piece as other blocks are: when the user has written in one note, what was
+ * done to another one can still be taken back. The same goes for the blocks around a diagram. Returns how these blocks are in the end.
+ */
+function takeBackInDiagrams(
+  from: readonly DocBlock[],
+  to: readonly DocBlock[],
+  now: readonly DocBlock[],
+  options: Options,
+): { settled: Map<Id, DocBlock>; stayed: Id[]; deleted: DocBlock[] } {
+  const settled = new Map<Id, DocBlock>();
+  const stayed: Id[] = [];
+  const deleted: DocBlock[] = [];
+  const [had, left] = [byId(from), byId(to)];
+  const pressed = byId(options.pressed ?? now);
+  for (const block of now) {
+    const [original, changed] = [had.get(block.id), left.get(block.id)];
+    if (!original || !changed || isSameContent(original, changed)) continue;
+    if (![original, changed, block].some(hasDiagram)) continue;
+    const inside = takeBackText(original.children, changed.children, block.children, {
+      ...options,
+      pressed: (pressed.get(block.id) ?? block).children,
+    });
+    const isAsLeft = isSameAlone(block, changed);
+    if (!isAsLeft && !isSameAlone(original, changed)) stayed.push(block.id);
+    settled.set(block.id, { ...(isAsLeft ? original : block), children: inside.blocks });
+    stayed.push(...inside.stayed);
+    deleted.push(...inside.deleted);
+  }
+  return { settled, stayed, deleted };
+}
+
+const hasDiagram = ({ type, children }: DocBlock): boolean =>
+  type === DIAGRAM_BLOCK || type === BOX_NOTE_BLOCK || children.some(hasDiagram);
+
+function takeBackBlocks(
   from: readonly DocBlock[],
   to: readonly DocBlock[],
   now: readonly DocBlock[],

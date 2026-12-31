@@ -21,8 +21,9 @@ export function linesOf(block: DocBlock): string[] {
     );
   }
   if (inlineContent(block).length > 0) return [inlineToText(inlineContent(block))];
-  const { caption } = block.props;
-  return typeof caption === 'string' && caption ? [caption] : [];
+  // A diagram has a name instead. That of a file is in its caption, if it means something.
+  const title = block.type === 'diagram' ? block.props.name : block.props.caption;
+  return typeof title === 'string' && title ? [title] : [];
 }
 
 /** Readable text without formatting, one line per block. */
