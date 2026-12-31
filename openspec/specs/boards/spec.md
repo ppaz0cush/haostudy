@@ -349,7 +349,7 @@ The app SHALL let the user give a board the priority High, Medium or Low, as for
 
 ### Requirement: List of boards
 
-The app SHALL list all boards in a table with the same features as that of the concepts: filtered by words, by topic, by priority, by the concepts on them and with the advanced filter, sorted, grouped by topic or priority, shown as a table or as cards in columns, and with views that are saved for boards alone.
+The app SHALL list all boards in a table with the same features as that of the concepts: filtered by words, by topic, by priority, by the concepts on them, by the days on which they were changed or created (see `knowledge`) and with the advanced filter, sorted, grouped by topic or priority, shown as a table or as cards in columns, and with views that are saved for boards alone.
 
 #### Scenario: Boards that show something
 

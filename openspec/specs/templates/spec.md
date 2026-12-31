@@ -69,6 +69,20 @@ The menu of a concept or question SHALL make a template of its text, either of a
 - **WHEN** a concept has no text
 - **THEN** the entry cannot be chosen, and says why
 
+### Requirement: Topics of a template
+
+A template SHALL be able to have topics, in an order: those that a concept gets when it is started with it. They SHALL be kept by history, trash and every backup, and SHALL NOT count as something that is filed under the topic.
+
+#### Scenario: A topic that is deleted
+
+- **WHEN** the user deletes a topic that a template has
+- **THEN** the template no longer has it, everything else about the template stays, and Undo brings both back
+
+#### Scenario: Templates from before they had topics
+
+- **WHEN** the app opens or restores such a template
+- **THEN** it has none
+
 ### Requirement: Managing templates
 
 The settings SHALL show all templates with their headings. The user SHALL be able to add, write, rename, sort and delete them. A template SHALL be written in the editor that all texts have, under an address of its own.
@@ -98,7 +112,7 @@ Templates SHALL NOT appear in tables, the search, practice, the graph, "Mentione
 
 ### Requirement: Templates for programs
 
-A program with a key or a connected AI SHALL be able to read all templates with their text, so that what it writes for the user has his headings. If it may write, it SHALL be able to create, change, sort and delete them as well.
+A program with a key or a connected AI SHALL be able to read all templates with their text, so that what it writes for the user has his headings. If it may write, it SHALL be able to create, change, sort and delete them as well, and to give them topics.
 
 #### Scenario: An agent writes an answer
 

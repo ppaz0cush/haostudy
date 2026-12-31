@@ -137,11 +137,11 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
 
   const templates = collections.templates.toSorted((a, b) => a.order - b.order);
   const nameOfTemplate = createNames();
-  for (const { id, name, documentId } of templates) {
+  for (const { id, name, topicIds, documentId } of templates) {
     pages.set(addressOfTemplate(id), {
       path: `templates/${nameOfTemplate(name)}`,
       title: name.trim() || 'Untitled',
-      facts: [],
+      facts: [{ name: 'Topics', items: topicNames(topicIds) }],
       text: '',
       blocks: blocksOf(documentId),
       lists: [],
