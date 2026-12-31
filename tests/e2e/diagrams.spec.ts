@@ -179,6 +179,8 @@ test('two tabs write in two notes and the text, and nothing is lost', async ({ p
   await drawBox(page, 900, 'One');
   await button(bar(page), 'Add note').click();
   await button(page, 'Close note').click();
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(async () => (await surface(page).boundingBox())!.width).toBeGreaterThan(700);
   await drawBox(page, 1200, 'Two');
   await button(bar(page), 'Add note').click();
   await waitUntilSaved(page);
