@@ -12,6 +12,8 @@ import {
   watchForChanges,
   withSimulation,
 } from '@/data';
+import { MINDMAP_FORMAT } from '@/domain';
+import { loadEngine } from '@/features/drawings';
 import { downloadUnreadable } from '@/features/settings';
 import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
@@ -100,11 +102,13 @@ export function preloadFeatures(): void {
       import('@/features/knowledge/pages'),
       import('@/features/history/pages'),
       import('@/features/ai-activity/pages'),
+      // For mindmaps, which are in the texts of every workspace.
+      loadEngine(MINDMAP_FORMAT),
+      import('@/features/boards/pages'),
       ...(IS_WIKI ? [] : loadOthers()),
     ]);
   const loadOthers = () => [
     import('@/features/questions/pages'),
-    import('@/features/boards/pages'),
     import('@/features/revision/pages'),
     import('@/features/exploration/pages'),
   ];

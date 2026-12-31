@@ -129,6 +129,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     priority: 'high',
     hiddenRelationshipIds: ['rel_1'],
     drawingIds: ['drw_1'],
+    isMindmap: false,
     datesSetAt,
     ...stamps,
   },

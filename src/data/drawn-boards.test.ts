@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createBoard, deleteBoard, drawingOf, EMPTY_DRAWING, type DrawingContent } from '@/domain';
+import {
+  createBoard,
+  deleteBoard,
+  drawingOf,
+  EMPTY_DRAWING,
+  EMPTY_MINDMAP,
+  type DrawingContent,
+} from '@/domain';
 import { runSql } from './testing-server';
 import { openApp, resetBrowser, type App } from './testing-tabs';
 
@@ -98,5 +105,50 @@ describe('a board that is a drawing', () => {
       drawingId,
     ]);
     expect(repairs).toEqual(['The board “Drawn” had lost its drawing already, and is empty now']);
+  });
+});
+
+describe('a board that is a mindmap', () => {
+  const MAP: DrawingContent = {
+    ...EMPTY_MINDMAP,
+    scene: { branches: [{ id: 'center', text: 'Nhánh 🌿' }], lines: [] },
+    plainText: 'Nhánh 🌿',
+  };
+  const newMindmap = (app: App) => {
+    const drawingId = app.createDrawing(MAP);
+    const board = app.transact({ label: 'Create board' }, (tx) =>
+      createBoard(tx, { name: 'Map', drawingIds: [drawingId], isMindmap: true }),
+    );
+    return { board, drawingId };
+  };
+
+  it('stays one when undo brings it back after it was deleted for good', async () => {
+    const app = await openApp();
+    const { board, drawingId } = newMindmap(app);
+    await app.persistence.flush();
+    remove(app, board.id);
+    await emptyTrash(app);
+    app.undo();
+    expect(await stored(app, drawingId)).toEqual(EMPTY_MINDMAP);
+    const other = await openApp({ on: 2 });
+    expect(boardIn(other, board.id)).toMatchObject({ isMindmap: true, drawingIds: [drawingId] });
+  });
+
+  it('stays one in a backup that has lost its drawing, or does not know what it is', async () => {
+    const app = await openApp();
+    const { board, drawingId } = newMindmap(app);
+    const complete = await app.readBackup((await app.createBackup()).file);
+    const lost = app.fitSnapshot({ ...complete, drawings: [] }).snapshot;
+    expect(lost.drawings).toMatchObject([{ id: drawingId, content: EMPTY_MINDMAP }]);
+    // As the version before makes one: it leaves out what it has never heard of.
+    const { boards, ...others } = complete.collections;
+    const unknown = boards.map((one) => ({ ...one, isMindmap: false }));
+    const { snapshot, repairs } = app.fitSnapshot({
+      ...complete,
+      collections: { ...others, boards: unknown },
+    });
+    expect(snapshot.collections.boards.find(({ id }) => id === board.id)?.isMindmap).toBe(true);
+    expect(snapshot.drawings).toEqual(complete.drawings);
+    expect(repairs).toEqual([]);
   });
 });

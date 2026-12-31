@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { hasCurrentPreview, readAttachment, retryDrawing, useDrawing } from '@/data';
 import { MAX_RECORD_BYTES } from '@/contract';
-import type { Drawing, DrawingContent, Id } from '@/domain';
+import { MINDMAP_FORMAT, type Drawing, type DrawingContent, type Id } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
@@ -23,6 +23,7 @@ import type {
   DrawingEditorProps,
   DrawingHandle,
   DrawnSelection,
+  MapSupport,
   OnPageProps,
   SelectedShapes,
 } from './engine';
@@ -54,6 +55,8 @@ interface DrawingOnPageProps extends Pick<
   /** Ctrl+K while something is selected. */
   onLinkKey: (selection: DrawnSelection) => void;
   handle: Ref<DrawingHandle>;
+  /** For a mindmap, whose branches lead to concepts and are connected like them. */
+  mapSupport?: MapSupport;
   /** Above the canvas. Without a mode, nothing can be drawn at the moment. */
   renderHeader: (mode: DrawingMode | null) => ReactNode;
   /** Lies on top of the canvas. */
@@ -114,6 +117,8 @@ export function DrawingOnPage(props: DrawingOnPageProps) {
 const NEARLY_FULL = MAX_RECORD_BYTES * 0.8;
 /** After a change by an AI, whose drawings have no picture yet. */
 const PICTURE_DELAY = 1_500;
+/** A mindmap is open for writing all the time, and nobody waits for its picture: only backups have it. */
+const PICTURE_DELAY_OF_MAP = 30_000;
 
 function Canvas({
   id,
@@ -130,11 +135,13 @@ function Canvas({
   onDrawn,
   onLinkKey,
   handle,
+  mapSupport,
   renderHeader,
   renderSelection,
   cameFrom,
 }: DrawingOnPageProps & { drawing: Drawing; cameFrom: Element | null }) {
   const theme = useResolvedTheme();
+  const isMindmap = drawing.content.format === MINDMAP_FORMAT;
   const { value: engine, problem } = useLoaded(drawing.content.format, () =>
     loadEngine(drawing.content.format),
   );
@@ -142,32 +149,34 @@ function Canvas({
   const { shown, onChange, onWriting, flush } = useSavedDrawing(drawing, onDrawn);
   const [selection, setSelection] = useState<DrawnSelection | null>(null);
   const canvas = useRef<DrawingHandle>(null);
-  useImperativeHandle(handle, () => ({
-    setLink: (ids, link) => canvas.current?.setLink(ids, link),
-    reveal: (elementId) => canvas.current?.reveal(elementId),
-    take: (ids) => canvas.current?.take(ids) ?? null,
-    focus: () => canvas.current?.focus(),
-  }));
 
-  /** Nobody has asked for it when an empty drawing begins with it. */
-  const [wanted, setWanted] = useState<'asked' | 'empty' | null>(
+  /** Nobody has asked for it when an empty drawing begins with it, or a mindmap, which is always ready to be written on. */
+  const [wanted, setWanted] = useState<'asked' | 'unasked' | null>(
     arriving || wantsEditing
       ? 'asked'
-      : drawing.content.scene === null && wantsEditing === undefined
-        ? 'empty'
+      : (isMindmap || drawing.content.scene === null) && wantsEditing === undefined
+        ? 'unasked'
         : null,
   );
   const { isBusy, isHolding, letGo, noteBusy, waitForImages } = useImages();
-  const isReserved = useReservation(id, wanted !== null, () => {
+  const isReserved = useReservation(id, wanted !== null, !isMindmap, () => {
     setWanted(null);
     if (wanted !== 'asked') return;
     toast({
-      title: 'This drawing is being edited in another tab',
+      title: `This ${isMindmap ? 'mindmap' : 'drawing'} is being edited in another tab`,
       description:
         'Choose “View” or close it there first, so that the two do not overwrite each other.',
     });
   });
   const isEditing = wanted !== null && isReserved;
+  useImperativeHandle(handle, () => ({
+    setLink: (ids, link) => canvas.current?.setLink(ids, link),
+    reveal: (elementId) => canvas.current?.reveal(elementId),
+    take: (ids) => canvas.current?.take(ids) ?? null,
+    focus: () => canvas.current?.focus(),
+    undo: () => (isEditing && canvas.current?.undo()) || false,
+    redo: () => (isEditing && canvas.current?.redo()) || false,
+  }));
   const stop = () =>
     waitForImages(() => {
       flush();
@@ -204,12 +213,14 @@ function Canvas({
     if (isEditing) begin();
   }, [isEditing]);
 
-  const isOutdated = !isEditing && drawing.content.scene !== null && !hasCurrentPreview(drawing);
+  const isOutdated =
+    (isMindmap || !isEditing) && drawing.content.scene !== null && !hasCurrentPreview(drawing);
+  const delay = isMindmap ? PICTURE_DELAY_OF_MAP : PICTURE_DELAY;
   useEffect(() => {
     if (!isOutdated) return;
-    const timer = setTimeout(() => void updatePicture(id).catch(console.warn), PICTURE_DELAY);
+    const timer = setTimeout(() => void updatePicture(id).catch(console.warn), delay);
     return () => clearTimeout(timer);
-  }, [id, isOutdated]);
+  }, [id, isOutdated, delay]);
 
   if (!engine) {
     return (
@@ -230,7 +241,7 @@ function Canvas({
           ) : (
             <>
               <span role="status" className="text-fg-muted">
-                This drawing was also changed somewhere else.
+                This {isMindmap ? 'mindmap' : 'drawing'} was also changed somewhere else.
               </span>
               <Button onClick={() => setEditing(true)}>Choose a version</Button>
             </>
@@ -239,7 +250,8 @@ function Canvas({
       )}
       {isEditing && isNearlyFull && (
         <p role="status" className="border-b border-line px-3 py-1.5 text-fg-muted">
-          This drawing is almost as large as one can be. Go on with a new board soon.
+          This {isMindmap ? 'mindmap' : 'drawing'} is almost as large as one can be. Go on with a
+          new board soon.
         </p>
       )}
       <div
@@ -259,9 +271,14 @@ function Canvas({
           readFile={readAttachment}
           onChange={onChange}
           onBusy={noteBusy}
-          onWriting={onWriting}
+          onWriting={(isWriting) => {
+            onWriting(isWriting);
+            // Whoever only has a mindmap open is not busy with it.
+            if (isMindmap) noteDrawingOnPage(isWriting ? id : null);
+          }}
           onClose={() => {}}
           onLink={onLink}
+          mapSupport={mapSupport}
           onPage={{
             isReadOnly: !isEditing,
             view,
@@ -299,8 +316,15 @@ const passOn = ({ key, code, ctrlKey, metaKey }: KeyboardEvent, area: Element) =
     new KeyboardEvent('keydown', { key, code, ctrlKey, metaKey, bubbles: true, cancelable: true }),
   );
 
-/** Reserves the drawing for as long as it is wanted, and gives it back with a new picture. */
-function useReservation(id: Id, isWanted: boolean, onTaken: () => void): boolean {
+/**
+ * Reserves the drawing for as long as it is wanted, and gives it back with a new picture. `isDrawing` says that the user is busy with it all that time.
+ */
+function useReservation(
+  id: Id,
+  isWanted: boolean,
+  isDrawing: boolean,
+  onTaken: () => void,
+): boolean {
   const [isReserved, setReserved] = useState(false);
   const refuse = useEffectEvent(onTaken);
   useEffect(() => {
@@ -312,7 +336,7 @@ function useReservation(id: Id, isWanted: boolean, onTaken: () => void): boolean
       if (!isOpen) return found?.();
       if (!found) return refuse();
       release = found;
-      noteDrawingOnPage(id);
+      if (isDrawing) noteDrawingOnPage(id);
       setReserved(true);
     };
     open().catch((error: unknown) => {
@@ -325,7 +349,7 @@ function useReservation(id: Id, isWanted: boolean, onTaken: () => void): boolean
       noteDrawingOnPage(null);
       if (release) void giveBack(id, release);
     };
-  }, [id, isWanted]);
+  }, [id, isWanted, isDrawing]);
   return isReserved;
 }
 

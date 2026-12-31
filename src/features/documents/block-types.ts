@@ -14,6 +14,7 @@ import {
   List,
   ListOrdered,
   Minus,
+  Network,
   Pilcrow,
   Smile,
   SquareCheck,
@@ -122,6 +123,9 @@ const PARTS: readonly BlockType[] = [
   },
 ];
 
+/** In the text, it is a drawing like any other. */
+export const MINDMAP = 'mindmap';
+
 const DIAGRAM: BlockType = {
   label: 'Diagram',
   icon: Workflow,
@@ -132,6 +136,13 @@ const DIAGRAM: BlockType = {
 
 const MEDIA: readonly BlockType[] = [
   DIAGRAM,
+  {
+    label: 'Mindmap',
+    icon: Network,
+    type: MINDMAP,
+    hint: 'Branches and concepts',
+    aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
+  },
   {
     label: 'Image',
     icon: Image,

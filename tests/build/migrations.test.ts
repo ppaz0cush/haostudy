@@ -43,6 +43,7 @@ const CHECKSUMS = {
   '0019_wiki.sql': '96b22819bf0f8d52d15b0da3f8831ed5a5406336093bec30f97ca0518461bd37',
   '0020_dates_and_template_topics.sql':
     'cdf2a207245797d44fc88e4229085a5400361dae0303563f0f960ba7b46df4f3',
+  '0021_mindmaps.sql': '97141d7f12e72b4b87a1a3bef44529370d89be070dcf3b3f1da04cf6036ce2c9',
 };
 
 interface Column {

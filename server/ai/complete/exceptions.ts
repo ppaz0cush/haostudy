@@ -131,6 +131,7 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   nodes: 'list_records with `kind` board_nodes has them',
   frames: 'list_records with `kind` board_frames has them',
   elements: AS_ELEMENTS,
+  parent: 'fetch tells a mindmap as a list, in which it is the entry above',
   format: AS_ELEMENTS,
   formatVersion: AS_ELEMENTS,
   scene: AS_ELEMENTS,
@@ -265,7 +266,7 @@ export const NOT_CHANGEABLE: Fields = {
     reviewCount: BY_ITSELF,
   },
   relationships: drawn('sourceId', 'targetId', 'typeId', 'directed', 'label'),
-  boards: drawn('drawingIds', 'hiddenRelationshipIds'),
+  boards: drawn('drawingIds', 'isMindmap', 'hiddenRelationshipIds'),
   boardFrames: drawn('boardId', 'title', 'x', 'y', 'width', 'height', 'color'),
   boardNodes: {
     ...drawn('boardId', 'conceptId', 'x', 'y', 'width', 'height'),

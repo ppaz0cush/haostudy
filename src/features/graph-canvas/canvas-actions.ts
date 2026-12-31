@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 import type { Id } from '@/domain';
-import type { Box } from './geometry';
+import type { Box } from '@/shared/lib/edge-geometry';
 
 interface CanvasActions {
   /** Node whose title is being edited. */

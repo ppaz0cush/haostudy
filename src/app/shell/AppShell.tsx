@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import { persistence, redo, undo } from '@/data';
+import { APP_SCOPE, persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
 import { useOpenDiagram } from '@/features/documents';
 import { CleanUpDialog } from '@/features/draft';
@@ -23,6 +23,12 @@ import { Sidebar } from './Sidebar';
 const ShortcutsDialog = lazy(() =>
   import('./ShortcutsDialog').then((module) => ({ default: module.ShortcutsDialog })),
 );
+
+/** Boards have it as well, and nobody needs them for the first page. */
+const loadMapSupport = () =>
+  import('@/features/boards/pages').then(({ createMapSupport }) =>
+    createMapSupport({ topicIds: [], scope: APP_SCOPE }),
+  );
 
 /** The frame around every page: navigation, the current page, and the side panel. */
 export function AppShell() {
@@ -51,7 +57,7 @@ export function AppShell() {
         </div>
       </div>
       <DiagramHost notice={<SaveErrorBar />} />
-      <DrawingHost notice={<SaveErrorBar />} />
+      <DrawingHost notice={<SaveErrorBar />} loadMapSupport={loadMapSupport} />
       <OverlayHost />
       <HistoryHost />
       {SPACE === 'draft' && <CleanUpDialog />}

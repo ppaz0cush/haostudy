@@ -4,7 +4,7 @@ import type { Board } from '@/domain';
 import type { SelectedShapes } from '@/features/drawings';
 import { linkTarget, routes } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
-import { conceptNamed, createLinkedConcept } from './link-picker';
+import { conceptNamed, createLinkedConcept, onBoard } from './link-picker';
 
 interface LinkActionsProps {
   board: Board;
@@ -63,7 +63,9 @@ export function LinkActions({
           size="sm"
           variant="ghost"
           icon={Plus}
-          onClick={() => (words ? onCreated(createLinkedConcept(board, words)) : onChoose())}
+          onClick={() =>
+            words ? onCreated(createLinkedConcept(onBoard(board), words)) : onChoose()
+          }
         >
           Create concept
         </Button>

@@ -15,6 +15,8 @@ describe('looking for a block', () => {
     ['code', 'Code'],
     ['Diagram', 'Diagram'],
     ['drawing', 'Diagram'],
+    ['mindmap', 'Mindmap'],
+    ['mind map', 'Mindmap'],
     ['ul', 'Bulleted list'],
   ])('finds by "%s" what is meant first', (query, label) => {
     expect(findBlockTypes(query)[0]?.label).toBe(label);

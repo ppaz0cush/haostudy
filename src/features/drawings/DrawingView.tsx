@@ -1,7 +1,8 @@
-import { PenTool } from 'lucide-react';
+import { Network, PenTool } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hasCurrentPreview, retryDrawing, useDrawing } from '@/data';
-import type { Drawing, DrawingPreview, Id } from '@/domain';
+import { MINDMAP_FORMAT, type Drawing, type DrawingPreview, type Id } from '@/domain';
+import { useLoaded } from '@/shared/hooks/use-loaded';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
@@ -10,6 +11,9 @@ import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { Loading } from '@/shared/ui/feedback';
 import { openDrawing, useOpenDrawing } from './drawing-session';
 import { canDraw } from './engines';
+import { PAGE_COLORS } from './mindmap/colors';
+import { loadFont, useKnowledge } from './mindmap/knowledge';
+import { MapPicture } from './mindmap/MapPicture';
 import { pictureUrl, updatePicture } from './picture';
 import { Unavailable } from './Unavailable';
 
@@ -45,7 +49,11 @@ export function DrawingView({ id, caption, width, onOpen }: DrawingViewProps) {
             <Unavailable message={`This drawing could not be shown. ${reason}`} />
           )}
         >
-          <Picture drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
+          {entry.value.content.format === MINDMAP_FORMAT ? (
+            <MindmapView drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
+          ) : (
+            <Picture drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
+          )}
         </ErrorBoundary>
       );
   }
@@ -147,6 +155,58 @@ function Picture({
         >
           {isBeingMade && <Loading label="Making the picture…" />}
         </div>
+      )}
+    </button>
+  );
+}
+
+/** Backups and programs get a picture that is stored, and nobody waits for that one here. */
+const STORE_PICTURE_AFTER = 5_000;
+
+/**
+ * A mindmap is drawn anew whenever it is shown, because it depends on more than what is stored with it: what its concepts are called
+ * now, and how they are connected.
+ */
+function MindmapView({
+  drawing,
+  caption,
+  width,
+  onOpen,
+}: Omit<DrawingViewProps, 'id'> & { drawing: Drawing }) {
+  const { id, content } = drawing;
+  const knowledge = useKnowledge();
+  const { value: hasFont } = useLoaded(null, () =>
+    loadFont().then(
+      () => true,
+      () => true,
+    ),
+  );
+  const isBeingEdited = useOpenDrawing((state) => state.id === id);
+  const isEmpty = content.scene === null;
+  const isOutdated = !isEmpty && !isBeingEdited && !hasCurrentPreview(drawing);
+  useEffect(() => {
+    if (!isOutdated) return;
+    const timer = setTimeout(() => void updatePicture(id).catch(console.warn), STORE_PICTURE_AFTER);
+    return () => clearTimeout(timer);
+  }, [id, isOutdated]);
+  const description = caption || content.plainText.replaceAll('\n', ', ').slice(0, 200);
+  return (
+    <button
+      type="button"
+      onClick={onOpen ?? (() => openDrawing(id))}
+      data-picture-of={id}
+      aria-label={description ? `Open mindmap: ${description}` : 'Open mindmap'}
+      className="mindmap-picture block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"
+      style={{ width: isEmpty ? undefined : width }}
+    >
+      {isEmpty ? (
+        <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
+          <Network size={16} aria-hidden /> Empty mindmap. Click to begin.
+        </span>
+      ) : hasFont ? (
+        <MapPicture content={content} knowledge={knowledge} colors={PAGE_COLORS} />
+      ) : (
+        <div className="h-40 w-80 max-w-full rounded-md bg-hover" />
       )}
     </button>
   );

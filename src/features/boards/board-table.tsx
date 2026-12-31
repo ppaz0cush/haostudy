@@ -1,4 +1,4 @@
-import { PenTool, Workflow } from 'lucide-react';
+import { Network, PenTool, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { APP_SCOPE, selectNodesByBoard, useEntities } from '@/data';
 import { drawingOf, updateBoard, type Board, type BoardView } from '@/domain';
@@ -122,16 +122,13 @@ export function useBoardColumns({
 }
 
 function BoardIcon({ board }: { board: Board }) {
-  const isDrawing = drawingOf(board) !== null;
-  const Icon = isDrawing ? PenTool : Workflow;
-  return (
-    <Icon
-      size={14}
-      role="img"
-      aria-label={isDrawing ? 'Drawing' : 'Knowledge graph'}
-      className="shrink-0 text-fg-faint"
-    />
-  );
+  const [Icon, name] =
+    drawingOf(board) === null
+      ? ([Workflow, 'Knowledge graph'] as const)
+      : board.isMindmap
+        ? ([Network, 'Mindmap'] as const)
+        : ([PenTool, 'Drawing'] as const);
+  return <Icon size={14} role="img" aria-label={name} className="shrink-0 text-fg-faint" />;
 }
 
 export const useBoardGroupings = (): TableGrouping<Board>[] => [

@@ -7,7 +7,8 @@ import {
 import {
   COLLECTION_NAMES,
   drawingOf,
-  EMPTY_DRAWING,
+  emptyDrawingFor,
+  MINDMAP_FORMAT,
   ensureFallbackRelationshipType,
   idsIn,
   repairReferences,
@@ -67,6 +68,14 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     tx.update(collection, record.id, { [field]: null });
   }
 
+  // The version before mindmaps does not know what they are, and its backups do not say it.
+  const formats = new Map(snapshot.drawings.map(({ id, content }) => [id, content.format]));
+  for (const board of snapshot.collections.boards) {
+    const format = formats.get(drawingOf(board) ?? '');
+    const isMindmap = format === MINDMAP_FORMAT;
+    if (format && isMindmap !== board.isMindmap) tx.update('boards', board.id, { isMindmap });
+  }
+
   // An empty drawing in the place of a lost one, or the board would turn into a graph.
   const drawings = new Set(snapshot.drawings.map(({ id }) => id));
   const knownDrawings = new Set(complete.drawings.map(({ id }) => id));
@@ -75,7 +84,9 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     if (!id || drawings.has(id)) return [];
     if (!knownDrawings.has(id)) lostDrawings.push(board.name);
     const { createdAt, updatedAt } = board;
-    return [{ id, content: EMPTY_DRAWING, preview: null, conflicts: [], createdAt, updatedAt }];
+    return [
+      { id, content: emptyDrawingFor(board), preview: null, conflicts: [], createdAt, updatedAt },
+    ];
   });
 
   const changes = tx.changes();

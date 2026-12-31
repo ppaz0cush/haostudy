@@ -10,24 +10,24 @@ Topic ─┬─ groups ──► Concept ◄── relates to ── Question �
        └─ groups ──► Board ──► BoardNode ──► Concept       Concept, Question, Attempt, Template ──► one RichDocument each
 ```
 
-| Record             | Id     | What it is                                                                                             |
-| ------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
-| `Topic`            | `top_` | A label with a color. Files concepts, questions and boards                                             |
-| `Subpage`          | `sub_` | A page that the user has put into Knowledge, Questions or Boards                                       |
-| `Concept`          | `cpt_` | Something to know. Has at most one text                                                                |
-| `RelationshipType` | `rlt_` | A kind of connection                                                                                   |
-| `Relationship`     | `rel_` | A connection from one concept to another                                                               |
-| `Board`            | `brd_` | A graph of concepts, or a drawing                                                                      |
-| `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                      |
-| `BoardFrame`       | `frm_` | A titled, colored area behind some concepts of one board                                               |
-| `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                |
-| `QuestionReview`   | `rev_` | How well an answer was recalled once                                                                   |
-| `Attempt`          | `atm_` | A question answered from memory, in writing. Has at most one text. Not knowledge                       |
-| `SavedView`        | `viw_` | Filter, columns and order of a table, and whether its rows are cards on a board                        |
-| `Template`         | `tpl_` | What a new text or a new concept starts with. Has at most one text. Not knowledge                      |
-| `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                         |
-| `Drawing`          | `drw_` | A drawing. The block in a text has its id, a layer of a diagram there, or the board that it is         |
-| `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum |
+| Record             | Id     | What it is                                                                                                            |
+| ------------------ | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `Topic`            | `top_` | A label with a color. Files concepts, questions and boards                                                            |
+| `Subpage`          | `sub_` | A page that the user has put into Knowledge, Questions or Boards                                                      |
+| `Concept`          | `cpt_` | Something to know. Has at most one text                                                                               |
+| `RelationshipType` | `rlt_` | A kind of connection                                                                                                  |
+| `Relationship`     | `rel_` | A connection from one concept to another                                                                              |
+| `Board`            | `brd_` | A graph of concepts, a drawing, or a mindmap                                                                          |
+| `BoardNode`        | `nod_` | One concept on one board, with its place and size                                                                     |
+| `BoardFrame`       | `frm_` | A titled, colored area behind some concepts of one board                                                              |
+| `Question`         | `qst_` | An interview question. Has at most one text, its answer                                                               |
+| `QuestionReview`   | `rev_` | How well an answer was recalled once                                                                                  |
+| `Attempt`          | `atm_` | A question answered from memory, in writing. Has at most one text. Not knowledge                                      |
+| `SavedView`        | `viw_` | Filter, columns and order of a table, and whether its rows are cards on a board                                       |
+| `Template`         | `tpl_` | What a new text or a new concept starts with. Has at most one text. Not knowledge                                     |
+| `RichDocument`     | `doc_` | A text as a list of blocks. Loaded when it is shown, as are drawings and files                                        |
+| `Drawing`          | `drw_` | A drawing. The block in a text has its id, a layer of a diagram there, or the board that it is. A mindmap is one, too |
+| `Attachment`       | `att_` | Name and kind of a file. Blocks and drawings have its id. The file itself is stored under its checksum                |
 
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
 (`src/contract/api.ts`), and so are the templates of the search, each of which belongs to one workspace (`src/contract/search-templates.ts`).
@@ -57,6 +57,10 @@ kinds, but not twice with the same kind and direction.
 shapes can lead to a concept or question, each to one, and most lead nowhere. Its arrows are lines, not relationships. Its drawing belongs to it alone, as
 one in a text belongs to the text: a copy of the board gets its own, it goes to the trash and comes back with the board, and is deleted for good with it. If it is
 lost nevertheless, an empty one takes its place, because the board would turn into a graph otherwise (`drawingOf`).
+
+**A mindmap is a drawing** with a format of its own ([why](decisions/0023-mindmaps.md), `src/domain/mindmap`), on a board (`Board.isMindmap`) or in a text. It has branches below each other, around one in the middle, and some that stand on their own (`isLoose`).
+A branch can lead to a concept or question, and shows its present title while the user has written nothing else (`isNamed`). **A branch is no connection:** moving or removing one never touches a relationship. Those between its concepts are
+looked up and shown beside the branches, and a line (`lines`) exists only on this map. Either every branch has a place (`isFree`), or the map arranges itself. What it leads to counts like the links of a drawn board, also when it is in a text.
 
 **Kinds of connection** (`RelationshipType`) read from both sides ("uses", "used by"). "related to" always
 exists; when another kind is deleted, its relationships become "related to". The main workspace and Draft share them.

@@ -18,6 +18,7 @@ async function readDrawnBoard(
   { name, topicIds, subpageIds, ...fields }: BoardAnswer,
   drawingId: Id,
 ): Promise<Thing> {
+  const kind = fields.type === 'mindmap' ? 'mindmap' : 'drawing';
   const [topics, subpages, drawn] = await Promise.all([
     namesOf(db, 'topics', topicIds),
     namesOf(db, 'subpages', subpageIds),
@@ -25,7 +26,7 @@ async function readDrawnBoard(
   ]);
   return {
     title: name,
-    text: paragraphs(fields.description, 'This board is a drawing.', drawn),
+    text: paragraphs(fields.description, `This board is a ${kind}.`, drawn),
     path: PATHS.board(fields.id),
     fields: { ...fields, topics, subpages },
   };

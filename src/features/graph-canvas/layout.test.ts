@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { forceLayout, type LayoutNode } from '@/domain';
-import { borderPoint, edgeGeometry, type ShapedBox } from './geometry';
+import { borderPoint, edgeGeometry, type ShapedBox } from '@/shared/lib/edge-geometry';
 
 import { layeredLayout } from './layered-layout';
 

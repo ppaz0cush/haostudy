@@ -1,6 +1,5 @@
 import {
   createId,
-  EMPTY_DRAWING,
   isSame,
   nowIso,
   type Attachment,
@@ -65,12 +64,9 @@ export const createDrawing = (content: DrawingContent): Id => create(content, nu
  * Gives a board that has lost its drawing an empty one in its place, so that it stays what it is. That happens when undo
  * brings it back after the trash was emptied.
  */
-export function replaceLostDrawing(id: Id): void {
+export function replaceLostDrawing(id: Id, content: DrawingContent): void {
   const now = nowIso();
-  store(
-    { id, content: EMPTY_DRAWING, preview: null, conflicts: [], createdAt: now, updatedAt: now },
-    undefined,
-  );
+  store({ id, content, preview: null, conflicts: [], createdAt: now, updatedAt: now }, undefined);
 }
 
 /**

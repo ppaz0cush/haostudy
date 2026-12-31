@@ -9,6 +9,7 @@ on this folder; it depends on nothing.
 | `operations/` | Every change to the data. A function `(tx, …)` that keeps related records consistent                                                              |
 | `queries/`    | Filters, words and passages, graph traversal, layouts, practice selection. Pure functions                                                         |
 | `document/`   | Our rich-text format: Markdown in and out, plain text, the passage with some words, files, headings and diagrams with what can be changed in them |
+| `mindmap/`    | What is on a mindmap: its branches and lines, how they are stored, and lists of other programs                                                    |
 | `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since                                                      |
 
 `references.ts` names every property with which a record refers to another one, and is the quickest way to see how the data belongs

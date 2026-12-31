@@ -16,6 +16,7 @@ Drawings inside documents: the picture in the text, and the canvas that covers t
 | `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                |
 | `engine.ts`, `engines.ts`                  | What the app needs from a drawing library, and which library opens which format |
 | `excalidraw/`                              | The only folder that knows Excalidraw                                           |
+| `mindmap/`                                 | Mindmaps, [below](#mindmaps)                                                    |
 
 ## Rules
 
@@ -43,6 +44,28 @@ Drawings inside documents: the picture in the text, and the canvas that covers t
 - In a single drawing of a document, shapes get no link to the app: nobody offers it. On a board they lead to concepts and questions, and in a diagram also to headings of its text and to notes, with `/notes/<key>`. Such a link only means something in
   its diagram, so whoever shows the canvas says what becomes of it when shapes are pasted (`onPasteLinks`); without that, it goes (`keepPastedLinks`).
 - The canvas is not part of the document's block, because an editor may replace its blocks at any time.
+
+## Mindmaps
+
+A mindmap is a drawing with the format `mindmap` ([why](../../../docs/decisions/0023-mindmaps.md)). What is on it and how it is stored is in `src/domain/mindmap`.
+
+| File in `mindmap/`                                                       | Responsibility                                                             |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `layout.ts`                                                              | Where every branch is, moving, sorting, and finding room. Knows no browser |
+| `editing.ts`                                                             | Everything that can be done, and undo. Knows no React                      |
+| `knowledge.ts`                                                           | What a branch leads to, and which connections are shown                    |
+| `MindmapEditor.tsx`                                                      | The canvas (React Flow): keys, dragging, copying, choosing                 |
+| `BranchView.tsx`, `nodes.ts`                                             | A branch on it. One that has not changed is not drawn again                |
+| `BranchBar.tsx`, `map-menus.tsx`, `related-picker.tsx`, `MapToolbar.tsx` | Buttons and menus                                                          |
+| `MapLines.tsx`, `MapPicture.tsx`, `colors.ts`                            | The lines, and the picture for texts and files                             |
+
+- **Opening one never changes it.** Titles that are newer and branches that had to be rescued are shown, and stored with the next real change.
+- **What needs other features comes from outside** (`MapSupport` in `engine.ts`, made by `features/boards/map-support.ts`): creating concepts, and the menus of connections.
+- **Every letter is reported** while words are written, and `onWriting` keeps changes from elsewhere away until they are finished.
+- In a text, `DrawingView` draws it from what is stored and from the knowledge. The stored picture is only for backups, programs and the version before.
+- It counts as "drawing" for an AI that wants to open a page only while words are written, because it is always ready for writing.
+
+Tests: `layout.test.ts`, `editing.test.ts`, `src/domain/mindmap/mindmap.test.ts`, `tests/e2e/mindmaps.spec.ts`, `tests/perf/mindmap.spec.ts`.
 
 ## Replacing Excalidraw
 

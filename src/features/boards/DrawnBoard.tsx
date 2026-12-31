@@ -1,7 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { transact, useEntities } from '@/data';
+import { APP_SCOPE, transact, useEntities } from '@/data';
 import { updateBoard, type Board, type Id } from '@/domain';
 import {
   DrawingOnPage,
@@ -24,7 +24,8 @@ import { redoOnBoard, undoOnBoard } from './board-history';
 import { useViewports } from './board-viewports';
 import { BoardName, BoardTags, UndoButtons } from './BoardHeader';
 import { LinkActions } from './LinkActions';
-import { openLinkPicker } from './link-picker';
+import { onBoard, openLinkPicker } from './link-picker';
+import { createMapSupport } from './map-support';
 
 /** Drawing counts as changing the board; once a minute is precise enough. */
 const TOUCH_INTERVAL = 60_000;
@@ -53,8 +54,13 @@ export function DrawnBoard({
     { isInput: false },
   );
   // While the canvas has the focus and is being drawn on, it keeps these keys for itself.
-  useShortcut(SHORTCUTS.undo.keys, () => undoOnBoard(board.id));
-  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => redoOnBoard(board.id));
+  // A mindmap has them in one order with what was done to the knowledge.
+  useShortcut(SHORTCUTS.undo.keys, () => {
+    if (!canvas.current?.undo()) undoOnBoard(board.id);
+  });
+  useShortcut([SHORTCUTS.redo.keys, 'mod+y'], () => {
+    if (!canvas.current?.redo()) redoOnBoard(board.id);
+  });
 
   const open = (link: string, elementId: string | undefined, event = NO_KEYS) => {
     follow(link, event);
@@ -73,7 +79,7 @@ export function DrawnBoard({
     const { left = 0, top = 0 } = area.current?.getBoundingClientRect() ?? {};
     openLinkPicker(
       { x: left + Math.max(8, box.left), y: top + Math.max(8, box.bottom + 8) },
-      board,
+      onBoard(board),
       shapes.words,
       { onChosen: (link) => setLink(shapes, link), onCreated: (link) => leadTo(shapes, link) },
     );
@@ -95,6 +101,11 @@ export function DrawnBoard({
           transact({ label: 'Draw', undoable: false }, (tx) => updateBoard(tx, board.id, {}));
         }}
         handle={canvas}
+        mapSupport={createMapSupport({
+          ...onBoard(board),
+          otherScopes: [APP_SCOPE],
+          openId: board.id,
+        })}
         renderHeader={(mode) => <Header board={board} heading={heading} mode={mode} />}
         renderSelection={(selection) => (
           <SelectionBar
@@ -174,7 +185,7 @@ function Header({
       meta={
         <span className="flex items-center gap-2">
           {!heading && <BoardTags board={board} />}
-          Drawing
+          {board.isMindmap ? 'Mindmap' : 'Drawing'}
         </span>
       }
       actions={

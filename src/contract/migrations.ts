@@ -300,6 +300,11 @@ const MIGRATIONS: readonly Migration[] = [
       templates: (template: object) => ({ topicIds: [], ...template }),
     },
   },
+  {
+    version: 20,
+    description: 'A board can be a mindmap',
+    tables: { boards: (board: object) => ({ isMindmap: false, ...board }) },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

@@ -143,6 +143,7 @@ beforeAll(async () => {
       priority: 'low',
       hiddenRelationshipIds: [],
       drawingIds: [],
+      isMindmap: false,
       datesSetAt: null,
       ...dates,
     })),
@@ -272,11 +273,11 @@ it.each<[string, Partial<SearchRequest>, number, number]>([
   expect(rowsRead()).toBeLessThan(most);
 });
 
-it('to find what mentions a concept, each text and its owner are read once', async () => {
+it('to find what mentions a concept, each text and its owner are read once, and the drawings', async () => {
   const { db, rowsRead } = counted();
   const { total } = await findMentions(db, { of: 'cpt_7', limit: 50, offset: 0 });
   expect(total).toBe(0);
-  expect(rowsRead()).toBeLessThan(3 * MANY + MANY / 2);
+  expect(rowsRead()).toBeLessThan(3 * MANY + 2 * DRAWINGS + MANY / 2);
 });
 
 it('to find what leads to the concepts of a board, each text and its owner are read once, and the drawings', async () => {

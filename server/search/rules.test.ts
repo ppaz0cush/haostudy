@@ -136,6 +136,7 @@ for (let index = 0; index < 120; index++) {
       priority: 'low',
       hiddenRelationshipIds: [],
       drawingIds,
+      isMindmap: false,
     });
   }
 }

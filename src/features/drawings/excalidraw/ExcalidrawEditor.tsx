@@ -270,6 +270,8 @@ function Canvas({
     },
     take: (ids) => api.current && take(api.current.getSceneElements(), api.current.getFiles(), ids),
     focus,
+    undo: () => false,
+    redo: () => false,
   }));
 
   return (

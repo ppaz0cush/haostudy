@@ -91,6 +91,7 @@ export const newBoard = (key: string, name: string, priority = 'low') => ({
   priority,
   hiddenRelationshipIds: [],
   drawingIds: [],
+  isMindmap: false,
 });
 export const newPlace = (boardKey: string, conceptKey: string, x: number) => ({
   ...DATES,
@@ -149,11 +150,44 @@ export async function drawBoard(
     priority,
     hiddenRelationshipIds: [],
     drawingIds: [drawing['id']],
+    isMindmap: false,
     datesSetAt: null,
     createdAt: drawing['createdAt'],
     updatedAt: drawing['createdAt'],
   });
   return { drawingId: String(drawing['id']) };
+}
+
+/** A mindmap as it is stored: every branch with the one above it. */
+export function mindmapWith(id: string, branches: readonly object[], more: object = {}): Row {
+  const plainText = branches.map((one) => ('text' in one ? String(one.text) : '')).join('\n');
+  const scene = { branches, lines: [], ...more };
+  const content = { format: 'mindmap', formatVersion: 1, scene, files: {}, plainText };
+  const at = new Date().toISOString();
+  return {
+    id,
+    content: JSON.stringify(content),
+    preview: null,
+    conflicts: '[]',
+    plainText,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
+/** Somebody makes a board that is a mindmap on another computer. */
+export async function storeMindmap(
+  server: Elsewhere,
+  { id, drawingId, name }: { id: string; drawingId: string; name: string },
+  branches: readonly object[],
+  more: object = {},
+): Promise<void> {
+  await createElsewhere(server, 'drawings', mindmapWith(drawingId, branches, more));
+  await createElsewhere(server, 'boards', {
+    ...newBoard(id.replace('brd_', ''), name),
+    drawingIds: [drawingId],
+    isMindmap: true,
+  });
 }
 
 /** Replaces everything that is drawn there. The picture from before does not come along. */

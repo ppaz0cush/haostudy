@@ -1,5 +1,5 @@
 import type { Concept, Id, Relationship, RelationshipType, Topic } from '@/domain';
-import { bendFor } from './geometry';
+import { bendFor } from '@/shared/lib/edge-geometry';
 import type { RelationshipEdge } from './types';
 
 export const topicColor = (concept: Concept, topics: ReadonlyMap<Id, Topic>) =>

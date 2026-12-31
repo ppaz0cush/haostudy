@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { retryDrawing, useDrawing } from '@/data';
-import type { Id } from '@/domain';
+import { MINDMAP_FORMAT, type Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
@@ -9,7 +9,7 @@ import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DrawingCanvas } from './DrawingCanvas';
 import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, useOpenDrawing } from './drawing-session';
-import type { DrawingEngine } from './engine';
+import type { DrawingEngine, MapSupport } from './engine';
 import { loadEngine } from './engines';
 import { giveBack, reserve } from './reserve';
 
@@ -18,28 +18,40 @@ import { giveBack, reserve } from './reserve';
  * may replace its blocks at any time, which must not close the canvas. `notice` is what the app
  * has to say while it is covered.
  */
-export function DrawingHost({ notice }: { notice: ReactNode }) {
+export function DrawingHost(props: HostProps) {
   const id = useOpenDrawing((state) => state.id);
-  return id && <FullScreen key={id} id={id} notice={notice} />;
+  return id && <FullScreen key={id} id={id} {...props} />;
+}
+
+interface HostProps {
+  notice: ReactNode;
+  /** What a mindmap needs of other features. Only loaded for one. */
+  loadMapSupport: () => Promise<MapSupport>;
 }
 
 type Session =
   | { status: 'opening' }
   | { status: 'taken' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; engine: DrawingEngine };
+  | { status: 'ready'; engine: DrawingEngine; mapSupport: MapSupport | undefined };
 
 /** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
-function useSession(id: Id, format: string | null): Session {
+function useSession(
+  id: Id,
+  format: string | null,
+  loadMapSupport: HostProps['loadMapSupport'],
+): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
+  const loadSupport = useEffectEvent(loadMapSupport);
   useEffect(() => {
     if (!format) return;
     let isOpen = true;
     let release: (() => void) | null = null;
     const open = async (): Promise<Session> => {
       const engine = await loadEngine(format);
+      const mapSupport = format === MINDMAP_FORMAT ? await loadSupport() : undefined;
       release = await reserve(id);
-      return release ? { status: 'ready', engine } : { status: 'taken' };
+      return release ? { status: 'ready', engine, mapSupport } : { status: 'taken' };
     };
     const finish = async () => {
       if (release) await giveBack(id, release);
@@ -67,7 +79,7 @@ export function useCloseWithBack(close: () => void): void {
   }, [state, reset]);
 }
 
-function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
+function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
   const [attempt, setAttempt] = useState(0);
   useCloseWithBack(closeDrawing);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
@@ -87,6 +99,7 @@ function FullScreen({ id, notice }: { id: Id; notice: ReactNode }) {
         <OpenDrawing
           key={attempt}
           id={id}
+          loadMapSupport={loadMapSupport}
           onRetry={() => {
             retryDrawing(id);
             setAttempt(attempt + 1);
@@ -118,9 +131,14 @@ function rememberCursor(id: Id): () => void {
   };
 }
 
-function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
+function OpenDrawing({
+  id,
+  loadMapSupport,
+  onRetry,
+}: Pick<HostProps, 'loadMapSupport'> & { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
-  const session = useSession(id, entry.status === 'ready' ? entry.value.content.format : null);
+  const format = entry.status === 'ready' ? entry.value.content.format : undefined;
+  const session = useSession(id, format ?? null, loadMapSupport);
   const isClosing = useOpenDrawing((state) => state.isClosing);
   const done = (
     // The canvas takes the focus itself. Everywhere else, Enter and Esc close.
@@ -152,7 +170,10 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   };
 
   if (session.status === 'ready' && entry.status === 'ready') {
-    return <DrawingCanvas drawing={entry.value} engine={session.engine} actions={done} />;
+    const { engine, mapSupport } = session;
+    return (
+      <DrawingCanvas drawing={entry.value} engine={engine} actions={done} mapSupport={mapSupport} />
+    );
   }
   return (
     <div
@@ -162,7 +183,7 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
         if (event.key === 'Escape') closeDrawing();
       }}
     >
-      <DrawingHeader>{done}</DrawingHeader>
+      <DrawingHeader {...(format && { format })}>{done}</DrawingHeader>
       {content()}
     </div>
   );

@@ -5,6 +5,7 @@ const IN_API: Readonly<Record<string, string>> = {
   typeId: 'kindId',
   hiddenRelationshipIds: 'hiddenConnectionIds',
   drawingIds: 'drawingId',
+  isMindmap: 'type',
   scope: 'of',
 };
 

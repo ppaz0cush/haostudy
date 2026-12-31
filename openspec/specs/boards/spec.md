@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Boards show concepts and their connections in an arrangement made by hand, or are free drawings whose shapes can lead to concepts and questions. A concept can be on many boards; each board has its own positions and appearance.
+Boards show concepts and their connections in an arrangement made by hand, or are free drawings whose shapes can lead to concepts and questions, or mindmaps (see `mindmaps`). A concept can be on many boards; each board has its own positions and appearance.
 
 What is said about concepts on a board, connections, arranging and temporary views is about graphs.
 
@@ -259,9 +259,9 @@ The app SHALL highlight, hide and expand connections without changing the stored
 - **WHEN** the user leaves the temporary view
 - **THEN** the board looks exactly as before
 
-### Requirement: Two types of boards
+### Requirement: Three types of boards
 
-The app SHALL ask for the type of a new board, a graph or a drawing, and SHALL show it in the list. The type SHALL NOT change later. A graph SHALL be what is chosen at first.
+The app SHALL ask for the type of a new board, a graph, a mindmap or a drawing, and SHALL show it in the list. The type SHALL NOT change later. A graph SHALL be what is chosen at first.
 
 #### Scenario: A new drawing
 

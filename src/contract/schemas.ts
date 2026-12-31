@@ -146,6 +146,7 @@ export const COLLECTION_SCHEMAS = {
     priority: z.enum(PRIORITIES),
     hiddenRelationshipIds: ids,
     drawingIds: ids.max(1),
+    isMindmap: z.boolean(),
     ...editableTimestamps,
   }),
   boardFrames: z.object({

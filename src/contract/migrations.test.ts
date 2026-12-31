@@ -134,6 +134,7 @@ describe('upgrading data of an earlier version', () => {
       updatedAt: 'then',
       priority: 'low',
       drawingIds: [],
+      isMindmap: false,
     });
     expect(migrateRecord('boards', { id: 'a', priority: 'high' }, 13)).toMatchObject({
       priority: 'high',
@@ -185,9 +186,13 @@ describe('upgrading data of an earlier version', () => {
     }
   });
 
-  it('leaves every board what it was, a graph', () => {
-    expect(migrateRecord('boards', { id: 'a' }, 15)).toEqual({ id: 'a', drawingIds: [] });
-    const recent = { id: 'a', drawingIds: ['drw_1'] };
+  it('leaves every board what it was, a graph or a drawing', () => {
+    expect(migrateRecord('boards', { id: 'a' }, 15)).toEqual({
+      id: 'a',
+      drawingIds: [],
+      isMindmap: false,
+    });
+    const recent = { id: 'a', drawingIds: ['drw_1'], isMindmap: true };
     expect(migrateRecord('boards', recent, 15)).toEqual(recent);
   });
 

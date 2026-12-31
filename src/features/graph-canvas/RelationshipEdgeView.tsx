@@ -1,7 +1,7 @@
 import { useInternalNode, type EdgeProps, type InternalNode } from '@xyflow/react';
 import { MAX_LINES } from '@/domain';
 import { cn } from '@/shared/lib/cn';
-import { edgeGeometry, type ShapedBox } from './geometry';
+import { edgeGeometry, type ShapedBox } from '@/shared/lib/edge-geometry';
 import type { ConceptNode, RelationshipEdge } from './types';
 
 const DASHES = { solid: undefined, dashed: '7 5', dotted: '1.5 5' } as const;
