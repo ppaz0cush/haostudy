@@ -327,7 +327,7 @@ test('Render lies beside Main and Draft, and each of them keeps its place', asyn
   await page.getByRole('option', { name: 'Go to Render' }).click();
   await expect(page).toHaveURL('/render#archived');
   await (await workspaceLink(page, 'Draft')).click();
-  await expect(page).toHaveURL('/draft/knowledge');
+  await expect(page).toHaveURL('/draft/boards');
   await (await workspaceLink(page, 'Render')).click();
   await expect(page.getByText('Nothing is archived')).toBeVisible();
 });

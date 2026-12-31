@@ -74,6 +74,11 @@ The main workspace and Draft SHALL have the same kinds of connections, whoever c
 
 The sidebar SHALL say at the top in which workspace the user is, with an icon and a color, and open a menu that says what each is for and leads to it, as Ctrl+K does. G and D lead to Draft and back, G and W to the Wiki and back. [Render](../render/spec.md) is in the same menu. The title of the tab SHALL name Draft and the Wiki, because everything else looks much the same.
 
+#### Scenario: Not opened before in this tab
+
+- **WHEN** the user goes to a workspace where this tab has not been yet
+- **THEN** it opens on the first page of its sidebar: Boards in Draft, Knowledge in the main workspace, the wikis in the Wiki
+
 #### Scenario: There and back
 
 - **WHEN** the user goes to another workspace and comes back
