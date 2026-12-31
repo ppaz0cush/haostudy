@@ -27,9 +27,9 @@ const outline = (page: Page) => page.getByRole('list', { name: 'Outline' });
 async function newWiki(page: Page, title: string): Promise<void> {
   await inWiki(page).click();
   await button(page, 'New wiki').first().click();
-  await name(page, title);
+  await giveName(page, title);
 }
-async function name(page: Page, title: string): Promise<void> {
+async function giveName(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('combobox')).toBeFocused();
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
@@ -73,7 +73,7 @@ test('it has pages with views, tags and dates to filter by', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/wiki\/knowledge\/pages\//);
   await button(page, 'New wiki').first().click();
-  await name(page, 'Bộ nhớ đệm');
+  await giveName(page, 'Bộ nhớ đệm');
   await button(main(page), 'Tags').click();
   await page.getByRole('combobox').fill('Lưu trữ');
   await page.keyboard.press('Enter');
@@ -132,13 +132,16 @@ test('its templates are in the sidebar, and make a whole wiki', async ({ page })
   await inWiki(page).click();
   await button(page, 'New wiki').first().click();
   await page.getByRole('menuitem', { name: 'System design' }).click();
-  await name(page, 'Second');
+  await giveName(page, 'Second');
   await expect(text(page)).toContainText('What it has to do');
   // An empty one offers it as well.
   await button(sidebar(page), /^Search/).click();
   await page.keyboard.type('New wiki');
-  await page.getByRole('option', { name: 'New wiki', exact: true }).click();
-  await name(page, 'Third');
+  await page
+    .getByRole('option', { name: /^New wiki/ })
+    .first()
+    .click();
+  await giveName(page, 'Third');
   await main(page)
     .getByRole('group', { name: 'Start with a template' })
     .getByRole('button', { name: 'System design' })

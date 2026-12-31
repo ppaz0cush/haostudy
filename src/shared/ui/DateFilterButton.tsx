@@ -37,10 +37,18 @@ interface DateFilterButtonProps {
   label: string;
   value: Live<DateFilter>;
   onChange: (value: DateFilter) => void;
+  /** Among many others, it is only an icon in a small window. */
+  isMinor?: boolean;
 }
 
 /** Shows only what is from a time, such as the last seven days or between two dates. */
-export function DateFilterButton({ icon, label, value, onChange }: DateFilterButtonProps) {
+export function DateFilterButton({
+  icon,
+  label,
+  value,
+  onChange,
+  isMinor = true,
+}: DateFilterButtonProps) {
   const current = useLive(value);
   return (
     <FilterButton
@@ -53,7 +61,7 @@ export function DateFilterButton({ icon, label, value, onChange }: DateFilterBut
         ))
       }
       onClear={() => onChange(ANY_DATE)}
-      isMinor
+      isMinor={isMinor}
     />
   );
 }

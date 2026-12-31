@@ -1,8 +1,20 @@
 import type { Direction, Id, Subpage } from '@/domain';
 
-/** A passage in a text, and a box in the layer of a diagram that it names. */
-const at = (blockId?: Id, boxId?: string) =>
-  `${boxId ? `?box=${encodeURIComponent(boxId)}` : ''}${blockId ? `#${encodeURIComponent(blockId)}` : ''}`;
+/** What is shown together with a passage of a text. */
+export interface PassageView {
+  /** A box in the layer of a diagram that the passage is. */
+  boxId?: string | undefined;
+  /** The layer of a diagram that stays beside the text. */
+  besideId?: Id | undefined;
+}
+
+/** A passage in a text. */
+function at(blockId?: Id, { boxId, besideId }: PassageView = {}): string {
+  const query = new URLSearchParams();
+  if (boxId) query.set('box', boxId);
+  if (besideId) query.set('beside', besideId);
+  return `${query.size > 0 ? `?${query}` : ''}${blockId ? `#${encodeURIComponent(blockId)}` : ''}`;
+}
 
 /** Which page has these records. */
 const MAIN = {
@@ -17,9 +29,9 @@ export const routes = {
   /** A page that the user has put into Knowledge, Questions or Boards. */
   subpage: ({ scope, id }: Pick<Subpage, 'scope' | 'id'>) => `${MAIN[scope]}/pages/${id}`,
   /** With a block, the address of a passage in the text. */
-  concept: (id: Id, blockId?: Id, boxId?: string) => `/concepts/${id}${at(blockId, boxId)}`,
+  concept: (id: Id, blockId?: Id, view?: PassageView) => `/concepts/${id}${at(blockId, view)}`,
   questions: '/questions',
-  question: (id: Id, blockId?: Id, boxId?: string) => `/questions/${id}${at(blockId, boxId)}`,
+  question: (id: Id, blockId?: Id, view?: PassageView) => `/questions/${id}${at(blockId, view)}`,
   attempt: (questionId: Id, id: Id) => `/questions/${questionId}/attempts/${id}`,
   boards: '/boards',
   board: (id: Id, focusConceptId?: Id) =>
@@ -47,7 +59,7 @@ export const routes = {
   },
   aiJob: (id: Id) => `/ai-activity/${id}`,
   settings: (section: SettingsSection = 'appearance') => `/settings/${section}`,
-  template: (id: Id, blockId?: Id, boxId?: string) => `/templates/${id}${at(blockId, boxId)}`,
+  template: (id: Id, blockId?: Id, view?: PassageView) => `/templates/${id}${at(blockId, view)}`,
 } as const;
 
 const FIRST_PARTS = new Set(
