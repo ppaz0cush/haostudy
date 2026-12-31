@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A script or an agent in a terminal can do with a key what the user can do in the app, except drawing, without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
+A script or an agent in a terminal can do with a key what the user can do in the app, except drawing and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 
@@ -41,6 +41,11 @@ The server SHALL let a program with a key read and search everything, and create
 
 - **WHEN** a program puts `/draft` in front of the path of a route
 - **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the main workspace
+
+#### Scenario: The main workspace
+
+- **WHEN** a program asks for a route without anything in front of its path, as before the pages of the app were under `/main`
+- **THEN** it gets the same as ever
 
 ### Requirement: Understandable without anything else
 

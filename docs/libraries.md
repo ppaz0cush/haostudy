@@ -22,7 +22,7 @@ What each one is for, and what to do when it is abandoned or changes completely.
 | `zod`                                    | Checking what comes from outside        | `contract`, `data`, `server`, `tools` | Would touch every schema in `contract`            |
 | `hono`, `@hono/zod-openapi`              | Routes of the server, their description | `server`                              | Each route is a function; the description is lost |
 | `@modelcontextprotocol/server`           | The protocol that all AIs speak         | `server/ai/mcp.ts`                    | One file: a few messages as JSON over HTTP        |
-| `@tanstack/react-virtual`                | Long tables                             | `shared/ui/data-table`                | One file                                          |
+| `@tanstack/react-virtual`                | Long tables, and columns of cards       | `shared/ui/data-table`                | Two files                                         |
 | `@shikijs/*`                             | Colors in code                          | `features/documents/highlight.ts`     | Code without colors                               |
 | `@dagrejs/dagre`                         | Arranging a graph                       | `features/graph-canvas`               | One file                                          |
 | `tailwindcss`, `clsx`, `tailwind-merge`  | Styles, and joining them (`cn`)         | everywhere, `shared/lib`              | `clsx` is finished rather than abandoned          |

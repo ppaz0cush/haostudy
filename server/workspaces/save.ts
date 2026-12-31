@@ -16,6 +16,7 @@ import { isStorable } from '../records/validate';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
 import { requireSuitable } from './draft';
+import { areShared, planAlignment, planForOther, type Part } from './shared-kinds';
 import {
   findWorkspace,
   isCurrent,
@@ -41,48 +42,92 @@ interface Together {
 export async function saveChanges(
   db: D1Database,
   workspaceId: string,
-  { since, batch, changes, lost, late }: SaveRequest,
+  request: SaveRequest,
   actor: string,
   { job = null, alongside = [], known }: Together = {},
+  attempt = 1,
 ): Promise<Position> {
-  const workspace = known ?? (await findWorkspace(db, workspaceId));
+  const { since, batch, changes, lost, late } = request;
+  let workspace = known ?? (await findWorkspace(db, workspaceId));
+  // Otherwise this would replace a version of a kind in the other workspace that nobody has seen here.
+  if (workspace && areShared(workspace, changes) && (await alignKinds(db, actor))) {
+    workspace = await findWorkspace(db, workspaceId);
+  }
   if (!workspace || !(isCurrent(workspace) || (late && isPutAside(workspace)))) {
     throw new ApiError('workspace_replaced', 'All data was replaced since then');
   }
   requireSuitable(workspace, changes);
-  const behind = async (row: WorkspaceRow) =>
-    new ApiError('behind', 'Something else was saved in the meantime', {
-      json: await readDelta(db, row, since),
-    });
   if (workspace.revision !== since.revision || workspace.head !== since.head) {
-    throw await behind(workspace);
+    throw await behind(db, workspace, since);
   }
 
   const at = nowIso();
-  const target = { db, workspaceId, revision: since.revision + 1, actor };
   const versions = await keepVersions(db, workspaceId, changes, { at, actor, job });
+  const other = areShared(workspace, changes) ? await planForOther(db, changes) : null;
   try {
     await db.batch([
-      db
-        .prepare(
-          `UPDATE workspaces SET revision = iif(status = ?2 AND revision = ?3 AND head = ?4, revision + 1, NULL), head = ?5
-           WHERE id = ?1`,
-        )
-        .bind(workspaceId, workspace.status, since.revision, since.head, batch),
-      ...versions,
-      ...logChanges(target, changes, batch, at),
-      ...logLost(target, lost, batch, at),
-      ...writeRecords(target, changes),
+      ...store(db, { workspace, changes, lost }, { batch, at, actor }, versions),
+      ...(other ? store(db, other, { batch, at, actor }) : []),
       ...tidyUp(db, workspace),
       ...alongside,
     ]);
   } catch (error) {
     if (!isRefusedByGuard(error)) throw error;
-    // Somebody was faster between looking and writing.
-    const request = { since, batch, changes, lost, late };
-    return saveChanges(db, workspaceId, request, actor, { job, alongside });
+    // Somebody was faster between looking and writing. When that was in the other workspace, this one says nothing about it.
+    if (attempt >= ATTEMPTS) throw await behind(db, workspace, since);
+    return saveChanges(db, workspaceId, request, actor, { job, alongside }, attempt + 1);
   }
-  return { ...positionOf(workspace), revision: target.revision, head: batch };
+  return { ...positionOf(workspace), revision: since.revision + 1, head: batch };
+}
+
+/** Whoever saves tries it again then. */
+const ATTEMPTS = 4;
+
+const behind = async (db: D1Database, workspace: WorkspaceRow, since: Position) =>
+  new ApiError('behind', 'Something else was saved in the meantime', {
+    json: await readDelta(db, workspace, since),
+  });
+
+/** Makes the kinds of connection of both workspaces the same, and says whether that was necessary. */
+export async function alignKinds(db: D1Database, actor: string): Promise<boolean> {
+  const parts = await planAlignment(db);
+  if (parts.length === 0) return false;
+  const about = { batch: crypto.randomUUID(), at: nowIso(), actor };
+  try {
+    await db.batch(parts.flatMap((part) => store(db, part, about)));
+  } catch (error) {
+    // Somebody else has saved something, or has done the same. It is looked at again before the next change of a kind.
+    if (!isRefusedByGuard(error)) throw error;
+  }
+  return true;
+}
+
+interface About {
+  batch: string;
+  at: string;
+  actor: string;
+}
+
+/** Statements that store changes in one workspace. The first one fails when that is not as it was read. */
+function store(
+  db: D1Database,
+  { workspace: { id, status, revision, head }, changes, lost }: Part,
+  { batch, at, actor }: About,
+  versions: readonly D1PreparedStatement[] = [],
+): D1PreparedStatement[] {
+  const target = { db, workspaceId: id, revision: revision + 1, actor };
+  return [
+    db
+      .prepare(
+        `UPDATE workspaces SET revision = iif(status = ?2 AND revision = ?3 AND head = ?4, revision + 1, NULL), head = ?5
+         WHERE id = ?1`,
+      )
+      .bind(id, status, revision, head, batch),
+    ...versions,
+    ...logChanges(target, changes, batch, at),
+    ...logLost(target, lost, batch, at),
+    ...writeRecords(target, changes),
+  ];
 }
 
 type Target = Parameters<typeof writeRecords>[0];

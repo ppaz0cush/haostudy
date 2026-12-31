@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
-import { afterEach, expect, it, vi } from 'vitest';
-import { checkServer } from '../../tools/release/smoke-test.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nothingHere } from '../../server/render/notice.ts';
+import { checkRender, checkServer } from '../../tools/release/smoke-test.ts';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const PAGE = '<div id="root"></div><script type="module" src="/assets/index-1a2b.js"></script>';
@@ -101,6 +102,7 @@ it.each<[string, Record<string, Answer>, string]>([
     'Whoever comes first can choose the password',
   ],
   ['data is open to everybody', { '/api/v1/': [200, '{}'] }, '/api/v1/workspace answers 200'],
+  ['Render is not there', { '/render': [404, ''] }, '/render is not the page of the app'],
   ['the protection is missing', { '/': [200, PAGE] }, 'Content-Security-Policy is missing'],
   [
     'the page may be kept without asking',
@@ -140,4 +142,33 @@ it('says that there is no such address, instead of calling the version wrong', a
   const looking = checkServer(typo, { commit: COMMIT, pause: 0 });
   await expect(looking).rejects.toThrow('The address of the app (HAOSTUDY_URL) does not exist');
   request.mockRestore();
+});
+
+describe('the public address of Render', () => {
+  it('is waited for, because it is new once', async () => {
+    const nothing: Answer = [404, await nothingHere().text()];
+    let asked = 0;
+    const answer = (): Answer => (++asked < 3 ? [404, 'There is nothing here yet'] : nothing);
+    await checkRender(await start({ '/': answer, '/api/v1/health': nothing }), 0);
+    expect(asked).toBe(3);
+  });
+
+  it('is wrong when the app can be reached there, or HaoStudy does not answer', async () => {
+    const nothing: Answer = [404, await nothingHere().text()];
+    const withApp = checkRender(await start({ '/': nothing }), 0);
+    await expect(withApp).rejects.toThrow('/api/v1/health is answered with 200');
+    server!.close();
+    const alone = checkRender(await start({ '/': [503, 'cannot be shown'] }), 0);
+    await expect(alone).rejects.toThrow('/ is answered with 503');
+  });
+
+  it('is never named, because the logs are public', async () => {
+    const cause = Object.assign(new Error('getaddrinfo ENOTFOUND render.x'), { code: 'ENOTFOUND' });
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new TypeError('failed', { cause }));
+    const failure = await checkRender(new URL('https://render.x'), 0).catch(String);
+    expect(failure).toBe('Error: Links to pages of Render do not work: ENOTFOUND');
+    request.mockRestore();
+  });
 });

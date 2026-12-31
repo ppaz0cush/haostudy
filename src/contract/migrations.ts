@@ -278,6 +278,16 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'A board can be a drawing',
     tables: { boards: (board: object) => ({ drawingIds: [], ...board }) },
   },
+  {
+    version: 18,
+    description: 'A view can show its rows as cards in columns',
+    tables: {
+      savedViews: (view: { layout?: object }) => ({
+        ...view,
+        ...(view.layout && { layout: { display: 'table', ...view.layout } }),
+      }),
+    },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

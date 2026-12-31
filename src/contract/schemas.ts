@@ -3,6 +3,7 @@ import {
   BOARD_FIELDS,
   COLORS,
   COMBINATORS,
+  DISPLAYS,
   CONCEPT_FIELDS,
   CONFIDENCE_LEVELS,
   DIFFICULTIES,
@@ -36,6 +37,8 @@ const editableTimestamps = { ...timestamps, datesSetAt: date.nullable() };
 const archivable = { archivedAt: date.nullable() };
 
 const tableLayoutSchema = z.object({
+  // With a default for the same reason as `advanced` below.
+  display: z.enum(DISPLAYS).default('table'),
   sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
   hiddenColumns: z.array(z.string()),
   columnOrder: z.array(z.string()),

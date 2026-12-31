@@ -86,7 +86,7 @@ it('an AI saves one, writes in it, and deletes it', async () => {
   const ai = await startAi('write');
   const job = 'Templates';
   const saved = await ai.ask('save_template', { job, name: 'Sự cố', markdown: code });
-  expect(saved.url).toBe(`http://localhost/settings/templates/${saved.id}`);
+  expect(saved.url).toBe(`http://localhost/main/settings/templates/${saved.id}`);
   await ai.ask('save_template', { job, id: saved.id, version: saved.version, name: 'Incident' });
   await ai.ask('edit_text', {
     job,

@@ -68,7 +68,7 @@ it('makes several changes in one step, each after the one before', async () => {
   );
   expect(answer).toMatchObject({
     title: 'Rebalancing',
-    url: `http://localhost/concepts/${id}`,
+    url: `http://localhost/main/concepts/${id}`,
     written: { count: 4 },
     removed: { count: 1 },
   });
@@ -83,7 +83,7 @@ it('writes the first text of what has none', async () => {
     id: question,
     changes: [{ action: 'add_at_end', markdown: 'Because.' }],
   });
-  expect(answer.url).toBe(`http://localhost/questions/${question}`);
+  expect(answer.url).toBe(`http://localhost/main/questions/${question}`);
   expect(await program.ask('GET', `/documents/${question}?format=markdown`)).toMatchObject({
     markdown: 'Because.\n',
   });

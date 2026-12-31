@@ -123,7 +123,7 @@ test('the switcher leads to an empty workspace without questions, and back to th
 
   await page.keyboard.press('g');
   await page.keyboard.press('d');
-  await expect(page).toHaveURL('/knowledge?peek=concept:cpt_redis');
+  await expect(page).toHaveURL('/main/knowledge?peek=concept:cpt_redis');
   await expect(panel(page).getByLabel('Title')).toHaveValue('Redis');
 });
 
@@ -368,7 +368,7 @@ test.describe('with a drawing', () => {
     await goTo(page, 'Main');
     // It shows at once that it was heard.
     await expect(workspaceButton(page)).toHaveText('Main');
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     const { content } = await readStored(inDraft, 'drawings', 'drw_brd_flow');
     const { scene, files } = JSON.parse(String(content));
     expect(scene.elements).toContainEqual(
@@ -394,7 +394,7 @@ test.describe('with a drawing', () => {
     });
     await expect(pageEditor(page)).toContainText('Biểu đồ');
     await goTo(page, 'Main');
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     const { documentId } = await readStored(inDraft, 'concepts', 'cpt_interest');
     const { blocks } = await readStored(inDraft, 'documents', String(documentId));
     expect(String(blocks)).toContain('attachment:att_');
@@ -423,6 +423,56 @@ test('a backup of Draft brings back Draft, and cannot replace the main workspace
   await expect(page.getByText('6 concepts, 0 connections, 3 boards')).toBeVisible();
   await page.goto('/knowledge');
   await expect(inMain(page)).toBeVisible();
+});
+
+test('the kinds of connection are shared, and say so in both workspaces', async ({
+  page,
+  context,
+  server: { inDraft },
+}) => {
+  await fillDraft(inDraft);
+  await createElsewhere(inDraft, 'relationships', {
+    ...dates,
+    id: 'rel_draft',
+    sourceId: 'cpt_interest',
+    targetId: 'cpt_inflation',
+    typeId: 'rlt_uses',
+    directed: true,
+    label: '',
+  });
+  const draft = await context.newPage();
+  await visit(page, '/main/settings/relationships');
+  await visit(draft, '/draft/settings/relationships');
+  for (const one of [page, draft]) {
+    await expect(one.getByText('Shared by Main and Draft.')).toBeVisible();
+  }
+  const wordings = (of: Page) => of.getByLabel('Wording', { exact: true });
+  const look = (of: Page, name: string) => button(of, `Look of ${name}`);
+
+  const row = page
+    .locator('div')
+    .filter({ has: page.locator(':scope > [aria-label="Look of uses"]') });
+  await row.getByLabel('Wording', { exact: true }).fill('dùng 🙂');
+  await page.keyboard.press('Enter');
+  await waitUntilSaved(page);
+  await comeBack(draft);
+  await expect(look(draft, 'dùng 🙂')).toBeVisible();
+  const count = await wordings(draft).count();
+  await button(draft, 'Add kind').click();
+  await waitUntilSaved(draft);
+  await comeBack(page);
+  await expect(wordings(page)).toHaveCount(count + 1);
+
+  await button(page, 'Actions for dùng 🙂').click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByText('Deleted “dùng 🙂” in Main and Draft')).toBeVisible();
+  await waitUntilSaved(page);
+  const typeId = async () => (await readStored(inDraft, 'relationships', 'rel_draft')).typeId;
+  await expect.poll(typeId).toBe('rlt_related');
+  await button(page, 'Undo').click();
+  await expect.poll(typeId).toBe('rlt_uses');
+  await reload(draft);
+  await expect(look(draft, 'dùng 🙂')).toBeVisible();
 });
 
 test('concepts that were copied in one workspace are not placed on a board of the other', async ({
@@ -467,7 +517,7 @@ test.describe('without a connection', () => {
     await pageEditor(page).click();
     await page.keyboard.type('Ngay trước khi đi');
     await goTo(page, 'Main');
-    await expect(page).toHaveURL('/knowledge');
+    await expect(page).toHaveURL('/main/knowledge');
     await goTo(page, 'Draft');
     await expect(page).toHaveURL('/draft/concepts/cpt_interest');
     await expect(pageEditor(page)).toHaveText('Ngay trước khi đi');

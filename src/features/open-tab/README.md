@@ -4,12 +4,12 @@ Lets an AI see what the user sees (`get_screen`), and show something to the user
 (`use-open-tab.ts`), because there is nothing that it could connect with. The other side, and why they talk in this way, is in
 [server](../../../server/README.md#open-tabs).
 
-| File                  | Contains                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `connection.ts`       | Connects with the server, again and again, and says when the user has looked at the tab |
-| `open-page.ts`        | Finds the page for an id or an address, and opens it unless the user is busy            |
-| `screen.ts`           | Address, theme, size, selection, open drawing and text of what is visible               |
-| `describe-element.ts` | The text: what a screen reader would say                                                |
+| File                  | Contains                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `connection.ts`       | Connects with the server, again and again, and says when the user has looked at the tab        |
+| `open-page.ts`        | Finds the page for an id or an address of this workspace, and opens it unless the user is busy |
+| `screen.ts`           | Address, theme, size, selection, open drawing and text of what is visible                      |
+| `describe-element.ts` | The text: what a screen reader would say                                                       |
 
 - **The user never notices it.** It starts with the app, not before, and an error in it is not reported: it tries again after 2 to 30 seconds, and at once when
   the user looks at the tab.

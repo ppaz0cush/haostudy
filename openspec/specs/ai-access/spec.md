@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
 
 ## Requirements
 
@@ -86,7 +86,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 #### Scenario: An address from the app
 
-- **WHEN** an AI is given an address that was copied in the app
+- **WHEN** an AI is given an address that was copied in the app, with `/main/` in it or from before it had that
 - **THEN** it gets what that address shows, and the passage if it names one
 
 #### Scenario: Something long
@@ -97,7 +97,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 #### Scenario: Showing it to the user
 
 - **WHEN** an AI reads something that has a page in the app
-- **THEN** the answer has its address
+- **THEN** the answer has its address, with the workspace in it
 
 #### Scenario: Many new texts
 

@@ -4,7 +4,8 @@ What the user can choose, and what belongs to the whole app: appearance, topics,
 
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
   computers and part of every backup (`src/data/settings.ts`).
-- `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data.
+- `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data, but the server keeps
+  the kinds [the same in Main and Draft](../../../docs/decisions/0021-shared-kinds.md), and the page says so.
 - The section Templates is `features/templates`. It has a second part in its address, for the template that is open.
 - `DataSettings` shows how much is stored, leads to the trash (`features/history`), and replaces the workspace. `StorageUse` shows how much space is
   left. `BackupSettings` downloads and restores backups. `EarlierData` lists everything that was replaced.

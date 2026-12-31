@@ -13,7 +13,7 @@ async function hashedFile(page: Page): Promise<string> {
 
 test.describe('the page', () => {
   test('is protected at every address, and stays out of search engines', async ({ page }) => {
-    for (const path of ['/', '/index.html', '/concepts/cpt_redis-functions']) {
+    for (const path of ['/', '/index.html', '/concepts/cpt_redis-functions', '/render']) {
       const response = await visit(page, path);
       expect(response.ok(), path).toBe(true);
       expect(response.headers(), path).toMatchObject({
@@ -29,6 +29,7 @@ test.describe('the page', () => {
     const cacheOf = async (path: string) => (await visit(page, path)).headers()['cache-control'];
     expect(await cacheOf('/')).toBe('public, max-age=0, must-revalidate');
     expect(await cacheOf('/concepts')).toBe('public, max-age=0, must-revalidate');
+    expect(await cacheOf('/render')).toBe('public, max-age=0, must-revalidate');
     expect(await cacheOf(await hashedFile(page))).toBe('public, max-age=31536000, immutable');
     const font = '/excalidraw/fonts/Assistant/Assistant-Regular.woff2';
     expect(await cacheOf(font)).toBe('public, max-age=2592000');

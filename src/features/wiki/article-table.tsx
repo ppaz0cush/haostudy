@@ -88,8 +88,8 @@ export function useArticleColumns({
 }
 
 export const useArticleGroupings = (): TableGrouping<Article>[] => [
-  useTopicGrouping<Article>(),
-  useSubpageGrouping<Article>(),
+  useTopicGrouping<Article>(SCOPE),
+  useSubpageGrouping<Article>(SCOPE),
 ];
 
 /** Small and large letters are the same, and so are letters with and without accents. */

@@ -66,6 +66,11 @@ it('makes a backup on every day on which something has changed', async () => {
   rmSync(readLastBackup(folder.path)!.file);
   await Promise.all([daily.look(), daily.look()]);
   expect(made()).toBe(3);
+
+  tomorrow();
+  changeByHand(folder, `INSERT INTO render_pages VALUES ('p', 'l', 'A page', 's', NULL, '', '')`);
+  await daily.look();
+  expect(made()).toBe(4);
 });
 
 it('waits for the first content', async () => {

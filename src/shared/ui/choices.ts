@@ -1,5 +1,5 @@
-import type { ColorName } from '@/domain';
-import type { GroupKey } from './data-table/table-model';
+import type { ColorName, Id, Tx } from '@/domain';
+import type { GroupKey, TableGrouping } from './data-table/table-model';
 import type { MenuItem } from './menu-types';
 import { openMenu } from './overlays';
 
@@ -22,10 +22,27 @@ const rankOf = <T>(choices: Choices<T>, value: T): number =>
 export const compareChoices = <T>(choices: Choices<T>, a: T, b: T): number =>
   rankOf(choices, a) - rankOf(choices, b);
 
-/** For grouping a table. */
-export function choiceGroup<T>(choices: Choices<T>, value: T): GroupKey {
-  const { label, tone } = choiceOf(choices, value);
-  return { key: String(value), label, tone, order: rankOf(choices, value) };
+/** For grouping a table by one of these values. */
+export function choiceGrouping<R, T>(
+  { id, label }: Pick<TableGrouping<R>, 'id' | 'label'>,
+  choices: Choices<T>,
+  valueOf: (row: R) => T,
+  set: (tx: Tx, ids: readonly Id[], value: T) => void,
+): TableGrouping<R> {
+  const groupOf = (value: T): GroupKey => {
+    const { label: name, tone } = choiceOf(choices, value);
+    return { key: String(value), label: name, tone, order: rankOf(choices, value) };
+  };
+  return {
+    id,
+    label,
+    getGroups: (row) => [groupOf(valueOf(row))],
+    groups: choices.map(({ value }) => groupOf(value)),
+    move(tx, ids, _, to) {
+      const choice = choices.find(({ value }) => String(value) === to);
+      if (choice) set(tx, ids, choice.value);
+    },
+  };
 }
 
 /** The entries of a menu that sets the value. */

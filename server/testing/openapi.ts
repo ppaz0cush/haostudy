@@ -26,7 +26,14 @@ interface Document {
 }
 
 /** These are for the app itself. Everything else is for programs that know nothing but this document. */
-const FOR_THE_APP = ['Synchronization', 'Settings', 'Account', 'Maintenance', 'History and trash'];
+const FOR_THE_APP = [
+  'Synchronization',
+  'Settings',
+  'Render',
+  'Account',
+  'Maintenance',
+  'History and trash',
+];
 
 export const isForTheApp = ({ tags = [] }: Operation): boolean =>
   tags.some((tag) => FOR_THE_APP.includes(tag));

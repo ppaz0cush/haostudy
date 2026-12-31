@@ -1,7 +1,8 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { fitSnapshot, readBackup, useComputer, useLastBackup } from '@/data';
-import { SPACE, type AppSpace } from '@/shared/config/space';
+import type { Space } from '@/domain';
+import { SPACE } from '@/shared/config/space';
 import { formatDateTime, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
@@ -18,7 +19,7 @@ async function planRestore(file: File): Promise<ImportPlan> {
   return { snapshot, source, settings, notes: [...missing, ...repairs] };
 }
 
-const ABOUT: Partial<Record<AppSpace, string>> = {
+const ABOUT: Partial<Record<Space, string>> = {
   main: 'One file with everything: concepts, documents, drawings, images, questions, reviews, boards and settings. It is a ZIP archive that you can also open without this app. Draft has a backup of its own, which you download there.',
   draft:
     'One file with everything in Draft: concepts, documents, drawings, images and boards. It is a ZIP archive that you can also open without this app.',

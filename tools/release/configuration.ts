@@ -10,6 +10,9 @@ export interface Configuration {
   routes?: unknown[];
 }
 
+/** Where everybody opens the pages of Render: beside the app, under the name of a Worker of its own (`server/render/door`). */
+export const renderAddress = ({ href }: URL): URL => new URL(href.replace(/\/\/[^.]+/, '//render'));
+
 /**
  * Completes the configuration that `npm run build` has written. The one in the repository has no number of a real
  * database, so nobody can reach the production data by accident, whatever they run.
@@ -28,9 +31,9 @@ export function prepareConfiguration<T extends Configuration>(
   }
   return {
     ...built,
+    vars: { ...built.vars, RENDER_ADDRESS: renderAddress(address).origin },
     d1_databases: built.d1_databases.map((database) => ({ ...database, database_id: databaseId })),
-    // With a domain of its own, the app has no second address.
-    workers_dev: address.hostname.endsWith('.workers.dev'),
+    workers_dev: true,
     // Every version would get a public address of its own, with the same data.
     preview_urls: false,
   };

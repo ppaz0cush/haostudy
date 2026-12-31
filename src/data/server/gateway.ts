@@ -34,7 +34,7 @@ import { isComplete, type CopyStore, type WorkspaceCopy } from './copy';
 import { checksumOf, downloadFile, PARALLEL_FILES, uploadFile } from './files';
 import { createHistoryGateway } from './history';
 import { importSnapshot } from './import';
-import { mapInParallel } from './parallel';
+import { mapInParallel } from '@/shared/lib/parallel';
 import {
   bringUpToDate,
   lookUp,

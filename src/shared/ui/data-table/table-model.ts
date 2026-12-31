@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { orderColumns, shownLines, type ColorName, type TableLayout } from '@/domain';
+import {
+  orderColumns,
+  shownLines,
+  type ColorName,
+  type Id,
+  type TableLayout,
+  type Tx,
+} from '@/domain';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
 
 export interface DataTableColumn<T> {
@@ -20,6 +27,10 @@ export interface DataTableColumn<T> {
   compare?: (a: T, b: T) => number;
   /** The first click sorts descending, as expected for dates and counts. */
   descendingFirst?: boolean;
+  /** Leaves the value out on a card. Text that is empty is left out anyway. */
+  isEmpty?: (row: T) => boolean;
+  /** For a value that says nothing without the header, such as a count: a card repeats it. */
+  needsHeader?: boolean;
   /** Opens an editor for the cell when it is clicked. */
   edit?: (row: T, anchor: HTMLElement) => void;
   /** The entry in the menu of the header that sets what new rows have here. */
@@ -39,7 +50,16 @@ export interface TableGrouping<T> {
   label: string;
   /** A row with several values, such as topics, is listed in each of its groups. */
   getGroups: (row: T) => readonly GroupKey[];
+  /** All that there can be: a board has a column for each, also without a row. */
+  groups: readonly GroupKey[];
+  /** For links: a row can be in several groups, or in the one with the key `NO_GROUP`. */
+  isLink?: boolean;
+  /** What dragging a card from one column to another does. */
+  move: (tx: Tx, ids: readonly Id[], from: string, to: string) => void;
 }
+
+/** The key of the group for rows without a link. */
+export const NO_GROUP = 'none';
 
 export type TableItem<T> =
   | { kind: 'group'; key: string; group: GroupKey; count: number; collapsed: boolean }
@@ -79,6 +99,60 @@ export interface ArrangedRows<T> {
   orderedIds: string[];
 }
 
+interface Group<T> {
+  group: GroupKey;
+  rows: T[];
+}
+
+function groupRows<T>(
+  rows: readonly T[],
+  { getGroups }: TableGrouping<T>,
+  empty: readonly GroupKey[] = [],
+): Group<T>[] {
+  const groups = new Map<string, Group<T>>(empty.map((group) => [group.key, { group, rows: [] }]));
+  for (const row of rows) {
+    for (const group of getGroups(row)) {
+      const existing = groups.get(group.key);
+      if (existing) existing.rows.push(row);
+      else groups.set(group.key, { group, rows: [row] });
+    }
+  }
+  return [...groups.values()].toSorted(
+    (a, b) => a.group.order - b.group.order || a.group.label.localeCompare(b.group.label),
+  );
+}
+
+export interface CardColumn<T> {
+  group: GroupKey;
+  /** The keys are those that the same places have in a grouped table. */
+  cards: { key: string; row: T }[];
+}
+
+export interface ArrangedCards<T> {
+  columns: CardColumn<T>[];
+  /** Column by column, without repeats. */
+  orderedIds: string[];
+}
+
+/** The rows as cards. There can be many topics and pages, so those without a card come last. */
+export function arrangeCards<T extends { id: string }>(
+  rows: readonly T[],
+  columns: readonly DataTableColumn<T>[],
+  layout: TableLayout,
+  grouping: TableGrouping<T>,
+): ArrangedCards<T> {
+  const all = groupRows(sortRows(rows, columns, layout.sorting), grouping, grouping.groups);
+  const isAside = ({ rows: members }: Group<T>) => grouping.isLink && members.length === 0;
+  const ordered = [...all.filter((group) => !isAside(group)), ...all.filter(isAside)];
+  return {
+    columns: ordered.map(({ group, rows: members }) => ({
+      group,
+      cards: members.map((row) => ({ key: `${group.key}:${row.id}`, row })),
+    })),
+    orderedIds: [...new Set(ordered.flatMap((column) => column.rows.map(({ id }) => id)))],
+  };
+}
+
 export function arrangeRows<T extends { id: string }>(
   rows: readonly T[],
   columns: readonly DataTableColumn<T>[],
@@ -94,20 +168,9 @@ export function arrangeRows<T extends { id: string }>(
       orderedIds: sorted.map((row) => row.id),
     };
   }
-  const groups = new Map<string, { group: GroupKey; rows: T[] }>();
-  for (const row of sorted) {
-    for (const group of grouping.getGroups(row)) {
-      const existing = groups.get(group.key);
-      if (existing) existing.rows.push(row);
-      else groups.set(group.key, { group, rows: [row] });
-    }
-  }
   const items: TableItem<T>[] = [];
   const orderedIds = new Set<string>();
-  const ordered = [...groups.values()].toSorted(
-    (a, b) => a.group.order - b.group.order || a.group.label.localeCompare(b.group.label),
-  );
-  for (const { group, rows: members } of ordered) {
+  for (const { group, rows: members } of groupRows(sorted, grouping)) {
     const isCollapsed = collapsed.has(group.key);
     items.push({
       kind: 'group',

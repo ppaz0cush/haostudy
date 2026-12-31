@@ -4,7 +4,7 @@ import { getFile } from '../../files/attachments';
 import { readStoredFile } from '../../files/files';
 import type { FileAnswer } from '../../files/schema';
 import { ApiError } from '../../http/errors';
-import { PATHS } from '../addresses';
+import { PATHS, urlOf } from '../addresses';
 import { readAddress } from '../pages';
 import { MAX_ANSWER, partOf } from '../size';
 import { tableOf } from '../things';
@@ -40,7 +40,7 @@ With the id of a drawing you get its picture as SVG; what is in a drawing is eas
     }),
   }),
   covers: ['GET /files/{id}', 'GET /files/{id}/content'],
-  async run({ env: { DB: db, FILES }, origin }, { id: given, from }) {
+  async run({ env: { DB: db, FILES }, origin, space }, { id: given, from }) {
     let id = readAddress(given, origin)?.id ?? given;
     if ((await tableOf(db, id)) === 'drawings') {
       const { picture } = await getDrawing(db, id);
@@ -53,7 +53,7 @@ With the id of a drawing you get its picture as SVG; what is in a drawing is eas
       id = picture.fileId;
     }
     const file = await getFile(db, id);
-    const answer = { ...file, url: origin + PATHS.file(id) };
+    const answer = { ...file, url: urlOf({ origin, space }, PATHS.file(id)) };
     const isImage = IMAGE.test(file.mimeType) && file.size <= MAX_IMAGE_BYTES;
     if (!isImage && !(isText(file) && file.size <= MAX_TEXT_BYTES)) {
       return { ...answer, content: 'Only the user can open this, at the address `url`' };

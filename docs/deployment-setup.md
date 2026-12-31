@@ -32,8 +32,8 @@ Then [the first password](deployment.md#the-first-password) and [your data](depl
 ## Your own domain, if you want one
 
 The domain has to be at Cloudflare. Open _Workers & Pages, haostudy, Settings, Domains & Routes_, add a custom domain, and switch on
-_Always Use HTTPS_ for the domain. Then change `HAOSTUDY_URL` in the file above and publish again: the address at `workers.dev` stops
-working, so that there is only one.
+_Always Use HTTPS_ for the domain. The app opens at both addresses then. Leave `HAOSTUDY_URL` as it is: a release takes only the one at `workers.dev`, because the links of
+[Render](decisions/0020-render.md) are beside it and have to work for good. A domain ends when it is not renewed, and then somebody else can buy it and imitate the page on which you sign in. So stop using it before.
 
 ## Publishing from GitHub
 
@@ -46,7 +46,7 @@ Account_ and these permissions. It is shown only once. Let it end after a year, 
 
 | Permission         | Access | For                             |
 | ------------------ | ------ | ------------------------------- |
-| Workers Scripts    | Edit   | Publishing the app              |
+| Workers Scripts    | Edit   | Publishing the app and Render   |
 | D1                 | Edit   | Migrations, and copies as well  |
 | Workers R2 Storage | Edit   | Storing the backup of a release |
 | Account Settings   | Read   | Finding the account             |

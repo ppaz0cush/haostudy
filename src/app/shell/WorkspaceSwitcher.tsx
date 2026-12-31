@@ -1,6 +1,14 @@
-import { BookText, Check, ChevronsUpDown, House, NotebookPen, type LucideIcon } from 'lucide-react';
+import {
+  BookText,
+  Check,
+  ChevronsUpDown,
+  Globe,
+  House,
+  NotebookPen,
+  type LucideIcon,
+} from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { SPACE, type AppSpace } from '@/shared/config/space';
+import { TAB, type Tab } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -8,33 +16,36 @@ import { openPopover } from '@/shared/ui/overlays';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
 
-const ORDER = ['main', 'draft', 'wiki'] as const;
-/** Everything else looks the same there, so they have a color. */
-const TONES = { main: undefined, draft: 'amber', wiki: 'teal' } as const;
-const ICONS: Readonly<Record<AppSpace, LucideIcon>> = {
+const ORDER = ['main', 'draft', 'wiki', 'render'] as const;
+/** Everything else looks the same in the workspaces, and what is in Render is public. So they have a color. */
+const TONES = { main: undefined, draft: 'amber', wiki: 'teal', render: 'purple' } as const;
+const ICONS: Readonly<Record<Tab, LucideIcon>> = {
   main: House,
   draft: NotebookPen,
   wiki: BookText,
+  render: Globe,
 };
-const ABOUT: Readonly<Record<AppSpace, string>> = {
+const ABOUT: Readonly<Record<Tab, string>> = {
   main: 'Everything you learn',
   draft: 'For thinking, not to keep',
   wiki: 'System design, with diagrams',
+  render: 'HTML pages with a public link',
 };
 /** The keys that lead to another one also lead back. */
 const KEYS = {
   main: undefined,
   draft: SHORTCUTS.switchWorkspace.keys,
   wiki: SHORTCUTS.goWiki.keys,
+  render: SHORTCUTS.goRender.keys,
 } as const;
-const keysTo = (space: AppSpace) => (space === SPACE ? undefined : (KEYS[space] ?? KEYS[SPACE]));
+const keysTo = (space: Tab) => (space === TAB ? undefined : (KEYS[space] ?? KEYS[TAB]));
 
 /** Links, so that several workspaces can be open in tabs. */
-const follow = (event: MouseEvent, space: AppSpace, close: () => void) => {
+const follow = (event: MouseEvent, space: Tab, close: () => void) => {
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
   close();
-  if (space !== SPACE) void switchWorkspace(space);
+  if (space !== TAB) void switchWorkspace(space);
 };
 
 function moveFocus(event: KeyboardEvent<HTMLElement>): void {
@@ -51,7 +62,7 @@ function Workspaces({ close }: { close: () => void }) {
     <div role="group" aria-label="Workspaces" onKeyDown={moveFocus} className="w-72 p-1.5">
       {ORDER.map((space) => {
         const { name, path } = WORKSPACES[space];
-        const isCurrent = space === SPACE;
+        const isCurrent = space === TAB;
         const keys = keysTo(space);
         return (
           <a
@@ -76,7 +87,7 @@ function Workspaces({ close }: { close: () => void }) {
   );
 }
 
-function Tile({ space, className }: { space: AppSpace; className: string }) {
+function Tile({ space, className }: { space: Tab; className: string }) {
   const Icon = ICONS[space];
   return (
     <span

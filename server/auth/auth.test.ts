@@ -181,6 +181,22 @@ describe('access', () => {
     expect((await attack.send('POST', '/workspaces', {})).status).toBe(200);
   });
 
+  it('is not given to a neighbor either, for which the browser sends the cookie although it is strict', async () => {
+    await startWorkspace();
+    const client = await signedInClient({ origin: 'https://localhost' });
+    const read = async (headers: Record<string, string>) =>
+      (await client.send('GET', '/workspace', undefined, headers)).status;
+    expect(await read({ 'Sec-Fetch-Site': 'same-site' })).toBe(403);
+    expect(await read({ 'Sec-Fetch-Site': 'cross-site' })).toBe(403);
+    // A WebSocket only says where it comes from.
+    expect(await read({ Origin: 'https://render.localhost' })).toBe(403);
+
+    expect(await read({ 'Sec-Fetch-Site': 'same-origin' })).toBe(200);
+    // Somebody has typed the address, or opens a bookmark.
+    expect(await read({ 'Sec-Fetch-Site': 'none' })).toBe(200);
+    expect(await read({})).toBe(200);
+  });
+
   it('is given to programs with a key, except for managing access', async () => {
     const client = await signedInClient();
     const key = await createKey(client, 'Copilot');

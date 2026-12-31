@@ -178,6 +178,43 @@ The app SHALL let the user edit the title and the description where they are sho
 - **THEN** the field opens at the place that was chosen, and the new name appears at all of them
 - **AND** after Enter the keys of the table go on working for that row
 
+### Requirement: Cards in columns
+
+The app SHALL show the list of concepts, of questions and of boards, on every page and in both workspaces, either as a table or as cards in columns, one column for each value of what the list is grouped by. Without a grouping, that SHALL be the status, and for boards the priority. Which of the two is shown SHALL be a part of the view.
+
+#### Scenario: Switch
+
+- **WHEN** the user chooses the cards beside the button "View"
+- **THEN** the same rows, with the same filters, order and visible properties, are cards, and what has no value is left out on them
+- **AND** a view that was saved this way is shown this way again, while all earlier views stay tables
+
+#### Scenario: Drag a card
+
+- **WHEN** the user drags a card to another column
+- **THEN** it gets the value of that column, in one step that can be undone
+- **AND** when the columns are topics or pages, it only leaves the one from which it was dragged, and keeps the others
+
+#### Scenario: Drag a selected card
+
+- **WHEN** the dragged card belongs to the selection
+- **THEN** the other selected cards move as well, but with topics and pages only those of the same column
+
+#### Scenario: The card is not where it was dropped
+
+- **WHEN** a card disappears because of a filter or the page, or is dropped on "No topic" while it has other topics
+- **THEN** a message says so and offers Undo
+
+#### Scenario: Columns without cards
+
+- **WHEN** no card has a value
+- **THEN** its column is there nevertheless, and those of topics and pages are narrow and come last
+
+#### Scenario: Keyboard
+
+- **WHEN** the user presses the arrow keys
+- **THEN** they go through the cards of a column and to the next column that has any, and all keys of the table work for the active card
+- **AND** a card that changes its column stays the active one
+
 ### Requirement: Topics
 
 The app SHALL let the user create a topic by typing its name wherever topics are chosen for an item, and rename, recolor and delete topics wherever they are listed: in that list, in the filter, on the topic's page and in the settings.

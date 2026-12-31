@@ -29,6 +29,11 @@ export const ONLY_THE_USER: readonly Route[] = [
   // What he has practiced in the past stays as it was.
   'PATCH /reviews/{id}',
   'DELETE /reviews/{id}',
+  // He has decided that no AI gets to the pages of Render, which are open to everybody (docs/decisions/0020-render.md).
+  'GET /render/pages',
+  'POST /render/pages',
+  'PATCH /render/pages/{id}',
+  'DELETE /render/pages/{id}',
 ];
 
 /** How the app itself signs in, keeps up with the server and makes backups. Tools have what the user sees of it. */

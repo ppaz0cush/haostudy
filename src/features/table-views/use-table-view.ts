@@ -8,6 +8,7 @@ import {
   ensureFirstView,
   firstLayout,
   firstViewId,
+  isSame,
   reorder,
   TABLES,
   updateSavedView,
@@ -123,8 +124,6 @@ export type TableViewStore<F> = {
   hasOwnLook?: true;
 };
 
-const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   const { name, scope, subpageId, initial, store } = source;
   const { viewId, filter: storedFilter, layout } = useStore(store);
@@ -139,7 +138,8 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
       id,
       name: viewName,
       filter: viewFilter as unknown as F,
-      layout: viewLayout,
+      // As with filters: an earlier version may have saved it without what is new.
+      layout: { ...initial.layout, ...viewLayout },
     }),
   );
   const firstId = firstViewId(scope, subpageId);
@@ -167,6 +167,7 @@ export function useTableView<F extends AnyFilter>(source: TableViewStore<F>) {
   return {
     /** For popovers, which use it to call this hook themselves. */
     source,
+    scope,
     name,
     filter,
     layout,

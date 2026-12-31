@@ -18,6 +18,7 @@ const createStore = (subpageId?: Id) =>
     filter: NO_ARTICLE_FILTER,
     checks: { text: z.string(), topicIds: z.array(z.string()), created: date, modified: date },
     layout: {
+      display: 'table',
       sorting: [{ id: 'modified', desc: true }],
       hiddenColumns: subpageId ? ['subpages'] : [],
       columnOrder: [],

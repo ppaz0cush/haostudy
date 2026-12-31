@@ -34,6 +34,7 @@ export const SHORTCUTS = {
   goSettings: { keys: 'g s', label: 'Settings', group: 'Go to' },
   switchWorkspace: { keys: 'g d', label: 'Draft, or back from it', group: 'Go to' },
   goWiki: { keys: 'g w', label: 'Wiki, or back from it', group: 'Go to' },
+  goRender: { keys: 'g v', label: 'Render, or back from it', group: 'Go to' },
 
   tableFilter: { keys: '/', label: 'Focus the filter', group: 'Tables' },
   tableEnter: { keys: 'arrowdown', label: 'Go to the rows', group: 'Tables' },

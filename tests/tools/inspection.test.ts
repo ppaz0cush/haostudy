@@ -91,7 +91,7 @@ describe('integrity', () => {
     const folder = await filledData();
     changeByHand(
       folder,
-      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_uses' AND ${CURRENT.replace('current', 'draft-current')}`,
+      `UPDATE relationship_types SET line = 'odd' WHERE id = 'rlt_related' AND ${CURRENT.replace('current', 'draft-current')}`,
     );
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
     expect(problems.map(({ title }) => title)).toEqual([
@@ -147,6 +147,13 @@ describe('integrity', () => {
     ]);
   });
 
+  it('names a page of Render whose HTML is gone', async () => {
+    const folder = await filledData();
+    changeByHand(folder, 'DELETE FROM files WHERE sha256 IN (SELECT sha256 FROM render_pages)');
+    const gone = (await check(folder)).find(({ check: name }) => name === 'pages-without-html');
+    expect(gone).toMatchObject({ isProblem: true, items: ['Đồng bộ 🎯'] });
+  });
+
   it('reports files that are missing or damaged, and content that nobody knows', async () => {
     const folder = await filledData();
     const list = async (sql: string) => {
@@ -187,7 +194,7 @@ describe('comparing', () => {
   it('finds the same in a copy', async () => {
     const result = await compareAfter('PRAGMA user_version = 0');
     expect(result).toMatchObject({ isSame: true, newTables: [], newColumns: [] });
-    expect(result.files.checked).toBe(5);
+    expect(result.files.checked).toBe(6);
   });
 
   it('sees what a migration does to a copy that shares its files', async () => {
@@ -230,6 +237,7 @@ describe('comparing', () => {
       `INSERT INTO settings (name, value, updated_at) VALUES ('x', '1', '2026')`,
       'settings',
     ],
+    ['a page with another link', `UPDATE render_pages SET link = 'dong-bo-2'`, 'render_pages'],
   ])('notices %s', async (_, sql, table) => {
     const result = await compareAfter(sql);
     expect(result.isSame).toBe(false);

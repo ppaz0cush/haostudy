@@ -1,5 +1,5 @@
 import { useEntities } from '@/data';
-import { confidenceLabel, type Question, type QuestionView } from '@/domain';
+import { confidenceLabel, updateQuestions, type Question, type QuestionView } from '@/domain';
 import {
   choiceDefaultEntry,
   dateColumns,
@@ -13,7 +13,7 @@ import { useSubpageColumn, useSubpageGrouping } from '@/features/subpages';
 import { topicDefaultEntry, TopicTags, useTopicGrouping } from '@/features/topics';
 import { PeekLink } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { choiceGroup, compareChoices } from '@/shared/ui/choices';
+import { choiceGrouping, compareChoices } from '@/shared/ui/choices';
 import { CELL_TEXT, type DataTableColumn, type TableGrouping } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { LevelMeter } from '@/shared/ui/LevelMeter';
@@ -107,6 +107,7 @@ export function useQuestionColumns({
       header: 'Topics',
       width: 190,
       compare: (a, b) => topicNames(a).localeCompare(topicNames(b)),
+      isEmpty: ({ topicIds }) => topicIds.length === 0,
       render: (question) => <TopicTags ids={question.topicIds} />,
       edit: (question, anchor) => questionActions.chooseTopics(anchor, [question.id]),
       defaultEntry: (anchor) => topicDefaultEntry('questions', anchor),
@@ -116,6 +117,7 @@ export function useQuestionColumns({
       id: 'concepts',
       header: 'Related knowledge',
       width: 240,
+      isEmpty: (question) => conceptTitles(question) === '',
       render: (question) => (
         <span className="truncate text-fg-muted">{conceptTitles(question)}</span>
       ),
@@ -171,6 +173,8 @@ export function useQuestionColumns({
       width: 96,
       // Never reviewed counts as the longest ago.
       compare: (a, b) => (a.lastReviewedAt ?? '').localeCompare(b.lastReviewedAt ?? ''),
+      isEmpty: ({ lastReviewedAt }) => lastReviewedAt === null,
+      needsHeader: true,
       render: (question) => date(question.lastReviewedAt),
     },
     {
@@ -180,6 +184,8 @@ export function useQuestionColumns({
       align: 'end',
       descendingFirst: true,
       compare: (a, b) => a.reviewCount - b.reviewCount,
+      isEmpty: ({ reviewCount }) => reviewCount === 0,
+      needsHeader: true,
       render: (question) =>
         question.reviewCount > 0 ? question.reviewCount : <span className="text-fg-faint">–</span>,
     },
@@ -188,25 +194,27 @@ export function useQuestionColumns({
 }
 
 export function useQuestionGroupings(): TableGrouping<Question>[] {
-  const byTopic = useTopicGrouping<Question>();
-  const bySubpage = useSubpageGrouping<Question>();
   return [
-    byTopic,
-    bySubpage,
-    {
-      id: 'status',
-      label: 'Status',
-      getGroups: ({ status }) => [choiceGroup(STATUS_CHOICES, status)],
-    },
-    {
-      id: 'confidence',
-      label: 'Confidence',
-      getGroups: ({ confidence }) => [choiceGroup(RATING_CHOICES, confidence ?? 0)],
-    },
-    {
-      id: 'priority',
-      label: 'Priority',
-      getGroups: ({ priority }) => [choiceGroup(PRIORITY_CHOICES, priority)],
-    },
+    useTopicGrouping<Question>('questions'),
+    useSubpageGrouping<Question>('questions'),
+    choiceGrouping(
+      { id: 'status', label: 'Status' },
+      STATUS_CHOICES,
+      ({ status }) => status,
+      (tx, ids, status) => updateQuestions(tx, ids, { status }),
+    ),
+    // By hand, as in the menu, and so no review.
+    choiceGrouping(
+      { id: 'confidence', label: 'Confidence' },
+      RATING_CHOICES,
+      ({ confidence }) => confidence ?? 0,
+      (tx, ids, value) => updateQuestions(tx, ids, { confidence: value === 0 ? null : value }),
+    ),
+    choiceGrouping(
+      { id: 'priority', label: 'Priority' },
+      PRIORITY_CHOICES,
+      ({ priority }) => priority,
+      (tx, ids, priority) => updateQuestions(tx, ids, { priority }),
+    ),
   ];
 }

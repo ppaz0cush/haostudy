@@ -1,12 +1,15 @@
-import { Plus, type LucideIcon } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Id } from '@/domain';
+import { Columns3, Plus, Rows3, type LucideIcon } from 'lucide-react';
+import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { boardGrouping, type Id } from '@/domain';
 import { setPeekList, usePeek, type PeekTarget } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
 import { completesSequence, keyOf } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
+import { Segmented } from '@/shared/ui/controls';
 import {
+  arrangeCards,
   arrangeRows,
+  CardBoard,
   DataTable,
   type DataTableColumn,
   type DataTableHandle,
@@ -16,6 +19,7 @@ import {
 import { EmptyState } from '@/shared/ui/feedback';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
+import { useCardMoves } from './use-card-moves';
 import type { TableView } from './use-table-view';
 import { ViewOptions } from './ViewOptions';
 import { ViewTabs } from './ViewTabs';
@@ -50,8 +54,18 @@ interface TableWorkspaceProps<T extends { id: Id }, F> {
 
 const NONE: ReadonlySet<string> = new Set();
 
+const DISPLAYS = [
+  { value: 'table', label: <Rows3 size={14} />, name: 'Table', title: 'Table' },
+  {
+    value: 'board',
+    label: <Columns3 size={14} />,
+    name: 'Cards in columns',
+    title: 'Board: cards in columns',
+  },
+] as const;
+
 /**
- * A complete table page: saved views, filters, bulk actions, grouping and the side panel.
+ * A complete table page: saved views, filters, bulk actions, grouping and the side panel. The rows are a table, or cards on a board.
  * Features supply their columns, filters and actions.
  */
 export function TableWorkspace<T extends { id: Id }, F>({
@@ -79,19 +93,27 @@ export function TableWorkspace<T extends { id: Id }, F>({
   const goToTable = useTableKeys(table, !embedded);
   const { layout, setLayout, isFiltered, clearFilter } = view;
   // By hand, because React Compiler would sort again with every row that is selected.
-  const arranged = useMemo(
-    () => arrangeRows(rows, columns, layout, groupings, collapsed),
-    [rows, columns, layout, groupings, collapsed],
+  const grouping = groupings.find(({ id }) => id === boardGrouping(view.scope, layout))!;
+  const isBoard = layout.display === 'board';
+  const asRows = useMemo(
+    () => (isBoard ? null : arrangeRows(rows, columns, layout, groupings, collapsed)),
+    [isBoard, rows, columns, layout, groupings, collapsed],
+  );
+  const asCards = useMemo(
+    () => (isBoard ? arrangeCards(rows, columns, layout, grouping) : null),
+    [isBoard, rows, columns, layout, grouping],
+  );
+  const orderedIds = (asRows ?? asCards)!.orderedIds;
+  const moveCards = useCardMoves(rows, grouping, (row, count) =>
+    row && columns[0]?.text ? `“${columns[0].text(row)}”` : plural(count, noun),
   );
   const byId = new Map(rows.map((row) => [row.id, row]));
   /** From top to bottom, and then those in collapsed groups. */
-  const selected = [...new Set([...arranged.orderedIds, ...byId.keys()])].filter((id) =>
-    selection.has(id),
-  );
+  const selected = [...new Set([...orderedIds, ...byId.keys()])].filter((id) => selection.has(id));
 
   /** Lets the side panel step through the rows in their visible order. */
   const rememberOrder = () => {
-    if (noun !== 'board' && noun !== 'wiki') setPeekList(noun, arranged.orderedIds);
+    if (noun !== 'board' && noun !== 'wiki') setPeekList(noun, orderedIds);
   };
 
   const createButton = (
@@ -107,16 +129,65 @@ export function TableWorkspace<T extends { id: Id }, F>({
   );
   const toolbar = (
     <>
+      <Segmented
+        label="Show as"
+        value={layout.display}
+        options={DISPLAYS}
+        onValueChange={(display) => setLayout({ display })}
+      />
       <ViewOptions
         columns={columns}
         groupings={groupings}
         layout={view.liveLayout}
+        scope={view.scope}
         onLayoutChange={setLayout}
       />
-      {renderActions?.(arranged.orderedIds)}
+      {renderActions?.(orderedIds)}
       {createButton}
     </>
   );
+
+  /** What a table and a board have in common. */
+  const shared: Omit<
+    ComponentProps<typeof DataTable<T>>,
+    'rows' | 'onLayoutChange' | 'onToggleGroup' | 'scrollKey'
+  > = {
+    ref: table,
+    label: `${capitalize(noun)}s`,
+    columns,
+    layout,
+    openId: target?.type === noun ? target.id : null,
+    onOpen: (row) => {
+      rememberOrder();
+      if (noun === 'board' || noun === 'wiki') onOpen?.(row);
+      else open({ type: noun, id: row.id });
+    },
+    selection,
+    onSelectionChange: setSelection,
+    getMenu: (row, anchor, key) =>
+      getMenu(
+        selection.has(row.id) ? selected.flatMap((id) => byId.get(id) ?? []) : [row],
+        anchor,
+        key,
+        row,
+      ),
+    onRowKey: (event, row, cell, key) => {
+      if (completesSequence(event.nativeEvent)) return;
+      const action = rowKeys[keyOf(event.nativeEvent)];
+      if (!action) return;
+      event.preventDefault();
+      action(row, cell, key);
+    },
+    empty: (
+      <EmptyState
+        icon={icon}
+        title={isFiltered ? `No ${noun} matches these filters` : (emptyTitle ?? `No ${noun}s yet`)}
+        description={isFiltered ? undefined : emptyDescription}
+        action={isFiltered ? <Button onClick={clearFilter}>Clear filters</Button> : createButton}
+        className="py-20"
+      />
+    ),
+  };
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
@@ -151,58 +222,29 @@ export function TableWorkspace<T extends { id: Id }, F>({
       )}
       {/* Links in cells open the panel themselves, so note the order before they do. */}
       <div className="contents" onClickCapture={rememberOrder}>
-        <DataTable<T>
-          ref={table}
-          label={`${capitalize(noun)}s`}
-          rows={arranged}
-          columns={columns}
-          layout={layout}
-          onLayoutChange={setLayout}
-          openId={target?.type === noun ? target.id : null}
-          onOpen={(row) => {
-            rememberOrder();
-            if (noun === 'board' || noun === 'wiki') onOpen?.(row);
-            else open({ type: noun, id: row.id });
-          }}
-          selection={selection}
-          onSelectionChange={setSelection}
-          onToggleGroup={(key) =>
-            setCollapsed((current) => {
-              const next = new Set(current);
-              if (!next.delete(key)) next.add(key);
-              return next;
-            })
-          }
-          getMenu={(row, anchor, key) =>
-            getMenu(
-              selection.has(row.id) ? selected.flatMap((id) => byId.get(id) ?? []) : [row],
-              anchor,
-              key,
-              row,
-            )
-          }
-          onRowKey={(event, row, cell, key) => {
-            if (completesSequence(event.nativeEvent)) return;
-            const action = rowKeys[keyOf(event.nativeEvent)];
-            if (!action) return;
-            event.preventDefault();
-            action(row, cell, key);
-          }}
-          scrollKey={view.name}
-          empty={
-            <EmptyState
-              icon={icon}
-              title={
-                isFiltered ? `No ${noun} matches these filters` : (emptyTitle ?? `No ${noun}s yet`)
-              }
-              description={isFiltered ? undefined : emptyDescription}
-              action={
-                isFiltered ? <Button onClick={clearFilter}>Clear filters</Button> : createButton
-              }
-              className="py-20"
-            />
-          }
-        />
+        {asCards ? (
+          <CardBoard<T>
+            {...shared}
+            cards={asCards}
+            grouping={grouping}
+            onMove={moveCards}
+            scrollKey={`${view.name}:board`}
+          />
+        ) : (
+          <DataTable<T>
+            {...shared}
+            rows={asRows!}
+            onLayoutChange={setLayout}
+            onToggleGroup={(key) =>
+              setCollapsed((current) => {
+                const next = new Set(current);
+                if (!next.delete(key)) next.add(key);
+                return next;
+              })
+            }
+            scrollKey={view.name}
+          />
+        )}
       </div>
     </div>
   );

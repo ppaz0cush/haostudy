@@ -17,6 +17,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   outdated_app: 409,
   refused: 422,
   inconsistent: 422,
+  link_taken: 409,
   too_large: 413,
   too_many_attempts: 429,
   quota: 503,
@@ -63,6 +64,7 @@ const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string]
     'The storage of the Cloudflare account is full',
   ],
   ['FOREIGN KEY constraint', 'inconsistent', 'It refers to something that does not exist'],
+  ['UNIQUE constraint failed: render_pages.link', 'link_taken', 'Another page has this link'],
   ['UNIQUE constraint', 'inconsistent', 'It exists already'],
   // `goOn` in activity/notes.ts
   [

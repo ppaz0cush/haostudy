@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
-import { addConceptToBoard, createBoard, createRelationship, DRAFT_PATH, type Id } from '@/domain';
+import { addConceptToBoard, createBoard, createRelationship, BASES, type Id } from '@/domain';
 import { createSession } from '../auth/sessions';
+import { untilSaved } from '../shared/edit';
 import { inDraft } from '../workspaces/draft';
 import { saveChanges } from '../workspaces/save';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
@@ -43,7 +44,8 @@ async function programIn(db: D1Database, workspaceId: Id, client: Client) {
     };
     await saveChanges(db, workspaceId, request, 'browser');
   };
-  await store([RELATED_TO]);
+  // The other workspace may have it already, and then it comes from there first.
+  await untilSaved(() => store([RELATED_TO]));
   return {
     ...client,
     workspaceId,
@@ -89,7 +91,7 @@ export async function startProgram(name = 'Copilot') {
     /** The same program in Draft, which has no content either. */
     startDraft: async () => {
       const draft = await startDraft();
-      return programIn(inDraft(env).DB, draft.id, createClient({ key, base: DRAFT_PATH }));
+      return programIn(inDraft(env).DB, draft.id, createClient({ key, base: BASES.draft.api }));
     },
   };
 }

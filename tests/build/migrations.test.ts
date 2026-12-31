@@ -38,6 +38,8 @@ const CHECKSUMS = {
   '0014_board_frames.sql': '412f3590a8429cd5c2df59882a800505ddf1862b0932696708c8a05e6a2b11d2',
   '0015_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
   '0016_draft.sql': '01eeb07f6db1c424574db832a03f153c422fd2dbac9a350f73014ec492ebd140',
+  '0017_view_display.sql': 'b2afef2dbf4d7b10fbcfe6a6160edb5fdac275b42951f9026b929c8e2a32bfdb',
+  '0018_render.sql': '77a12de54359b19371c7412c73b62fe69307abdba78ea841a5e908315ea5c211',
 };
 
 interface Column {

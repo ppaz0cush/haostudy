@@ -3,6 +3,9 @@
 Everything a table page needs apart from its columns. Knowledge, Questions, Boards and the topic pages use it.
 
 - `TableWorkspace` combines saved views, filters, bulk actions, grouping, the table and the side panel.
+- A view shows its rows as a table or as cards in columns (`layout.display`). The columns come from the grouping (`boardGrouping` when none is chosen), whose
+  `groups` are all that there can be and whose `move` is what dragging does. `use-card-moves.ts` tells the user when a card is not where he dropped it. A column of the
+  table is a value on the card: give it `isEmpty` when it can be left out, and `needsHeader` when it means nothing alone.
 - `ViewTabs` shows as many views as fit into one line. `fit-tabs.ts` decides which, `use-fitting-tabs.ts` measures, and
   `ViewList` has all of them. The width beside the tabs must not change while the user filters, or they jump.
 - `AdvancedFilter` is the button and the editor for conditions with "and" and "or". What they mean is in `domain/queries/conditions.ts`;

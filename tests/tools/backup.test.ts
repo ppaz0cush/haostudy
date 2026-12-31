@@ -119,7 +119,7 @@ describe('a backup', () => {
     const empty = temporaryFolder();
     expect(await runRestore(file, empty)).toMatchObject({ isFine: true, data: { replaced: null } });
     const result = await comparePlaces(data.path, empty.path, 'everything');
-    expect(result).toMatchObject({ isSame: true, files: { checked: 5 } });
+    expect(result).toMatchObject({ isSame: true, files: { checked: 6 } });
     for (const table of ['credentials', 'sessions']) {
       expect(valuesOf(empty, `SELECT * FROM ${table}`)).toEqual([]);
       expect(valuesOf(data, `SELECT * FROM ${table}`)).toHaveLength(1);
@@ -224,7 +224,7 @@ describe('a database whose files are all lost', () => {
     const data = await filledData();
     const alone = await keepCopy(temporaryFolder(), databaseIn(data.state), 'rescue');
     const empty = temporaryFolder();
-    await expect(runRestore(alone, empty)).rejects.toThrow('5 files');
+    await expect(runRestore(alone, empty)).rejects.toThrow('6 files');
     const { isFine, text } = await runRestore(alone, empty, 'despite-damage');
     expect(isFine).toBe(false);
     expect(text).toContain('Notes – “final”.txt');
@@ -247,7 +247,7 @@ describe('a damaged database', () => {
     const { isFine, data: result } = await runRestore(copy, data);
     expect(isFine).toBe(true);
     // The files are not in the copy, but still where they were.
-    expect(result).toMatchObject({ missingFiles: [], comparison: { files: { checked: 5 } } });
+    expect(result).toMatchObject({ missingFiles: [], comparison: { files: { checked: 6 } } });
     expect((await comparePlaces(copy, data.path, 'everything')).isSame).toBe(true);
     expect(valuesOf(data, 'SELECT verifier FROM credentials')).toEqual(['hash of the password']);
     const { replaced } = result as { replaced: string };

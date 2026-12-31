@@ -3,6 +3,7 @@ import { MOST_DAYS, PRIORITIES, QUESTION_FIELDS, STATUSES } from '@/domain';
 import { conceptQuery } from '../../concepts/schema';
 import { pageQuery } from '../../http/schemas';
 import { questionQuery } from '../../questions/schema';
+import { urlOf } from '../addresses';
 import { LIST_KINDS, LISTS, type ListKind } from '../lists';
 import { fitting, MAX_ANSWER, shortRecord } from '../size';
 import { defineTool } from '../tool';
@@ -102,7 +103,7 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
     'GET /files',
     'GET /mentions',
   ],
-  async run({ env, origin }, { kind, onlyTitles, ...filter }) {
+  async run({ env, origin, space }, { kind, onlyTitles, ...filter }) {
     const page = await LISTS[kind].find(env.DB, filter);
     const { items, total, next } = page;
     const all = items.map((item) => {
@@ -111,7 +112,7 @@ What to practice: \`kind\` questions with \`needsPractice\` true and \`sort\` pr
         const titles = Object.entries(fields).filter(([name, value]) => TITLES.has(name) && value);
         return Object.fromEntries(titles);
       }
-      return { ...shortRecord(fields), ...(url && { url: origin + url }) };
+      return { ...shortRecord(fields), ...(url && { url: urlOf({ origin, space }, url) }) };
     });
     const kept = fitting(all, MAX_ANSWER - 300);
     return {

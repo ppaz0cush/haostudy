@@ -5,6 +5,7 @@ export * from './entities';
 export * from './ids';
 export * from './lines';
 export * from './operations';
+export * from './page-link';
 export * from './preferences';
 export * from './queries';
 export * from './references';

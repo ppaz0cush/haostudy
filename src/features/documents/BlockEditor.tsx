@@ -4,7 +4,15 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
-import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
+import {
+  isEmptyDocument,
+  isSame,
+  mergeBlocks,
+  withStoredLinks,
+  type DocBlock,
+  type Id,
+} from '@/domain';
+import { SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -125,9 +133,10 @@ export function BlockEditor({
    * yet must not look as if it had been deleted here.
    */
   const synced = useRef(stored ?? []);
+  const readEditor = () => withStoredLinks(fromEditor(editor.document), SPACE);
   const save = useDebouncedCallback(() => {
     const basedOn = synced.current;
-    const blocks = fromEditor(editor.document);
+    const blocks = readEditor();
     synced.current = blocks;
     onChange(blocks, basedOn);
   }, UI.documentSaveDelay);
@@ -141,7 +150,7 @@ export function BlockEditor({
     const hasDraft = save.cancel();
     // What was typed since the last save must survive, too.
     if (hasDraft) {
-      showOutsideChange(editor, mergeBlocks(synced.current, fromEditor(editor.document), blocks));
+      showOutsideChange(editor, mergeBlocks(synced.current, readEditor(), blocks));
     } else {
       showOutsideChange(editor, blocks, findWaitingLine(editor, synced.current));
     }

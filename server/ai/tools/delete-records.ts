@@ -3,7 +3,7 @@ import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
 import { removalOfBoards } from '../../boards/boards';
 import { removalOfConcepts } from '../../concepts/concepts';
-import { removalOfKinds } from '../../connections/kinds';
+import { removalOfKinds } from '../../connections/removal';
 import { removalOfQuestions } from '../../questions/questions';
 import { countTypes, describeDeletion, type Removal } from '../../shared/deletion';
 import { edit } from '../../shared/edit';
@@ -14,6 +14,7 @@ import { removalOfSubpages } from '../../subpages/subpages';
 import { removalOfTemplates } from '../../templates/templates';
 import { removalOfTopics } from '../../topics/topics';
 import { removalOfViews } from '../../views/views';
+import { urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import { ONLY_THE_USER_DRAWS } from './gone';
 import { MOST_AT_ONCE } from './saving';
@@ -43,7 +44,7 @@ export const deleteRecordsTool = defineChange({
 - a board: only the picture; its concepts and connections stay
 - a topic: its concepts, questions and boards stay, without this topic
 - a subpage takes the subpages in it along; what is on them stays
-- a kind of connection: its connections stay, as "related to", the only kind that cannot be deleted
+- a kind of connection: its connections stay, as "related to", the only kind that cannot be deleted. The main workspace and Draft share the kinds, so it goes in both, and the answer only counts the connections in this one
 - a view: what it shows stays; the last one of a page cannot be deleted
 - a template: the texts that were started with it stay
 A single connection, and what is on a board, only the user takes away. To put a concept or question out of sight without deleting it, set \`archived\` with save_concepts or save_questions. Everything stays in the trash until the user empties it. He can restore it there, and so can you, with restore.`,
@@ -78,7 +79,7 @@ A single connection, and what is on a board, only the user takes away. To put a 
     'DELETE /views/{id}',
     'DELETE /templates/{id}',
   ],
-  run({ editor, origin }, { records }) {
+  run({ editor, origin, space }, { records }) {
     const wanted = records.map(({ type, id }) => ({ table: tableOf(type), id }));
     const removals = TABLES.flatMap((table) => {
       const ids = wanted.filter((it) => it.table === table).map(({ id }) => id);
@@ -98,7 +99,7 @@ A single connection, and what is on a board, only the user takes away. To put a 
           deleted: countTypes(deleted),
           changed: countTypes(changed),
           note: 'Everything that was deleted is in the trash, where the user can restore it',
-          url: `${origin}/trash`,
+          url: urlOf({ origin, space }, '/trash'),
         };
       },
     });

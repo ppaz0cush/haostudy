@@ -36,7 +36,7 @@ it('continues with what an earlier version was showing', () => {
   expect(createView().store.getState()).toEqual({
     viewId: 'viw_1',
     filter: { ...filter, statuses: ['editing'] },
-    layout,
+    layout: { display: 'table', ...layout },
   });
 });
 
@@ -50,7 +50,11 @@ it('keeps the columns of the boards from before their table had filters', () => 
   };
   localStorage.setItem('haostudy:table-boards', JSON.stringify({ state: { layout }, version: 1 }));
   const { store } = createTableViewStore<BoardView>('boards');
-  expect(store.getState()).toEqual({ viewId: null, filter: EMPTY_BOARD_FILTER, layout });
+  expect(store.getState()).toEqual({
+    viewId: null,
+    filter: EMPTY_BOARD_FILTER,
+    layout: { display: 'table', ...layout },
+  });
 });
 
 it('drops only what it cannot use from the filters and columns of another version', () => {
@@ -81,6 +85,36 @@ it('does not take what it reads again for a change of the view', () => {
   remember(initial);
   const { result } = renderHook(() => useTableView(createView()));
   expect(result.current).toMatchObject({ isModified: false, isFiltered: false });
+});
+
+it('does not take a view for changed that an update has given a new property', () => {
+  const source = createView();
+  const { display, ...before } = source.initial.layout;
+  const view = (id: string, layout: object) =>
+    ({
+      id,
+      scope: 'concepts',
+      name: id,
+      filter: EMPTY_CONCEPT_FILTER,
+      layout,
+      subpageIds: [],
+      order: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }) as unknown as ConceptView;
+  replaceEntities({
+    ...emptySnapshot().collections,
+    // As the database adds it, and as a tab has it that was open during the update.
+    savedViews: [view('viw_last', { ...before, display }), view('viw_missing', before)],
+  });
+  const { result } = renderHook(() => useTableView(source));
+  for (const id of ['viw_last', 'viw_missing']) {
+    act(() => result.current.selectView(id));
+    expect(result.current).toMatchObject({ activeViewId: id, isModified: false });
+    expect(result.current.layout.display).toBe('table');
+  }
+  act(() => result.current.setLayout({ display: 'board' }));
+  expect(result.current.isModified).toBe(true);
 });
 
 describe('the first view', () => {

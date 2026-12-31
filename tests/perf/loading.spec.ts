@@ -20,7 +20,7 @@ async function timeToShow(page: Page, url: string, selector: string): Promise<nu
 }
 
 test('starting', async ({ page }) => {
-  const rows = '[role=row] a[href^="/concepts/"]';
+  const rows = '[role=row] a[href^="/main/concepts/"]';
   report('The first start in a browser', [await timeToShow(page, '/knowledge', rows)], 4000);
   await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['haostudy-copy']);
   const times: number[] = [];
@@ -87,7 +87,7 @@ test('memory', async ({ page, context }) => {
   await page.goto('/knowledge');
   await expect(page.getByRole('row').nth(5)).toBeVisible();
   const atStart = await heap();
-  const links = page.locator('[role=row] a[href^="/concepts/"]');
+  const links = page.locator('[role=row] a[href^="/main/concepts/"]');
   for (let index = 0; index < 15; index++) {
     await links.nth(index).click();
     await expect(page.locator('.bn-editor')).toBeVisible();

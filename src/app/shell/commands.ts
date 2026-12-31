@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Bot,
+  Globe,
   Keyboard,
   LayoutTemplate,
   Moon,
@@ -100,6 +101,13 @@ export function useCommands(): Command[] {
       icon: ArrowLeftRight,
       shortcut: SHORTCUTS.goWiki.keys,
       run: () => void switchWorkspace(VIA_WIKI_KEYS),
+    },
+    {
+      id: 'go-render',
+      label: `Go to ${WORKSPACES.render.name}`,
+      icon: Globe,
+      shortcut: SHORTCUTS.goRender.keys,
+      run: () => void switchWorkspace('render'),
     },
     ...(SPACE === 'draft'
       ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({

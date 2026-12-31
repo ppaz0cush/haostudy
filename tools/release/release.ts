@@ -12,6 +12,8 @@ export interface Plan {
   production: Production;
   /** Fails when the published app does not work as it should. */
   checkServer: () => Promise<void>;
+  /** Publishes the public address of Render, which belongs to another Worker, and looks whether it works. */
+  publishRender: () => Promise<void>;
   tell: (text: string) => void;
 }
 
@@ -78,6 +80,14 @@ export async function release(plan: Plan): Promise<void> {
       : describeWayBack(earlier, bookmark),
   );
   tell('The published app works as it should.');
+
+  // Last, because it only passes on what strangers ask for, and the app has to be there for that.
+  await orExplain(
+    plan.publishRender(),
+    async () =>
+      'HaoStudy itself is published and works as it should, so there is no reason to go back. Only links to pages of Render may not work. Start the release again when the cause is fixed.',
+  );
+  tell('Links to pages of Render work.');
 }
 
 /** An earlier version of the app does not know what a newer one has stored, and could damage it. */

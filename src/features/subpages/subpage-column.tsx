@@ -22,6 +22,7 @@ export function useSubpageColumn<T extends { id: Id; subpageIds: readonly Id[] }
       header: 'Pages',
       width: 116,
       compare: (a, b) => names(a).localeCompare(names(b)),
+      isEmpty: (row) => names(row) === '',
       render: ({ subpageIds }) => <SubpageTags ids={subpageIds} />,
       edit: ({ id }, anchor) => subpageActions.choose(scope, anchor, [id], undoScope),
     },

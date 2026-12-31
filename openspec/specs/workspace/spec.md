@@ -6,9 +6,34 @@ The frame around all capabilities: navigation, search, side panel, keyboard and 
 
 ## Requirements
 
+### Requirement: Addresses
+
+Every page SHALL have an address that says in which workspace it is: under `/main` for the main one, and under `/draft` for [Draft](../draft/spec.md). An address without either SHALL lead to the same place under `/main`, for ever. What programs and AIs use SHALL stay at its addresses without `/main`.
+
+#### Scenario: An address from before
+
+- **WHEN** the user opens `/questions/qst_1?peek=concept:cpt_1#block`, from a bookmark, a text or an old tab
+- **THEN** he is at `/main/questions/qst_1?peek=concept:cpt_1#block`, with the same page, side panel and passage
+- **AND** "Back" leads to where he was before, and not to the old address
+
+#### Scenario: Only the website
+
+- **WHEN** the user opens the app without a path
+- **THEN** he is at Knowledge in the main workspace
+
+#### Scenario: A page that does not exist
+
+- **WHEN** the user opens `/main/made-up` or `/mainland`
+- **THEN** the app says that there is no page at this address, and stays there
+
+#### Scenario: Giving an address away
+
+- **WHEN** the user copies a link, or opens something in a new tab
+- **THEN** its address has the workspace in it
+
 ### Requirement: Sidebar
 
-The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards. At the top it SHALL lead to the other workspace; in [Draft](../draft/spec.md), it leads to Knowledge and Boards only.
+The app SHALL lead to Knowledge, Questions, Boards and Revision in the sidebar, with the pages that the user has put into the first three as trees. It SHALL remember what is folded, and whether the sidebar is collapsed to icons. Topics and single boards are not listed there: they are found with Ctrl+K, under Revision and under Boards. At the top it SHALL lead to the other workspace and to [Render](../render/spec.md); in [Draft](../draft/spec.md), it leads to Knowledge and Boards only.
 
 #### Scenario: Where am I?
 

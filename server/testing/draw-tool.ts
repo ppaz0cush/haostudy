@@ -12,7 +12,7 @@ import {
   nowIso,
   type Id,
 } from '@/domain';
-import { PATHS } from '../ai/addresses';
+import { PATHS, urlOf } from '../ai/addresses';
 import { defineChange } from '../ai/tool';
 import { textAddition, textEdit } from '../documents/documents';
 import { ApiError } from '../http/errors';
@@ -67,7 +67,7 @@ Makes a new board with a \`name\`, or replaces what is on a board or in a drawin
     shapes: z.array(shape).max(1000),
   }),
   covers: [],
-  run({ editor, origin }, { name, on, type, shapes }) {
+  run({ editor, origin, space }, { name, on, type, shapes }) {
     const placed = place(shapes);
     if (on === undefined) {
       return edit(editor, {
@@ -75,7 +75,7 @@ Makes a new board with a \`name\`, or replaces what is on a board or in a drawin
         change(copy) {
           const make = type === 'graph' ? makeGraph : makeDrawnBoard;
           const { id } = make(copy, name ?? 'Drawn by an AI', placed);
-          return { id, url: origin + PATHS.board(id) };
+          return { id, url: urlOf({ origin, space }, PATHS.board(id)) };
         },
       });
     }

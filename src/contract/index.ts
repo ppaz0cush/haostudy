@@ -10,6 +10,7 @@ export * from './mentions';
 export * from './migrations';
 export * from './open-tab';
 export * from './password';
+export * from './render';
 export * from './schemas';
 export * from './search';
 export * from './stored';

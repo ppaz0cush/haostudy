@@ -1,7 +1,7 @@
 # draft
 
 What there is only in Draft, the second workspace: “Mark as High” and “Clean up”. Everything else in Draft are the same features as in the main workspace
-([why](../../../docs/decisions/0018-draft.md)), with `SPACE`, `BASE` and `HAS_QUESTIONS` from `src/shared/config/space.ts` where something differs.
+([why](../../../docs/decisions/0018-draft.md)), with `SPACE` and `HAS_QUESTIONS` from `src/shared/config/space.ts` where something differs.
 
 | File                | Responsibility                                                          |
 | ------------------- | ----------------------------------------------------------------------- |

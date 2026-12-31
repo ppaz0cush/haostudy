@@ -17,9 +17,12 @@ never costs money. A repair that costs him a step every day has to prevent somet
 **Accepted:**
 
 - What he has undone, an AI can bring back with `restore` (38). It is told not to, and he sees it as a job of its own.
-- One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests: limits for that need a domain of one's own.
+- One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests, also to a link of Render: limits for that need a domain of one's own.
 - A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
 - A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
+- A page of Render is a neighbor of HaoStudy for the browser, so it can set cookies for both: enough of them push the session out, and he has to sign in again, or are so large that Cloudflare refuses every request of this browser until they are deleted
+  ([how](deployment.md#investigating-problems)). Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
+- Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
 - A browser that was signed out from another one keeps the images that it has loaded. On the own computer, a program that takes the port of HaoStudy while it is stopped can get the session.
 
 ## What the reviews have taught
@@ -32,6 +35,9 @@ kinds of mistakes came back:
 - **A limit that is checked first and used afterwards** does not hold for many requests at the same moment (3, 4, 5, 13). Count in one statement.
 - **A new table or route is open to every key** as long as nobody thinks of it (1, 11, 12, 21). Tests ask for a decision now: keep them.
 - **"May only read" can still be expensive:** reading everything once used up the day (18, 19).
+
+- **An address beside the app is no stranger for the browser** (tried on 2026-12-30, before Render had one). `workers.dev` addresses with the same name are one "site", so `SameSite` sends the session along. Nothing could be read or changed,
+  but the server answered until it looked at where a request comes from. HTML that he adds must never be sent as a page from the address of the app.
 
 **Look again** when something changes about who gets in, what keys and AIs may do, or what is loaded from elsewhere. Best is an agent that has not written it, that tries things instead of only reading, and that knows this page. Numbers go on
 with 44.

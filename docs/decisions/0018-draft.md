@@ -8,7 +8,7 @@ an AI, and he throws most of it away from time to time.
 
 - _One database, one more workspace._ Every record belonged to a workspace already (`workspace_id`), because restoring a backup puts the data from before aside as another one. Draft is one more row in
   `workspaces`, with statuses of its own: `draft-current`, `draft-kept` and `draft-importing`. No table and no query had to change for it.
-- _One app, under `/draft`._ The address decides what a page shows, and the page asks `/draft/api/v1`. Every route, screen, check and test is the same one. Going from one workspace to the other loads the page
+- _One app, under `/draft`,_ and under `/main` since [0019](0019-main-has-an-address.md). The address decides what a page shows, and the page asks `/draft/api/v1`. Every route, screen, check and test is the same one. Going from one workspace to the other loads the page
   anew, so nothing in memory can belong to both.
 - _Nobody has to think of keeping them apart._ A request about Draft gets a database in which every `'current'` of a statement means the current data of Draft (`server/workspaces/draft.ts`). Whoever forgets that there are two
   still writes something that only sees one. A test asks every route and every tool that reads whether something of the other one gets through (`server/workspaces/draft.test.ts`).
@@ -27,7 +27,7 @@ an AI, and he throws most of it away from time to time.
 
 **Consequences.**
 
-- Password, sessions, connections of AIs, settings such as the theme, and the space for files are the same for both. An image that only Draft had stays in the storage when it is deleted, as everywhere else.
+- Password, sessions, connections of AIs, settings such as the theme, and the space for files are the same for both. So are the kinds of connection since [0021](0021-shared-kinds.md). An image that only Draft had stays in the storage when it is deleted, as everywhere else.
 - A backup from the settings has one workspace, and only the main one reminds of it. What is copied as a whole has both: before each release, and by `npm run tool -- backup`.
 - Whatever has to see both must not name a status: `LIKE '%current'`, `NOT LIKE '%importing'` ([what is stored](../database.md#two-workspaces)).
 - After going back to a version from before, Draft cannot be seen, and is there again with the newer one.

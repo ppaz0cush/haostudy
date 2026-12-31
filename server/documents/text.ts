@@ -8,6 +8,7 @@ import {
   updateConcepts,
   updateQuestions,
   updateTemplate,
+  withStoredLinks,
   type DocBlock,
   type Id,
   type TextCollection,
@@ -74,7 +75,7 @@ export function writeText(
   // It returns as it was. What was deleted for good since is missing in it, and says so.
   if (!isEarlier) requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
 
-  const text = JSON.stringify(blocks);
+  const text = JSON.stringify(isEarlier ? blocks : withStoredLinks(blocks, copy.space));
   if (text !== before?.blocks) {
     const now = nowIso();
     copy.put('documents', {

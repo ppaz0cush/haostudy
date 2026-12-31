@@ -23,6 +23,7 @@ const FEATURE_DEPENDENCIES = {
   'open-tab': ['drawings'],
   draft: [],
   wiki: ['topics', 'subpages', 'table-views', 'documents', 'drawings', 'templates'],
+  render: [],
   welcome: [],
   settings: ['topics', 'templates', 'account'],
   knowledge: ['topics', 'subpages', 'documents', 'table-views', 'history', 'templates'],
