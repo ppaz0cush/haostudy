@@ -1,7 +1,7 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
-import { TemplateList, TrialNotice, useIsTemplateOpen } from '@/features/wiki';
+import { TemplateLinks } from '@/features/knowledge';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
 import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
@@ -25,7 +25,6 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
 export function Sidebar() {
   const { sidebarCollapsed, sidebarWidth } = useShell();
   const theme = useResolvedTheme();
-  const isTemplateOpen = useIsTemplateOpen();
   const themeButton = (
     <IconButton
       icon={theme === 'dark' ? Sun : Moon}
@@ -103,10 +102,7 @@ export function Sidebar() {
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-3">
         {MAIN_PAGES.map((page) => {
           const { path, label, icon: Icon, scope } = page;
-          if (scope)
-            return (
-              <SubpageLinks key={path} page={page} scope={scope} isElsewhere={isTemplateOpen} />
-            );
+          if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
           return (
             <NavLink key={path} to={path} className={itemClass}>
               <Icon size={15} aria-hidden />
@@ -115,10 +111,9 @@ export function Sidebar() {
           );
         })}
         {SPACE === 'draft' && <DraftActions />}
-        {IS_WIKI && <TemplateList />}
+        {IS_WIKI && <TemplateLinks />}
       </div>
       <UpdateNotice />
-      {IS_WIKI && <TrialNotice />}
       {SPACE === 'main' && <BackupReminder />}
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
         <span className="flex-1 whitespace-nowrap">

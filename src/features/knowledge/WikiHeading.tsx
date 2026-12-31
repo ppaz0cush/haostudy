@@ -5,7 +5,6 @@ import { useEntities } from '@/data';
 import type { Concept } from '@/domain';
 import { useIsEditing } from '@/features/reading';
 import { PLACES, subpageActions, SubpageTags } from '@/features/subpages';
-import { TopicTags } from '@/features/topics';
 import { routes } from '@/navigation';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { ArchivedBanner } from '@/shared/ui/ArchivedBanner';
@@ -13,7 +12,9 @@ import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { ValueButton } from '@/shared/ui/Property';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
+import { Tag } from '@/shared/ui/Tag';
 import { conceptActions } from './concept-actions';
+import { showConceptsWith } from './concept-table';
 
 /** Where a wiki is: on the first of its pages. All of them are below the title. */
 export function WikiPlace({ concept }: { concept: Concept }) {
@@ -59,6 +60,8 @@ export function WikiPlace({ concept }: { concept: Concept }) {
 export function WikiHeading({ concept, isAlone }: { concept: Concept; isAlone: boolean }) {
   const { id, title, description, topicIds, subpageIds, createdAt, updatedAt } = concept;
   const isEditing = useIsEditing();
+  const navigate = useNavigate();
+  const topics = useEntities((state) => state.topics);
   return (
     <header>
       {concept.archivedAt && (
@@ -82,7 +85,22 @@ export function WikiHeading({ concept, isAlone }: { concept: Concept; isAlone: b
           {description && <p className="mt-1 text-fg-muted">{description}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-faint">
             <span className="flex min-w-0 flex-wrap items-center gap-1">
-              <TopicTags ids={topicIds} />
+              {topicIds
+                .flatMap((topicId) => topics.get(topicId) ?? [])
+                .map((topic) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    title={`All wikis with ${topic.name}`}
+                    onClick={() => {
+                      showConceptsWith(topic.id);
+                      void navigate(routes.knowledge);
+                    }}
+                    className="flex min-w-0 rounded hover:brightness-110"
+                  >
+                    <Tag tone={topic.color}>{topic.name}</Tag>
+                  </button>
+                ))}
               {isEditing && (
                 <ValueButton
                   label="Tags"

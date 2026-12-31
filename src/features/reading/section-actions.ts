@@ -17,7 +17,6 @@ import {
   moveSection,
   nestSection,
   removeSection,
-  renameHeading,
   type Id,
   type Section,
 } from '@/domain';

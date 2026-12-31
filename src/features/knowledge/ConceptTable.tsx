@@ -1,13 +1,15 @@
-import { Archive, ArchiveRestore, BookOpen, CopyPlus, Tags, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, BookOpen, BookText, CopyPlus, Tags, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { selectAdjacency, useEntities } from '@/data';
-import { filterConcepts, linksToInherit, type Id, type Subpage } from '@/domain';
-import { EMPTY_SUBPAGE, SubpageButtons, subpageActions } from '@/features/subpages';
+import { filterConcepts, linksToInherit, type Concept, type Id, type Subpage } from '@/domain';
+import { EMPTY_SUBPAGE, PLACES, SubpageButtons, subpageActions } from '@/features/subpages';
 import { TableWorkspace, useTableView } from '@/features/table-views';
 import { usePeek } from '@/navigation';
+import { CONCEPT_WORDS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openBoardPicker } from './board-picker';
 import { conceptActions, conceptMenu } from './concept-actions';
 import {
@@ -18,7 +20,9 @@ import {
   useConceptGroupings,
 } from './concept-table';
 import { ConceptFilters } from './ConceptFilters';
-import { openNewConcept } from './new-concept';
+import { chooseNewConcept, openNewConcept } from './new-concept';
+
+type CellOf = (columnId: string) => PopupAnchor;
 
 interface ConceptTableProps {
   /** Only those of one topic, as part of its page. */
@@ -61,27 +65,33 @@ export function ConceptTable({ topicId, subpage }: ConceptTableProps) {
 
   return (
     <TableWorkspace
-      noun="concept"
-      icon={BookOpen}
+      noun={CONCEPT_WORDS.one}
+      icon={IS_WIKI ? BookText : BookOpen}
       embedded={topicId !== undefined}
       view={view}
       rows={rows}
       columns={columns}
       groupings={groupings}
       filters={<ConceptFilters view={view} embedded={topicId !== undefined} />}
-      onCreate={() =>
-        openNewConcept({
+      onOpen={({ id }) => openConcept(id)}
+      onCreate={(anchor) => {
+        const options = {
           topicIds: topicId
             ? linksToInherit([topicId], 'any', filter.advanced, 'topics')
             : linksToInherit(filter.topicIds, filter.topicMatch, filter.advanced, 'topics'),
           subpageId,
           open: openConcept,
-        })
-      }
+        };
+        if (IS_WIKI) chooseNewConcept(anchor, options);
+        else openNewConcept(options);
+      }}
       emptyTitle={subpage && EMPTY_SUBPAGE.title}
       emptyDescription={
-        subpage &&
-        'Create a concept here, or choose one that exists already. In Knowledge, press A to put a concept on a page, or select several.'
+        subpage
+          ? `Create a ${CONCEPT_WORDS.one} here, or choose one that exists already. In ${PLACES.concepts.name}, press A to put a ${CONCEPT_WORDS.one} on a page, or select several.`
+          : IS_WIKI
+            ? 'A wiki has a text, and diagrams with layers beside it.'
+            : undefined
       }
       getMenu={(menuRows, anchor, key) =>
         conceptMenu(menuRows, {
@@ -95,10 +105,12 @@ export function ConceptTable({ topicId, subpage }: ConceptTableProps) {
       }
       rowKeys={{
         [SHORTCUTS.tableRename.keys]: (_, __, key) => setRenamingKey(key),
-        [SHORTCUTS.tableStatus.keys]: ({ id, status }, cell) =>
-          conceptActions.chooseStatus(cell('status'), [id], status),
-        [SHORTCUTS.tablePriority.keys]: ({ id, priority }, cell) =>
-          conceptActions.choosePriority(cell('priority'), [id], priority),
+        ...(!IS_WIKI && {
+          [SHORTCUTS.tableStatus.keys]: ({ id, status }: Concept, cell: CellOf) =>
+            conceptActions.chooseStatus(cell('status'), [id], status),
+          [SHORTCUTS.tablePriority.keys]: ({ id, priority }: Concept, cell: CellOf) =>
+            conceptActions.choosePriority(cell('priority'), [id], priority),
+        }),
         [SHORTCUTS.tableSubpages.keys]: ({ id }, cell) =>
           subpageActions.choose('concepts', cell('subpages'), [id]),
         [SHORTCUTS.tableTopics.keys]: ({ id }, cell) =>
@@ -106,33 +118,39 @@ export function ConceptTable({ topicId, subpage }: ConceptTableProps) {
       }}
       renderBulkActions={(ids) => (
         <>
-          <Button
-            size="sm"
-            onClick={(event) => conceptActions.chooseStatus(event.currentTarget, ids)}
-          >
-            Status
-          </Button>
-          <Button
-            size="sm"
-            onClick={(event) => conceptActions.choosePriority(event.currentTarget, ids)}
-          >
-            Priority
-          </Button>
+          {!IS_WIKI && (
+            <>
+              <Button
+                size="sm"
+                onClick={(event) => conceptActions.chooseStatus(event.currentTarget, ids)}
+              >
+                Status
+              </Button>
+              <Button
+                size="sm"
+                onClick={(event) => conceptActions.choosePriority(event.currentTarget, ids)}
+              >
+                Priority
+              </Button>
+            </>
+          )}
           <Button
             size="sm"
             icon={Tags}
             onClick={(event) => conceptActions.chooseTopics(event.currentTarget, ids)}
           >
-            Add topics
+            Add {TOPIC_WORDS.many}
           </Button>
           <SubpageButtons scope="concepts" ids={ids} subpage={subpage} />
-          <Button
-            size="sm"
-            icon={CopyPlus}
-            onClick={(event) => openBoardPicker(event.currentTarget, ids)}
-          >
-            Add to board
-          </Button>
+          {!IS_WIKI && (
+            <Button
+              size="sm"
+              icon={CopyPlus}
+              onClick={(event) => openBoardPicker(event.currentTarget, ids)}
+            >
+              Add to board
+            </Button>
+          )}
           <Button
             size="sm"
             icon={filter.archived ? ArchiveRestore : Archive}

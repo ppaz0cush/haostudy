@@ -15,9 +15,10 @@ const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   pageBack: SHORTCUTS.pageBack.label,
   pageForward: SHORTCUTS.pageForward.label,
   onlySection: SHORTCUTS.onlySection.label,
-  closePanel: 'Close note or focus',
+  closePanel: 'Close note or full page',
   startWith: SHORTCUTS.startWith.label,
   editOption: 'Edit a tag in its list',
+  goKnowledge: 'Wiki',
   goSettings: SHORTCUTS.goSettings.label,
   switchWorkspace: 'Draft',
   goWiki: 'Back from the Wiki',
@@ -36,7 +37,6 @@ const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): S
     const label = OF_WIKI[name as keyof typeof SHORTCUTS];
     return label ? [{ ...shortcut, label }] : [];
   }
-  if (shortcut === SHORTCUTS.onlySection) return [];
   const isHidden = shortcut.isAboutQuestions || shortcut.group === 'Practice';
   return HAS_QUESTIONS || !isHidden ? [shortcut] : [];
 });

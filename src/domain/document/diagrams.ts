@@ -126,7 +126,7 @@ const words = (text: string): NonNullable<DocBlock['content']> =>
   text ? [{ type: 'text', text, styles: {} }] : [];
 
 /** The text with another version of one block. What does not change stays the same object, so the same text says that nothing was changed. */
-export function changeBlock(
+function changeBlock(
   blocks: readonly DocBlock[],
   id: Id,
   change: (block: DocBlock) => DocBlock,

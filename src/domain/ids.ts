@@ -23,10 +23,6 @@ export type IdPrefix =
   | 'ref'
   | 'drw'
   | 'blk'
-  | 'art'
-  | 'dgm'
-  | 'lay'
-  | 'not'
   | 'pag';
 
 export function createId(prefix: IdPrefix): Id {

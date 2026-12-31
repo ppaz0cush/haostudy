@@ -66,6 +66,10 @@ export const PAGES: Readonly<Record<string, Page>> = {
     title: 'AI activity',
     shows: 'One job with everything in it. list_ai_activity with `job` has the same',
   },
+  'templates/:templateId': {
+    title: 'Template',
+    shows: 'A template with its text and topics, written like any text. fetch has the same',
+  },
   'settings/:section?/:itemId?': { title: 'Settings', shows: 'See SETTINGS' },
 };
 

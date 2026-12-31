@@ -1,28 +1,21 @@
 import { FilePlus2, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useMatch, useNavigate } from 'react-router';
-import { useWiki } from '@/data';
-import { articleTemplates, articleTitle } from '@/domain';
-import { routes } from '@/navigation';
+import { selectTemplates, useEntities } from '@/data';
+import { JUST_ADDED, templateActions, templateMenu } from '@/features/templates';
+import { openInNewTab, routes, usePeek } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
-import { renameArticle } from './article-actions';
-import { articleMenu } from './article-menu';
-import { createFromTemplate, createTemplateArticle } from './template-actions';
+import { openNewConcept } from './new-concept';
 
-/** Whether the page shows a template, which is not among the wikis. */
-export function useIsTemplateOpen(): boolean {
-  const id = useMatch('/articles/:id')?.params.id;
-  return useWiki(({ articles }) => Boolean(id && articles.get(id)?.isTemplate));
-}
-
-/** The templates in the sidebar. They are opened and written like any wiki. */
-export function TemplateList() {
+/** The templates in the sidebar of the Wiki. */
+export function TemplateLinks() {
   const navigate = useNavigate();
-  const templates = articleTemplates(useWiki((state) => state.articles));
-  const currentId = useMatch('/articles/:id')?.params.id;
+  const { open } = usePeek();
+  const templates = useEntities(selectTemplates);
+  const currentId = useMatch('/templates/:id')?.params.id;
   const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <section aria-label="Templates" className="mt-4">
@@ -32,7 +25,12 @@ export function TemplateList() {
           icon={Plus}
           size="sm"
           label="New template"
-          onClick={() => createTemplateArticle(navigate)}
+          onClick={(event) =>
+            templateActions.add(
+              event.currentTarget,
+              (id) => void navigate(routes.template(id), { state: JUST_ADDED }),
+            )
+          }
         />
       </div>
       {templates.length === 0 && (
@@ -42,26 +40,20 @@ export function TemplateList() {
       )}
       <ul>
         {templates.map((template) => {
-          const { id } = template;
-          const title = articleTitle(template);
+          const { id, name } = template;
           return (
             <li
               key={id}
               onContextMenu={(event) => {
                 event.preventDefault();
                 const { clientX: x, clientY: y, currentTarget } = event;
-                const anchor = x > 0 || y > 0 ? { x, y } : currentTarget;
-                openMenu(
-                  anchor,
-                  articleMenu(template, {
-                    navigate,
-                    anchor,
-                    onRename: () => setRenaming(id),
-                    onDeleted: () => {
-                      if (id === currentId) void navigate(routes.articles);
-                    },
+                openMenu(x > 0 || y > 0 ? { x, y } : currentTarget, [
+                  openInNewTab(routes.template(id)),
+                  { label: 'Rename', onSelect: () => setRenaming(id) },
+                  ...templateMenu(template, () => {
+                    if (id === currentId) void navigate(routes.knowledge);
                   }),
-                );
+                ]);
               }}
               className={cn(
                 'group flex h-7 items-center rounded-md pr-0.5 pl-2 text-fg-muted hover:bg-hover hover:text-fg',
@@ -70,29 +62,35 @@ export function TemplateList() {
             >
               {renaming === id ? (
                 <InlineEdit
-                  label="Title"
-                  value={template.title}
+                  label="Name of the template"
+                  value={name}
+                  required
                   autoFocus
-                  onCommit={(next) => renameArticle(id, next)}
+                  onCommit={(next) => templateActions.rename(id, next)}
                   onDone={() => setRenaming(null)}
                 />
               ) : (
                 <Link
-                  to={routes.article(id)}
-                  title={title}
+                  to={routes.template(id)}
+                  title={name}
                   aria-current={id === currentId ? 'page' : undefined}
                   className="flex h-full min-w-0 flex-1 items-center rounded-md"
                 >
-                  <span className="truncate">{title}</span>
+                  <span className="truncate">{name}</span>
                 </Link>
               )}
               <IconButton
                 icon={FilePlus2}
                 size="sm"
-                label={`New wiki from ${title}`}
+                label={`New wiki from ${name}`}
                 // The keyboard has the menu, and does not have to pass twice as many places.
                 tabIndex={-1}
-                onClick={() => void createFromTemplate(template, navigate)}
+                onClick={() =>
+                  openNewConcept({
+                    template,
+                    open: (conceptId) => open({ type: 'concept', id: conceptId }),
+                  })
+                }
                 className="opacity-0 group-hover:opacity-100"
               />
             </li>

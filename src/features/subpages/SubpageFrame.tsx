@@ -5,7 +5,6 @@ import { useEntities } from '@/data';
 import type { Subpage, SubpageScope } from '@/domain';
 import { TrashLink } from '@/features/history';
 import { routes } from '@/navigation';
-import { IS_WIKI } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { IconButton } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -35,7 +34,7 @@ export function SubpageFrame({ scope, children }: SubpageFrameProps) {
         icon={File}
         title="This page no longer exists"
         description={`What was on it is still in ${name}.`}
-        action={!IS_WIKI && <TrashLink />}
+        action={<TrashLink />}
         className="flex-1"
       />
     );

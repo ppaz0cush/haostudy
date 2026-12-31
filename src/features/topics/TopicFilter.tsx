@@ -1,6 +1,8 @@
 import { Tags } from 'lucide-react';
 import { useEntities } from '@/data';
 import type { Id, LinkMatch } from '@/domain';
+import { TOPIC_WORDS } from '@/shared/config/space';
+import { capitalize } from '@/shared/lib/format';
 import type { Live } from '@/shared/lib/live';
 import { LinkFilter } from '@/shared/ui/LinkFilter';
 import { TopicPicker } from './TopicPicker';
@@ -19,8 +21,8 @@ export function TopicFilter(props: TopicFilterProps) {
     <LinkFilter
       {...props}
       icon={Tags}
-      label="Topic"
-      nameOf={(id) => topics.get(id)?.name ?? 'Deleted topic'}
+      label={capitalize(TOPIC_WORDS.one)}
+      nameOf={(id) => topics.get(id)?.name ?? `Deleted ${TOPIC_WORDS.one}`}
       picker={<TopicPicker value={props.value} onChange={props.onChange} canCreate={false} />}
     />
   );

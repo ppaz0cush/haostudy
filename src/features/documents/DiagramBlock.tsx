@@ -5,6 +5,7 @@ import { DIAGRAM_BLOCK, readDiagram, type Diagram, type DocBlock } from '@/domai
 import { DrawingView } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/Button';
+import { ShowsEverything } from './FoldedPart';
 import { layerCount, LayerNumber, layerTab, useFigures } from './layer-look';
 import { openDiagram, TextPlaceContext } from './open-diagram';
 
@@ -45,6 +46,7 @@ function PackedDiagram({ id, name, inside }: { id: string; name: string; inside:
 /** A diagram with its layers as tabs. A click on the picture opens it. */
 export function DiagramFigure({ diagram }: { diagram: Diagram }) {
   const place = use(TextPlaceContext);
+  const showsNotes = use(ShowsEverything);
   const { id: diagramId, layers } = diagram;
   const name = diagram.name || 'Diagram';
   const chosen = useFigures((state) => state.layers[diagramId]);
@@ -88,7 +90,9 @@ export function DiagramFigure({ diagram }: { diagram: Diagram }) {
             <span className="min-w-0 truncate font-medium text-fg">{name}</span>
             <span className="shrink-0 text-xs text-fg-faint">{layerCount(layers.length)}</span>
           </button>
-          <IconButton size="sm" icon={Maximize2} label="Open diagram" onClick={open} />
+          {!showsNotes && (
+            <IconButton size="sm" icon={Maximize2} label="Open diagram" onClick={open} />
+          )}
         </div>
         {!isFolded && layers.length > 1 && (
           <div role="group" aria-label="Layers" className="flex flex-wrap gap-1.5 px-2 pb-2">

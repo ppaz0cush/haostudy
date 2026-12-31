@@ -22,11 +22,9 @@ export function useCurrentSubpage(): Subpage | undefined {
 interface SubpageLinksProps {
   page: AppPage;
   scope: SubpageScope;
-  /** What is shown has its own place in the sidebar, although its address is below this page. */
-  isElsewhere: boolean;
 }
 
-export function SubpageLinks({ page, scope, isElsewhere }: SubpageLinksProps) {
+export function SubpageLinks({ page, scope }: SubpageLinksProps) {
   const navigate = useNavigate();
   const all = useEntities((state) => state.subpages);
   const { foldedScopes, expandedSubpages } = useShell();
@@ -110,7 +108,7 @@ export function SubpageLinks({ page, scope, isElsewhere }: SubpageLinksProps) {
         level={0}
         to={page.path}
         label={page.label}
-        isCurrent={current ? !isOpen : isWithin && !isElsewhere}
+        isCurrent={current ? !isOpen : isWithin}
         before={<Icon size={15} aria-hidden className="mr-2 ml-2 shrink-0" />}
         after={
           <>

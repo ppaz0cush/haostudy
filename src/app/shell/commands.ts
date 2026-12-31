@@ -11,13 +11,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useWiki } from '@/data';
-import { articleTemplates, articleTitle, type SubpageScope } from '@/domain';
+import { selectTemplates, useEntities } from '@/data';
+import type { Id, SubpageScope, Template } from '@/domain';
 import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
-import { createArticle, createFromTemplate } from '@/features/wiki';
 import { routes, usePeek } from '@/navigation';
-import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
@@ -41,30 +40,28 @@ export function useCommands(): Command[] {
   const { open } = usePeek();
   const theme = useResolvedTheme();
   const subpage = useCurrentSubpage();
-  const onThisPage = subpage ? [subpage.id] : [];
-  // Only the Wiki has articles.
-  const templates = articleTemplates(useWiki((state) => state.articles));
+  const templates = useEntities(selectTemplates);
   /** What is created goes onto the page that is shown, if it can be there. */
   const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
+  const newConcept = (template?: Template) =>
+    openNewConcept({
+      template,
+      subpageId: onPage('concepts'),
+      open: (id: Id) => open({ type: 'concept', id }),
+    });
   return [
     {
       id: 'new-concept',
-      label: IS_WIKI ? 'New wiki' : 'New concept',
+      label: `New ${CONCEPT_WORDS.one}`,
       icon: Plus,
       shortcut: SHORTCUTS.newConcept.keys,
-      run: () =>
-        IS_WIKI
-          ? createArticle(navigate, onThisPage)
-          : openNewConcept({
-              subpageId: onPage('concepts'),
-              open: (id) => open({ type: 'concept', id }),
-            }),
+      run: () => newConcept(),
     },
     ...templates.map((template) => ({
       id: `new-from-${template.id}`,
-      label: `New wiki from “${articleTitle(template)}”`,
+      label: `New ${CONCEPT_WORDS.one} from “${template.name}”`,
       icon: LayoutTemplate,
-      run: () => void createFromTemplate(template, navigate, onThisPage),
+      run: () => newConcept(template),
     })),
     ...(HAS_QUESTIONS
       ? [
@@ -117,16 +114,12 @@ export function useCommands(): Command[] {
           run: () => void run(),
         }))
       : []),
-    ...(IS_WIKI
-      ? []
-      : [
-          {
-            id: 'ai-access',
-            label: 'Open AI access',
-            icon: Bot,
-            run: () => void navigate(routes.settings('ai')),
-          },
-        ]),
+    {
+      id: 'ai-access',
+      label: 'Open AI access',
+      icon: Bot,
+      run: () => void navigate(routes.settings('ai')),
+    },
     {
       id: 'theme',
       label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',

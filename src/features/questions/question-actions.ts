@@ -230,7 +230,11 @@ export function questionMenu(
             icon: History,
             onSelect: () => openHistory({ collection: 'questions', id: first.id }),
           },
-          saveAsTemplate(first.answerDocumentId, anchor, navigate),
+          saveAsTemplate(
+            { title: '', documentId: first.answerDocumentId, topicIds: [] },
+            anchor,
+            navigate,
+          ),
           { type: 'separator' },
         ] satisfies MenuEntry[])
       : ([{ type: 'label', label: plural(questions.length, 'question') }] satisfies MenuEntry[])),

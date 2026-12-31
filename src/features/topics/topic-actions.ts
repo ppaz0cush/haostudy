@@ -16,7 +16,7 @@ export const topicActions = {
     toast({
       title: `Deleted ${TOPIC_WORDS.one} “${topic.name}”`,
       description: IS_WIKI
-        ? 'Its wikis were kept.'
+        ? 'It is in the trash. Its wikis were kept.'
         : HAS_QUESTIONS
           ? 'It is in the trash. Its concepts, questions and boards were kept.'
           : 'It is in the trash. Its concepts and boards were kept.',

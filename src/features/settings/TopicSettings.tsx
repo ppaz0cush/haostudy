@@ -5,11 +5,10 @@ import {
   selectTopics,
   transact,
   useEntities,
-  useWiki,
 } from '@/data';
 import { createTopic, moveBy, reorder, type Id } from '@/domain';
 import { topicActions } from '@/features/topics';
-import { HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
@@ -30,7 +29,6 @@ const move = (ids: readonly Id[], id: Id, by: number) =>
 export function TopicSettings() {
   const topics = useEntities(selectTopics);
   const concepts = useEntities(selectConceptsByTopic);
-  const articles = useWiki((state) => state.articles);
   const questions = useEntities(selectQuestionsByTopic);
   const ids = topics.map(({ id }) => id);
 
@@ -84,13 +82,7 @@ export function TopicSettings() {
               />
             </div>
             <span className="shrink-0 text-xs text-fg-faint">
-              {IS_WIKI
-                ? plural(
-                    [...articles.values()].filter(({ topicIds }) => topicIds.includes(topic.id))
-                      .length,
-                    'wiki',
-                  )
-                : plural(concepts.get(topic.id)?.length ?? 0, 'concept')}
+              {plural(concepts.get(topic.id)?.length ?? 0, CONCEPT_WORDS.one)}
               {HAS_QUESTIONS && `, ${plural(questions.get(topic.id)?.length ?? 0, 'question')}`}
             </span>
             <IconButton

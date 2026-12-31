@@ -17,8 +17,8 @@ export const TOPIC_WORDS = IS_WIKI
 
 /** The same record is called a wiki there. */
 export const CONCEPT_WORDS = IS_WIKI
-  ? { one: 'wiki', title: 'Wiki' }
-  : { one: 'concept', title: 'Concept' };
+  ? ({ one: 'wiki', title: 'Wiki' } as const)
+  : ({ one: 'concept', title: 'Concept' } as const);
 
 /** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0020-render.md */
 export const RENDER_PATH = '/render';

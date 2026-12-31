@@ -63,11 +63,12 @@ const PAGES: readonly AppPage[] = [
 ];
 const OF_WIKI: readonly AppPage[] = [
   {
-    path: routes.articles,
+    path: routes.knowledge,
     scope: 'concepts',
     label: 'Wiki',
     command: 'Go to Wiki',
     icon: BookText,
+    shortcut: SHORTCUTS.goKnowledge.keys,
   },
 ];
 export const MAIN_PAGES = IS_WIKI
@@ -76,12 +77,8 @@ export const MAIN_PAGES = IS_WIKI
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [
-  ...(IS_WIKI
-    ? []
-    : [
-        { path: routes.aiActivity(), label: 'AI activity', command: 'Open AI activity', icon: Bot },
-        { path: routes.trash, label: 'Trash', command: 'Open trash', icon: Trash2 },
-      ]),
+  { path: routes.aiActivity(), label: 'AI activity', command: 'Open AI activity', icon: Bot },
+  { path: routes.trash, label: 'Trash', command: 'Open trash', icon: Trash2 },
   {
     path: routes.settings(),
     label: 'Settings',

@@ -138,7 +138,7 @@ const MEDIA: readonly BlockType[] = [
     icon: PenTool,
     type: DRAWING_BLOCK,
     hint: 'Boxes and arrows',
-    aliases: ['whiteboard', 'excalidraw', 'diagram', 'canvas', 'sketch', 'architecture', 'design'],
+    aliases: ['whiteboard', 'excalidraw', 'canvas', 'sketch', 'architecture', 'design'],
   },
   {
     label: 'Image',

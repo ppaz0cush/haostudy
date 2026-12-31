@@ -5,11 +5,11 @@ import { lastPlace } from './ordering';
 
 export function createTemplate(
   tx: Tx,
-  draft: Pick<Template, 'name'> & Partial<Pick<Template, 'id' | 'documentId' | 'topicIds'>>,
+  draft: Pick<Template, 'name'> & Partial<Pick<Template, 'documentId' | 'topicIds'>>,
 ): Template {
   const now = nowIso();
   const template: Template = {
-    id: draft.id ?? createId('tpl'),
+    id: createId('tpl'),
     name: draft.name.trim(),
     documentId: draft.documentId ?? null,
     topicIds: draft.topicIds ?? [],

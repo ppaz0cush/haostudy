@@ -83,10 +83,10 @@ export function useShownPassage(
 
   // Beside the text, the page has opened it already.
   const isInside = found !== null && wanted !== found.diagram.id && !place.open;
-  const openInside = useEffectEvent(() => {
-    if (found && wanted) openDiagram(place, found.diagram, wanted);
+  const openInside = useEffectEvent((id: Id) => {
+    if (found) openDiagram(place, found.diagram, id);
   });
   useEffect(() => {
-    if (isInside) openInside();
+    if (isInside && wanted !== undefined && request !== undefined) openInside(wanted);
   }, [isInside, wanted, request]);
 }

@@ -13,11 +13,8 @@ const ID = 'x_1';
 /** The compiler asks for a new one: say in SETTINGS (server/ai/pages.ts) what it shows. */
 const SECTIONS: Record<SettingsSection, { title: string }> = SETTINGS;
 
-/** The Wiki is only a trial in the browser. No AI knows it yet. */
-type Trial = 'articles' | 'article' | 'note';
-
 /** An address of each kind. The compiler asks for a new one here as well. */
-const ADDRESSES: Record<Exclude<keyof typeof routes, Trial>, string> = {
+const ADDRESSES: Record<keyof typeof routes, string> = {
   knowledge: routes.knowledge,
   questions: routes.questions,
   boards: routes.boards,
@@ -34,7 +31,7 @@ const ADDRESSES: Record<Exclude<keyof typeof routes, Trial>, string> = {
   board: routes.board(ID, 'cpt_1'),
   explore: routes.explore(ID, { depth: 2, labels: ['ví dụ'] }),
   topic: routes.topic(ID, 'graph'),
-  template: routes.template(ID),
+  template: routes.template(ID, 'b:1'),
 };
 
 const pathsIn = (all: readonly RouteObject[]): string[] =>
@@ -108,7 +105,8 @@ const ONLY_IN_THIS_BROWSER: Readonly<Record<string, string>> = {
   'practice-options': 'What the form for a new practice begins with',
   'new-record-defaults':
     'What new records begin with. The user decided to keep it in the browser; AIs say what they want',
-  'article-reader': 'How an article is laid out, and what is folded in it',
+  reader: 'How a text is laid out on its page, and what is folded in it',
+  'copied-notes': 'What the boxes are about that he has copied, until he pastes them',
   'diagram-figures': 'Which layer of a diagram he looks at within a text, and which are folded',
   'layer-views': 'Where the user has scrolled to on each layer of a diagram',
   'table-${name}': 'What he is just looking for in a table. A view that he saves is on the server',

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { use, type ReactNode } from 'react';
 import {
+  BOX_NOTE_BLOCK,
   CALLOUT_BLOCK,
   calloutKind,
   DIAGRAM_BLOCK,
@@ -105,7 +106,8 @@ function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
   const markedClass = look.backgroundColor && 'doc-marked';
   if (block.type === CALLOUT_BLOCK) return <Callout block={block} />;
-  if (isFoldable(block)) {
+  if (block.type === DIAGRAM_BLOCK) return <DiagramBlock block={block} />;
+  if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) {
     return (
       <FoldedPart
         id={block.id}
@@ -120,10 +122,23 @@ function Block({ block }: { block: DocBlock }) {
   return (
     <div data-block={block.id} className={markedClass} style={look}>
       <BlockContent block={block} />
-      {block.children.length > 0 && block.type !== DIAGRAM_BLOCK && (
+      {block.children.length > 0 && (
         <div className="pl-6">
           <Blocks blocks={block.children} />
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Where a text is looked through, what its boxes are about is below it. Otherwise it is opened for that. */
+function DiagramBlock({ block }: { block: DocBlock }) {
+  const showsNotes = use(ShowsEverything);
+  return (
+    <div data-block={block.id}>
+      <DiagramFigure diagram={readDiagram(block)} />
+      {showsNotes && (
+        <Blocks blocks={block.children.filter(({ type }) => type === BOX_NOTE_BLOCK)} />
       )}
     </div>
   );
@@ -162,6 +177,7 @@ function BlockContent({ block }: { block: DocBlock }) {
   switch (type) {
     case 'paragraph':
     case 'toggleListItem':
+    case BOX_NOTE_BLOCK:
       return <p style={alignment(props)}>{text}</p>;
     case 'heading': {
       const Heading = `h${Math.min(6, Number(props.level ?? 1) + 1)}` as 'h2';
@@ -202,8 +218,6 @@ function BlockContent({ block }: { block: DocBlock }) {
         </figure>
       );
     }
-    case DIAGRAM_BLOCK:
-      return <DiagramFigure diagram={readDiagram(block)} />;
     default:
       return (
         <div role="note" className="doc-unknown">

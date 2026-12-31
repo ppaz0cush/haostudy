@@ -22,11 +22,11 @@ const FEATURE_DEPENDENCIES = {
   connect: ['account'],
   'open-tab': ['drawings'],
   draft: [],
-  wiki: ['topics', 'subpages', 'table-views', 'documents', 'drawings', 'templates'],
+  reading: ['documents', 'drawings'],
   render: [],
   welcome: [],
   settings: ['topics', 'templates', 'account'],
-  knowledge: ['topics', 'subpages', 'documents', 'table-views', 'history', 'templates'],
+  knowledge: ['topics', 'subpages', 'documents', 'reading', 'table-views', 'history', 'templates'],
   questions: [
     'topics',
     'subpages',

@@ -124,5 +124,5 @@ export const nestSection = (blocks: Blocks, id: Id, by: -1 | 1): Blocks =>
   });
 
 /** Behind the words of the section, and before the headings in it. */
-export const addToSection = (blocks: Blocks, headingId: Id, block: DocBlock): Blocks =>
-  around(blocks, headingId, (list, start) => list.toSpliced(endOf(list, start, HIGHEST), 0, block));
+export const addToSection = (blocks: Blocks, headingId: Id, added: DocBlock): Blocks =>
+  around(blocks, headingId, (list, start) => list.toSpliced(endOf(list, start, HIGHEST), 0, added));
