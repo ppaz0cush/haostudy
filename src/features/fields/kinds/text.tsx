@@ -1,5 +1,5 @@
 import { Text } from 'lucide-react';
-import type { FieldKind } from '../field-kinds';
+import type { FieldKind } from '../field-kind';
 import { WrittenText } from '../WrittenText';
 import { openTextEditor } from '../TextEditor';
 

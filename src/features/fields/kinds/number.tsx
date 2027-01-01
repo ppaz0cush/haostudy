@@ -1,5 +1,5 @@
 import { Hash } from 'lucide-react';
-import type { FieldKind } from '../field-kinds';
+import type { FieldKind } from '../field-kind';
 import { openValueInput } from '../ValueInput';
 
 export const NUMBER: FieldKind = {

@@ -26,7 +26,7 @@ and what it can rely on.
 | an action on a table view          | `TableAction` in `tables/table-actions.ts`         | `TABLE_ACTIONS` in `src/app/plugged-in.ts`    | `tables/TableViewActions.tsx`                      |
 | an entry of “+ New”                | `NewEntry` in `concepts/new-entries.ts`            | `NEW_ENTRIES` in `src/app/plugged-in.ts`      | `tables/NewButton.tsx`                             |
 | a section on the page of a concept | `ConceptSection` in `concepts/concept-sections.ts` | `CONCEPT_SECTIONS` in `src/app/plugged-in.ts` | `concepts/ConceptSections.tsx`                     |
-| what a field can hold              | `FieldKind` in `fields/field-kinds.ts`             | `FIELD_KINDS` there                           | `fieldKindOf` there                                |
+| what a field can hold              | `FieldKind` in `fields/field-kind.ts`              | `FIELD_KINDS` in `fields/field-kinds.ts`      | `fieldKindOf` there                                |
 
 Where others than the reader have entries, the list is in `src/app/plugged-in.ts`, because only the app knows both. `createRegistry` (`shared/lib/registry.ts`) makes such a list, and leaves out what an entry does not want in a workspace
 (`spaces`). A block also needs its name and properties in `BLOCK_KINDS` (`src/domain/document/vocabulary.ts`), because the server has to know what is stored.
