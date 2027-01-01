@@ -23,3 +23,4 @@ export * from './table-sorting';
 export * from './text';
 export * from './tidying';
 export * from './tree';
+export * from './uses';

@@ -13,9 +13,9 @@ const outsideAddresses = (blocks: readonly DocBlock[]): string[] =>
     return [...(url === null ? [] : [url]), ...outsideAddresses(block.children)];
   });
 
-const linkTo = (url: string, { caption, name }: DocBlock['props']) => ({
+const linkTo = (url: string, { caption, name, note }: DocBlock['props']) => ({
   type: 'paragraph',
-  props: {},
+  props: note ? { note } : {},
   content: [
     {
       type: 'link' as const,

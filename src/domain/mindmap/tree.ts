@@ -13,6 +13,8 @@ export interface Branch {
   link?: string;
   /** Shows the present title of what it leads to, because the user has written nothing of his own. */
   isNamed?: boolean;
+  /** Markdown with the few things that a note can have. Left out when there is none. */
+  note?: string;
   isFolded?: boolean;
   /** Of a main branch. */
   side?: Side;
@@ -30,6 +32,7 @@ export interface MapLine {
   from: string;
   to: string;
   text: string;
+  note?: string;
 }
 
 export interface Mindmap {
@@ -82,12 +85,20 @@ export const findBranch = (root: Branch, id: string | null): Branch | undefined 
 export const parentOf = (root: Branch, id: string): Branch | undefined =>
   branchesIn(root).find(({ children }) => children.some((child) => child.id === id));
 
-/** The branches that lead to concepts, the first one for each concept. */
-export function conceptBranches({ root }: Mindmap): Map<Id, Branch> {
+const conceptIn = (link: string): Id | null => {
+  const item = linkedItem(link);
+  return item?.type === 'concept' ? item.id : null;
+};
+
+/** The branches that lead to concepts, the first one for each concept. In Tech and Life, `conceptOf` is `conceptOfLink`. */
+export function conceptBranches(
+  { root }: Mindmap,
+  conceptOf: (link: string) => Id | null = conceptIn,
+): Map<Id, Branch> {
   const found = new Map<Id, Branch>();
   walkBranches(root, (branch) => {
-    const item = branch.link ? linkedItem(branch.link) : null;
-    if (item?.type === 'concept' && !found.has(item.id)) found.set(item.id, branch);
+    const id = branch.link ? conceptOf(branch.link) : null;
+    if (id && !found.has(id)) found.set(id, branch);
   });
   return found;
 }

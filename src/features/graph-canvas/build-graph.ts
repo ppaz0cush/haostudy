@@ -85,9 +85,3 @@ export const shallowEqual = (a: object, b: object): boolean => {
   const keys = Object.keys(a) as (keyof typeof a)[];
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 };
-
-export const isSameEdge = (a: RelationshipEdge, b: RelationshipEdge): boolean =>
-  a.source === b.source &&
-  a.target === b.target &&
-  a.selected === b.selected &&
-  shallowEqual(a.data ?? {}, b.data ?? {});

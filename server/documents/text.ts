@@ -3,6 +3,8 @@ import {
   createId,
   documentIdFor,
   documentToPlainText,
+  hasNotes,
+  isNewSpace,
   markdownToBlocks,
   nowIso,
   updateConcepts,
@@ -78,6 +80,7 @@ export function writeText(
     requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
     requireDiagramsKept(blocksBefore, blocks);
   }
+  requireNotesAllowed(copy, blocks);
 
   const text = JSON.stringify(isEarlier ? blocks : withStoredLinks(blocks, copy.space));
   if (text !== before?.blocks) {
@@ -98,6 +101,15 @@ export function writeText(
     if (owner?.table === 'templates') updateTemplate(copy, owner.id, { documentId });
   }
   return documentId;
+}
+
+/** The version of the app from before can only open a text without notes, and the workspaces that it knows have to stay as they are. */
+function requireNotesAllowed({ space }: WorkingCopy, blocks: readonly DocBlock[]): void {
+  if (isNewSpace(space) || !hasNotes(blocks)) return;
+  throw new ApiError(
+    'bad_request',
+    'Nothing was changed: only Tech and Life have notes on words and blocks. In Markdown, write "\\{==" and "\\{>>" when you mean the signs themselves',
+  );
 }
 
 function requireUniqueIds(blocks: readonly DocBlock[], seen = new Set<string>()): void {

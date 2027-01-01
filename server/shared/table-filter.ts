@@ -27,7 +27,7 @@ import {
 export interface UsesInSql {
   /** In how many drawings and links it appears. Its lines are counted here. */
   count: string;
-  hasGraph: string;
+  hasDrawing: string;
 }
 
 interface Options {
@@ -177,7 +177,7 @@ function answer(question: FilterQuestion, context: Context): Condition {
         case 'connectedTo':
           return is(`${LINES} > 0`);
         case 'drawing':
-          return is(context.uses?.hasGraph ?? 'false');
+          return is(context.uses?.hasDrawing ?? 'false');
         default:
           return is('t.document_id IS NOT NULL');
       }

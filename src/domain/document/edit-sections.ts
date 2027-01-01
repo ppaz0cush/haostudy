@@ -1,6 +1,7 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
-import { inlineContent, inlineToText } from './plain-text';
+import { inlineToText } from './inline-text';
+import { inlineContent } from './plain-text';
 
 /**
  * Changes to the headings of a text, each with everything below it. What is not possible, such as moving the first one up,

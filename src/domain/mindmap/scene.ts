@@ -1,4 +1,5 @@
 import type { JsonValue } from '../entities';
+import { linesOfWords } from '../words-on-drawing';
 import { branchesIn, walkBranches, type MapLine, type Mindmap, type Branch } from './tree';
 
 /**
@@ -49,7 +50,7 @@ function rescueCircles(root: Branch, branches: readonly Branch[]): void {
 
 /** Null as long as there is nothing on it. */
 export function writeMindmap({ root, lines, ...rest }: Mindmap): JsonValue {
-  if (!root.text && !root.link && root.children.length === 0) return null;
+  if (!root.text && !root.link && !root.note && root.children.length === 0) return null;
   const branches: StoredBranch[] = [];
   walkBranches(root, (branch, parent) => {
     const { children: _children, ...stored } = branch;
@@ -59,9 +60,6 @@ export function writeMindmap({ root, lines, ...rest }: Mindmap): JsonValue {
   return JSON.parse(JSON.stringify({ ...rest, branches, lines })) as JsonValue;
 }
 
-/** All words on it, also those in folded branches. */
+/** All words on it, also those in folded branches and in notes. */
 export const wordsOnMindmap = ({ root, lines }: Mindmap): string =>
-  [...branchesIn(root), ...lines]
-    .map(({ text }) => text.trim())
-    .filter(Boolean)
-    .join('\n');
+  linesOfWords([...branchesIn(root), ...lines]);

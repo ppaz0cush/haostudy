@@ -26,6 +26,16 @@ export function linkedItem(href: string): LinkedItem | null {
   return id ? { type: type as LinkedItem['type'], id } : null;
 }
 
+const CONCEPT = new RegExp(
+  String.raw`^${BEFORE_PATH}\/(?:concept|question|board|template)s\/([\w-]+)(?:[?#].*)?$`,
+);
+
+/**
+ * The concept that an address means in Tech and Life. A question, a board and a template have become one with the same id there, and what was stored before still leads to them.
+ * So neither the path nor the id says what it was.
+ */
+export const conceptOfLink = (href: string): Id | null => CONCEPT.exec(href)?.[1] ?? null;
+
 /**
  * The concepts and questions that something drawn leads to, each of them once. Takes the drawing as JSON, because only its
  * engine knows where a link stands in it. An address among other words is none.

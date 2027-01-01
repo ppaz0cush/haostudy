@@ -152,7 +152,7 @@ The search follows the same log, so it prepares all texts again as well.
 
 ## Derived tables
 
-`search_texts` and `search_progress` contain nothing of their own (`server/README.md`, "The search"). They can be emptied at any time. Backups and comparisons
+`search_texts`, `search_progress`, `uses` and `uses_progress` contain nothing of their own (`server/README.md`, "The search" and "Where a concept is used"). They can be emptied at any time, each pair together. Backups and comparisons
 leave out what is in `DERIVED_TABLES` (`server/maintenance/tables.ts`), and `deleteWorkspace` empties it for data that is deleted. Such a
 table has no references to others, because the version of the app before it does not know that it has to be emptied first.
 

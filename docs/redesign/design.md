@@ -281,6 +281,11 @@ editors for fields and topics. The block `tableView` remembers the order of prac
 
 **`0022_one_model.sql`** is changed only by F1, U (its derived table) and the coordinator, as long as nothing is published. F1 makes a `version-21` example of the old spaces, S the final one.
 
+## No tests for now
+
+The user has decided on 2027-01-01 that the new app is built without running or writing tests, until he has looked at it. Only `npx tsc -b` has to pass, and what was built is opened in a browser once. This
+replaces what is said about tests below. Nothing is published before another agent has tested and cleaned up; what every package leaves for that is in [open.md](open.md).
+
 ## Rules for everybody
 
 - Read `AGENTS.md`, [model.md](model.md), this page and your task. Then the README of each folder that you change.
