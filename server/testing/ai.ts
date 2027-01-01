@@ -15,7 +15,7 @@ export async function startAi(permission: Permission = 'read') {
   const { session } = await createSession(env.DB, 'key', 'Reader', permission);
   const call = async (name: string, input: object = {}): Promise<Content[]> => {
     const tool = TOOLS.find((one) => one.name === name)!;
-    const context = { env, session, origin: 'http://localhost', space: 'main' } as const;
+    const context = { env, session, origin: 'http://localhost', space: 'tech' } as const;
     const { content, isError } = await callTool(tool, context, input);
     if (isError) throw new Error((content[0] as { text: string }).text);
     return content;

@@ -6,7 +6,6 @@ import {
   markdownToBlocks,
   nowIso,
   updateConcepts,
-  withStoredLinks,
   type DocBlock,
   type Id,
   type TextCollection,
@@ -74,7 +73,7 @@ export function writeText(
   if (!isEarlier) {
     requireShown(copy, referencesIn(blocks), referencesIn(blocksBefore));
   }
-  const text = JSON.stringify(isEarlier ? blocks : withStoredLinks(blocks, copy.space));
+  const text = JSON.stringify(blocks);
   if (text !== before?.blocks) {
     const now = nowIso();
     copy.put('documents', {

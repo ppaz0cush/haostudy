@@ -4,8 +4,8 @@ import type { Id, IsoDateTime } from '@/domain';
 export const ACTIVITY_TYPES = [
   'concept',
   'topic',
-  'connection',
-  'connection kind',
+  'line',
+  'kind of line',
   'field',
   'choice',
   'folder',

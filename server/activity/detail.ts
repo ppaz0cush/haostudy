@@ -84,7 +84,7 @@ const versionsOf = (ref: Ref, notes: readonly StoredNote[]): ActivityChange['ver
     ? { from: notes[0]!.before as number | null, to: notes.at(-1)!.after as number | null }
     : null;
 
-function differencesOf({ table, id }: Ref, notes: readonly StoredNote[]) {
+function differencesOf({ table }: Ref, notes: readonly StoredNote[]) {
   if (table === 'documents' || table === 'drawings' || table === 'attachments') return [];
   if (table === 'settings') {
     return differencesIn(

@@ -1,7 +1,6 @@
 import {
   blocksToMarkdown,
   isEmptyDocument,
-  markdownToBlocks,
   notesOf,
   replaceWithMarkdown,
   type DocBlock,

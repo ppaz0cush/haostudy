@@ -23,7 +23,7 @@ function pageOf({ type, id, exists }: Named, { tableViews }: EntityState): strin
     case 'field':
     case 'choice':
       return routes.settings('fields');
-    case 'connection kind':
+    case 'kind of line':
       return routes.settings('relationships');
     case 'setting':
       return routes.settings('appearance');
