@@ -73,9 +73,4 @@ Signed in with your password, and never an AI: change the password, let somebody
 - **An AI that reads everything again and again** can use up what is free at Cloudflare in a day. The app then stops until 00:00 UTC. Nothing limits it, because a tutor has to read a lot.
 - An AI can be wrong about what it has read. Its answers have the addresses of your notes, so that you can look yourself.
 
-## On your own computer
-
-HaoStudy on your own computer has the same address, `http://localhost:5180/mcp`, for an AI that runs on this computer. Websites such as ChatGPT cannot reach it. Only there, an AI can also see what
-is open in the app and go to something in it.
-
 For whoever works on it: [server/ai](../server/ai/README.md).

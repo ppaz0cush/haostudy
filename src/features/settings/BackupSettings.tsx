@@ -66,7 +66,7 @@ export function BackupSettings() {
       </SettingRow>
       <SettingRow
         label="Restore a backup"
-        description="It takes the place of everything here. What is here now is kept, and you can bring it back."
+        description="What is there now is kept below. Backups from before January 2027 cannot be opened."
       >
         <input
           ref={input}

@@ -34,7 +34,7 @@ export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
 
 /**
  * The records are put together here and not by SQLite, as on the server, because SQLite in Node rounds numbers when
- * it writes them as JSON. A concept on a board would move by a trillionth of a pixel with every backup.
+ * it writes them as JSON.
  */
 export const readRecords = (db: DatabaseSync, workspaceId: string): WireTables =>
   Object.fromEntries(

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Personal knowledge management and interview revision workspace.",
+  "description": "A personal knowledge base, and practice for technical interviews.",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
   },
@@ -26,7 +26,7 @@
     "format:check": "prettier --check . --cache --log-level warn",
     "boundaries": "depcruise src server --config .dependency-cruiser.cjs",
     "boundaries:map": "depcruise src --config .dependency-cruiser.cjs --collapse \"^src/(features/)?[^/]+\" --output-type mermaid",
-    "unused": "knip --preprocessor ./tools/unused.ts",
+    "unused": "knip",
     "test": "vitest run",
     "test:e2e": "playwright test --project=e2e",
     "test:perf": "playwright test --project=perf",

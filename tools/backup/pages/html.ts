@@ -28,7 +28,7 @@ ${facts
   .filter(({ items }) => items.length > 0)
   .map(
     ({ name: fact, items }) =>
-      `<p class="fact"><b>${fact}</b> ${items.map(writeItem).join(', ')}</p>`,
+      `<p class="fact"><b>${escapeHtml(fact)}</b> ${items.map(writeItem).join(', ')}</p>`,
   )
   .join('\n')}
 ${text ? `<p>${escapeHtml(text)}</p>` : ''}

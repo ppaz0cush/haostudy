@@ -151,14 +151,14 @@ says otherwise.
   as `requestId`.
 - What was changed by SQL, no browser notices by itself ([database.md](database.md#changing-data-with-sql)).
 
-All of this was done at Cloudflare on 2026-12-26 with the complete demo content. Nobody has seen yet what an answer looks like when a daily limit is reached: the app expects status 429 or the number 1027. Do not cause it on purpose, because it stops the
+All of this was done at Cloudflare on 2026-12-26 with invented content of 6 MB. Nobody has seen yet what an answer looks like when a daily limit is reached: the app expects status 429 or the number 1027. Do not cause it on purpose, because it stops the
 user's other projects as well.
 
 ## A complete backup on your computer
 
 Besides the one from the settings, an agent can make one that also has the history, the trash and the files: with a key of the app (_Settings,
 AI access_) and `npm run tool -- backup --from https://<address>`, see [backup.md](backup.md). It restores the backup on trial and compares it with the
-website. For the demo content, this took half a minute.
+website. With invented content of 6 MB, this took half a minute.
 
 ## When a migration fails
 
@@ -201,10 +201,10 @@ next day; your present data stays in use until it is complete. A full database s
 | Free at Cloudflare                   | HaoStudy                                                                                                                                                                                        |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours. One each time that somebody opens a page of Render |
-| 100,000 rows written a day           | Restoring the demo content, 13,000 rows, needs about 27,000                                                                                                                                     |
-| 5 million rows read a day            | Demo content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept and question of it once: about 300,000                               |
-| 500 MB for the database              | The complete demo content needs 6 MB                                                                                                                                                            |
-| 10 GB for files and backups          | A backup of the demo content needs 0.7 MB                                                                                                                                                       |
+| 100,000 rows written a day           | Restoring invented content of 13,000 rows needs about 27,000                                                                                                                                    |
+| 5 million rows read a day            | With the same content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept of it once: about 300,000                                   |
+| 500 MB for the database              | The same content needs 6 MB                                                                                                                                                                     |
+| 10 GB for files and backups          | A backup of it needs 0.7 MB                                                                                                                                                                     |
 | 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                                                       |
 | 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                                                        |
 

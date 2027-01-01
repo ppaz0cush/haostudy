@@ -1,5 +1,13 @@
 import { dirname, posix } from 'node:path';
-import { attachmentIdFromUrl, SPACES, type Id } from '@/domain';
+import {
+  arrowsIn,
+  attachmentIdFromUrl,
+  nodesIn,
+  onOneLine,
+  SPACES,
+  type DrawingContent,
+  type Id,
+} from '@/domain';
 import type { WorkspaceSnapshot } from '@/contract';
 import type { Addresses, Page } from './page.ts';
 
@@ -35,10 +43,16 @@ export function createAddresses(
       return {
         picture: picture ? seenFrom(page, picture) : null,
         text: drawing?.content.plainText ?? '',
+        notes: drawing ? notesIn(drawing.content) : [],
       };
     },
   });
 }
+
+const notesIn = (content: DrawingContent): { on: string; note: string }[] =>
+  [...nodesIn(content), ...arrowsIn(content)].flatMap(({ text, note }) =>
+    note ? [{ on: onOneLine(text), note }] : [],
+  );
 
 /** Markdown ends an address at a parenthesis. */
 const encode = (name: string): string =>
