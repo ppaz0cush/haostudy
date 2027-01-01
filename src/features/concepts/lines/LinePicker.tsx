@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { createNewConcept, selectRelationshipTypes, transact, useEntities } from '@/data';
-import { createRelationship, FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Tx } from '@/domain';
+import {
+  createRelationship,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  updateRelationship,
+  type Id,
+  type Tx,
+} from '@/domain';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { Input } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
+import { toast } from '@/shared/ui/toast';
 import { nameOf } from '../concept-name';
 
 /** The kind used last; the next line usually is of the same one. */
@@ -25,16 +32,27 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
   const { typeId, isOutgoing } = useLastLine();
   const [words, setWords] = useState('');
 
-  const draw = (getOther: (tx: Tx) => Id) =>
-    transact({ label: 'Draw line' }, (tx) => {
+  const draw = (getOther: (tx: Tx) => Id) => {
+    const existing = useEntities.getState().relationships;
+    const label = words.trim();
+    const line = transact({ label: 'Draw line' }, (tx) => {
       const other = getOther(tx);
-      createRelationship(tx, {
+      const drawn = createRelationship(tx, {
         sourceId: isOutgoing ? conceptId : other,
         targetId: isOutgoing ? other : conceptId,
         typeId,
-        label: words,
+        label,
       });
+      // There is one of this kind already, and it has no words yet.
+      if (drawn && label && !drawn.label) updateRelationship(tx, drawn.id, { label });
+      return drawn;
     });
+    if (!line || !existing.has(line.id) || (label && !line.label)) return;
+    toast({
+      title: 'They have a line of this kind already',
+      description: line.label ? `It says “${line.label}”. Its menu changes that.` : undefined,
+    });
+  };
 
   return (
     <div>
