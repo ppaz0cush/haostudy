@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startAi } from '../../testing/ai';
 import { startProgram, type Program } from '../../testing/program';
-import { concept as conceptRecord, drawing } from '../../testing/records';
+import { drawing, kind } from '../../testing/records';
 import { sceneOf } from '../../testing/scene';
 import { MAX_ANSWER } from '../size';
 
@@ -18,9 +18,9 @@ describe('fetch', () => {
   it('understands every address that somebody can copy in the app', async () => {
     const concept = await program.create('/concepts', { title: 'Bộ nhớ đệm 🚀' });
     const topic = await program.create('/topics', { name: 'Caching' });
-    const question = await program.create('/questions', { title: 'When to use a cache?' });
-    const board = await program.makeBoard({ name: 'Overview' });
-    const subpage = await program.create('/subpages', { of: 'concepts', name: 'Basics' });
+    const other = await program.create('/concepts', { title: 'When to use a cache?' });
+    const folder = await program.create('/folders', { name: 'Reading' });
+    const view = await program.create('/table-views', { folderId: folder, name: 'Weak' });
     await program.ask('PUT', `/documents/${concept}`, { markdown: 'First\n\nSecond **thing**' });
     const { parts } = await program.ask<{ parts: { id: string }[] }>(
       'GET',
@@ -32,54 +32,41 @@ describe('fetch', () => {
       [concept, concept],
       [`/concepts/${concept}`, concept],
       [`http://localhost/concepts/${concept}#${block}`, concept],
-      [`http://localhost/main/concepts/${concept}#${block}`, concept],
-      [`/main/concepts/${concept}`, concept],
+      [`http://localhost/tech/concepts/${concept}#${block}`, concept],
+      [`/tech/concepts/${concept}?drawing=drw_1`, concept],
       // The website, while this server runs on another address.
-      [`https://notes.example/concepts/${concept}?peek=question%3A${question}`, question],
-      [`https://notes.example/main/questions?peek=concept:${concept}`, concept],
-      [`http://localhost/knowledge?q=cache&peek=concept:${concept}:${block}`, concept],
-      [`http://localhost/explore/${concept}?depth=2&direction=outgoing&labels=1`, concept],
-      [`/topics/${topic}/graph`, topic],
-      [`/questions/${question}`, question],
-      [`/boards/${board}?focus=${concept}`, board],
-      [`/knowledge/pages/${subpage}`, subpage],
-      ['http://localhost/revision/practice?topic=a', '/revision/practice'],
+      [`https://notes.example/concepts/${concept}?peek=concept%3A${other}`, other],
+      [`http://localhost/tech/folders/${folder}?q=cache&peek=concept:${concept}:${block}`, concept],
+      [`/tech/folders/${folder}`, folder],
+      [`/tech/folders/${folder}?view=${view}`, view],
+      [`http://localhost/tech/explore/${concept}?depth=2&direction=outgoing`, concept],
+      [topic, topic],
       ['/trash', '/trash'],
       ['http://localhost/', '/'],
-      ['http://localhost/main', '/'],
-      ['http://localhost/main/trash', '/trash'],
+      ['http://localhost/tech', '/'],
+      ['http://localhost/tech/trash', '/trash'],
     ];
     for (const [given, id] of leads) expect([given, (await read(given)).id]).toEqual([given, id]);
 
     expect(await read(`/concepts/${concept}#${block}`)).toMatchObject({
       title: 'Bộ nhớ đệm 🚀',
       text: 'First\n\nSecond **thing**\n',
-      url: `http://localhost/main/concepts/${concept}`,
-      metadata: { type: 'concept', passage: { id: block, markdown: 'Second **thing**\n' } },
+      url: `http://localhost/tech/concepts/${concept}`,
+      metadata: {
+        kind: 'concept',
+        type: 'idea',
+        passage: { id: block, markdown: 'Second **thing**\n' },
+      },
     });
     expect((await read(`/concepts/${concept}#gone`)).metadata.passage).toEqual({
       id: 'gone',
       isGone: true,
     });
     expect(await read('/trash')).toMatchObject({
-      url: 'http://localhost/main/trash',
+      url: 'http://localhost/tech/trash',
       text: expect.stringContaining('list_trash'),
     });
     expect((await read(`/explore/${concept}`)).metadata.page.shows).toContain('get_graph');
-  });
-
-  it('says the topics in their order, because the first one gives the color', async () => {
-    const topics = await Promise.all(
-      ['One', 'Two', 'Three'].map(async (name) => ({
-        id: await program.create('/topics', { name }),
-        name,
-      })),
-    );
-    // The database returns them by id.
-    const wanted = topics.toSorted((a, b) => b.id.localeCompare(a.id));
-    const topicIds = wanted.map(({ id }) => id);
-    const question = await program.create('/questions', { title: 'Why?', topicIds });
-    expect((await read(question)).metadata.topics).toEqual(wanted);
   });
 
   it('says what to do with what leads nowhere', async () => {
@@ -109,37 +96,23 @@ describe('fetch', () => {
     expect(together).toBe(markdown);
   });
 
-  it('says how a concept is connected, seen from this side, and what else belongs to it', async () => {
+  it('says how lines join a concept with others, seen from this side', async () => {
     const redis = await program.create('/concepts', { title: 'Redis Cluster' });
     const slots = await program.create('/concepts', { title: 'Hash slots' });
-    const kindId = await program.create('/connection-kinds', {
-      name: 'uses',
-      inverseName: 'used by',
-      directed: true,
-    });
-    await program.connect(redis, slots, kindId);
-    const question = await program.create('/questions', {
-      title: 'Why slots?',
-      conceptIds: [slots],
-    });
-    await program.ask('PUT', `/documents/${redis}`, {
-      markdown: `See [slots](/concepts/${slots})`,
-    });
-    await program.ask('PATCH', `/concepts/${redis}`, { archived: true });
-
+    const uses = kind('rlt_uses');
+    await program.store([
+      { ...uses, value: { ...uses.value, name: 'uses', inverseName: 'used by' } as never },
+    ]);
+    await program.connect(redis, slots, 'rlt_uses');
     const { text, metadata } = await read(slots);
     expect(text).toBe('The user has not written anything here yet.');
-    expect(metadata).toMatchObject({
-      connections: [
-        {
-          reads: 'Redis Cluster uses Hash slots',
-          direction: 'incoming',
-          concept: { id: redis, title: 'Redis Cluster', archivedAt: expect.any(String) },
-        },
-      ],
-      questions: [{ id: question, title: 'Why slots?', confidence: null }],
-    });
-    expect((await read(redis)).metadata.archivedAt).toEqual(expect.any(String));
+    expect(metadata.lines).toMatchObject([
+      {
+        reads: 'Redis Cluster uses Hash slots',
+        direction: 'incoming',
+        concept: { id: redis, title: 'Redis Cluster' },
+      },
+    ]);
   });
 
   it('explains an address that leads to nothing, and knows only the sections that there are', async () => {
@@ -154,54 +127,18 @@ describe('fetch', () => {
     }
   });
 
-  it('leaves out what there is no room for, and says how to get it', async () => {
-    const id = await program.create('/concepts', { title: 'Hub' });
-    for (let index = 0; index < 60; index += 1) {
-      await program.create('/questions', {
-        title: `${index} ${'x'.repeat(150)}`,
-        conceptIds: [id],
-      });
-    }
-    const { metadata } = await read(id);
-    expect(metadata.questions.length).toBeLessThan(60);
-    expect(metadata.more.questions).toBe(
-      `${metadata.questions.length} of 60. For all of them use list_records with \`kind\` questions and \`conceptIds\``,
-    );
-  });
-
-  it('can read a topic with more fundamentals than there is room for', async () => {
-    const ids = Array.from({ length: 1_200 }, (_, index) => `cpt_${'x'.repeat(30)}${index}`);
-    await program.store(ids.map((id) => conceptRecord(id)));
-    const topic = await program.create('/topics', { name: 'All', fundamentalConceptIds: ids });
-    const { text, metadata } = await read(topic);
-    expect(text).toContain('[The text goes on.');
-    expect(metadata.more.fundamentalConceptIds).toMatch(/ of 1200\. For all of them use list_/);
-  });
-
-  it('says what is on a board, and to which topics it belongs', async () => {
-    const topic = await program.create('/topics', { name: 'Bộ nhớ đệm' });
-    const redis = await program.create('/concepts', { title: 'Redis 🚀', topicIds: [topic] });
-    const other = await program.create('/concepts', { title: 'Sharding' });
-    const board = await program.makeBoard({ name: 'Overview' }, [redis, other]);
-    const { text } = await read(board);
-    expect(text).toContain(`- Redis 🚀 (${redis}), Bộ nhớ đệm\n`);
-    expect(text).toMatch(new RegExp(`- Sharding \\(${other}\\)(\\n|$)`));
-  });
-
-  it('tells what is drawn, one shape or arrow in each line', async () => {
+  it('tells what is drawn, in words', async () => {
+    const redis = await program.create('/concepts', { title: 'Redis 🚀' });
     const content = sceneOf([
-      { id: 'phone', words: 'Máy khách\n📱' },
-      { id: 'cache', words: 'Cache', x: 500 },
+      { id: 'phone', words: 'Máy khách' },
+      { id: 'cache', words: 'Cache', x: 500, link: `/concepts/${redis}` },
       { id: 'get', type: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
     ]);
     await program.store([drawing('drw_1', JSON.stringify(content))]);
     const { text } = await read('drawing:drw_1');
-    const lines = text.split('\n').filter((line: string) => line.startsWith('{'));
-    expect(lines.map((line: string) => JSON.parse(line))).toMatchObject([
-      { id: 'phone', kind: 'box', words: 'Máy khách\n📱', x: 0 },
-      { id: 'cache', kind: 'box', words: 'Cache', x: 500 },
-      { id: 'get', kind: 'arrow', from: 'phone', to: 'cache', words: 'GET' },
-    ]);
+    expect(text).toContain('Máy khách, box');
+    expect(text).toContain(redis);
+    expect(text).toContain('Máy khách → Cache: GET');
   });
 
   it('tells the words of a drawing that another version of HaoStudy has made', async () => {
@@ -220,8 +157,6 @@ describe('fetch', () => {
         },
       },
     ]);
-    expect((await read('drawing:drw_1')).text).toContain(
-      'only the words of this drawing:\n\nBộ nhớ đệm',
-    );
+    expect((await read('drawing:drw_1')).text).toContain('Bộ nhớ đệm');
   });
 });

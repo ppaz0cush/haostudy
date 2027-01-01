@@ -1,10 +1,4 @@
-import {
-  COLLECTION_NAMES,
-  linkFieldsOf,
-  type Id,
-  type RecordRef,
-  type Use,
-} from '@/domain';
+import { COLLECTION_NAMES, linkFieldsOf, type Id, type RecordRef, type Use } from '@/domain';
 import type { RecordChange } from '@/contract';
 import { TEXTS_OF_LIVING } from '../history/deleted';
 import { DEFINITIONS } from '../records/definitions';

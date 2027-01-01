@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { FoundPage } from '@/contract';
 import { listConcepts } from '../concepts/concepts';
 import { conceptQuery } from '../concepts/schema';
-import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
+import { concept, drawing, removal, startSaving, text } from '../testing/records';
 import { prepareAllTexts } from '../testing/search';
 import { foldForSearch } from './fold';
 import { search } from './search';
@@ -20,13 +20,13 @@ const long = (name: string, letters: number) =>
   `${name}\n${PARAGRAPH.repeat(Math.ceil(letters / PARAGRAPH.length))}The end of ${name}`;
 
 const ask = (query: string, partial?: 'no'): Promise<FoundPage> =>
-  search(env.DB, { query, archived: 'any', titles: 'yes', partial, limit: 50, offset: 0 });
+  search(env.DB, { query, titles: 'yes', partial, limit: 50, offset: 0 });
 
 /** Everything that the search has, by the name of what it is from. Nothing may be waiting any more. */
 async function prepared(): Promise<Record<string, unknown>> {
   await prepareAllTexts();
   const { results } = await env.DB.prepare(
-    `SELECT table_name || ' ' || record_id AS name, title, is_archived, document_id, drawing_ids, text FROM search_texts`,
+    `SELECT table_name || ' ' || record_id AS name, title, document_id, drawing_ids, text FROM search_texts`,
   ).all<{ name: string }>();
   return Object.fromEntries(results.map(({ name, ...row }) => [name, row]));
 }
@@ -64,7 +64,7 @@ describe('many long texts at once', () => {
   it('are only looked through once by whoever wants all or nothing', async () => {
     await user.save(
       Array.from({ length: 12 }, (_, index) =>
-        concept(`note${index}`, { description: PARAGRAPH.repeat(100) }),
+        concept(`note${index}`, { missed: PARAGRAPH.repeat(100) }),
       ),
     );
     expect(await ask('giu ve', 'no')).toEqual({
@@ -79,10 +79,8 @@ describe('many long texts at once', () => {
 
   it('are not left out quietly by a list either', async () => {
     const words = conceptQuery.parse({ text: 'giu ve' });
-    const description = PARAGRAPH.repeat(100);
-    await user.save(
-      Array.from({ length: 12 }, (_, index) => concept(`note${index}`, { description })),
-    );
+    const missed = PARAGRAPH.repeat(100);
+    await user.save(Array.from({ length: 12 }, (_, index) => concept(`note${index}`, { missed })));
     const first = await listConcepts(env.DB, words);
     expect(first).toMatchObject({ isIncomplete: true });
     expect(first.total).toBeLessThan(12);
@@ -105,10 +103,13 @@ describe('a text that is longer than what one request prepares', () => {
     );
     lines.splice(700, 0, '', '```', 'const x = a["b-c"];', '```', '');
     await user.save([
-      question('long', { title: 'Very long', note: `${lines.join('\n')}${PARAGRAPH.repeat(400)}` }),
+      concept('long', {
+        title: 'Very long',
+        missed: `${lines.join('\n')}${PARAGRAPH.repeat(400)}`,
+      }),
     ]);
     expect(await prepareTexts(env.DB)).toBe(false);
-    const { text: content, title } = (await prepared())['questions long'] as Record<string, string>;
+    const { text: content, title } = (await prepared())['concepts long'] as Record<string, string>;
     expect(title).toBe('very long');
     expect(count(content!, ' very long\n')).toBe(1);
     const missing = lines.filter(
@@ -150,7 +151,7 @@ describe('while a request prepares its portion', () => {
   };
 
   const records = () => [
-    concept('a', { description: 'Overselling' }),
+    concept('a', { missed: 'Overselling' }),
     concept('b', { documentId: 'long' }),
     text('long', long('long', 90_000)),
     text('other', long('other', 30_000)),
@@ -164,7 +165,7 @@ describe('while a request prepares its portion', () => {
       'the user changes the texts',
       () =>
         user.save([
-          concept('a', { description: 'Undersellin', archivedAt: '2026-01-02T03:04:05.678Z' }),
+          concept('a', { missed: 'Undersellin' }),
           text('long', long('gnol', 90_000), ['drw']),
           removal('documents', 'other'),
         ]),
@@ -173,7 +174,7 @@ describe('while a request prepares its portion', () => {
       'the user changes the texts, and another search prepares them',
       async () => {
         await user.save([
-          concept('a', { description: 'Undersellin' }),
+          concept('a', { missed: 'Undersellin' }),
           text('long', long('gnol', 90_000)),
           removal('drawings', 'drw'),
         ]);

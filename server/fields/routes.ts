@@ -93,7 +93,10 @@ export const fieldRoutes = createRouter()
       description:
         'The concepts that have it stay. Those of a type have none then, and get it back when it is restored',
       request: { params: idParam('choice', 'cho_hard'), headers: changeHeaders },
-      responses: answers(deletionSchema, 'What was deleted, and which concepts have lost their type'),
+      responses: answers(
+        deletionSchema,
+        'What was deleted, and which concepts have lost their type',
+      ),
     }),
     async (c) => c.json(await removeChoice(await editorOf(c), c.req.valid('param').id), 200),
   );

@@ -11,20 +11,16 @@ describe('a search', () => {
     await add('Event sourcing');
     await add('Kafka event log');
     await add('Event');
-    await add('Log of an event', { description: 'Uses `append` only' });
+    await add('Log of an event', { document: { markdown: 'Uses `append` only' } });
     await add('Redis', {
-      description: 'With `code` and ^ marks',
       document: { markdown: `${'word '.repeat(100)}then the event happens ${'more '.repeat(100)}` },
     });
-    const old = await add('Old event');
-    await program.ask('PATCH', `/concepts/${old}`, { archived: true });
     await add('Đồng bộ dữ liệu');
-    await program.create('/questions', {
-      title: 'What is 100% consistency?',
-      answer: { markdown: 'All see the same event at once' },
+    await add('What is 100% consistency?', {
+      type: 'question',
+      document: { markdown: 'All see the same event at once' },
     });
     await program.create('/topics', { name: 'Events' });
-    await program.makeBoard({ name: 'Overview', description: 'Every event' });
   });
 
   const found = async (query: string) => {
@@ -58,25 +54,21 @@ describe('a search', () => {
       'Events',
       'Kafka event log',
       'Log of an event',
-      'Old event',
-      'Overview',
       'Redis',
       'What is 100% consistency?',
     ]);
     expect(await titles('query=event+log')).toEqual(['Kafka event log', 'Log of an event']);
   });
 
-  it('can leave out types and what is archived', async () => {
-    expect(await titles('query=event&types=topic,board')).toEqual(['Events', 'Overview']);
-    expect(await titles('query=event&archived=yes')).toEqual(['Old event']);
-    expect(await titles('query=old&archived=no')).toEqual([]);
+  it('can leave out types', async () => {
+    expect(await titles('query=event&types=topic')).toEqual(['Events']);
   });
 
   it('shows the place in the text', async () => {
     const [{ excerpt }] = (await found('query=happens')) as [FoundItem];
     expect(excerpt).toMatch(/^….*word then the event happens more .*…$/);
     expect((await found('query=sourcing'))[0]!.excerpt).toBeNull();
-    const [answer] = await found('query=same&types=question');
+    const [answer] = await found('query=same&types=concept');
     expect(answer!.excerpt).toBe('All see the same event at once');
   });
 
@@ -91,10 +83,9 @@ describe('a search', () => {
   it('says where the words are, and which block leads there', async () => {
     const markdown =
       '## Seats\n\nA hold avoids overselling.\n\n## Payment\n\nThe hold expires, so no overselling after a payment.';
-    const id = await program.create('/questions', {
+    const id = await program.create('/concepts', {
       title: 'Design Ticketmaster',
-      note: 'Forgot the waiting room',
-      answer: { markdown },
+      document: { markdown },
     });
     const { parts } = await program.ask<{ parts: { id: string; markdown: string }[] }>(
       'GET',
@@ -108,15 +99,12 @@ describe('a search', () => {
     expect(await found('query=ticketmaster+seats')).toMatchObject([
       { id, foundIn: 'text', excerpt: 'Seats', blockId: blockWith('Seats') },
     ]);
-    expect(await found('query=waiting')).toMatchObject([
-      { id, foundIn: 'description', excerpt: null, blockId: null },
-    ]);
     expect(await found('query=design+ticketmaster')).toMatchObject([{ id, foundIn: 'title' }]);
   });
 
   it('puts texts that are about the words before those that only contain them', async () => {
-    const add = (title: string, description: string) =>
-      program.create('/concepts', { title, description });
+    const add = (title: string, markdown: string) =>
+      program.create('/concepts', { title, document: { markdown } });
     await add('A', 'Precaching');
     await add('B', 'One lease');
     await add('C', 'A lease ends before the next lease. What releases it?');
@@ -126,11 +114,7 @@ describe('a search', () => {
   });
 
   it('can leave out what somebody finds by its title already', async () => {
-    expect(await titles('query=event&titles=no')).toEqual([
-      'Overview',
-      'Redis',
-      'What is 100% consistency?',
-    ]);
+    expect(await titles('query=event&titles=no')).toEqual(['Redis', 'What is 100% consistency?']);
     expect(await titles('query=event+redis&titles=no')).toEqual(['Redis']);
   });
 
@@ -138,7 +122,7 @@ describe('a search', () => {
     const answer = await program.ask('GET', '/search?query=event&limit=2&offset=2');
     expect(answer).toMatchObject({
       items: [{ title: 'Events' }, { title: 'Kafka event log' }],
-      total: 9,
+      total: 7,
       next: 4,
     });
   });

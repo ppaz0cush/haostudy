@@ -148,8 +148,7 @@ function patchOf(
   known: KnownToPrograms,
   before?: TableView,
 ): TableViewPatch {
-  const [filter, { name, columns, sortBy, practiceOrder, order, ...defaults }] =
-    splitFilter(given);
+  const [filter, { name, columns, sortBy, practiceOrder, order, ...defaults }] = splitFilter(given);
   const hasDefaults = Object.entries(defaults).some(
     ([field, value]) => field.startsWith('new') && value !== undefined,
   );

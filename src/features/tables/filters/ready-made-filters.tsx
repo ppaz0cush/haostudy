@@ -26,7 +26,7 @@ import { IS_PRACTICED } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import type { Live } from '@/shared/lib/live';
 import type { Choice } from '@/shared/ui/choices';
-import { describeDates, openDates } from '@/shared/ui/DateFilterButton';
+import { describeDates, openDates } from '@/shared/ui/DatePeriods';
 import { openChoiceList } from '@/shared/ui/FilterButton';
 import { openPopover } from '@/shared/ui/overlays';
 import { changeFilter, liveFilter, type OpenTableView } from '../open-view';

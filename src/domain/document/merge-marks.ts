@@ -1,5 +1,5 @@
-import type { DocBlock, DocText } from '../entities/document';
-import { joinPieces } from './pieces';
+import type { DocBlock, DocInline, DocText } from '../entities/document';
+import { joinContent } from './pieces';
 import { isTable } from './plain-text';
 import { isSameContent } from './same-content';
 
@@ -21,7 +21,7 @@ function lettersOf({ content }: DocBlock): Letter[] | null {
 }
 
 function contentOf(letters: readonly Letter[]): DocBlock['content'] {
-  const content: Exclude<DocBlock['content'], undefined> & unknown[] = [];
+  const content: DocInline[] = [];
   for (const { letter: text, styles, href } of letters) {
     const piece: DocText = { type: 'text', text, styles };
     const last = content.at(-1);
@@ -29,7 +29,7 @@ function contentOf(letters: readonly Letter[]): DocBlock['content'] {
     else if (last?.type === 'link' && last.href === href) last.content.push(piece);
     else content.push({ type: 'link', href, content: [piece] });
   }
-  return joinPieces(content);
+  return joinContent(content);
 }
 
 const isMarkedAlike = (a: Letter, b: Letter): boolean =>

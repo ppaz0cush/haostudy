@@ -1,5 +1,4 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
-import { Slider as BaseSlider } from '@base-ui/react/slider';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { Check, Minus, Plus } from 'lucide-react';
 import type { ComponentProps } from 'react';
@@ -55,36 +54,6 @@ export function Switch({ label, checked, onCheckedChange }: SwitchProps) {
     >
       <BaseSwitch.Thumb className="size-3.5 rounded-full bg-white shadow-sm transition-transform data-checked:translate-x-3.5" />
     </BaseSwitch.Root>
-  );
-}
-
-interface SliderProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onValueChange: (value: number) => void;
-}
-
-export function Slider({ label, value, onValueChange, ...range }: SliderProps) {
-  return (
-    <BaseSlider.Root
-      value={value}
-      onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? value) : next)}
-      className="w-32"
-      {...range}
-    >
-      <BaseSlider.Control className="flex h-5 items-center">
-        <BaseSlider.Track className="h-1 w-full rounded-full bg-active">
-          <BaseSlider.Indicator className="rounded-full bg-accent" />
-          <BaseSlider.Thumb
-            aria-label={label}
-            className="size-3.5 rounded-full border-2 border-accent bg-bg outline-offset-2"
-          />
-        </BaseSlider.Track>
-      </BaseSlider.Control>
-    </BaseSlider.Root>
   );
 }
 

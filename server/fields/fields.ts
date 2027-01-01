@@ -148,7 +148,10 @@ function changeOneChoice(
   }
   const choice = copy.get('choices', id);
   if (choice?.fieldId !== fieldId) {
-    throw new ApiError('not_found', `body.id: this field has no choice "${id}". GET /fields/{id} lists its choices`);
+    throw new ApiError(
+      'not_found',
+      `body.id: this field has no choice "${id}". GET /fields/{id} lists its choices`,
+    );
   }
   const patch = differing(choice, { name, ...look });
   if (patch) updateChoice(copy, id, patch);

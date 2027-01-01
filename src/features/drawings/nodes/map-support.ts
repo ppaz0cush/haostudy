@@ -1,4 +1,4 @@
-import { APP_SCOPE, useEntities } from '@/data';
+import { useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { routes } from '@/navigation';
 import type { MapSupport } from '../engine';
@@ -7,7 +7,6 @@ import { drawLine, lineKindMenu, lineMenu, removeLine } from './lines';
 
 /** What a mindmap in Tech and Life needs of the knowledge. What becomes a concept is made by the map itself, in one step with the branch. */
 export const createNodeSupport = (pageOf: Id | null): MapSupport => ({
-  scopes: [APP_SCOPE],
   pageOf,
   pickLink: (anchor, words, { onChosen, onNamed }) =>
     openConceptPicker(anchor, {

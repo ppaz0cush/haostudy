@@ -40,7 +40,9 @@ const STEPS = [
     FROM (${changed('drawings')}) c CROSS JOIN drawings d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.id = c.id
     WHERE true`),
   ...['documents', 'drawings'].map(
-    (table) => `DELETE FROM uses WHERE workspace_id = ${CURRENT_WORKSPACE} AND table_name = '${table}' AND record_id IN (
+    (
+      table,
+    ) => `DELETE FROM uses WHERE workspace_id = ${CURRENT_WORKSPACE} AND table_name = '${table}' AND record_id IN (
       SELECT record_id FROM changes WHERE workspace_id = ${CURRENT_WORKSPACE} AND revision > (SELECT revision ${PROGRESS})
         AND table_name = '${table}' AND kind = 'delete'
     ) AND NOT EXISTS (SELECT 1 FROM ${table} t WHERE t.workspace_id = uses.workspace_id AND t.id = uses.record_id)`,

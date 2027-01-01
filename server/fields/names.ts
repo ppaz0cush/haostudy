@@ -34,12 +34,7 @@ function find<T extends { id: Id; name: string }>(
 const choicesIn = ({ choices }: KnownNames, fieldId: Id): Choice[] =>
   [...choices.values()].filter((choice) => choice.fieldId === fieldId);
 
-export const findChoice = (
-  known: KnownNames,
-  fieldId: Id,
-  given: string,
-  place: string,
-): Choice =>
+export const findChoice = (known: KnownNames, fieldId: Id, given: string, place: string): Choice =>
   find(given, choicesIn(known, fieldId), place, fieldId === TYPE_FIELD_ID ? 'type' : 'choice');
 
 /** One that the user has made. The type is none of them, because every concept has it. */

@@ -1,7 +1,8 @@
 import { Tags } from 'lucide-react';
 import { useStore, type StoreApi } from 'zustand';
-import { selectTopics, useEntities } from '@/data';
+import { useEntities } from '@/data';
 import type { Id, SearchFilter } from '@/domain';
+import { topicTree } from '@/features/fields';
 import { FilterButton, FilterToggle } from '@/shared/ui/FilterButton';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
@@ -41,15 +42,15 @@ export function SearchFilters({ filters }: { filters: SearchFilterStore }) {
 
 function TopicPicker({ filters }: { filters: SearchFilterStore }) {
   const chosen = useStore(filters, ({ topicIds }) => topicIds);
-  const topics = useEntities(selectTopics);
-  const gone = chosen.filter((id) => topics.every((topic) => topic.id !== id));
+  const topics = useEntities((state) => state.topics);
+  const gone = chosen.filter((id) => !topics.has(id));
   return (
     <OptionPicker
       label="Topics"
       placeholder="Find a topic…"
       options={[
         ...gone.map((id) => ({ value: id, label: DELETED })),
-        ...topics.map(({ id, name, color }) => ({ value: id, label: name, tone: color })),
+        ...topicTree(topics),
       ]}
       value={chosen}
       onChange={(topicIds: Id[]) => filters.setState({ topicIds })}

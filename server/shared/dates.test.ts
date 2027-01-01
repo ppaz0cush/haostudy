@@ -100,7 +100,7 @@ it.each([
   ['updated=7&timeZone=Mars/Base', 'timeZone: has to be the name of a time zone'],
 ])('a list refuses %s', async (query, why) => {
   const program = await startProgram();
-  expect(await program.ask('GET', `/boards?${query}`)).toMatchObject({
+  expect(await program.ask('GET', `/concepts?${query}`)).toMatchObject({
     error: { code: 'bad_request', message: expect.stringContaining(why) },
   });
 });

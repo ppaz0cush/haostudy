@@ -117,7 +117,8 @@ export const readChoice: Reader = async ({ DB: db }, id) => {
       : { where: [{ field: field.id, operator: 'any' as const, value: [id] }] };
   return {
     title: value.name,
-    text: field.id === 'fld_type' ? 'A type of concepts.' : `A choice of the field "${field.name}".`,
+    text:
+      field.id === 'fld_type' ? 'A type of concepts.' : `A choice of the field "${field.name}".`,
     path: PATHS.field(field.id),
     fields: { ...value, version },
     lists: { concepts: await firstOf(db, { ...filter, ...FIRST }) },

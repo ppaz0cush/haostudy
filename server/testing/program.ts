@@ -1,11 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
-import {
-  createRelationship,
-  BASES,
-  type Id,
-  type Space,
-} from '@/domain';
+import { createRelationship, BASES, type Id, type Space } from '@/domain';
 import { createSession } from '../auth/sessions';
 import { untilSaved } from '../shared/edit';
 import { inSpace } from '../workspaces/spaces';

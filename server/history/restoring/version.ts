@@ -3,7 +3,7 @@ import { nowIso, type DocBlock, type Id, type IsoDateTime } from '@/domain';
 import { textEdit } from '../../documents/documents';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
-import { edit, editRecord, type Edit, type Editor } from '../../shared/edit';
+import { edit, type Edit, type Editor } from '../../shared/edit';
 import { NAMES } from '../../shared/references';
 import { CURRENT_WORKSPACE, isOneOf, select, withIds } from '../../shared/selection';
 import { requireVersion } from '../../shared/steps';
@@ -11,29 +11,33 @@ import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { findDrawingsThen } from '../drawings-then';
 import { readEarlier, readVersions } from '../records';
-import type { RestoredPage, RestoredVersion } from './schema';
+import type { RestoredPage } from './schema';
 
-/** Puts an earlier version of a text in place of the present one, which becomes a version itself. `seen` is the present one that the caller has read. */
+/** Puts an earlier version of a text in place of the present one, which becomes a version itself. For programs and AIs, which never change a drawing. */
 export async function restoreText(
   editor: Editor,
   given: Id,
-  revision: number,
-  seen?: string,
-): Promise<RestoredVersion> {
+  { revision, version, drawings }: PageChoice,
+): Promise<RestoredPage> {
+  if (revision === undefined || drawings) {
+    throw new ApiError(
+      'refused',
+      'Only the user puts an earlier version of a drawing back, in the app. Send nothing but the `revision` of a text, and its `version`',
+    );
+  }
   const { documentId } = await findText(editor.db, given);
   const { blocks } = await findVersion(editor.db, 'documents', documentId, revision);
-  const { change, ...text } = textBack(editor, given, blocks, seen);
-  return edit(editor, { ...text, change: (copy) => change(copy).restored });
+  return edit(editor, textBack(editor, given, blocks, version));
 }
 
 /**
  * The same with each drawing of the page as it was at that time, in one step. A drawing that is gone stays away, and one of which that moment is not kept gets the nearest one
- * (`findDrawingsThen`). An AI never changes a drawing, so it only has `restoreText`.
+ * (`findDrawingsThen`).
  */
 export const restorePage = (
   editor: Editor,
   given: Id,
-  { revision, version: seen, drawings: chosen }: PageChoice,
+  { revision, version, drawings: chosen }: PageChoice,
 ): Promise<RestoredPage> =>
   edit(editor, async (): Promise<Edit<RestoredPage>> => {
     const { db } = editor;
@@ -52,7 +56,7 @@ export const restorePage = (
     }
     const ids = drawings.map(({ then }) => then.id);
     const present = await readRevisions(db, workspaceId, ids);
-    const text = textBack(editor, given, earlier?.blocks ?? null, seen);
+    const text = textBack(editor, given, earlier?.blocks ?? null, version);
     return {
       ...text,
       since,
@@ -68,17 +72,9 @@ export const restorePage = (
           const { updatedAt } = copy.get('drawings', id)!;
           return [{ id, revision: replacedRevision, drawnAt: updatedAt }];
         });
-        const { restored, before } = text.change(copy);
-        const isSame = before === null && replaced.length === 0;
-        return {
-          ...restored,
-          undo: isSame
-            ? null
-            : {
-                ...(before !== null && { revision: before, version: restored.version }),
-                drawings: replaced,
-              },
-        };
+        const answer = text.change(copy);
+        const isSame = answer.undo === null && replaced.length === 0;
+        return { ...answer, undo: isSame ? null : { ...answer.undo, drawings: replaced } };
       },
     };
   });
@@ -99,14 +95,14 @@ async function readRevisions(
   return new Map(results.map(({ id, revision }) => [id, revision]));
 }
 
-/** `before` is the version of the text that was replaced. Null when there was none, or the same. */
 function textBack(
   editor: Editor,
   given: Id,
   /** As they are stored. Null: the text stays as it is. */
   earlier: string | null,
+  /** The present one that the caller has read. */
   seen: string | undefined,
-): Edit<{ restored: RestoredVersion; before: number | null }> {
+): Edit<RestoredPage> {
   const blocks = earlier === null ? null : (JSON.parse(earlier) as DocBlock[]);
   const { load, change } = textEdit(editor, given, [
     {
@@ -131,10 +127,13 @@ function textBack(
         );
       }
       const { table, id: ownerId, title } = owner;
+      const isReplaced = present !== undefined && present !== version;
       return {
-        restored: { id, version, owner: { type: NAMES[table], id: ownerId, title } },
+        id,
+        version,
+        owner: { type: NAMES[table], id: ownerId, title },
         // The version of a text begins with its revision.
-        before: present === undefined || present === version ? null : Number.parseInt(present, 10),
+        undo: isReplaced ? { revision: Number.parseInt(present, 10), version } : null,
       };
     },
   };
@@ -160,27 +159,6 @@ function putDrawingBack(
   copy.update('drawings', id, { content, plainText, preview: null, updatedAt: nowIso() });
   if (present.preview) copy.remove('attachments', present.preview.attachmentId);
   return true;
-}
-
-/** The same as `restoreText` for a drawing. */
-export async function restoreDrawing(
-  editor: Editor,
-  id: Id,
-  revision: number,
-  seen?: string,
-): Promise<RestoredVersion> {
-  const { content, plainText } = await findVersion(editor.db, 'drawings', id, revision);
-  return editRecord(editor, {
-    table: 'drawings',
-    id,
-    keepsVersion: true,
-    load: [pictureOf([id])],
-    change: (copy) => {
-      requireVersion(copy.found('drawings', id).version, seen);
-      putDrawingBack(copy, { id, content, plainText });
-      return { id, version: copy.found('drawings', id).version, owner: null };
-    },
-  });
 }
 
 async function findVersion<K extends ContentTable>(

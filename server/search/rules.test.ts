@@ -13,7 +13,7 @@ import {
   queryWords,
   type DocBlock,
 } from '@/domain';
-import { NO_TYPE } from '../testing/records';
+import { concept } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { prepareAllTexts } from '../testing/search';
 import { foldForSearch } from './fold';
@@ -37,7 +37,7 @@ const words = (count: number) => Array.from({ length: count }, () => WORDS[upTo(
 const text = (most: number) => words(upTo(most + 1)).join(' ');
 
 /** What can be found, with the texts in its document and in the drawings of that. */
-interface Item extends Pick<FoundItem, 'type' | 'id' | 'title' | 'description' | 'archivedAt'> {
+interface Item extends Pick<FoundItem, 'type' | 'id' | 'title' | 'missed'> {
   texts: string[];
 }
 const items: Item[] = [];
@@ -87,63 +87,18 @@ for (let index = 0; index < 120; index++) {
   const type = FOUND_TYPES[index % FOUND_TYPES.length]!;
   const id = `${type}_${index}`;
   const title = [...words(1), text(3)].join(' ').trim();
-  const description = text(4);
+  const missed = type === 'concept' ? text(4) : '';
   const texts: string[] = [];
-  const canBeArchived = type === 'concept' || type === 'question';
-  const archivedAt = canBeArchived && upTo(4) === 0 ? T : null;
-  items.push({ type, id, title, description, archivedAt, texts });
-  const dated = { id, datesSetAt: null, ...dates };
-  const studied = {
-    ...dated,
-    title,
-    topicIds: [],
-    subpageIds: [],
-    status: 'new',
-    priority: 'medium',
-    archivedAt,
-  } as const;
+  items.push({ type, id, title, missed, texts });
   if (type === 'concept') {
-    const documentId = addDocument(index, texts);
-    add('concepts', { ...studied, ...NO_TYPE, description, documentId });
-  } else if (type === 'question') {
-    add('questions', {
-      ...studied,
-      note: description,
-      conceptIds: [],
-      difficulty: 'easy',
-      answerDocumentId: addDocument(index, texts),
-      confidence: null,
-      reviewCount: 0,
-      lastReviewedAt: null,
-    });
-  } else if (type === 'topic') {
-    const topic = { id, name: title, description, order: index, ...dates };
-    add('topics', { ...topic, color: 'gray', parentId: null, fundamentalConceptIds: [] });
+    records.push(concept(id, { title, missed, documentId: addDocument(index, texts) }));
   } else {
-    // Some of them are drawings.
-    const drawingIds = upTo(2) === 0 ? [`drw_board_${index}`] : [];
-    for (const drawingId of drawingIds) {
-      const plainText = text(4);
-      texts.unshift(plainText);
-      const empty = { content: '{}', preview: null, conflicts: '[]' };
-      add('drawings', { id: drawingId, ...empty, plainText, ...dates });
-    }
-    add('boards', {
-      ...dated,
-      name: title,
-      description,
-      topicIds: [],
-      subpageIds: [],
-      priority: 'low',
-      hiddenRelationshipIds: [],
-      drawingIds,
-      isMindmap: false,
-    });
+    add('topics', { id, name: title, order: index, color: 'gray', parentId: null, ...dates });
   }
 }
 
 /** The smaller, the better: first the kind of place, then how often the words are there. */
-function rankOf({ title, description, texts }: Item, query: string): [number, number] {
+function rankOf({ title, missed, texts }: Item, query: string): [number, number] {
   const folded = normalizeText(title);
   const wanted = queryWords(query);
   const phrase = wanted.join(' ');
@@ -151,7 +106,7 @@ function rankOf({ title, description, texts }: Item, query: string): [number, nu
   if (folded.startsWith(phrase)) return [1, 0];
   if (folded.includes(phrase)) return [2, 0];
   if (containsWords(title, wanted)) return [3, 0];
-  const everything = [`${title}\n${description}`, ...texts].map(foldForSearch).join('\n');
+  const everything = [`${title}\n${missed}`, ...texts].map(foldForSearch).join('\n');
   const mentions = everything.split(` ${phrase}`).length - 1;
   if (mentions > 0) return [4, -mentions];
   return [wanted.every((word) => everything.includes(` ${word}`)) ? 5 : 6, 0];
@@ -173,15 +128,11 @@ it('finds what has all words, in the order of its rules', async () => {
     const wanted = queryWords(query);
     if (wanted.length === 0) continue;
     const types = FOUND_TYPES.filter(() => upTo(3) > 0);
-    const archived = (['any', 'yes', 'no'] as const)[upTo(3)]!;
     const offset = upTo(3) ? 0 : upTo(8);
     const matching = items
       .filter(({ type }) => types.length === 0 || types.includes(type))
-      .filter(
-        ({ archivedAt }) => archived === 'any' || (archived === 'yes') === (archivedAt !== null),
-      )
-      .filter(({ title, description, texts }) =>
-        containsWords([title, description, ...texts].join('\n'), wanted),
+      .filter(({ title, missed, texts }) =>
+        containsWords([title, missed, ...texts].join('\n'), wanted),
       )
       .map((item) => ({ item, rank: rankOf(item, query) }))
       .toSorted(
@@ -192,12 +143,7 @@ it('finds what has all words, in the order of its rules', async () => {
           compare(a.item.id, b.item.id),
       )
       .map(({ item }) => item);
-    const parameters = new URLSearchParams({
-      query,
-      archived,
-      offset: String(offset),
-      limit: '10',
-    });
+    const parameters = new URLSearchParams({ query, offset: String(offset), limit: '10' });
     if (types.length > 0) parameters.set('types', types.join(','));
     const answer = await program.ask<{ items: FoundItem[]; total: number }>(
       'GET',
@@ -212,8 +158,7 @@ it('finds what has all words, in the order of its rules', async () => {
           ...item,
           foundIn: isInTitle ? 'title' : expect.not.stringMatching('title'),
           excerpt: isInText ? expect.any(String) : null,
-          // A drawing that is a board stands in no text.
-          blockId: isInText && item.type !== 'board' ? expect.any(String) : null,
+          blockId: isInText ? expect.any(String) : null,
         };
       }),
       total: matching.length,

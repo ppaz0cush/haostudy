@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, it, vi } from 'vitest';
 import { startProgram, type Program } from '../testing/program';
+import { drawing } from '../testing/records';
 
 interface Schema {
   $ref?: string;
@@ -57,10 +58,15 @@ const chance = (share: number) => next() < share;
 const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
 
 /** Whatever has "Id" in its name gets the id of something that exists, most of the time. */
-type Ids = Record<'concept' | 'topic' | 'kind' | 'board' | 'question' | 'connection', string[]>;
+type Ids = Record<
+  'concept' | 'topic' | 'kind' | 'line' | 'field' | 'folder' | 'table-view' | 'drawing',
+  string[]
+>;
 const typeOf = (name: string): keyof Ids | undefined => {
-  if (/^(concept|source|target|fundamentalConcept)Ids?$|^of$/.test(name)) return 'concept';
-  const [, type] = /^(topic|kind|board|question)Ids?$/.exec(name) ?? [];
+  if (/^(concept|source|target)Ids?$|^of$/.test(name)) return 'concept';
+  if (/^(parentId|newTopicIds)$/.test(name)) return 'topic';
+  if (name === 'tableViewId') return 'table-view';
+  const [, type] = /^(topic|kind|folder)Ids?$/.exec(name) ?? [];
   return type as keyof Ids | undefined;
 };
 
@@ -101,9 +107,9 @@ function createRequests(description: Description, ids: Ids) {
   const asText = (value: unknown) =>
     typeof value === 'object' ? JSON.stringify(value) : String(value);
   return (path: string, { parameters = [], requestBody }: Operation) => {
-    const kind = /^\/(\w+?)s?\//.exec(path)?.[1] ?? '';
+    const kind = /^\/([\w-]+?)s?\//.exec(path)?.[1] ?? '';
     const own =
-      kind === 'connection-kind' ? 'kind' : kind === 'document' ? 'concept' : (kind as keyof Ids);
+      kind === 'line-kind' ? 'kind' : kind === 'document' ? 'concept' : (kind as keyof Ids);
     const address = path.replaceAll(/\{(\w+)\}/g, (_, name: string) =>
       encodeURIComponent(
         chance(0.05) ? asText(pick(ODD)) : pick(ids[name === 'id' ? own : 'concept'] ?? ['x']),
@@ -131,20 +137,27 @@ async function fill(program: Program): Promise<Ids> {
     { title: 'C' },
     { title: 'D' },
   ]);
-  const kind = await create('/connection-kinds', [{ name: 'uses' }, { name: 'needs' }]);
-  const connection = [
-    await program.connect(concept[0]!, concept[1]!, kind[0]),
+  const line = [
+    await program.connect(concept[0]!, concept[1]!),
     await program.connect(concept[1]!, concept[2]!),
   ];
-  const board = [
-    await program.makeBoard({ name: 'A' }, [concept[0]!]),
-    await program.makeBoard({ name: 'Empty' }),
-  ];
-  const question = await create('/questions', [
-    { title: 'Why?', conceptIds: concept },
-    { title: 'How?', answer: text },
+  const field = await create('/fields', [
+    { name: 'Hard', holds: 'choices', choices: [{ name: 'yes' }] },
+    { name: 'Minutes', holds: 'number' },
   ]);
-  return { topic, concept, kind, connection, board, question };
+  const folder = await create('/folders', [{ name: 'A' }]);
+  const views = await create('/table-views', [{ name: 'All', folderId: folder[0] }]);
+  await program.store([drawing('drw_1')]);
+  return {
+    topic,
+    concept,
+    kind: ['rlt_related'],
+    line,
+    field,
+    folder,
+    'table-view': views,
+    drawing: ['drw_1'],
+  };
 }
 
 it('no request of a program leads to an internal error, however odd it is', async () => {

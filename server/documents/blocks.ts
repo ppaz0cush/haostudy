@@ -102,7 +102,10 @@ function acceptOwnPart(
   const items = acceptInline(content ?? [], inside);
   const isPlain = items.every((item) => item.type === 'text' && isSameContent(item.styles, {}));
   if (kind.content === 'plain' && !isPlain) {
-    refuse(inside, 'code has no formatting, no links and no notes on its words. The whole block can have a note');
+    refuse(
+      inside,
+      'code has no formatting, no links and no notes on its words. The whole block can have a note',
+    );
   }
   return { ...own, content: items };
 }

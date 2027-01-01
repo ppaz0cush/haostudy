@@ -84,7 +84,7 @@ const withBlockNote = (block: DocBlock, note: unknown): DocBlock => {
 };
 
 /** A block as it would be if nobody had ever noted anything on it or on what is inside of it. */
-export function withoutNotes(block: DocBlock): DocBlock {
+function withoutNotes(block: DocBlock): DocBlock {
   const plain = mapTexts(block, (item) => [{ ...item, styles: withStyle(item.styles) }]);
   const content = joinContent(plain.content);
   return {
@@ -93,9 +93,6 @@ export function withoutNotes(block: DocBlock): DocBlock {
     children: block.children.map(withoutNotes),
   };
 }
-
-export const hasNotes = (blocks: readonly DocBlock[]): boolean =>
-  blocks.some((block) => notesOf(block).length > 0 || hasNotes(block.children));
 
 /** Both have written something else on the same place, and nothing of that may be lost. */
 export const bothNotes = (mine: string, theirs: string): string =>
@@ -231,18 +228,6 @@ export interface NotePlace {
   words?: { from: number; text: string };
 }
 
-/**
- * The text with this note at a place. Empty: without one. When the words are not there any more, the note is put on their block, together with what that has, because it must not
- * get lost. Without the block, nothing changes.
- */
-export function withNoteAt(
-  blocks: readonly DocBlock[],
-  place: NotePlace,
-  note: string,
-): readonly DocBlock[] {
-  return editBlock(blocks, place.blockId, (block) => withNoteOn(block, place, note));
-}
-
 /** Changes one block, wherever it is. The same list when it is not there. */
 function editBlock(
   blocks: readonly DocBlock[],
@@ -313,13 +298,3 @@ export const withLinkAt = (
     }));
     return { ...block, content: { ...content, rows } };
   });
-
-function withNoteOn(block: DocBlock, { words }: NotePlace, note: string): DocBlock {
-  if (!words) return withBlockNote(block, note);
-  const { text, notes } = lettersOf(block);
-  const from = text.startsWith(words.text, words.from) ? words.from : text.indexOf(words.text);
-  if (from < 0) {
-    return note ? withBlockNote(block, bothNotes(String(block.props.note ?? ''), note)) : block;
-  }
-  return withLetterNotes(block, notes.fill(note || undefined, from, from + words.text.length));
-}

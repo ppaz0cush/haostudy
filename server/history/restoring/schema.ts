@@ -48,34 +48,12 @@ export type RestoredEntry = z.output<typeof restoredEntrySchema>;
 
 const revision = z.int().min(0);
 
-export const versionChoiceSchema = named(
-  'VersionChoice',
-  z.strictObject({
-    revision: revision.meta({ description: 'Of the earlier version, from the list of versions' }),
-  }),
-  { revision: 398 },
-);
-
-export const restoredVersionSchema = named(
-  'RestoredVersion',
-  z.object({
-    id: z.string().meta({ description: 'The id of the document or drawing' }),
-    version: versionField,
-    owner: documentSchema.shape.owner.meta({
-      description: 'Whose text this is. Null for a drawing',
-    }),
-  }),
-  {
-    id: 'doc_cpt_cache_aside',
-    version: '413-3f9a1c07',
-    owner: { type: 'concept', id: 'cpt_cache_aside', title: 'Cache-aside' },
-  },
-);
-export type RestoredVersion = z.output<typeof restoredVersionSchema>;
-
 export const restoredPageSchema = named(
   'RestoredPage',
-  restoredVersionSchema.extend({
+  z.object({
+    id: z.string().meta({ description: 'The id of the document' }),
+    version: versionField,
+    owner: documentSchema.shape.owner.meta({ description: 'Whose text this is' }),
     undo: pageChoiceSchema.nullable().meta({
       description:
         'Send this to the same address to take it back. It is refused when somebody has written or drawn on the page since. Null when nothing was replaced',

@@ -18,12 +18,11 @@ import {
   DataTable,
   type DataTableColumn,
   type DataTableHandle,
-  type TableLayout,
 } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { openMoreColumns } from '../ColumnsButton';
-import { setColumns, shownColumns, TITLE } from '../columns';
+import { hideColumn, setColumns, shownColumns, TITLE } from '../columns';
 import { factEntries, rowMenu } from '../concept-menu';
 import { liveDefaults, type OpenTableView } from '../open-view';
 import { NewRow } from './NewRow';
@@ -77,7 +76,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
-  const { name, label, width, align, text, render, edit, own } = fact;
+  const { name, label, width, align, text, render, isEmpty, edit, isCorrection, own } = fact;
   return {
     id: name,
     header: label,
@@ -88,6 +87,7 @@ const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Conce
     compare: SORTED_ALREADY,
     descendingFirst: DESCENDING_FIRST.includes(name),
     ...(edit && { edit: ({ id }, anchor) => edit(anchor, [id]) }),
+    ...(isCorrection && { canEdit: (concept) => !isEmpty(concept) }),
     menuEntries: (anchor) => [
       ...defaultEntry(fact, {
         anchor,
@@ -141,38 +141,8 @@ export function ConceptTable({
       }),
     [names, facts, renamedId, view],
   );
-  const { sorting, columnWidths } = view.layout;
-  const layout = useMemo(
-    (): TableLayout => ({
-      sorting: [...sorting],
-      columnWidths: { ...columnWidths },
-      // The columns are only those that are shown, and in their order.
-      hiddenColumns: [],
-      columnOrder: [],
-    }),
-    [sorting, columnWidths],
-  );
-
-  const change = (patch: Partial<TableLayout>) => {
-    const now = view.live.get();
-    if (patch.sorting) view.change('Sort', { layout: { ...now.layout, sorting: patch.sorting } });
-    if (patch.columnWidths) {
-      view.change('Change width of column', {
-        layout: { ...now.layout, columnWidths: patch.columnWidths },
-      });
-    }
-    // Those that cannot be shown at the moment keep their place at the end.
-    const others = names.filter((name) => !columns.some(({ id }) => id === name));
-    if (patch.columnOrder) setColumns(view, 'Move column', [...patch.columnOrder, ...others]);
-    const hidden = patch.hiddenColumns;
-    if (hidden) {
-      setColumns(
-        view,
-        'Hide column',
-        names.filter((name) => !hidden.includes(name)),
-      );
-    }
-  };
+  // Those that cannot be shown at the moment keep their place at the end.
+  const others = names.filter((name) => !columns.some(({ id }) => id === name));
 
   return (
     <DataTable<Concept>
@@ -180,8 +150,14 @@ export function ConceptTable({
       label={view.name}
       rows={concepts}
       columns={columns}
-      layout={layout}
-      onLayoutChange={change}
+      layout={view.layout}
+      onLayoutChange={(patch) =>
+        view.change(patch.sorting ? 'Sort' : 'Change width of column', {
+          layout: { ...view.live.get().layout, ...patch },
+        })
+      }
+      onReorder={(ids) => setColumns(view, 'Move column', [...ids, ...others])}
+      onHide={(id) => hideColumn(view, id)}
       scrollKey={view.id}
       openId={target?.type === 'concept' ? target.id : null}
       onOpen={({ id }) => openConcept(id)}

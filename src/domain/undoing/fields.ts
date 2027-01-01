@@ -79,5 +79,5 @@ export function revertedProperties(
   return patch;
 }
 
-export const isIdList = (value: unknown): value is readonly Id[] =>
+const isIdList = (value: unknown): value is readonly Id[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');

@@ -27,7 +27,7 @@ export function textLinesOf(block: DocBlock): string[] {
 }
 
 /** Every note on the words of a block, and on the block itself, with what it is on. */
-export function notedIn(block: DocBlock): { on: string; note: string }[] {
+function notedIn(block: DocBlock): { on: string; note: string }[] {
   const { content, props } = block;
   const texts = isTable(content)
     ? content.rows.flatMap(({ cells }) => cells.map(cellContent))

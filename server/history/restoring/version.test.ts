@@ -1,9 +1,7 @@
-import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ContentVersions } from '@/contract';
-import { ONE_OF_EACH } from '../../testing/one-of-each';
 import { startProgram, type Program } from '../../testing/program';
-import { attempt, concept, drawing, question, removal, text } from '../../testing/records';
+import { concept, removal, text } from '../../testing/records';
 
 let program: Program;
 beforeEach(async () => {
@@ -48,6 +46,7 @@ describe('an earlier version of a text', () => {
       id: documentId,
       version: expect.any(String) as string,
       owner: { type: 'concept', id, title: 'Kafka' },
+      undo: { revision: expect.any(Number) as number, version: answer.version },
     });
     expect(await read(id)).toBe(CODE);
     expect((await program.ask('GET', '/search?query=SELECT')).total).toBe(1);
@@ -101,77 +100,12 @@ describe('an earlier version of a text', () => {
     expect(await read(id)).toBe('two\n');
   });
 
-  it('is refused when what it belongs to is deleted, or when it is practice', async () => {
-    await program.store([
-      text('doc_1', 'one'),
-      concept('cpt_1', { documentId: 'doc_1' }),
-      question('qst_1'),
-      text('doc_atm', 'one'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm' }),
-    ]);
-    await program.store([text('doc_1', 'two'), text('doc_atm', 'two')]);
+  it('is refused when what it belongs to is deleted', async () => {
+    await program.store([text('doc_1', 'one'), concept('cpt_1', { documentId: 'doc_1' })]);
+    await program.store([text('doc_1', 'two')]);
     await program.store([removal('concepts', 'cpt_1')]);
     const restore = async (id: string) =>
       program.ask('POST', `/documents/${id}/restore`, { revision: await first('documents', id) });
     expect(await restore('doc_1')).toMatchObject({ error: { code: 'inconsistent' } });
-    expect(await restore('doc_atm')).toMatchObject({ error: { code: 'forbidden' } });
-  });
-});
-
-describe('an earlier version of a drawing', () => {
-  const [old, now] = ['{"elements":[{"id":"cũ 🎨"}]}', '{"elements":[]}'];
-  const later = '2026-05-01T00:00:00.000Z';
-  const picture = ONE_OF_EACH.attachments;
-  const read = () =>
-    env.DB.prepare('SELECT content, preview, plain_text AS words FROM drawings WHERE id = ?1')
-      .bind('drw_1')
-      .first();
-
-  it('comes back without the picture of the present one', async () => {
-    await env.DB.prepare("INSERT INTO files (sha256, size, stored_at) VALUES (?1, 11, '')")
-      .bind(picture.sha256)
-      .run();
-    await program.store([
-      drawing('drw_1', old),
-      text('doc_1', 'words', ['drw_1']),
-      concept('cpt_1', { documentId: 'doc_1' }),
-      { table: 'attachments', id: picture.id, value: picture },
-    ]);
-    const { value } = drawing('drw_1', now, later);
-    await program.store([
-      {
-        table: 'drawings',
-        id: 'drw_1',
-        value: {
-          ...value!,
-          plainText: 'now',
-          preview: { attachmentId: picture.id, width: 10, height: 10 },
-        } as never,
-      },
-    ]);
-    const revision = await first('drawings', 'drw_1');
-    expect(await program.ask('POST', '/drawings/drw_1/restore', { revision })).toEqual({
-      id: 'drw_1',
-      version: expect.any(String) as string,
-      owner: null,
-    });
-    expect(await read()).toEqual({ content: old, preview: null, words: 'drw_1' });
-    expect(await env.DB.prepare('SELECT id FROM attachments').first()).toBeNull();
-    expect((await versions('drawings', 'drw_1')).earlier).toHaveLength(2);
-  });
-
-  it('is refused for one of an attempt', async () => {
-    await program.store([
-      drawing('drw_1', old),
-      text('doc_atm', 'words', ['drw_1']),
-      question('qst_1'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm' }),
-    ]);
-    await program.store([drawing('drw_1', now, later)]);
-    const revision = await first('drawings', 'drw_1');
-    expect(await program.ask('POST', '/drawings/drw_1/restore', { revision })).toMatchObject({
-      error: { code: 'forbidden' },
-    });
-    expect(await read()).toMatchObject({ content: now });
   });
 });

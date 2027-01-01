@@ -1,10 +1,8 @@
 import { z } from '@hono/zod-openapi';
-import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
-import { ONLY_HE_RATES } from '../../concepts/schema';
 import { restoreFromTrash } from '../../history/restoring/entry';
 import { restoreOwnerless } from '../../history/restoring/ownerless';
-import type { RestoredVersion } from '../../history/restoring/schema';
+import type { RestoredPage } from '../../history/restoring/schema';
 import { restoreValues } from '../../history/restoring/values';
 import { restoreText } from '../../history/restoring/version';
 import { ApiError } from '../../http/errors';
@@ -18,8 +16,6 @@ import { defineChange } from '../tool';
 import { ONLY_THE_USER_DRAWS } from './gone';
 
 const ROOM_FOR_LIST = 10_000;
-/** Only the user changes them. */
-const HIS: readonly (TableName | null)[] = ['relationships', 'relationshipTypes'];
 
 export const restoreTool = defineChange({
   name: 'restore',
@@ -77,17 +73,13 @@ Only bring back what the user wants back. To take back what you have just done y
       if (revision === undefined) {
         throw new ApiError('bad_request', 'revision: is needed, get_history has it');
       }
-      if (fields.includes('status')) throw new ApiError('refused', ONLY_HE_RATES);
-      if (HIS.includes(await tableOf(editor.db, id))) {
-        throw new ApiError('refused', ONLY_THE_USER_DRAWS);
-      }
       const earlier = { revision, fields, overruled };
       return restoreValues(editor, id, earlier, version);
     }
     const table = await tableOf(editor.db, id);
     if (revision !== undefined) {
       if (table === 'drawings') throw new ApiError('refused', ONLY_THE_USER_DRAWS);
-      const restored = await restoreText(editor, id, revision, version);
+      const restored = await restoreText(editor, id, { revision, version });
       return describeVersion(restored, { origin, space });
     }
     if (table !== 'documents' && table !== 'drawings') {
@@ -114,7 +106,7 @@ async function restoreEntry(editor: Editor, entry: Id): Promise<object> {
 
 type Place = Parameters<typeof urlOf>[0];
 
-const describeVersion = ({ owner, ...content }: RestoredVersion, place: Place): object => ({
+const describeVersion = ({ owner, ...content }: RestoredPage, place: Place): object => ({
   ...content,
   ...(owner && { title: owner.title, url: urlOfOwner(owner.type, owner.id, place) }),
   note: 'What was there before is a version in its history now',

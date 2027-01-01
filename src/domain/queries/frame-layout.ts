@@ -38,7 +38,7 @@ export interface Arrangement {
  *
  * 1. lay out every part of `inside`
  * 2. lay out what `outside` makes of the results
- * 3. `arranged` puts both together. The top left corner of the board stays where it was.
+ * 3. `arranged` puts both together. The top left corner of the drawing stays where it was.
  */
 export function planArrangement<L extends Link>(
   nodes: readonly Member[],
@@ -148,7 +148,7 @@ const cornerOf = (points: readonly Point[]): Point => ({
 });
 
 /** How far the new places have to move so that they begin where the old ones did. */
-export function shiftBetween(before: readonly Point[], after: readonly Point[]): Point {
+function shiftBetween(before: readonly Point[], after: readonly Point[]): Point {
   const [from, to] = [cornerOf(after), cornerOf(before)];
   return { x: to.x - from.x, y: to.y - from.y };
 }
