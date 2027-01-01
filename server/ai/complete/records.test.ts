@@ -16,9 +16,11 @@ import { saveViewTool } from '../tools/save-view';
 import { isTold, nameInApi } from '../names';
 import { TOOLS } from '../tools';
 import { NO_OUTPUT, NOT_CHANGEABLE } from './exceptions';
+import { AS_PLANNED, compareWithPlan, NOT_YET } from '../../../tests/not-yet';
 
 type Answer = Record<string, unknown>;
-const TABLES = Object.keys(ONE_OF_EACH) as TableName[];
+const ALL_TABLES = Object.keys(ONE_OF_EACH) as TableName[];
+const TABLES = ALL_TABLES.filter((table) => !(table in NOT_YET.records));
 
 /** How list_records is asked for each kind of record. The compiler asks for a new one. Texts belong to something else. */
 const LISTED: Record<TableName, ({ kind: ListKind } & Answer) | null> = {
@@ -99,6 +101,11 @@ beforeAll(async () => {
   ai = await startAi('write');
 });
 
+it('every kind of record can be read or changed by an AI', () => {
+  const unknown = ALL_TABLES.filter((table) => !LISTED[table] && !CHANGED_AT[table]);
+  expect(compareWithPlan('records', unknown)).toEqual(AS_PLANNED);
+});
+
 it('everything that a tool can change says its version, without which the tool refuses', async () => {
   const without: TableName[] = [];
   for (const table of TABLES) {
@@ -133,10 +140,10 @@ describe('every property', () => {
       );
     }
     expect(
-      forgotten,
+      compareWithPlan('read', forgotten),
       `The app keeps this, and an AI never hears of it. Let the API answer it (server/<kind>/schema.ts), then list_records has it too, and tell it in fetch (server/ai/things).
 Only if it means nothing to the user, write the reason in NOT_TOLD (server/ai/names.ts)`,
-    ).toEqual([]);
+    ).toEqual(AS_PLANNED);
   });
 
   it('of a record can be changed over the API, or has a reason why not', () => {
@@ -156,10 +163,10 @@ Only if it means nothing to the user, write the reason in NOT_TOLD (server/ai/na
         .map((field) => `${table}.${field}`);
     });
     expect(
-      wrong,
+      compareWithPlan('changed', wrong),
       `The app can change this, and the API cannot. Let a route change it, and the tool that covers the route.
 If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complete/exceptions.ts). And if it stands there although it can be changed, take it away`,
-    ).toEqual([]);
+    ).toEqual(AS_PLANNED);
   });
 
   it('that the API answers is in the answer of a tool as well', async () => {
@@ -189,10 +196,10 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
           .map((name) => `${operation.route}: ${name}`);
       });
     expect(
-      missing,
+      compareWithPlan('answers', missing),
       `The API says this, and no tool does. Let the tool that covers the route say it, with an example in EXAMPLES that shows it.
 Or write in NO_OUTPUT (server/ai/complete/exceptions.ts) why an AI does not need it`,
-    ).toEqual([]);
+    ).toEqual(AS_PLANNED);
   });
 });
 

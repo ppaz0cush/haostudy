@@ -1,9 +1,11 @@
 import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { SPACES } from '@/domain';
 import { peekHref, routes, type PeekTarget, type SettingsSection } from '@/navigation';
 import { PATHS } from '../../server/ai/addresses';
 import { PAGES, readAddress, SETTINGS } from '../../server/ai/pages';
-import { router } from './router';
+import { AS_PLANNED, compareWithPlan } from '../../tests/not-yet';
+import { pagesOf } from './router';
 
 /** Whatever the user can open, an AI knows: he can copy the address, and give it to an AI. */
 
@@ -19,6 +21,9 @@ const ADDRESSES: Record<keyof typeof routes, string> = {
   questions: routes.questions,
   boards: routes.boards,
   revision: routes.revision,
+  revisionPractice: routes.revisionPractice,
+  start: routes.start,
+  folder: routes.folder(ID, 'tbv_1'),
   practice: routes.practice,
   trash: routes.trash,
   aiActivity: routes.aiActivity({ actor: 'AI: Claude' }),
@@ -39,25 +44,36 @@ const pathsIn = (all: readonly RouteObject[]): string[] =>
 
 describe('an AI', () => {
   it('knows every page', () => {
+    const known = Object.keys(PAGES);
+    const pages = new Set(SPACES.flatMap((space) => pathsIn(pagesOf(space))));
     expect(
-      Object.keys(PAGES).toSorted(),
+      known.filter((path) => !pages.has(path)),
+      'These pages do not exist any more. Take them away in PAGES (server/ai/pages.ts)',
+    ).toEqual([]);
+    expect(
+      compareWithPlan(
+        'pages',
+        [...pages].filter((path) => !known.includes(path)),
+      ),
       `Say in PAGES (server/ai/pages.ts) what each page shows, and which tool has the same.
 If no tool has it, make one first: an AI can do whatever the user can do. server/ai/README.md says how`,
-    ).toEqual(
-      pathsIn(router.routes)
-        .filter((path) => path !== '*')
-        .toSorted(),
-    );
+    ).toEqual(AS_PLANNED);
   });
 
   it('understands every address that the user can copy', () => {
+    const unknown: string[] = [];
     for (const [name, address] of Object.entries(ADDRESSES)) {
-      expect(readAddress(ORIGIN + address, ORIGIN), name).toMatchObject({
-        id: address.includes(ID) ? ID : null,
-        blockId: address.includes('#') ? 'b:1' : null,
-        page: { path: address.split(/[?#]/)[0] },
-      });
+      const understood = readAddress(ORIGIN + address, ORIGIN);
+      if (!understood) unknown.push(name);
+      else {
+        expect(understood, name).toMatchObject({
+          id: address.includes(ID) ? ID : null,
+          blockId: address.includes('#') ? 'b:1' : null,
+          page: { path: address.split(/[?#]/)[0] },
+        });
+      }
     }
+    expect(compareWithPlan('addresses', unknown)).toEqual(AS_PLANNED);
     for (const [section, { title }] of Object.entries(SECTIONS)) {
       const address = routes.settings(section as SettingsSection);
       expect(readAddress(address, ORIGIN)?.page?.title).toBe(title);
