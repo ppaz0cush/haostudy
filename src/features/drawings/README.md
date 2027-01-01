@@ -24,6 +24,9 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 - Documents store a drawing's id, never anything of the library. Storage is in `src/data/drawings.ts`.
 - `content.scene` belongs to the engine. Nothing outside of its folder looks into it; `null` means empty. The server has a folder for
   Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
+- **What something drawn leads to is an address** (`/concepts/<id>`), in all three kinds, so whoever looks for addresses finds it. `nodesIn(content)` in `src/domain/drawn-nodes.ts` tells what is on any drawing,
+  with words, note and concept, and `conceptOfLink` also knows the addresses and ids from before (`/questions/<id>`, `/boards/<id>`). Nothing that is stored is rewritten for that. The note of an element of
+  Excalidraw is its `customData.note`.
 - **What was drawn on two computers at the same time is joined** (`joinDrawings` in the domain), as long as both have not changed the same thing. Otherwise both versions stay, and he chooses.
 - One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved. Drawing begins at once, also without a connection, because
   this is only between the tabs of one browser: what the server has in addition arrives a moment later.
@@ -48,7 +51,8 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 - On a page, the picture is the button, and the signs lie on it. A kind that depends on names and lines brings a `Picture` that is drawn anew; the others say with `signsOn` where the signs belong on the
   stored one.
 - **"Make it a concept" is one step** with the line that an arrow becomes (`both` in `editing.ts`, `along` in `steps.ts`). Excalidraw has a history of its own, so `excalidraw/made-concepts.ts` looks what undo
-  and redo have done to the pointer, and does the same with the page. A page on which somebody has written since always stays.
+  and redo have done to the pointer, and does the same with the page. A page on which somebody has written since always stays. Such a step is only taken back on the canvas (`say-undo.ts`): after the drawing was closed, Ctrl+Z on the page would only take the page away, and
+  the node would point to nothing.
 - **A note that is changed on the page is a step of the general history.** The text around it learns of it by `StepInTextContext`, because its editor gets the keys.
 - **In Excalidraw, the concept is the `link` of the element where it is stored, and `customData.concept` while it is open** (`excalidraw/concept-links.ts`), because Excalidraw draws a sign of its own on
   everything with a link.

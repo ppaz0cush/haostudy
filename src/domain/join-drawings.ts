@@ -37,7 +37,10 @@ export function joinDrawings(
     const [before, here, there] = [base.scene, mine.scene, theirs.scene].map(thingsIn);
     rejectLostEnds(before!, here!, there!);
     rejectLostEnds(before!, there!, here!);
-    const scene = join(base.scene ?? undefined, mine.scene, theirs.scene);
+    // Each can have put a branch below one that the other has put below it.
+    if (hasMoved(before!, here!) && hasMoved(before!, there!)) return null;
+    const joined = join(base.scene ?? undefined, mine.scene, theirs.scene);
+    const scene = thingsIn(joined).size > 0 ? joined : null;
     const files = { ...theirs.files, ...mine.files };
     return { format, formatVersion, scene, files, plainText: wordsOf(scene) };
   } catch (error) {
@@ -98,7 +101,11 @@ function joinThings(
   ) as [Map<string, Thing>, Map<string, Thing>, Map<string, Thing>];
   const order = (list: readonly Thing[]) =>
     list.flatMap(({ id }) => (before.has(id) && here.has(id) && there.has(id) ? [id] : []));
-  const isReordered = !isSame(order(mine), order(base));
+  const [orderBefore, orderHere, orderThere] = [order(base), order(mine), order(theirs)];
+  const isReordered = !isSame(orderHere, orderBefore);
+  if (isReordered && !isSame(orderThere, orderBefore) && !isSame(orderHere, orderThere)) {
+    throw new Collision();
+  }
   const [first, second] = isReordered ? [mine, theirs] : [theirs, mine];
   const ids = first.map(({ id }) => id);
   for (const [index, { id }] of second.entries()) {
@@ -108,7 +115,24 @@ function joinThings(
   }
   return ids
     .filter((id) => !before.has(id) || (here.has(id) && there.has(id)))
-    .map((id) => join<Thing>(before.get(id), here.get(id) ?? there.get(id)!, there.get(id) ?? here.get(id)!)); // prettier-ignore
+    .map((id) => joinThing(before.get(id), here.get(id), there.get(id)));
+}
+
+/** They say together what is read on it: with `isNamed`, the name of its concept is, and words of his own would be lost. */
+const NAMING = ['text', 'link', 'isNamed'];
+
+function joinThing(
+  before: Thing | undefined,
+  here: Thing | undefined,
+  there: Thing | undefined,
+): Thing {
+  if (!here || !there) return (here ?? there)!;
+  const isRenamed = (thing: Thing) => NAMING.some((name) => !isSame(thing[name], before?.[name]));
+  const namingOf = (thing: Thing) => NAMING.map((name) => thing[name]);
+  if (isRenamed(here) && isRenamed(there) && !isSame(namingOf(here), namingOf(there))) {
+    throw new Collision();
+  }
+  return join(before, here, there);
 }
 
 type Things = ReadonlyMap<string, Thing>;
@@ -120,6 +144,13 @@ const thingsIn = (scene: JsonValue): Things =>
       .flatMap((list) => (Array.isArray(list) ? list.filter(isThing) : []))
       .map((thing) => [thing.id, thing]),
   );
+
+/** Whether a branch of a mindmap is below another one now, or has been taken off. */
+const hasMoved = (before: Things, after: Things): boolean =>
+  [...before].some(([id, { parent, isLoose }]) => {
+    const now = after.get(id);
+    return now && !isSame([now.parent, now.isLoose], [parent, isLoose]);
+  });
 
 /** What one side has removed was not changed on the other one, and nothing that is new there leads to it. */
 function rejectLostEnds(before: Things, remover: Things, other: Things): void {

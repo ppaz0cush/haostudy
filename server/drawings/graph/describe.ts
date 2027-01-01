@@ -71,12 +71,11 @@ export function tellGraph({ scene }: DrawingContent, knowledge: Knowledge): stri
   const free = nodes.filter(({ frameId }) => !frameId || !frameIds.has(frameId));
   return [
     `This is a knowledge graph with ${graph.nodes.length} nodes, told from top to bottom. What has an id after its words is a concept.`,
-    ...inReadingOrder(graph.frames).flatMap(({ id, title }) =>
-      section(
-        `In the frame "${title || 'without a name'}":`,
-        tell(nodes.filter(({ frameId }) => frameId === id)),
-      ),
-    ),
+    ...inReadingOrder(graph.frames).map(({ id, title }) => {
+      const inside = tell(nodes.filter(({ frameId }) => frameId === id));
+      const heading = `In the frame "${title || 'without a name'}":`;
+      return inside.length > 0 ? [heading, ...inside].join('\n') : `${heading} nothing`;
+    }),
     ...section(graph.frames.length > 0 ? 'In no frame:' : 'Nodes:', tell(free)),
     ...section(
       'Lines between its concepts. They are the same wherever these two are:',

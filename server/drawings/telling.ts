@@ -34,28 +34,32 @@ const inOneLine = (text: string): string =>
 const noteBelow = (note = ''): string[] =>
   note.trim() ? [`  Note: ${note.trim().replaceAll('\n', '\n  ')}`] : [];
 
+/** What is said about a concept that something drawn leads to. */
+export function leadsTo(conceptId: Id, titleOf: TitleOf): string {
+  const title = titleOf(conceptId);
+  return title === undefined
+    ? 'points to a concept that does not exist any more'
+    : `points to the concept "${firstLine(title)}" (${conceptId})`;
+}
+
 /** With what it leads to. Its words are often those of the concept, and are not said twice then. */
 export function tellThing({ words, conceptId, note, more = [] }: Told, titleOf: TitleOf): string {
   const own = inOneLine(words) || 'without words';
   const title = conceptId === null ? undefined : titleOf(conceptId);
   const isSame = title !== undefined && inOneLine(title) === own;
-  const leads = !conceptId
-    ? []
-    : title === undefined
-      ? ['points to a concept that does not exist any more']
-      : isSame
-        ? []
-        : [`points to the concept "${firstLine(title)}" (${conceptId})`];
+  const leads = conceptId && !isSame ? [leadsTo(conceptId, titleOf)] : [];
   return [
     `- ${[isSame ? `${own} (${conceptId})` : own, ...more, ...leads].join(', ')}`,
     ...noteBelow(note),
   ].join('\n');
 }
 
+export type ArrowSign = '→' | '←' | '↔' | '—';
+
 interface ToldArrow {
   from: string;
   to: string;
-  sign?: '→' | '←' | '↔' | '—';
+  sign?: ArrowSign;
   words: string;
   note?: string | undefined;
   more?: readonly string[];

@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
-import { historyTurns, redo, takeTurn, transact, undo, useEntities } from '@/data';
+import { historyTurns, takeTurn, transact, useEntities } from '@/data';
 import {
   branchesIn,
   changeMap,
@@ -43,7 +43,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
-import { sayUndo } from '../say-undo';
+import { isTakenBackByCanvas, takeBackOnCanvas } from '../say-undo';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, lineMenu, removeLine, showLineNote } from '../nodes/lines';
 import { showNoteOn } from '../nodes/note';
@@ -150,8 +150,8 @@ function Canvas({
       history: {
         takeTurn,
         turns: () => historyTurns(),
-        undo: () => sayUndo('undone', undo()),
-        redo: () => sayUndo('redone', redo()),
+        undo: () => takeBackOnCanvas('undone'),
+        redo: () => takeBackOnCanvas('redone'),
       },
       onChange: (next) => onChange(() => toDraft(next, useEntities.getState())),
       onWriting,
@@ -254,11 +254,14 @@ function Canvas({
     if (!branch || !pageOf || !text) return;
     const note = given.note ?? branch.note ?? '';
     editing.both(() => {
-      const made = transact({ label: 'Make a concept' }, (tx, contents) => {
-        const { link, concept, document } = makeConcept(tx, { text, note, pageOf });
-        if (document) contents.addText(document);
-        return { link, title: concept.title };
-      });
+      const made = transact(
+        { label: 'Make a concept', isPossible: isTakenBackByCanvas },
+        (tx, contents) => {
+          const { link, concept, document } = makeConcept(tx, { text, note, pageOf });
+          if (document) contents.addText(document);
+          return { link, title: concept.title };
+        },
+      );
       return ({ root }) => {
         const copy = findBranch(root, id);
         if (!copy) return;

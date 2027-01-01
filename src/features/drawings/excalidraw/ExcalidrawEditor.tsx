@@ -29,10 +29,11 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { Loading } from '@/shared/ui/feedback';
 import type { DrawingEditorProps, ReadFile } from '../engine';
 import { LinkBar } from '../LinkBar';
+import { isTakenBackByCanvas } from '../say-undo';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { showNoteOn } from '../nodes/note';
-import { asOnCanvas, pointElement, pointerOf } from './concept-links';
+import { asOnCanvas, isChosen, pointElement, pointerOf } from './concept-links';
 import { createDescriber, type DrawnSelection } from './selection';
 import { createMadeConcepts } from './made-concepts';
 import { byId, loadFile, readScene, toDraft } from './scene';
@@ -258,8 +259,7 @@ function Canvas({
       : undefined;
   })();
   const point = (id: string, conceptId: string | null) => {
-    made.takeOff(id);
-    change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId)));
+    change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId), true));
   };
   /** Its page begins with the note. */
   const asMade = (link: string) => (element: ExcalidrawElement) =>
@@ -270,13 +270,16 @@ function Canvas({
     const text = given.title ?? wordsOfElement(element, drawn);
     if (!text.trim()) return;
     const note = given.note ?? noteOfElement(element);
-    const link = transact({ label: 'Make a concept' }, (tx, contents) => {
-      const made = makeConcept(tx, { text, note, pageOf });
-      if (made.document) contents.addText(made.document);
-      return made.link;
-    });
+    const link = transact(
+      { label: 'Make a concept', isPossible: isTakenBackByCanvas },
+      (tx, contents) => {
+        const { document, link: address } = makeConcept(tx, { text, note, pageOf });
+        if (document) contents.addText(document);
+        return address;
+      },
+    );
     change([id], asMade(link));
-    made.add(id, link);
+    made.add(id, link, noteOfElement(element));
   };
   const choosePointer = (id: string, anchor: PopupAnchor) => {
     const element = drawn.get(id);
@@ -394,11 +397,15 @@ function Canvas({
           isReceiving.current = false;
           if (version !== known.current) {
             const all = byId(elements);
-            for (const [id, link] of made.follow((one) => {
-              const element = all.get(one);
-              return element && pointerOf(element);
-            }, isNew)) {
-              queueMicrotask(() => update([id], asMade(link), CaptureUpdateAction.NEVER));
+            const restored = made.follow((id) => {
+              const element = all.get(id);
+              return element && { pointer: pointerOf(element), isChosen: isChosen(element) };
+            }, isNew);
+            for (const { elementId, link, note } of restored) {
+              const edit = link
+                ? asMade(link)
+                : (one: ExcalidrawElement) => noted(pointElement(one, null), note);
+              queueMicrotask(() => update([elementId], edit, CaptureUpdateAction.NEVER));
             }
           }
           if (version !== known.current) {
