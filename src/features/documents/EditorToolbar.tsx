@@ -16,7 +16,7 @@ import {
 } from '@blocknote/react';
 import { MessageSquareText } from 'lucide-react';
 import { use } from 'react';
-import { hrefOf } from '@/navigation';
+import { tabHrefOf } from '@/navigation';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockTypeSelect } from './BlockTypeSelect';
 import { noteLabel, NotesContext } from './editor-notes';
@@ -81,7 +81,7 @@ function LinkButtons(props: LinkToolbarProps) {
   return (
     <LinkToolbar {...props}>
       <EditLinkButton {...props} />
-      <OpenLinkButton url={hrefOf(props.url)} />
+      <OpenLinkButton url={tabHrefOf(props.url)} />
       <DeleteLinkButton {...props} />
     </LinkToolbar>
   );

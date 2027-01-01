@@ -3,10 +3,10 @@
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
 and the files (R2). GitHub checks every version, and publishes what comes to `main`. What was needed for that once: [deployment-setup.md](deployment-setup.md).
 
-| Address                                    | For whom                   | What it is                                                                                                                                                                                                       |
-| ------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `https://haostudy.<name>.workers.dev`      | You, with your password    | The app, with Render at `/render`, and what AIs and programs use                                                                                                                                                 |
-| `https://render.<name>.workers.dev/<link>` | Everybody who has the link | One page of [Render](decisions/0020-render.md), or the page of a concept that is [shared](decisions/0027-sharing.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
+| Address                                    | For whom                                     | What it is                                                                                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://haostudy.<name>.workers.dev`      | You, with your password                      | The app, with Render at `/render`, and what AIs and programs use                                                                                                                                                 |
+| `https://render.<name>.workers.dev/<link>` | Everybody who has the link of what is public | One page of [Render](decisions/0020-render.md), or the page of a concept that is [shared](decisions/0027-sharing.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
 
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.

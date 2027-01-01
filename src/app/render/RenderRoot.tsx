@@ -1,9 +1,10 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { readAccount, SignedOutError, useAccess } from '@/data';
-import { loadRenderPages, useRender } from '@/data/render';
+import { findRenderPage, isOutdated, loadRenderPages, useRender } from '@/data/render';
 import { BASES } from '@/domain';
 import { AccessDialog, SignInForm } from '@/features/account';
 import { PageList } from '@/features/render';
+import { RENDER_PATH, renderPageIn } from '@/shared/config/space';
 import { useApplyPreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Loading, LoadProblem } from '@/shared/ui/feedback';
@@ -15,15 +16,19 @@ import { TooltipProvider } from '@/shared/ui/Tooltip';
 import { OTHER_SPACE, switchWorkspace } from '../shell/switch-workspace';
 import { WorkspaceSwitcher } from '../shell/WorkspaceSwitcher';
 
-/** What keeps the list from being shown. */
+/** What keeps the list or a page from being shown. */
 type Obstacle =
-  { type: 'signed-out' } | { type: 'no-password' } | { type: 'error'; reason: string };
+  | { type: 'signed-out' }
+  | { type: 'no-password' }
+  | { type: 'no-page' }
+  | { type: 'error'; reason: string };
 
-async function findObstacle(): Promise<Obstacle | null> {
+async function findObstacle(start: () => Promise<void>): Promise<Obstacle | null> {
   try {
-    await loadRenderPages();
+    await start();
     return null;
   } catch (error) {
+    if (isOutdated(error)) return { type: 'no-page' };
     if (!(error instanceof SignedOutError)) return { type: 'error', reason: reasonOf(error) };
   }
   // It has a screen of its own here.
@@ -50,13 +55,27 @@ export function RenderRoot() {
   );
 }
 
+/** The page that this tab is there for (`toRenderPage`). Null for the list. */
+const ASKED = renderPageIn(window.location.hash);
+/** Goes on to it, and takes the place of this page in the history of the tab. */
+const openAsked = async (page: string): Promise<void> =>
+  window.location.replace(await findRenderPage(page));
+const begin = (): Promise<Obstacle | null> =>
+  findObstacle(ASKED === null ? loadRenderPages : () => openAsked(ASKED));
+
 function Start() {
   const pages = useRender((state) => state.pages);
   const [obstacle, setObstacle] = useState<Obstacle | null>(null);
-  useEffect(() => void findObstacle().then(setObstacle), []);
+  useEffect(() => {
+    void begin().then(setObstacle);
+    // Somebody has put another address into this window.
+    const look = () => renderPageIn(window.location.hash) !== null && window.location.reload();
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, []);
   const start = () => {
     setObstacle(null);
-    void findObstacle().then(setObstacle);
+    void begin().then(setObstacle);
   };
   useShortcut(SHORTCUTS.switchWorkspace.keys, () => void switchWorkspace(OTHER_SPACE));
   useShortcut(SHORTCUTS.goRender.keys, () => void switchWorkspace(OTHER_SPACE));
@@ -77,6 +96,14 @@ function Start() {
           </a>
         </StartPanel>
       );
+    case 'no-page':
+      return (
+        <StartPanel title="There is no page with this link any more">
+          <a href={RENDER_PATH} className="text-accent hover:underline">
+            See all pages
+          </a>
+        </StartPanel>
+      );
     case 'error':
       return (
         <main className="flex h-full items-center justify-center">
@@ -84,6 +111,11 @@ function Start() {
         </main>
       );
     case undefined:
-      return <Loading label="Opening Render…" className="h-full" />;
+      return (
+        <Loading
+          label={ASKED === null ? 'Opening Render…' : 'Opening the page…'}
+          className="h-full"
+        />
+      );
   }
 }

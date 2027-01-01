@@ -5,7 +5,7 @@ import { forgetUpload, useAdding } from './add-pages';
 
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
-/** What is not public yet, above the list. Only this window has it, so the browser asks before it is closed. */
+/** What is not saved yet, above the list. Only this window has it, so the browser asks before it is closed. */
 export function Uploads() {
   const { uploads } = useAdding();
   const isEmpty = uploads.length === 0;
@@ -17,7 +17,7 @@ export function Uploads() {
   if (isEmpty) return null;
   return (
     <ul
-      aria-label="Not public yet"
+      aria-label="Not saved yet"
       className="max-h-[30vh] shrink-0 overflow-y-auto border-t border-line"
     >
       {uploads.map(({ id, title, problem, tryAgain }) => (
@@ -29,7 +29,7 @@ export function Uploads() {
           )}
           <span className="truncate font-medium">{title}</span>
           <span role="status" className="min-w-0 flex-1 truncate text-fg-muted">
-            {problem === null ? 'Saving…' : `Not public yet. ${problem}`}
+            {problem === null ? 'Saving…' : `Not saved yet. ${problem}`}
           </span>
           {problem !== null && (
             <>

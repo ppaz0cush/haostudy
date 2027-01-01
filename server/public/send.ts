@@ -1,4 +1,5 @@
 import { isPageLink } from '@/domain';
+import { sendPrivatePage, takeTicketIn } from '../render/private';
 import { kindOf } from './kinds';
 import { findPublic } from './links';
 import { nothingHere, notNow } from './notice';
@@ -17,7 +18,8 @@ const PROGRAM = /^\/(assets|excalidraw\/fonts)\/[\w.@/-]+$/;
 /**
  * Everything that strangers get. There is no list, and nothing else of HaoStudy. What is private gets exactly the answer of what does not exist.
  *
- * Nothing here knows who has signed in to HaoStudy, and nothing may ever set or read its session: what is at this address can run any script (`server/render`).
+ * Nothing here knows who has signed in to HaoStudy, and nothing may ever set or read its session: what is at this address can run any script (`server/render`). The user himself opens a
+ * private page of Render with a pass for that page alone (`render/passes.ts`).
  */
 export async function sendPublic(request: Request, env: PublicEnv): Promise<Response> {
   try {
@@ -25,9 +27,15 @@ export async function sendPublic(request: Request, env: PublicEnv): Promise<Resp
     if (!['GET', 'HEAD'].includes(method)) return nothingHere();
     if (PROGRAM.test(new URL(url).pathname)) return await sendProgram(request, env);
     const address = readAddress(url);
-    const target = address && (await findPublic(env.DB, address.link));
-    const answer =
-      target && (await kindOf(target.kind)?.({ request, env, target, rest: address.rest }));
+    if (!address) return nothingHere();
+    const { link, rest } = address;
+    const isPage = rest.length === 0;
+    const onward = isPage && (await takeTicketIn(request, env, link));
+    if (onward) return onward;
+    const target = await findPublic(env.DB, link);
+    const answer = target
+      ? await kindOf(target.kind)?.({ request, env, target, rest })
+      : isPage && (await sendPrivatePage(request, env, link));
     if (!answer) return nothingHere();
     if (method === 'GET') return answer;
     await answer.body?.cancel();

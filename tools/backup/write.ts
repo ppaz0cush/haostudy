@@ -33,6 +33,7 @@ const NOT_INCLUDED: Record<NotCopiedTable, string> = {
   uploads: 'Files that were on their way at that moment',
   public_links:
     'What everybody can open. Everything is private in an installation that is restored',
+  render_passes: 'With what browsers open private pages of Render',
   remembered_answers: 'What programs were told about their changes, which is kept for a day',
   search_texts: 'What the search has prepared, which it makes again',
   search_progress: 'How far it has come with that',

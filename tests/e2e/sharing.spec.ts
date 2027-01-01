@@ -3,7 +3,7 @@ import { MINDMAP_FORMAT, type DocBlock } from '@/domain';
 import { pageEditor } from './editors';
 import { expect, panel, test, visit, waitUntilSaved } from './fixtures';
 import type { TestServer } from './server';
-import { createElsewhere, DATES, drawingWith } from './stored';
+import { conceptWith, createElsewhere, DATES, drawingWith } from './stored';
 
 /** Pages of concepts that everybody can read who has the link. */
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
@@ -226,26 +226,11 @@ test('strangers see everything that a page can have, and can follow only what is
       block('paragraph', { content: [text(`A long word: ${'x'.repeat(400)}`)] }),
     ]),
   });
-  const concept = {
-    otherNames: [],
-    topicIds: [],
-    status: 'solid',
-    priority: 'high',
-    missed: 'What he misses',
-    lastResult: null,
-    practicedAt: null,
-    practiceCount: 0,
-    values: {},
-    datesSetAt: null,
-    typeId: null,
-    documentId: null,
-    ...DATES,
-  };
   await createElsewhere(
     server,
     'concepts',
-    { ...concept, id: 'cpt_question', title: 'What is a partition?\nAnd why?' },
-    { ...concept, id: 'cpt_everything', title: 'Everything 🎯', documentId: 'doc_cpt_everything' },
+    conceptWith('cpt_question', 'What is a partition?\nAnd why?', { documentId: null }),
+    conceptWith('cpt_everything', 'Everything 🎯', { missed: 'What he misses' }),
   );
   await visit(page, '/tech/concepts/cpt_everything');
   const address = await share(page);
