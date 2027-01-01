@@ -1,5 +1,6 @@
 import type { Choice, Field, Folder, RelationshipType, TableView } from './entities';
 import {
+  ASKS_ABOUT_ID,
   IDEA_TYPE_ID,
   QUESTION_TYPE_ID,
   TEMPLATE_TYPE_ID,
@@ -107,7 +108,6 @@ export const STARTING_RECORDS: Readonly<Record<'tech' | 'life', StartingRecords>
 };
 
 /** “A question asks about a concept.” Only Tech has it, and only the user makes lines of it. */
-export const ASKS_ABOUT_ID = 'rlt_asks-about';
 export const ASKS_ABOUT: RelationshipType = {
   id: ASKS_ABOUT_ID,
   name: 'asks about',

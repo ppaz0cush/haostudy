@@ -1,4 +1,3 @@
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import {
   ANY_DATE,
@@ -12,10 +11,8 @@ import { capitalize } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/cn';
 import { useLive } from '@/shared/lib/live';
 import { DatePeriods, describeDates } from '@/shared/ui/DateFilterButton';
-import { FilterButton } from '@/shared/ui/FilterButton';
-import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
-import { openMenu, openPopover } from '@/shared/ui/overlays';
-import { RadioGroup } from '@/shared/ui/RadioGroup';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
+import { openPopover } from '@/shared/ui/overlays';
 import { changeFilter, liveFilter, type OpenTableView } from '../open-view';
 import {
   operatorName,
@@ -23,7 +20,9 @@ import {
   valueKind,
   type ConditionField,
 } from './condition-fields';
-import { ConditionValue, useNamesOf, ValueList } from './ConditionValue';
+import { ConditionValue, namesOf, useKnown, ValueList, type Known } from './ConditionValue';
+import type { SimpleFilter } from './simple-filter';
+import { OperatorChoice } from './OperatorChoice';
 
 /** What every table view has a button or a field for. All others are behind “More”. */
 const ALWAYS_THERE: ReadonlySet<string> = new Set([
@@ -55,64 +54,26 @@ interface FieldFilterProps {
   field: ConditionField;
 }
 
-/** A button for each other field that the table view asks for, and “More”, which has all of them: also the fields of the user, whether their column is shown or not. */
-export function FieldFilters({ view }: { view: OpenTableView }) {
+/** The filters for all fields that the row has no button for: also the fields of the user, whether their column is shown or not. Those that are used stand in the order in which they were. */
+export function useFieldFilters(view: OpenTableView): SimpleFilter[] {
   const fields = [...useConditionFields().values()].filter(({ name }) => !ALWAYS_THERE.has(name));
-  const used = new Set((view.filter.rules ?? []).map(({ field }) => field));
-  const entriesFor = (anchor: HTMLElement, isOwn: boolean): MenuEntry[] =>
-    fields
-      .filter(({ own }) => Boolean(own) === isOwn)
-      .map((field) => ({
-        label: field.label,
-        icon: field.icon,
-        checked: used.has(field.name),
-        onSelect: () => openFieldFilter(anchor, { view, field }),
-      }));
-  return (
-    <>
-      <FilterButton
-        icon={Plus}
-        label="More"
-        title="Filter by another field"
-        summary=""
-        onOpen={(anchor) => {
-          const own = entriesFor(anchor, true);
-          openMenu(anchor, [
-            ...own,
-            ...(own.length > 0 ? [{ type: 'separator' as const }] : []),
-            ...entriesFor(anchor, false),
-          ]);
-        }}
-        onClear={() => {}}
-      />
-      {/* Behind “More”, which would move away with its popover otherwise when a button appears. */}
-      {[...used].map((name) => {
-        // One of a field that was deleted says nothing, and comes back with it.
-        const field = fields.find((candidate) => candidate.name === name);
-        return field && <FieldFilterButton key={name} view={view} field={field} />;
-      })}
-    </>
-  );
-}
-
-function FieldFilterButton({ view, field }: FieldFilterProps) {
-  const summary = useSummary(view, field);
-  return (
-    summary && (
-      <FilterButton
-        icon={field.icon}
-        label={field.label}
-        summary={summary}
-        onOpen={(anchor) => openFieldFilter(anchor, { view, field })}
-        onClear={() => setRules(view, field.name, [])}
-      />
-    )
-  );
+  const known = useKnown();
+  const order = (view.filter.rules ?? []).map(({ field }) => field);
+  return fields
+    .map((field): SimpleFilter => ({
+      name: field.name,
+      label: field.label,
+      icon: field.icon,
+      isOwn: field.own !== undefined,
+      summary: summaryOf(view, field, known),
+      open: (anchor) => openFieldFilter(anchor, { view, field }),
+      clear: () => setRules(view, field.name, []),
+    }))
+    .toSorted((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 }
 
 /** “is more than 5”, “Acme, Globex”, “Last 7 days”. */
-function useSummary({ filter }: OpenTableView, field: ConditionField): string {
-  const namesOf = useNamesOf(field);
+function summaryOf({ filter }: OpenTableView, field: ConditionField, known: Known): string {
   const rules = (filter.rules ?? []).filter((rule) => rule.field === field.name);
   const [rule] = rules;
   if (!rule) return '';
@@ -121,7 +82,7 @@ function useSummary({ filter }: OpenTableView, field: ConditionField): string {
   if (valueKind(field, operator) === null) return comparison;
   if (field.holds === 'date') return describeDates(datesIn(rules));
   if (field.holds !== 'choices') return `${comparison} ${value.join()}`;
-  const names = namesOf(value);
+  const names = namesOf(field, value, known);
   return names && operator === 'none' ? `not ${names}` : names;
 }
 
@@ -151,43 +112,38 @@ function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () =>
   };
   return (
     <form
-      className="w-64"
       onSubmit={(event) => {
         event.preventDefault();
         onDone();
       }}
     >
-      <RadioGroup
+      <OperatorChoice
         label={`What to ask of ${field.label}`}
         value={rule.operator}
-        options={field.operators.map((operator) => ({
-          value: operator,
-          label: capitalize(operatorName(field, operator)),
-        }))}
-        onValueChange={(operator: TableOperator) => change({ operator })}
-        className="grid grid-cols-2 gap-0.5 p-1.5"
-        optionClassName="h-6 rounded-md px-2 text-left text-xs text-fg-muted hover:bg-hover hover:text-fg data-checked:bg-active data-checked:font-medium data-checked:text-fg"
-      />
-      {kind === 'choices' ? (
-        <div className="max-h-80 overflow-y-auto border-t border-line">
-          <ValueList
-            field={field}
-            value={rule.value.map(String)}
-            onChange={(value) => change({ value })}
-          />
-        </div>
-      ) : (
-        kind && (
-          <div className="border-t border-line p-1.5">
-            <ConditionValue
+        options={field.operators.map((value) => ({ value, label: operatorName(field, value) }))}
+        onChange={(operator) => change({ operator })}
+      >
+        {kind === 'choices' ? (
+          <div className="max-h-80 overflow-y-auto">
+            <ValueList
               field={field}
-              rule={{ ...rule, field: field.name, muted: false }}
+              value={rule.value.map(String)}
               onChange={(value) => change({ value })}
-              autoFocus
             />
           </div>
-        )
-      )}
+        ) : (
+          kind && (
+            <div className="p-1.5">
+              <ConditionValue
+                field={field}
+                rule={{ ...rule, field: field.name, muted: false }}
+                onChange={(value) => change({ value })}
+                autoFocus
+              />
+            </div>
+          )
+        )}
+      </OperatorChoice>
     </form>
   );
 }

@@ -1,8 +1,9 @@
 import { Table2, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useEntities } from '@/data';
+import { useEntities, useUses } from '@/data';
 import {
+  asksAboutUses,
   filterTable,
   givenInTable,
   sortConcepts,
@@ -15,7 +16,7 @@ import { routes, setPeekList } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { useTableKeys, type DataTableHandle } from '@/shared/ui/data-table';
-import { EmptyState } from '@/shared/ui/feedback';
+import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { openMenu } from '@/shared/ui/overlays';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { AddExampleContent } from './AddExampleContent';
@@ -42,9 +43,14 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
   const facts = useFacts();
   const context = useTableContext();
   const { id, filter, layout } = view;
+  // Only lines are known before the server has answered, so a concept would look unused that is not.
+  const isWaiting = !useUses().isComplete && asksAboutUses(view);
   const concepts = useMemo(
-    () => sortConcepts(filterTable(all.values(), filter, context), layout.sorting, context),
-    [all, filter, layout.sorting, context],
+    () =>
+      isWaiting
+        ? []
+        : sortConcepts(filterTable(all.values(), filter, context), layout.sorting, context),
+    [all, filter, layout.sorting, context, isWaiting],
   );
   const { defaults } = view;
   const given = useMemo(
@@ -77,7 +83,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="relative flex shrink-0 items-center border-b border-line px-3 @max-md:flex-wrap">
         {tabs}
-        <div className="flex shrink-0 items-center gap-1.5 pl-3 @max-md:pb-1.5 @max-md:pl-0">
+        <div className="flex shrink-0 items-center gap-1.5 pl-3 @max-md:shrink @max-md:flex-wrap @max-md:py-1.5 @max-md:pl-0">
           <ColumnsButton view={view} />
           <TableViewActions view={shown} given={given} />
         </div>
@@ -127,7 +133,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
             <TableFilters view={view} context={context} />
           </div>
           <span className="flex h-7 shrink-0 items-center text-xs whitespace-nowrap text-fg-faint @max-2xl:hidden">
-            {plural(concepts.length, 'concept')}
+            {!isWaiting && plural(concepts.length, 'concept')}
           </span>
         </div>
       )}
@@ -147,7 +153,9 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
           onSelectionChange={select}
           given={given}
           empty={
-            isFiltered(view) ? (
+            isWaiting ? (
+              <Loading label="Looking where your concepts are used" className="py-16" />
+            ) : isFiltered(view) ? (
               <EmptyState
                 icon={Table2}
                 title="No concept matches these filters"

@@ -1,8 +1,9 @@
 import { Combobox } from '@base-ui/react/combobox';
-import { Check, Pencil, Plus } from 'lucide-react';
+import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
+import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
 import { keyOf, SHORTCUTS } from '../shortcuts';
 import { Dot } from './Tag';
@@ -34,6 +35,8 @@ interface OptionPickerProps {
    * called. Usually an OptionEditor.
    */
   renderEditor?: (value: string, onDone: () => void) => ReactNode;
+  /** Lets the user drag the options into another order. They always stand in it then, and not the chosen ones first. */
+  onReorder?: (values: string[]) => void;
   placeholder?: string;
 }
 
@@ -49,6 +52,7 @@ export function OptionPicker({
   onDone,
   onCreate,
   renderEditor,
+  onReorder,
   placeholder = 'Search…',
 }: OptionPickerProps) {
   const [query, setQuery] = useState('');
@@ -57,6 +61,10 @@ export function OptionPicker({
   const [edited, setEdited] = useState<{ value: string; isOpen: boolean } | null>(null);
   const highlighted = useRef<string>(undefined);
   const byValue = new Map(options.map((option) => [option.value, option]));
+  const drag = useRowDrag(
+    options.map((option) => option.value),
+    (values) => onReorder?.(values),
+  );
 
   if (edited?.isOpen && renderEditor) {
     return renderEditor(edited.value, () => setEdited({ ...edited, isOpen: false }));
@@ -66,7 +74,7 @@ export function OptionPicker({
   const isTree = name === '' && options.some(({ level }) => level !== undefined);
   const matches = name
     ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
-    : isTree
+    : isTree || onReorder
       ? options
       : [
           ...options.filter((option) => pinned.has(option.value)),
@@ -148,7 +156,16 @@ export function OptionPicker({
                 key={item}
                 ref={item === edited?.value ? reveal : undefined}
                 value={item}
-                className="group flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active"
+                {...(onReorder && drag.rowFor(item))}
+                // The list keeps the keyboard in its field with every press, and nothing could be dragged then.
+                onPointerDownCapture={(event) => {
+                  const pressed = event.target as Element;
+                  if (pressed.closest('[data-handle]')) event.preventBaseUIHandler();
+                }}
+                className={cn(
+                  drag.lookOf(item),
+                  'group relative flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active',
+                )}
               >
                 {option ? (
                   <>
@@ -163,6 +180,18 @@ export function OptionPicker({
                         className="max-w-1/2 shrink-0 truncate text-xs text-fg-faint"
                       >
                         {option.hint}
+                      </span>
+                    )}
+                    {onReorder && name === '' && (
+                      <span
+                        {...drag.handleFor(item)}
+                        data-handle
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
+                        title="Drag to another place"
+                        className="-my-1 -mr-1.5 flex h-6 shrink-0 cursor-grab items-center text-fg-muted opacity-0 group-data-highlighted:opacity-100"
+                      >
+                        <GripVertical size={13} aria-hidden />
                       </span>
                     )}
                     {canEdit(item) && (

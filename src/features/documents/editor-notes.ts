@@ -9,11 +9,14 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { bothNotes, type Id, type NotePlace } from '@/domain';
+import { undoHandle } from '@/data';
+import { bothNotes, onOneLine, type Id, type NotePlace } from '@/domain';
 import { openNote } from '@/features/notes';
+import { toast } from '@/shared/ui/toast';
 import { findContents } from './block-place';
 import type { DocumentEditor } from './editor-schema';
 import { isOutside } from './outside-text';
+import type { TextSteps } from './text-steps';
 
 /** A note that was opened here, and where it belongs by now. */
 interface OpenedNote {
@@ -177,6 +180,23 @@ function countLetters(content: Node, position: number): number {
   return count;
 }
 
+/** Some words in the way in which the stored text is asked for them. */
+export function wordsAt(
+  doc: Node,
+  { from, to }: { from: number; to: number },
+): Required<NotePlace> | null {
+  const block = blockAround(doc.resolve(from));
+  const start = findContents(doc).get(block?.blockId ?? '');
+  if (!block || start === undefined) return null;
+  return {
+    blockId: block.blockId,
+    words: {
+      from: countLetters(block.content, from - start - 1),
+      text: lettersIn(doc, from, to),
+    },
+  };
+}
+
 const noteAt = (node: Node | null | undefined): string =>
   String(node?.marks.find(({ type }) => type.name === 'note')?.attrs.stringValue ?? '');
 
@@ -242,14 +262,11 @@ export const noteLabel = (editor: DocumentEditor): string | null => {
   return target && (target.note ? 'Open note' : 'Add note');
 };
 
-/** Makes a concept of words in the stored text, which become a link to it, in one step of the general history. */
-export type WordsToConcept = (place: Required<NotePlace>, note: string) => void;
-
 interface Options {
   /** Saves the text at once, also when the editor is gone. */
   save: () => void;
   /** Undefined where there are no concepts to make. */
-  makeConcept: WordsToConcept | undefined;
+  makeConcept: TextSteps['makeConcept'] | undefined;
 }
 
 let nextId = 0;
@@ -335,8 +352,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
     const { doc } = editor.prosemirrorState;
     const note = key.getState(editor.prosemirrorState)?.opened.get(id);
     const place = note?.words && placeOf(doc, note);
-    const start = note && findContents(doc).get(note.blockId);
-    if (!note || !place || start === undefined) return;
+    if (!note || !place) return;
     editor.transact((tr) => {
       // Within the link, the editor would offer to change it, in a bar above the text.
       const $end = tr.doc.resolve(place.to);
@@ -346,11 +362,13 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
     });
     // The words are looked for in the text as it is stored.
     options().save();
-    const words = {
-      from: countLetters(doc.nodeAt(start)!, place.from - start - 1),
-      text: lettersIn(doc, place.from, place.to),
-    };
-    options().makeConcept?.({ blockId: note.blockId, words }, value);
+    const words = wordsAt(doc, place);
+    if (!words) return;
+    options().makeConcept?.(words, value);
+    toast({
+      title: `Made a concept of “${onOneLine(words.words.text).slice(0, 60)}”`,
+      action: { label: 'Undo', onClick: undoHandle() },
+    });
     editor.focus();
   };
 

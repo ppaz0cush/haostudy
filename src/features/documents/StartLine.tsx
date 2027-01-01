@@ -3,12 +3,14 @@ import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 import { useEntities } from '@/data';
+import type { Id } from '@/domain';
 import { routes } from '@/navigation';
 import { IS_NEW } from '@/shared/config/space';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate, isUntouched } from './insert-template';
 import { selectStartingTexts, type StartingText } from './starting-texts';
+import type { TextSteps } from './text-steps';
 
 /** As many as are read at a glance. The others are in the menu. */
 const MAX_SHOWN = 5;
@@ -21,10 +23,14 @@ const BUTTON = 'min-w-0 truncate rounded px-1 hover:bg-hover hover:text-fg';
  */
 export function StartLine({
   editor,
+  steps,
+  pageOf,
   onStart,
   ref,
 }: {
   editor: DocumentEditor;
+  steps: TextSteps;
+  pageOf: Id;
   onStart?: ((template: StartingText) => void) | undefined;
   ref: Ref<HTMLDivElement>;
 }) {
@@ -35,7 +41,7 @@ export function StartLine({
       id: template.id,
       name: template.name,
       onStart: () =>
-        void insertTemplate(editor, template).then((isDone) => {
+        void insertTemplate(editor, template, { steps, pageOf }).then((isDone) => {
           if (isDone) onStart?.(template);
         }),
     }));

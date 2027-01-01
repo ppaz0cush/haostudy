@@ -18,6 +18,9 @@ export interface RelationshipType extends Timestamps {
 /** The type that always exists and that connections fall back to when their type is deleted. */
 export const FALLBACK_RELATIONSHIP_TYPE_ID = 'rlt_related';
 
+/** “A question asks about a concept”, in Tech. */
+export const ASKS_ABOUT_ID = 'rlt_asks-about';
+
 /** A global connection between two concepts. Boards draw it; they never own it. */
 export interface Relationship extends Timestamps {
   id: Id;

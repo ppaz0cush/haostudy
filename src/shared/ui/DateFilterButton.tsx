@@ -50,11 +50,7 @@ export function DateFilterButton({
       icon={icon}
       label={label}
       summary={describeDates(current)}
-      onOpen={(anchor) =>
-        openPopover(anchor, (close) => (
-          <LivePeriods label={label} value={value} onChange={onChange} onDone={close} />
-        ))
-      }
+      onOpen={(anchor) => openDates(anchor, { label, value, onChange })}
       onClear={() => onChange(ANY_DATE)}
       isMinor={isMinor}
     />
@@ -71,6 +67,11 @@ interface DatePeriodsProps<V> {
 const LivePeriods = ({ value, ...props }: DatePeriodsProps<Live<DateFilter>>) => (
   <DatePeriods value={useLive(value)} {...props} />
 );
+
+export const openDates = (
+  anchor: HTMLElement,
+  dates: Omit<DatePeriodsProps<Live<DateFilter>>, 'onDone'>,
+): void => openPopover(anchor, (close) => <LivePeriods {...dates} onDone={close} />);
 
 /** What is in its popover. */
 export function DatePeriods({

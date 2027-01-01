@@ -14,6 +14,16 @@ const inName = (id: string): string => id.replace(/[^\w-]/g, '_');
 const widthVariable = (id: string): string => `--col-${inName(id)}`;
 const growVariable = (id: string): string => `--grow-${inName(id)}`;
 
+/**
+ * The checkbox and the column that identifies the row stay when the table is scrolled sideways, unless they would take most of its room. What goes on below them must not shine through, so they have the color of the
+ * row (`--row-tint`) on top of that of the page.
+ */
+export const PINNED =
+  '@md:sticky @md:z-1 [background:linear-gradient(var(--row-tint,transparent),var(--row-tint,transparent)),var(--bg)]';
+/** Behind the checkbox, with a line while something is below it. */
+export const PINNED_COLUMN =
+  '@md:left-9 @md:group-data-scrolled/grid:shadow-[1px_0_0_var(--line-strong)]';
+
 /** Column widths are CSS variables on the grid, shared by the header and every row. */
 export const cellStyle = <T>(column: DataTableColumn<T>): CSSProperties => ({
   flex: `var(${growVariable(column.id)}) 0 var(${widthVariable(column.id)})`,

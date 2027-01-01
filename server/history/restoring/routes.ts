@@ -8,12 +8,13 @@ import {
   earlierValuesSchema,
   newOwnerSchema,
   restoredEntrySchema,
+  restoredPageSchema,
   restoredValuesSchema,
   restoredVersionSchema,
   versionChoiceSchema,
 } from './schema';
 import { restoreValues } from './values';
-import { restoreDrawing, restoreText } from './version';
+import { restoreDrawing, restorePage } from './version';
 
 const tags = ['Restoring'];
 
@@ -44,21 +45,21 @@ export const restoringRoutes = createRouter()
       method: 'post',
       path: '/documents/{id}/restore',
       tags,
-      summary: 'Go back to an earlier version of a text',
+      summary: 'Go back to an earlier version of a page: its text, and its drawings as they were at that time',
       description:
-        'It takes the place of the present one, which becomes a version itself. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. An attempt cannot be changed',
+        'They take the place of the present ones, which become versions themselves. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. An attempt cannot be changed',
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
         body: body(versionChoiceSchema),
       },
-      responses: answers(restoredVersionSchema, 'The text is as it was'),
+      responses: answers(restoredPageSchema, 'The page is as it was'),
     }),
     async (c) => {
       const choice = c.req.valid('json');
       const editor = await editorOf(c, choice);
       return c.json(
-        withVersion(c, await restoreText(editor, c.req.valid('param').id, choice.revision)),
+        withVersion(c, await restorePage(editor, c.req.valid('param').id, choice.revision)),
         200,
       );
     },

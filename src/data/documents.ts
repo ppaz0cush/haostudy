@@ -27,20 +27,6 @@ export const retryDocument = (id: Id): void => void cache.load(id);
  * tab, both changes are combined, so that saving never deletes what somebody else wrote.
  */
 export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): void {
-  save(id, blocks, basedOn);
-}
-
-/** Exchanges the whole text. What it was before becomes a version, even if somebody has just written it. */
-export function replaceDocument(id: Id, blocks: DocBlock[]): void {
-  save(id, blocks, undefined, true);
-}
-
-function save(
-  id: Id,
-  blocks: DocBlock[],
-  basedOn?: readonly DocBlock[],
-  keepsVersion?: boolean,
-): void {
   // What a closed tab has left may wait to be saved without being shown, if its concept does not know of it.
   const unsaved = persistence.get('documents', id)?.value as RichDocument | null | undefined;
   const base = cache.get(id) ?? unsaved ?? undefined;
@@ -69,7 +55,7 @@ function save(
       id,
       value: document,
       base,
-      keepsVersion: keepsVersion || isLosing || undefined,
+      keepsVersion: isLosing || undefined,
     },
   ]);
 }

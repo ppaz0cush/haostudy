@@ -21,7 +21,8 @@ export function PracticeButton({ view }: { view: ShownTableView }) {
         onClick={() => startPractice(title, conceptIds, practiceOrder)}
         className="rounded-r-none"
       >
-        Practice <span className="font-normal text-fg-muted tabular-nums">{count}</span>
+        <span className="@max-md:sr-only">Practice</span>{' '}
+        <span className="font-normal text-fg-muted tabular-nums">{count}</span>
       </Button>
       <Button
         aria-label={`Order: ${ORDER_LABELS[practiceOrder]}`}
