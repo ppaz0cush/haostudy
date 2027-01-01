@@ -556,6 +556,11 @@ export const CHAPTERS: readonly Chapter[] = [
             concept.
           </li>
           <li>
+            <b>In a mindmap, every node can have its own color:</b> right-click it. The next node
+            that you make, anywhere, gets the color of the one before. “Color everything below too”
+            colors the rest of it.
+          </li>
+          <li>
             <b>A graph can be inside a graph.</b> Point a part to a concept, and draw its details on
             the page of that.
           </li>

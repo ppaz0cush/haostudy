@@ -98,6 +98,9 @@ A mindmap is a drawing with the format `mindmap` ([why](../../../docs/decisions/
 | `MapLines.tsx`, `MapPicture.tsx`, `colors.ts`                            | The lines, and the picture for texts and files                             |
 
 - **Opening one never changes it.** Titles that are newer and branches that had to be rescued are shown, and stored with the next real change.
+- **`tonesOn` says which color a branch has, and never its `tone` alone:** on maps from before January 2027, only main branches say theirs, and everything below has the same. Coloring or moving one first
+  says what would change with it. `isBoxed` is only for a branch further down, because in the middle and on its own it has a box anyway.
+- **Whatever makes a branch asks for the one before it** (`branchBefore` in `editing.ts`), and the new one looks like that (`lookLike`).
 - **Every letter is reported** while words are written, and `onWriting` keeps changes from elsewhere away until they are finished.
 - In a text, `DrawingView` draws it from what is stored and from the knowledge. The stored picture is only for backups, programs and the version before.
 

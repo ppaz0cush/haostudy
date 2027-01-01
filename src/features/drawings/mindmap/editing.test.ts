@@ -254,33 +254,33 @@ it('makes every new branch like the one before it, wherever it comes', () => {
     editing.finish();
     return state().selectedId!;
   };
-  const look = (id: string) => {
+  const lookOf = (id: string) => {
     const { tone, isBoxed } = findBranch(state().map.root, id)!;
     return isBoxed ? `${tone} box` : tone;
   };
   start({ branches: [{ id: 'root', text: 'Cache' }], lines: [] });
   editing.add('root', 'child');
   const first = write('Redis');
-  expect(look(first)).toBe('blue');
+  expect(lookOf(first)).toBe('blue');
   editing.add(first, 'child');
   const below = write('Sets');
-  expect(look(below)).toBe('blue');
+  expect(lookOf(below)).toBe('blue');
 
   editing.color(below, 'purple');
-  expect([look(first), look(below)]).toEqual(['blue', 'purple box']);
+  expect([lookOf(first), lookOf(below)]).toEqual(['blue', 'purple box']);
   editing.add(below, 'sibling');
-  expect(look(write('Hashes'))).toBe('purple box');
+  expect(lookOf(write('Hashes'))).toBe('purple box');
   // On an empty place, also after one that was given up, and with nothing selected.
   editing.addLoose({ x: 500, y: 0 });
   editing.cancel();
   editing.select(null);
   editing.addLoose({ x: 500, y: 300 });
   const alone = write('Loose');
-  expect(look(alone)).toBe('purple');
+  expect(lookOf(alone)).toBe('purple');
   editing.color('root', 'amber');
   editing.select(null);
   editing.add('root', 'child');
-  expect(look(write('Main'))).toBe('purple');
+  expect(lookOf(write('Main'))).toBe('purple');
 
   editing.select(first);
   editing.paste(fromOutline('- TTL\n  - LRU'), { x: 0, y: 0 });
@@ -289,9 +289,9 @@ it('makes every new branch like the one before it, wherever it comes', () => {
     children: [{ tone: 'blue' }],
   });
   editing.colorBelow(first);
-  expect([look(below), look(alone)]).toEqual(['blue box', 'purple']);
+  expect([lookOf(below), lookOf(alone)]).toEqual(['blue box', 'purple']);
   editing.undo();
-  expect(look(below)).toBe('purple box');
+  expect(lookOf(below)).toBe('purple box');
 });
 
 it('draws one line between two branches, and none that says the same', () => {
