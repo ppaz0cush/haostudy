@@ -34,7 +34,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 ## Concepts and fields
 
 - Only the name is required. It can have several lines: lists and drawings show the first one, practice shows all.
-- Two concepts may have the same name. The app says nothing about it, and shows both when one is chosen.
+- Two concepts of a workspace never have the same name (decided on 2027-01-01). Capitals and spaces at the ends make no difference, accents do. Who types a name that exists is told so, and can open the concept that has it. Where a node or words become a concept, the one that exists is used. Tech and Life do not count for each other, and neither does the trash.
 
 | Field       | Values                                                                                                         | Filled in by |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------ |

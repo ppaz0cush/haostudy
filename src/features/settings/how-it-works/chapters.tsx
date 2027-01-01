@@ -591,6 +591,11 @@ export const CHAPTERS: readonly Chapter[] = [
           </li>
           <li>Branches in a mindmap and arrows in Excalidraw are never lines.</li>
           <li>
+            <b>“Explore” shows a concept with everything that lines lead to.</b> It is in the menu
+            of a concept, and at the right of every concept that{' '}
+            <Kbd>{formatShortcut(SHORTCUTS.search.keys)}</Kbd> finds.
+          </li>
+          <li>
             You change the kinds in <To to={routes.settings('relationships')}>Lines</To>.
           </li>
         </ul>
