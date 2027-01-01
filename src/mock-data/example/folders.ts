@@ -28,6 +28,7 @@ const view = (
   filter: { ...EMPTY_TABLE_FILTER, ...filter },
   columns: FIRST_COLUMNS,
   layout: FIRST_LAYOUT,
+  defaults: {},
   practiceOrder: 'random',
   ...more,
 });

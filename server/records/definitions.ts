@@ -254,6 +254,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
     filter: json('filter'),
     columns: json('columns'),
     layout: json('layout'),
+    defaults: json('defaults'),
     practiceOrder: value('practice_order'),
     order: value('sort_order'),
     ...timestamps,

@@ -100,6 +100,7 @@ CREATE TABLE table_views (
   filter TEXT NOT NULL CHECK (json_valid(filter)),
   columns TEXT NOT NULL CHECK (json_valid(columns)),  -- the shown ones, from left to right
   layout TEXT NOT NULL CHECK (json_valid(layout)),
+  defaults TEXT NOT NULL CHECK (json_valid(defaults)),  -- what new concepts get that are made in it
   practice_order TEXT NOT NULL,          -- 'random' or 'weak'
   sort_order REAL NOT NULL,
   created_at TEXT NOT NULL,
@@ -147,11 +148,11 @@ SELECT w.id, t.column1, t.column2, NULL, t.column3, '2027-01-01T00:00:00.000Z', 
 FROM workspaces w CROSS JOIN (VALUES ('fol_everything', 'Everything', 0), ('fol_questions', 'Questions', 1)) t
 WHERE w.status = 'current-tech' OR (w.status = 'current-life' AND t.column1 = 'fol_everything');
 
-INSERT INTO table_views (workspace_id, id, folder_id, name, filter, columns, layout, practice_order, sort_order, created_at, updated_at, revision)
+INSERT INTO table_views (workspace_id, id, folder_id, name, filter, columns, layout, defaults, practice_order, sort_order, created_at, updated_at, revision)
 SELECT w.id, t.column1, t.column2, t.column3,
   json_set('{"text":"","topicIds":[],"topicMatch":"any","typeIds":[],"statuses":[],"priorities":[],"results":[],"updated":{"type":"any"},"created":{"type":"any"},"practiced":{"type":"any"},"advanced":{"combinator":"and","rules":[]}}',
     '$.typeIds', json(t.column4)),
-  t.column5, '{"display":"table","sorting":[{"id":"title","desc":false}],"columnWidths":{},"groupBy":null}', 'random', 0,
+  t.column5, '{"sorting":[{"id":"title","desc":false}],"columnWidths":{}}', '{}', 'random', 0,
   '2027-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 1
 FROM workspaces w CROSS JOIN (VALUES
   ('tbv_everything', 'fol_everything', 'Everything', '[]', '["title","type","topics","status","priority","updated"]'),
