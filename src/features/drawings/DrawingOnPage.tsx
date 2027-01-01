@@ -266,6 +266,7 @@ function Canvas({
         }}
       >
         <Editor
+          drawingId={id}
           content={shown}
           theme={theme}
           readFile={readAttachment}

@@ -1,10 +1,9 @@
 import { getViewportForBounds, type ReactFlowInstance } from '@xyflow/react';
 import type { Box } from '@/shared/lib/edge-geometry';
-import type { CanvasNode, RelationshipEdge } from './types';
 import { FIT_VIEW } from './fit-view';
 
 type Flow = Pick<
-  ReactFlowInstance<CanvasNode, RelationshipEdge>,
+  ReactFlowInstance,
   'setViewport' | 'getViewport' | 'flowToScreenPosition' | 'fitBounds'
 >;
 

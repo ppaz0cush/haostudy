@@ -1,8 +1,11 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { retryDrawing, useDrawing } from '@/data';
 import { MINDMAP_FORMAT, type Id } from '@/domain';
+import { usePeek } from '@/navigation';
+import { IS_NEW } from '@/shared/config/space';
 import { reasonOf } from '@/shared/lib/format';
+import { InFrontContext, isEditable } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -11,7 +14,9 @@ import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, useOpenDrawing } from './drawing-session';
 import type { DrawingEngine, MapSupport } from './engine';
 import { loadEngine } from './engines';
+import { createNodeSupport } from './nodes/map-support';
 import { giveBack, reserve } from './reserve';
+import { useAddressedDrawing } from './use-addressed-drawing';
 
 /**
  * Shows the open drawing on top of everything. There is one for the whole app, because an editor
@@ -20,7 +25,22 @@ import { giveBack, reserve } from './reserve';
  */
 export function DrawingHost(props: HostProps) {
   const id = useOpenDrawing((state) => state.id);
-  return id && <FullScreen key={id} id={id} {...props} />;
+  return (
+    <>
+      {IS_NEW && <FollowAddress />}
+      {id &&
+        (IS_NEW ? (
+          <InFront key={id} id={id} {...props} />
+        ) : (
+          <FullScreen key={id} id={id} {...props} />
+        ))}
+    </>
+  );
+}
+
+function FollowAddress() {
+  useAddressedDrawing();
+  return null;
 }
 
 interface HostProps {
@@ -42,9 +62,12 @@ function useSession(
   id: Id,
   format: string | null,
   loadMapSupport: HostProps['loadMapSupport'],
+  pageOf: Id | null,
 ): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
-  const loadSupport = useEffectEvent(loadMapSupport);
+  const loadSupport = useEffectEvent(async () =>
+    IS_NEW ? createNodeSupport(pageOf) : loadMapSupport(),
+  );
   useEffect(() => {
     if (!format) return;
     let isOpen = true;
@@ -81,7 +104,7 @@ export function useCloseWithBack(close: () => void): void {
   }, [state, reset]);
 }
 
-function FullScreen({ id, notice, beside, loadMapSupport }: HostProps & { id: Id }) {
+function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
   const [attempt, setAttempt] = useState(0);
   useCloseWithBack(closeDrawing);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
@@ -110,8 +133,54 @@ function FullScreen({ id, notice, beside, loadMapSupport }: HostProps & { id: Id
           />
         </ErrorBoundary>
       </div>
-      {beside}
     </div>
+  );
+}
+
+/** In Tech and Life: the page of a concept can be open beside it, and everything there works as it does beside a page. */
+function InFront({ id, notice, beside, loadMapSupport }: HostProps & { id: Id }) {
+  const [attempt, setAttempt] = useState(0);
+  const peek = usePeek();
+  const [restoreCursor] = useState(() => rememberCursor(id));
+  useEffect(() => restoreCursor, [restoreCursor]);
+
+  /** Escape closes what is open beside it first. Who is writing, and a menu, a note or a picker in front of it, get it before. */
+  const onKeyDownCapture = (event: KeyboardEvent) => {
+    const isOverlay = (event.target as Element).closest('[data-overlay]') !== null;
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+    if (!peek.target || isOverlay || isEditable(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    peek.close();
+    event.currentTarget.querySelector<HTMLElement>('[role="application"]')?.focus();
+  };
+  return (
+    <InFrontContext value={true}>
+      <div
+        role="dialog"
+        aria-modal
+        aria-label="Drawing"
+        data-in-front
+        className="fixed inset-0 z-30 flex bg-bg"
+        onKeyDownCapture={onKeyDownCapture}
+      >
+        <div className="flex min-w-0 flex-1 flex-col">
+          {notice}
+          <ErrorBoundary onClose={closeDrawing}>
+            <OpenDrawing
+              key={attempt}
+              id={id}
+              loadMapSupport={loadMapSupport}
+              onRetry={() => {
+                retryDrawing(id);
+                setAttempt(attempt + 1);
+              }}
+            />
+          </ErrorBoundary>
+        </div>
+        {beside}
+      </div>
+    </InFrontContext>
   );
 }
 
@@ -143,7 +212,8 @@ function OpenDrawing({
 }: Pick<HostProps, 'loadMapSupport'> & { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
   const format = entry.status === 'ready' ? entry.value.content.format : undefined;
-  const session = useSession(id, format ?? null, loadMapSupport);
+  const pageOf = useOpenDrawing((state) => state.pageOf);
+  const session = useSession(id, format ?? null, loadMapSupport, pageOf);
   const isClosing = useOpenDrawing((state) => state.isClosing);
   const done = (
     // The canvas takes the focus itself. Everywhere else, Enter and Esc close.
@@ -177,7 +247,13 @@ function OpenDrawing({
   if (session.status === 'ready' && entry.status === 'ready') {
     const { engine, mapSupport } = session;
     return (
-      <DrawingCanvas drawing={entry.value} engine={engine} actions={done} mapSupport={mapSupport} />
+      <DrawingCanvas
+        drawing={entry.value}
+        pageOf={pageOf}
+        engine={engine}
+        actions={done}
+        mapSupport={mapSupport}
+      />
     );
   }
   return (

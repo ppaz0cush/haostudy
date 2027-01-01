@@ -1,11 +1,16 @@
-import type { NodeChangeset } from '@xyflow/react';
+import type { Edge, Node, NodeChangeset } from '@xyflow/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Id } from '@/domain';
-import { isSameEdge, reuseUnchanged, shallowEqual } from './build-graph';
+import { reuseUnchanged, shallowEqual } from './build-graph';
 import { positionOf } from './positions';
-import type { CanvasNode, RelationshipEdge } from './types';
 
-const isSameNode = (a: CanvasNode, b: CanvasNode): boolean =>
+const isSameEdge = (a: Edge, b: Edge): boolean =>
+  a.source === b.source &&
+  a.target === b.target &&
+  a.selected === b.selected &&
+  shallowEqual(a.data ?? {}, b.data ?? {});
+
+const isSameNode = (a: Node, b: Node): boolean =>
   a.parentId === b.parentId &&
   a.selectable === b.selectable &&
   a.position.x === b.position.x &&
@@ -18,7 +23,7 @@ const isSameNode = (a: CanvasNode, b: CanvasNode): boolean =>
   shallowEqual(a.data, b.data);
 
 /** Takes over new data but keeps what only the canvas knows: selection, drag and measurements. */
-function mergeNodes<N extends CanvasNode>(
+function mergeNodes<N extends Node>(
   next: readonly N[],
   current: readonly N[],
   select: ReadonlySet<string> | null,
@@ -51,10 +56,7 @@ function mergeNodes<N extends CanvasNode>(
  * The canvas works on its own copy of the nodes, so dragging does not touch stored data until
  * it ends. Whenever stored data changes, the copy is updated during the same render.
  */
-export function useCanvasState<N extends CanvasNode>(graph: {
-  nodes: N[];
-  edges: RelationshipEdge[];
-}) {
+export function useCanvasState<N extends Node, E extends Edge>(graph: { nodes: N[]; edges: E[] }) {
   const [nodes, setNodes] = useState(graph.nodes);
   const [edges, setEdges] = useState(graph.edges);
   const [seen, setSeen] = useState(graph);
