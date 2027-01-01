@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { normalizeText } from '@/domain';
 import { prepareAllTexts } from '../testing/search';
-import { concept, drawing, question, removal, startSaving, text } from '../testing/records';
+import { concept, drawing, removal, startSaving, text } from '../testing/records';
 import {
   activateWorkspace,
   createWorkspace,
@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 const find = async (query: string) => {
   await prepareAllTexts();
-  const request = { query, archived: 'any', titles: 'yes', limit: 20, offset: 0 } as const;
+  const request = { query, titles: 'yes', limit: 20, offset: 0 } as const;
   return (await search(env.DB, request)).items.map(({ id }) => id);
 };
 const countRows = (table: string) =>
@@ -31,7 +31,7 @@ describe('the texts that are prepared for the search', () => {
   it('follow every change', async () => {
     await user.save([
       text('doc', 'About overselling'),
-      concept('sale', { documentId: 'doc', description: 'Many buyers' }),
+      concept('sale', { documentId: 'doc', missed: 'Many buyers' }),
     ]);
     expect(await find('overselling')).toEqual(['sale']);
 
@@ -40,12 +40,13 @@ describe('the texts that are prepared for the search', () => {
     expect(await find('queues')).toEqual(['sale']);
     expect(await find('drw')).toEqual(['sale']);
 
-    await user.save([question('ask', { note: 'Think of buyers', answerDocumentId: 'doc' })]);
+    await user.save([text('answer', 'Think of buyers'), concept('ask', { documentId: 'answer' })]);
     expect(await find('buyers')).toEqual(['ask', 'sale']);
 
     await user.save([
-      removal('questions', 'ask'),
-      concept('sale', { title: 'Sale of many', description: 'Many buyers', documentId: null }),
+      removal('concepts', 'ask'),
+      removal('documents', 'answer'),
+      concept('sale', { title: 'Sale of many', missed: 'Many buyers', documentId: null }),
       removal('documents', 'doc'),
     ]);
     expect(await find('queues')).toEqual([]);
@@ -63,18 +64,18 @@ describe('the texts that are prepared for the search', () => {
   });
 
   it('are complete when several searches begin at once', async () => {
-    await user.save([concept('sale', { description: 'Overselling' })]);
+    await user.save([concept('sale', { missed: 'Overselling' })]);
     const searches = Array.from({ length: 5 }, () => find('overselling'));
     expect(await Promise.all(searches)).toEqual(searches.map(() => ['sale']));
     expect(await countRows('search_progress')).toBe(1);
   });
 
   it('belong to the data that is in use', async () => {
-    await user.save([concept('sale', { description: 'Overselling' })]);
+    await user.save([concept('sale', { missed: 'Overselling' })]);
     expect(await find('overselling')).toEqual(['sale']);
 
     const other = await createWorkspace(env.DB, null);
-    const value = concept('ticket', { description: 'Overselling' }).value!;
+    const value = concept('ticket', { missed: 'Overselling' }).value!;
     await importRecords(env.DB, other, 'concepts', 'records', [value], 'browser');
     expect(await find('overselling')).toEqual(['sale']);
     await activateWorkspace(env.DB, other);
@@ -107,10 +108,10 @@ describe('the texts that are prepared for the search', () => {
     ],
     ['they were made in another way', 'UPDATE search_progress SET form = 0'],
   ])('are made again when %s', async (_, meanwhile) => {
-    await user.save([concept('sale', { description: 'Overselling' })]);
+    await user.save([concept('sale', { missed: 'Overselling' })]);
     await find('overselling');
     // Not in the log, so only somebody who reads everything can know it.
-    await env.DB.prepare("UPDATE concepts SET description = 'Queues'").run();
+    await env.DB.prepare("UPDATE concepts SET missed = 'Queues'").run();
     await user.save([concept('other')]);
     expect(await find('queues')).toEqual([]);
     await user.save([concept('third')]);

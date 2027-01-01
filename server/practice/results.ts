@@ -25,10 +25,7 @@ export async function listResults(
   });
 }
 
-export const newResult = (
-  conceptId: Id,
-  rating: Rating,
-): RecordStep<'concepts', ResultAnswer> => ({
+export const newResult = (conceptId: Id, rating: Rating): RecordStep<'concepts', ResultAnswer> => ({
   table: 'concepts',
   id: conceptId,
   // The concept counts all of them again.

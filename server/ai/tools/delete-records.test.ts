@@ -22,71 +22,56 @@ const exists = async (path: string) => !(await program.ask('GET', path)).error;
 
 it('deletes things of every kind in one step, and says what went with them', async () => {
   const topic = await program.create('/topics', { name: 'Kafka' });
-  const kindId = await program.create('/connection-kinds', { name: 'causes' });
-  const java = await program.create('/subpages', { name: 'Java', of: 'concepts' });
-  await program.create('/subpages', { name: 'Luồng', of: 'concepts', parentId: java });
+  const field = await program.create('/fields', {
+    name: 'Level',
+    holds: 'choices',
+    choices: [{ name: 'hard' }],
+  });
+  const folder = await program.create('/folders', { name: 'Java' });
+  await program.create('/folders', { name: 'Luồng', parentId: folder });
+  await program.create('/table-views', { name: 'All', folderId: folder });
   const a = await program.create('/concepts', { title: 'A', topicIds: [topic] });
   const b = await program.create('/concepts', {
     title: 'B',
     topicIds: [topic],
-    subpageIds: [java],
+    fields: [{ field, value: ['hard'] }],
   });
-  const c = await program.create('/concepts', { title: 'C' });
   await program.connect(a, b);
-  const stays = await program.connect(b, c, kindId);
-  await program.makeBoard({ name: 'Board' }, [a, b]);
-  const question = await program.create('/questions', { title: 'Why?', conceptIds: [a] });
 
   const answer = await remove(
     ['concept', a],
     ['topic', topic],
-    ['subpage', java],
-    ['connection kind', kindId],
+    ['field', field],
+    ['folder', folder],
   );
   expect(answer).toMatchObject({
-    deleted: { concept: 1, topic: 1, subpage: 2, connection: 1, 'connection kind': 1 },
-    changed: { concept: 1, question: 1, connection: 1 },
-    url: 'http://localhost/main/trash',
+    deleted: { concept: 1, topic: 1, field: 1, choice: 1, folder: 2, 'table view': 1, line: 1 },
+    changed: { concept: 1 },
+    url: 'http://localhost/tech/trash',
   });
   expect(await ai.steps()).toBe(1);
   expect(await exists(`/concepts/${a}`)).toBe(false);
-  expect(await program.ask('GET', `/concepts/${b}`)).toMatchObject({
-    topicIds: [],
-    subpageIds: [],
-  });
-  expect(await program.ask('GET', `/questions/${question}`)).toMatchObject({ conceptIds: [] });
-  expect(await program.ask('GET', `/connections/${stays}`)).toMatchObject({
-    reads: 'B related to C',
-  });
+  expect(await program.ask('GET', `/concepts/${b}`)).toMatchObject({ topicIds: [], fields: [] });
 });
 
 it('deletes nothing when one of them cannot be deleted', async () => {
   const id = await program.create('/concepts', { title: 'A' });
-  expect((await remove(['concept', id], ['question', 'qst_no'])).error).toContain(
-    'records.1: There is no question "qst_no"',
+  expect((await remove(['concept', id], ['topic', 'top_no'])).error).toContain(
+    'records.1: There is no topic "top_no"',
   );
-  expect((await remove(['concept', id], ['connection kind', 'rlt_related'])).error).toContain(
-    'has to exist',
+  expect((await remove(['concept', id], ['choice', 'cho_question'])).error).toContain(
+    'the app itself needs it',
   );
-  expect((await remove(['concept', id], ['review', 'rev_1'])).error).toContain('records.1.type');
-  expect((await remove(['board', id])).error).toContain('no board');
+  expect((await remove(['concept', id], ['result', 'res_1'])).error).toContain('records.1.type');
+  expect((await remove(['folder', id])).error).toContain('no folder');
   expect(await exists(`/concepts/${id}`)).toBe(true);
 });
 
-it('two things that are connected can go together', async () => {
+it('two things with a line between them can go together', async () => {
   const a = await program.create('/concepts', { title: 'A' });
   const b = await program.create('/concepts', { title: 'B' });
-  const connection = await program.connect(a, b);
-  // Not even the kind of connection is a way around it.
-  expect((await remove(['connection', connection])).error).toContain('Only the user');
+  const line = await program.connect(a, b);
+  expect((await remove(['line', line])).error).toContain('Only the user');
   const answer = await remove(['concept', a], ['concept', b]);
-  expect(answer.deleted).toEqual({ concept: 2, connection: 1 });
-});
-
-it('a board goes with what is on it, and its concepts stay', async () => {
-  const id = await program.create('/concepts', { title: 'A' });
-  const board = await program.makeBoard({ name: 'Bảng 🧩' }, [id]);
-  expect((await remove(['board', board])).deleted).toEqual({ board: 1, node: 1 });
-  expect(await exists(`/boards/${board}`)).toBe(false);
-  expect(await exists(`/concepts/${id}`)).toBe(true);
+  expect(answer.deleted).toEqual({ concept: 2, line: 1 });
 });

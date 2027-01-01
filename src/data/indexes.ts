@@ -5,7 +5,6 @@ import {
   type Concept,
   type Id,
   type RelationshipType,
-  type Topic,
 } from '@/domain';
 import { memoizeLatest } from '@/shared/lib/memoize';
 import { useEntities, type EntityState } from './entity-store';
@@ -26,13 +25,9 @@ const conceptsByTopic = memoizeLatest((concepts: EntityState['concepts']) =>
 export const selectConceptsByTopic = (state: EntityState): ReadonlyMap<Id, readonly Concept[]> =>
   conceptsByTopic(state.concepts);
 
-const byOrder = <T extends { order: number }>(records: ReadonlyMap<Id, T>): T[] =>
-  [...records.values()].toSorted((a, b) => a.order - b.order);
-
-const sortedTopics = memoizeLatest(byOrder<Topic>);
-export const selectTopics = (state: EntityState): readonly Topic[] => sortedTopics(state.topics);
-
-const sortedKinds = memoizeLatest(byOrder<RelationshipType>);
+const sortedKinds = memoizeLatest((kinds: EntityState['relationshipTypes']) =>
+  [...kinds.values()].toSorted((a, b) => a.order - b.order),
+);
 export const selectRelationshipTypes = (state: EntityState): readonly RelationshipType[] =>
   sortedKinds(state.relationshipTypes);
 

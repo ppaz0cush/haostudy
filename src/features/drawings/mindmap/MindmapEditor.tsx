@@ -146,15 +146,14 @@ function Canvas({
   const isReadOnly = onPage?.isReadOnly ?? false;
 
   const [editing] = useState(() => createEditing(content.scene, takeTurn()));
-  const { scopes, openId } = mapSupport ?? {};
   useLayoutEffect(() =>
     editing.surroundWith({
       look: (of) => lookOf(of, useEntities.getState()),
       history: {
         takeTurn,
-        turns: () => historyTurns(scopes, openId),
-        undo: () => sayUndo('undone', undo(scopes, openId)),
-        redo: () => sayUndo('redone', redo(scopes, openId)),
+        turns: () => historyTurns(),
+        undo: () => sayUndo('undone', undo()),
+        redo: () => sayUndo('redone', redo()),
       },
       onChange: (next) => onChange(() => toDraft(next, useEntities.getState())),
       onWriting,

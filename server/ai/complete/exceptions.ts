@@ -51,6 +51,7 @@ export const ONLY_THE_APP: readonly Route[] = [
   'POST /workspaces/{id}/uses/parts',
   'POST /workspaces/{id}/uses/texts',
   'GET /workspaces/{id}/changes',
+  'GET /workspaces/{id}/records/documents/{recordId}/versions/{revision}/drawings',
   'GET /workspaces/{id}/attachments/{attachmentId}/content',
   'PUT /files/{sha256}',
   'GET /backup/schema',

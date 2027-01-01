@@ -2,17 +2,12 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RecordChange, WireRecords } from '@/contract';
 import {
-  addConceptToBoard,
-  createBoard,
-  createQuestion,
   createRelationship,
   deleteConcepts,
   deleteTopic,
-  recordReview,
-  removeReview,
-  updateBoardNodes,
+  recordResult,
+  takeBackResult,
   updateConcepts,
-  updateTopic,
   type Id,
 } from '@/domain';
 import { readEntry, readTrash } from '../history/trash';
@@ -44,7 +39,7 @@ const write = (id: string, markdown: string, job?: string) =>
 /** The user does something, or an AI for him that can do more than the routes offer. */
 const change = <T>(job: string | null, action: (copy: WorkingCopy) => T): Promise<T> =>
   changeAs(job === null ? null : { session: program.session, job }, action);
-/** Until December 2026, AIs could connect concepts and make boards, and what they did then can still be undone. */
+/** An AI cannot make lines. Restoring from the trash can bring them back for it, so undoing knows them. */
 const connect = (sourceId: Id, targetId: Id, job = 'Work') =>
   change(job, (copy) => createRelationship(copy, { sourceId, targetId, typeId: 'rlt_related' })!);
 const he = <T>(action: (copy: WorkingCopy) => T) => change(null, action);
@@ -130,7 +125,7 @@ describe('undoing on the server', () => {
   );
 
   it('takes back everything: fields, texts, what was created and what was deleted', async () => {
-    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4', status: 'learning' });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4', priority: 'high' });
     await write('cpt_a', 'Something about `partitions`');
     const { id } = await ai('POST', '/concepts', {
       title: 'Consumer',
@@ -142,7 +137,7 @@ describe('undoing on the server', () => {
 
     expect(await undo()).toEqual([]);
     expect(await titles()).toEqual(['Kafka', 'Redis']);
-    expect(await column('concepts', 'status')).toEqual(['new', 'new']);
+    expect(await column('concepts', 'priority')).toEqual(['medium', 'medium']);
     expect(await textOf('doc_a')).toBe('Chữ của tôi 🙂');
     expect(await column('relationships', 'id')).toEqual([]);
     expect(await column('settings', 'value')).toEqual(['null']);
@@ -234,47 +229,36 @@ describe('undoing on the server', () => {
     expect(await column('drawings', 'id')).toEqual(['drw_drawn', 'drw_shown', 'drw_written']);
   });
 
-  /** Three connected concepts on a new board. */
+  /** Three connected concepts about a new topic. */
   async function createGraph() {
-    const { id: board } = await change('Work', (copy) => createBoard(copy, { name: 'Đồ thị' }));
+    const { id: topicId } = await ai('POST', '/topics', { name: 'Đồ thị' });
     const ids: Id[] = [];
     for (const title of ['One', 'Two', 'Three']) {
-      ids.push((await ai('POST', '/concepts', { title, document: { markdown: title } })).id);
+      const document = { markdown: title };
+      ids.push((await ai('POST', '/concepts', { title, topicIds: [topicId], document })).id);
     }
     const [one, two, three] = ids as [Id, Id, Id];
     await connect(one, two);
     await connect(two, three);
-    await change('Work', (copy) =>
-      ids.forEach((id, index) => addConceptToBoard(copy, board, id, { x: 0, y: index * 90 })),
-    );
-    return { board, one, two, three };
+    return { topicId, one, two, three };
   }
 
   it.each([undefined, 1])(
-    'puts a graph into the trash as one entry, though the user has arranged it (%s at once)',
+    'puts what belongs together into the trash as one entry (%s at once)',
     async (limit) => {
-      const { board } = await createGraph();
-      const nodes = (await column('board_nodes', 'id')) as Id[];
-      const moved = nodes.map((id, index) => ({ id, x: index * 900, y: -40 }));
-      await he((copy) => updateBoardNodes(copy, board, moved));
+      await createGraph();
       const before = (await readTrash(env.DB, await workspace(), undefined)).total;
       expect(await undo('Work', limit)).toEqual([]);
       expect(await titles()).toEqual(['Kafka', 'Redis']);
-      expect(await column('boards', 'name')).toEqual([]);
+      expect(await column('topics', 'name')).toEqual([]);
 
       const { entries, total } = await readTrash(env.DB, await workspace(), undefined);
       expect(total - before).toBe(1);
-      expect(entries[0]!.deleted).toEqual({
-        boards: 1,
-        concepts: 3,
-        relationships: 2,
-        boardNodes: 3,
-      });
+      expect(entries[0]!.deleted).toEqual({ topics: 1, concepts: 3, relationships: 2 });
       const { records } = JSON.parse(
         await readEntry(env.DB, program.workspaceId, entries[0]!.step),
-      ) as { records: { table: string; value: { x: number } }[] };
-      const places = records.filter(({ table }) => table === 'boardNodes');
-      expect(places.map(({ value }) => value.x).toSorted((x, y) => x - y)).toEqual([0, 900, 1800]);
+      ) as { records: { table: string }[] };
+      expect(records.filter(({ table }) => table === 'concepts')).toHaveLength(3);
     },
   );
   const workspace = async () =>
@@ -294,29 +278,31 @@ describe('undoing on the server', () => {
   }
 
   it('keeps exactly what the user needs of a graph, and says why', async () => {
-    const { board, one, two, three } = await createGraph();
+    const { topicId, one, two, three } = await createGraph();
     const { id: four } = await ai('POST', '/concepts', { title: 'Four' });
     await he((copy) => {
       createRelationship(copy, { sourceId: 'cpt_a', targetId: one, typeId: 'rlt_related' });
-      createQuestion(copy, { title: 'Tại sao?', conceptIds: [two] });
-      addConceptToBoard(copy, board, 'cpt_b', { x: 0, y: 900 });
+      createRelationship(copy, { sourceId: 'cpt_b', targetId: two, typeId: 'rlt_related' });
+      updateConcepts(copy, ['cpt_b'], { topicIds: [topicId] });
     });
     await program.store([mentioning('doc_a', three)]);
 
     expect(await undo()).toEqual([
-      'boards: needed by boardNodes',
       'concepts: needed by concepts',
-      'concepts: needed by questions',
       'concepts: needed by relationships',
+      'concepts: needed by relationships',
+      'topics: needed by concepts',
     ]);
     expect(await titles()).toEqual(['Kafka', 'One', 'Redis', 'Three', 'Two']);
     expect(await column('concepts', 'id')).not.toContain(four);
-    expect(await column('board_nodes', 'concept_id')).toEqual(['cpt_b']);
-    expect(await column('relationships', 'target_id')).toEqual([one]);
+    expect(await column('relationships', 'target_id')).toEqual([one, two].toSorted());
 
     // When he does not need them any more, the rest goes as well.
     await he((copy) => deleteConcepts(copy, ['cpt_a']));
-    expect(await undo()).toEqual(['boards: needed by boardNodes', 'concepts: needed by questions']);
+    expect(await undo()).toEqual([
+      'concepts: needed by relationships',
+      'topics: needed by concepts',
+    ]);
     expect(await titles()).toEqual(['Redis', 'Two']);
   });
 
@@ -342,25 +328,25 @@ describe('undoing on the server', () => {
       createRelationship(copy, { sourceId: 'cpt_a', targetId: one, typeId: 'rlt_related' }),
     );
     await portion();
-    await he((copy) => createQuestion(copy, { title: 'Tại sao?', conceptIds: [two] }));
+    await he((copy) =>
+      createRelationship(copy, { sourceId: 'cpt_b', targetId: two, typeId: 'rlt_related' }),
+    );
     await program.store([mentioning('doc_a', three)]);
 
     expect(await undo('Work', 1)).toEqual([
       'concepts: needed by concepts',
-      'concepts: needed by questions',
+      'concepts: needed by relationships',
       'concepts: needed by relationships',
     ]);
     expect(await titles()).toEqual(['Kafka', 'One', 'Redis', 'Three', 'Two']);
-    expect(await column('relationships', 'target_id')).toEqual([one]);
-    expect([await count('boards'), await count('board_nodes')]).toEqual([0, 0]);
+    expect(await column('relationships', 'target_id')).toEqual([one, two].toSorted());
+    expect(await count('topics')).toBe(0);
     const { entries } = await readTrash(env.DB, await workspace(), undefined);
-    expect(entries.map(({ deleted }) => deleted)).toEqual([
-      { boards: 1, relationships: 2, boardNodes: 3 },
-    ]);
+    expect(entries.map(({ deleted }) => deleted)).toEqual([{ topics: 1, relationships: 2 }]);
 
     expect(await bringBack('Work', 1)).toEqual([]);
-    expect(await count('relationships')).toBe(3);
-    expect([await count('boards'), await count('board_nodes')]).toEqual([1, 3]);
+    expect(await count('relationships')).toBe(4);
+    expect(await count('topics')).toBe(1);
     expect(await count('concepts')).toBe(5);
   });
 
@@ -411,15 +397,15 @@ describe('undoing on the server', () => {
 
     it('in several fields', async () => {
       for (const id of ['cpt_a', 'cpt_b']) {
-        await ai('PATCH', `/concepts/${id}`, { title: 'B', status: 'learning' });
+        await ai('PATCH', `/concepts/${id}`, { title: 'B', priority: 'high' });
         await ai('PATCH', `/concepts/${id}`, { title: `C ${id}` }, 'Other');
       }
-      await he((copy) => updateConcepts(copy, ['cpt_b'], { status: 'new' }));
-      await ai('PATCH', '/concepts/cpt_a', { status: 'solid' }, 'Other');
-      await he((copy) => updateConcepts(copy, ['cpt_b'], { status: 'solid' }));
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { priority: 'medium' }));
+      await ai('PATCH', '/concepts/cpt_a', { priority: 'low' }, 'Other');
+      await he((copy) => updateConcepts(copy, ['cpt_b'], { priority: 'low' }));
       expect(await undo()).toEqual([
-        'concepts: changed title status',
-        'concepts: changed title status (Other)',
+        'concepts: changed title priority',
+        'concepts: changed title priority (Other)',
       ]);
     });
 
@@ -463,12 +449,12 @@ describe('undoing on the server', () => {
   });
 
   it('keeps what the user has changed between two changes of the same job, and goes behind it', async () => {
-    await ai('PATCH', '/concepts/cpt_a', { title: 'AI 1', status: 'learning' });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'AI 1', priority: 'high' });
     await he((copy) => updateConcepts(copy, ['cpt_a'], { title: 'Của tôi' }));
     await ai('PATCH', '/concepts/cpt_a', { title: 'AI 2' });
     expect(await undo()).toEqual(['concepts: changed title']);
     expect(await titles()).toEqual(['Của tôi', 'Redis']);
-    expect(await column('concepts', 'status')).toEqual(['new', 'new']);
+    expect(await column('concepts', 'priority')).toEqual(['medium', 'medium']);
   });
 
   it('gives back a drawing as a whole, without the picture of what is gone', async () => {
@@ -527,14 +513,14 @@ describe('undoing on the server', () => {
   });
 
   it('brings back what was undone, but not over what the user has written since', async () => {
-    await ai('PATCH', '/concepts/cpt_a', { title: 'AI', status: 'learning' });
+    await ai('PATCH', '/concepts/cpt_a', { title: 'AI', priority: 'high' });
     await write('cpt_a', 'From the AI');
     await undo();
     await he((copy) => updateConcepts(copy, ['cpt_a'], { title: 'Của tôi' }));
     await program.store([text('doc_a', 'Mới viết')]);
     expect(await bringBack()).toEqual(['concepts: changed title']);
     expect(await titles()).toEqual(['Của tôi', 'Redis']);
-    expect(await column('concepts', 'status')).toEqual(['learning', 'new']);
+    expect(await column('concepts', 'priority')).toEqual(['high', 'medium']);
     expect(await textOf('doc_a')).toBe('Mới viết\nFrom the AI');
   });
 
@@ -589,17 +575,20 @@ describe('undoing on the server', () => {
   });
 
   it('completes in portions what the user has worked on in between', async () => {
-    const work = (patch: Parameters<typeof updateTopic>[2]) => (copy: WorkingCopy) =>
-      updateTopic(copy, 'top_a', patch);
-    await he(put(topic('top_a')));
-    await change('Work', work({ fundamentalConceptIds: ['cpt_a'] }));
-    await he(work({ fundamentalConceptIds: ['cpt_a', 'cpt_b'] }));
-    await change('Work', (copy) => deleteConcepts(copy, ['cpt_a', 'cpt_b']));
-    await he(work({ name: 'Bộ nhớ đệm 🧠' }));
-    await change('Work', (copy) => deleteTopic(copy, 'top_a'));
+    const work = (patch: Parameters<typeof updateConcepts>[2]) => (copy: WorkingCopy) =>
+      updateConcepts(copy, ['cpt_a'], patch);
+    await he(put(topic('top_a'), topic('top_b')));
+    await change('Work', work({ topicIds: ['top_a'] }));
+    await he(work({ topicIds: ['top_a', 'top_b'] }));
+    await change('Work', (copy) => {
+      deleteTopic(copy, 'top_a');
+      deleteTopic(copy, 'top_b');
+    });
+    await he(work({ title: 'Bộ nhớ đệm 🧠' }));
+    await change('Work', (copy) => deleteConcepts(copy, ['cpt_a']));
     expect(await undo('Work', 1)).toEqual([]);
-    expect(await column('topics', 'name')).toEqual(['Bộ nhớ đệm 🧠']);
-    expect(await column('topic_fundamentals', 'concept_id')).toEqual(['cpt_b']);
+    expect(await column('concepts', 'title')).toEqual(['Bộ nhớ đệm 🧠', 'Redis']);
+    expect(await column('concept_topics', 'topic_id')).toEqual(['top_b']);
   });
 
   it('does not take what it has taken back itself for work of somebody else', async () => {
@@ -650,22 +639,24 @@ describe('undoing on the server', () => {
   });
 
   it('takes back practice, and keeps what the user has practiced since', async () => {
-    const id = await he((copy) => createQuestion(copy, { title: 'Vì sao?' }).id);
-    // Two reviews of the same millisecond would have no order.
+    const id = 'cpt_a';
+    // Two results of the same millisecond would have no order.
     const later = () => new Promise((resolve) => setTimeout(resolve, 2));
-    const first = await he((copy) => recordReview(copy, id, 2)!);
+    const first = await he((copy) => recordResult(copy, id, 'no')!);
     await later();
     await change('Work', (copy) => {
-      removeReview(copy, first);
-      recordReview(copy, id, 5);
+      takeBackResult(copy, first);
+      recordResult(copy, id, 'good');
     });
     await later();
-    await he((copy) => recordReview(copy, id, 3));
+    await he((copy) => recordResult(copy, id, 'partly'));
     expect(await undo()).toEqual([]);
-    expect(await all('SELECT confidence, review_count AS count FROM questions')).toEqual([
-      { confidence: 3, count: 2 },
-    ]);
-    expect(await column('question_reviews', 'confidence')).toEqual([2, 3]);
+    expect(
+      await all(
+        "SELECT last_result AS last, practice_count AS count FROM concepts WHERE id = 'cpt_a'",
+      ),
+    ).toEqual([{ last: 'partly', count: 2 }]);
+    expect(await column('practice_results', 'rating')).toEqual(['no', 'partly']);
   });
 
   it('leaves what somebody has deleted since, and names who has', async () => {

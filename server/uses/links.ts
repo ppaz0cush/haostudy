@@ -35,8 +35,7 @@ const linksOfNote = (json: string): string =>
 const addressOf = (link: string): string => `rtrim(${startOf(link, `${ID_SIGNS}./:%`)}, '.:')`;
 
 const inList = (names: readonly string[]): string => names.map((name) => `'/${name}'`).join(', ');
-const firstPart = (path: string): string =>
-  `substr(${path}, 1, instr(substr(${path}, 2), '/'))`;
+const firstPart = (path: string): string => `substr(${path}, 1, instr(substr(${path}, 2), '/'))`;
 
 /** What `conceptOfLink` says in the domain: the concept that an address means, whichever website and workspace are in front. Null for every other address. */
 export const conceptAt = (address: string): string => `(

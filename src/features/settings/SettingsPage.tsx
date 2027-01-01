@@ -34,6 +34,7 @@ interface Section {
   Chapters?: ComponentType;
 }
 
+/** In the order in which they are listed. */
 const SECTIONS: Record<SettingsSection, Section> = {
   'how-it-works': {
     label: 'How it works',
@@ -46,8 +47,8 @@ const SECTIONS: Record<SettingsSection, Section> = {
   fields: { label: 'Fields', icon: SlidersHorizontal, Content: FieldSettings },
   relationships: { label: 'Lines', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
-  account: { label: 'Account', icon: UserRound, Content: AccountSettings },
   ai: { label: 'AI access', icon: Bot, Content: AiSettings },
+  account: { label: 'Account', icon: UserRound, Content: AccountSettings },
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
 };
 const LIST = Object.entries(SECTIONS) as [SettingsSection, Section][];

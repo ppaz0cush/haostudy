@@ -23,7 +23,7 @@ export const jobFilter = {
   }),
   record: z.string().optional().meta({
     description:
-      'The id of a concept, a question or anything else: only jobs that have changed it, its text, or a drawing in its text',
+      'The id of a concept or anything else: only jobs that have changed it, its text, or a drawing in its text',
     example: 'cpt_redis',
   }),
 };

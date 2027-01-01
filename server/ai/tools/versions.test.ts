@@ -21,10 +21,9 @@ beforeEach(async () => {
   program = await startProgram();
   ai = await startWriter();
   reader = await startAi();
-  topicId = await program.create('/topics', { name: 'Chủ đề', description: 'x'.repeat(301) });
+  topicId = await program.create('/topics', { name: 'Chủ đề' });
   id = await program.create('/concepts', {
     title: 'Khoá',
-    description: 'Lời của tôi',
     topicIds: [topicId],
     document: { markdown: 'Một\n\nHai' },
   });
@@ -43,23 +42,19 @@ const fetched = async (of = id): Promise<Versions> =>
 const stored = () => program.ask('GET', `/concepts/${id}`);
 
 it('nothing that the user has written is replaced by an AI that has not read it', async () => {
-  const connected = await program.create('/concepts', { title: 'Khác' });
-  const board = await program.makeBoard({ name: 'Bảng', topicIds: [topicId] }, [id]);
-  const questionId = await program.create('/questions', { title: 'Vì sao?', note: 'Nhớ kỹ' });
+  const folderId = await program.create('/folders', { name: 'Thư mục' });
+  const viewId = await program.create('/table-views', { name: 'Tất cả', folderId });
   const before = await stored();
   const blind: [string, object][] = [
-    ['save_concepts', { concepts: [{ id, description: 'New' }] }],
     ['save_concepts', { concepts: [{ id, title: 'New', topicIds: [] }] }],
-    ['save_concepts', { concepts: [{ id, subpageIds: [] }] }],
-    ['save_questions', { questions: [{ id: questionId, note: '' }] }],
-    ['save_topic', { id: topicId, fundamentalConceptIds: [connected] }],
-    ['save_board', { id: board, topicIds: [] }],
+    ['save_concepts', { concepts: [{ id, fields: [{ field: 'Minutes', value: [] }] }] }],
+    ['save_table_view', { id: viewId, columns: ['title'] }],
     ['edit_text', { id, changes: [{ action: 'replace_everything', markdown: 'New' }] }],
   ];
   for (const [tool, input] of blind) {
     const { error } = await ai.use(tool, input);
     expect(error, tool).toContain('`version`');
-    expect(error, tool).toMatch(/(fetch|read_text) says it/);
+    expect(error, tool).toMatch(/(fetch|read_text)/);
     // The refusal does not have it, because then nobody would read.
     expect(error, tool).not.toMatch(/\d-[0-9a-f]{8}/);
   }
@@ -67,8 +62,7 @@ it('nothing that the user has written is replaced by an AI that has not read it'
 
   // Only the title of a concept is needed to know that it is the right one.
   expect((await save({ title: 'Khoá phân tán', priority: 'high' })).error).toBeUndefined();
-  const urgent = { id: board, name: 'Bảng 2', priority: 'high' };
-  expect((await ai.use('save_board', urgent)).error).toBeUndefined();
+  expect((await ai.use('save_topic', { id: topicId, name: 'Khoá' })).error).toBeUndefined();
 });
 
 it('every answer that shows it has the version, unless something of it was cut off', async () => {
@@ -77,16 +71,13 @@ it('every answer that shows it has the version, unless something of it was cut o
   expect(items[0].version).toBe(version);
   expect((await reader.ask('read_text', { id })).version).toBe(textVersion);
 
-  const ofTopic = async () => (await reader.ask('get_overview')).topics[0].version;
-  expect(await ofTopic()).toBeUndefined();
-  const topic = await fetched(topicId);
-  await ai.use('save_topic', { id: topicId, version: topic.version, description: 'Ngắn' });
-  expect(await ofTopic()).toBe((await fetched(topicId)).version);
+  const { items: topics } = await reader.ask('list_records', { kind: 'topics' });
+  expect(topics[0].version).toBe((await fetched(topicId)).version);
 });
 
 it('several changes in a row need no reading in between', async () => {
   const { version, textVersion } = await fetched();
-  const first = await save({ version, description: 'Lời của tôi. Thêm một câu.' });
+  const first = await save({ version, title: 'Khoá phân tán' });
   const second = await save({ version: first.version, topicIds: [] });
   expect(second.error).toBeUndefined();
   expect(second.version).toBe((await fetched()).version);
@@ -115,9 +106,9 @@ it('a change without the version does not get the next one, which would allow th
 
 it('an old version, and the one of something else, change nothing', async () => {
   const { version, textVersion } = await fetched();
-  await program.ask('PATCH', `/concepts/${id}`, { description: 'Vừa sửa' });
+  await program.ask('PATCH', `/concepts/${id}`, { title: 'Vừa sửa' });
   const before = await stored();
-  const late = await save({ version, description: 'New' });
+  const late = await save({ version, title: 'New' });
   expect(late.error).toContain('changed since you have read it');
   const { version: ofConcept } = await fetched();
   const wrong = await edit([{ action: 'replace_everything', markdown: 'x' }], ofConcept);

@@ -19,8 +19,7 @@ export const PINNED =
 export const PINNED_COLUMN =
   '@md:left-9 @md:group-data-scrolled/grid:shadow-[1px_0_0_var(--line-strong)]';
 /** The pinned column leaves this much room for the others, or nothing could be seen of them in a narrow table however far it is scrolled. */
-const besideOthers = (width: number): string =>
-  `min(${width}px, max(13rem, 100cqw - 15rem))`;
+const besideOthers = (width: number): string => `min(${width}px, max(13rem, 100cqw - 15rem))`;
 
 /** Column widths are CSS variables on the grid, shared by the header and every row. */
 export const cellStyle = <T>(column: DataTableColumn<T>): CSSProperties => ({

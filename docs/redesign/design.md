@@ -192,7 +192,7 @@ places use the same `makeConcept`.
 
 ### A table view on a page
 
-The block `tableView` has its name, filter, columns and layout in its `props` as JSON text. It belongs to the page and its history. It is no record and not in `tableViews`.
+A table view is no block on a page, and has no cards: he has decided not to have them (2027-01-01).
 
 ### An old version of a page
 
@@ -266,7 +266,7 @@ F0 is done: the spaces, addresses, registries (`src/features/README.md`, "What i
 | **C** Drawings           | `domain/{graph,mindmap,excalidraw}`, `nodesIn`, `features/{drawings,graph-canvas}`, `DrawingBlock` and `DrawingHost`, `?drawing=`, what the shell has for them. Begins with the domain, because F3 waits for it   | `NoteHost` from N, lines from F1 |
 | **U** Uses               | `server/uses`, `data/uses.ts`, which concepts are only used in one place, addresses with any kind of id in `server/mentions` and `data/ids-in.ts`                                                                 | –                                |
 | **F3** First conversion  | `contract/conversion`, demo content in Tech and Life, `makeConcept`                                                                                                                                               | F1, N, the domain of C           |
-| **A** Tables             | `features/{tables,fields}`, the sidebar, the block `tableView`                                                                                                                                                    | F3, U                            |
+| **A** Tables             | `features/{tables,fields}`, the sidebar                                                                                                                                                                           | F3, U                            |
 | **B** Pages              | `features/{concepts,documents}`, the block `question`, the entries of "+ New", lines on the page                                                                                                                  | F3, N                            |
 | **E** Server and AI      | `server/` except what others own, `docs/api.md`, `docs/ai.md`                                                                                                                                                     | F3, U                            |
 | **D** Practice, deleting | `features/practice`, the dialog for deleting, results, old versions of a page in the app                                                                                                                          | A, B, E                          |
@@ -277,7 +277,7 @@ F0 is done: the spaces, addresses, registries (`src/features/README.md`, "What i
 
 Overlaps: C owns drawings also where they are in a text, N and B the rest of the text. A owns the button "+ New", B registers its entries, also one for each kind of drawing that C offers. The button for practice is
 an action on a table view, D registers it. B owns the page of a concept, D adds sections. U says what is used where, D builds the dialog. `fields` is below `tables` and `concepts`, which both use its
-editors for fields and topics. The block `tableView` remembers the order of practice as well.
+editors for fields and topics.
 
 **`NOT_YET`:** tests that compare the app with the tools, and `knip`, may know what is not finished, each entry with the package that finishes it. S empties it.
 

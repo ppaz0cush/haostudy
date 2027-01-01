@@ -9,7 +9,9 @@ export async function readTopics(
 ): Promise<Id[] | undefined> {
   if (!topicIds) return undefined;
   const { results } = await db
-    .prepare(`SELECT id, parent_id AS parentId FROM topics WHERE workspace_id = ${CURRENT_WORKSPACE}`)
+    .prepare(
+      `SELECT id, parent_id AS parentId FROM topics WHERE workspace_id = ${CURRENT_WORKSPACE}`,
+    )
     .all<{ id: Id; parentId: Id | null }>();
   return [...withAllBelow(results, topicIds)];
 }

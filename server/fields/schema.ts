@@ -120,10 +120,8 @@ const toChoice = ({ version, value }: Found<'choices'>) =>
     order: value.order,
   }) satisfies Complete<'choices', 'fieldId' | 'createdAt' | 'updatedAt'>;
 
-const inOrder = (
-  { value: a }: { value: Choice },
-  { value: b }: { value: Choice },
-): number => a.order - b.order || a.name.localeCompare(b.name);
+const inOrder = ({ value: a }: { value: Choice }, { value: b }: { value: Choice }): number =>
+  a.order - b.order || a.name.localeCompare(b.name);
 
 /** `choices` can have those of other fields as well. */
 export const toField = (

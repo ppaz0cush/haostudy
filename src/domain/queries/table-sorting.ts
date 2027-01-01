@@ -1,11 +1,11 @@
 import { PRIORITIES, STATUSES, type Id } from '../entities/common';
 import type { Concept } from '../entities/concept';
 import { RATINGS } from '../entities/practice-result';
-import type { TableViewLayout } from '../entities/table-view';
+import type { TableView, TableViewLayout } from '../entities/table-view';
 import { ownFieldIn, valueOf } from '../field-values';
 import { onOneLine } from '../lines';
 import { tableFieldCalled } from './table-fields';
-import { forgottenSince, momentOf, resultOf, type TableContext } from './table-filter';
+import { forgottenSince, momentOf, resultOf, rulesOf, type TableContext } from './table-filter';
 
 /** Undefined when there is nothing. */
 type Key = string | number | undefined;
@@ -94,3 +94,9 @@ export function sortConcepts(
   });
   return rows.map(({ concept }) => concept);
 }
+
+const ABOUT_USES: readonly string[] = ['usedIn', 'drawing'];
+/** Whether only somebody who knows all texts and drawings can say what is in a table view, and in which order. */
+export const asksAboutUses = ({ filter, layout }: Pick<TableView, 'filter' | 'layout'>): boolean =>
+  rulesOf(filter).some(({ field, muted }) => !muted && ABOUT_USES.includes(field)) ||
+  layout.sorting.some(({ id }) => ABOUT_USES.includes(id));

@@ -44,11 +44,16 @@ const content = {
 export const ONLY_HE_RATES =
   'Nobody but the user sets the status, because it says how good he finds the page. Say what is missing there, or that it looks complete, and let him change it in the app, in the table or on the page of the concept';
 
-/** What only the user or the app fills in, for whoever tries. */
-const REFUSED = explaining({
+/** What only the user fills in, and why. */
+export const ONLY_HIS: Readonly<Record<string, string>> = {
   status: ONLY_HE_RATES,
   missed:
     'Only the user writes what he has missed, in the app, when he practices. Tell him what you have noticed',
+};
+
+/** The same, and what follows from something else, for whoever tries. */
+const REFUSED = explaining({
+  ...ONLY_HIS,
   description:
     'A concept has no description. Begin its page with one or two sentences that say what it is',
   lastResult: 'It follows from practice: POST /concepts/{id}/results',
@@ -75,13 +80,10 @@ export const conceptSchema = named(
         description:
           'The id of the text of its page; null if there is none. GET /documents/{id} also takes the id of the concept',
       }),
-      result: z
-        .enum(RESULTS)
-        .optional()
-        .meta({
-          description:
-            'How well he knew it the last time that he practiced it: no, partly, good. never: not practiced, or more than 3 months ago. Only in Tech, as the next three',
-        }),
+      result: z.enum(RESULTS).optional().meta({
+        description:
+          'How well he knew it the last time that he practiced it: no, partly, good. never: not practiced, or more than 3 months ago. Only in Tech, as the next three',
+      }),
       practicedAt: z.iso.datetime().nullable().optional(),
       practiceCount: z.int().optional().meta({ description: 'How often he has practiced it' }),
       missed: z.string().optional().meta({
