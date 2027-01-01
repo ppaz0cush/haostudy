@@ -13,7 +13,7 @@ import {
   type Id,
   type Template,
 } from '@/domain';
-import { SPACE } from '@/shared/config/space';
+import { IS_NEW, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -25,6 +25,7 @@ import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
+import { createNotes, showNotes, type WordsToConcept } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
@@ -60,6 +61,8 @@ export interface BlockEditorProps {
   isReadOnly?: boolean | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
+  /** Offers to make a concept of words with a note. The words become a link to it. */
+  onMakeConcept?: WordsToConcept | undefined;
   placeholder: string;
   /** Ends typing before the editor is there, and returns what was typed. */
   takeTyped: () => string;
@@ -77,6 +80,7 @@ export function BlockEditor({
   onlySection = null,
   isReadOnly = false,
   blockActions,
+  onMakeConcept,
   placeholder,
   takeTyped,
 }: BlockEditorProps) {
@@ -87,7 +91,7 @@ export function BlockEditor({
 
   const editor: DocumentEditor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter, keepOutsideText, showPart],
+    extensions: [syntaxHighlighter, keepOutsideText, showPart, showNotes],
     initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file, blockId) => {
       const url = addAttachment(file);
@@ -159,6 +163,22 @@ export function BlockEditor({
     return change;
   });
 
+  const noteOptions = useRef({ onMakeConcept });
+  useEffect(() => {
+    noteOptions.current = { onMakeConcept };
+  });
+  const [notes] = useState(() =>
+    createNotes(editor, () => ({
+      ...noteOptions.current,
+      save: () => {
+        // As above: a note can still be written when the page has just disappeared.
+        latest.current.save();
+        latest.current.flush();
+      },
+    })),
+  );
+  useLayoutEffect(() => () => notes.close(), [notes]);
+
   const show = useEffectEvent((blocks: readonly DocBlock[]) => {
     if (isSame(blocks, synced.current)) return;
     const hasDraft = save.cancel();
@@ -191,6 +211,14 @@ export function BlockEditor({
         editable={!isReadOnly}
         onChange={() => save.call()}
         onBlur={() => save.flush()}
+        onPointerOver={(event) => {
+          if (event.buttons === 0) notes.hover(event.target);
+        }}
+        onClickCapture={(event) => {
+          if (!notes.click(event.target)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onDropCapture={(event) => {
           if (isReadOnly) return;
           if (insertImageFile(event.nativeEvent, editor)) {
@@ -230,6 +258,8 @@ export function BlockEditor({
           if (event.target !== editor.domElement) return;
           if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
             startLine.current.querySelector('button')?.focus();
+          } else if (IS_NEW && !isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
+            notes.openSelected();
           } else {
             if (event.key !== 'Enter') return;
             // While Chinese is typed, for example, Enter chooses the characters.
@@ -246,7 +276,7 @@ export function BlockEditor({
         slashMenu={false}
         formattingToolbar={false}
         linkToolbar={false}
-        sideMenu={!blockActions && !isReadOnly}
+        sideMenu={!blockActions && !isReadOnly && !IS_NEW}
         className={cn(
           'doc-editor',
           isLast && 'doc-editor-last',
@@ -259,13 +289,13 @@ export function BlockEditor({
           <>
             <BlockMenu editor={editor} onInserted={save.flush} />
             <MentionMenu editor={editor} ownerId={ownerId} />
-            <EditorToolbar />
+            <EditorToolbar notes={IS_NEW ? notes : null} />
             <LinkBar />
           </>
         )}
-        {blockActions && !isReadOnly && (
-          <BlockActionsContext value={blockActions}>
-            <BlockHandle />
+        {(blockActions || IS_NEW) && !isReadOnly && (
+          <BlockActionsContext value={blockActions ?? null}>
+            <BlockHandle notes={IS_NEW ? notes : null} />
           </BlockActionsContext>
         )}
         {offersTemplates && !isReadOnly && (

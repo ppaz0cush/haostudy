@@ -129,6 +129,9 @@
   .bn-block-outer {
     line-height: 1.65;
   }
+  .bn-block:has(> .note-dot) {
+    position: relative;
+  }
   .bn-block-content {
     padding-block: 0.2em;
   }

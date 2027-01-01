@@ -1,4 +1,4 @@
-import { HAS_QUESTIONS, IS_WIKI } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { formatShortcut, SHORTCUTS, type Shortcut } from '@/shared/shortcuts';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
@@ -37,6 +37,7 @@ const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): S
     const label = OF_WIKI[name as keyof typeof SHORTCUTS];
     return label ? [{ ...shortcut, label }] : [];
   }
+  if (shortcut.isNew && !IS_NEW) return [];
   const isHidden = shortcut.isAboutQuestions || shortcut.group === 'Practice';
   return HAS_QUESTIONS || !isHidden ? [shortcut] : [];
 });

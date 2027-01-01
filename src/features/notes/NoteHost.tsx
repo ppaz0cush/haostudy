@@ -1,104 +1,366 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Button } from '@/shared/ui/Button';
-import { Textarea } from '@/shared/ui/Input';
-import { beginWriting, closeNote, useOpenNote } from './open-note';
+import { Bold, Italic, List, Shapes, Trash2 } from 'lucide-react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useFollowLink } from '@/navigation';
+import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
+import { cn } from '@/shared/lib/cn';
+import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
+import { Button, IconButton } from '@/shared/ui/Button';
+import { toast } from '@/shared/ui/toast';
+import { NoteText } from './NoteText';
+import type { createNoteView, NoteState } from './note-view';
+import { beginWriting, closeNote, useOpenNote, type OpenNote } from './open-note';
 
-type OpenNote = NonNullable<ReturnType<typeof useOpenNote.getState>['open']>;
+type NoteView = ReturnType<typeof createNoteView>;
 
 const WIDTH = 320;
+const TALLEST = 420;
+/** With less room than this below, it opens above when there is more. */
+const ENOUGH = 260;
 const GAP = 6;
 /** The mouse needs a moment from the anchor into the note. */
-const LEAVING = 300;
+const LEAVING = 260;
+const SAVE_DELAY = 400;
+/** What everybody expects to work everywhere. All other keys would also do something with a drawing behind the note. */
+const KEYS_OF_APP: readonly string[] = [SHORTCUTS.save.keys, SHORTCUTS.search.keys];
+
+let loaded: typeof import('./note-view') | null = null;
+/** What is needed for writing. Until it is there, a note can be read. */
+export async function loadNoteView(): Promise<void> {
+  loaded = await import('./note-view');
+}
 
 /** Shows the note that is open. Mounted once, next to the app. */
 export function NoteHost() {
   const open = useOpenNote((state) => state.open);
-  return open && <Note key={open.key} note={open} />;
+  if (!open) return null;
+  // Within a dialog, because everything outside of it is out of reach. A drawing in full leaves the rest of the page alone.
+  const dialog = open.place.element()?.closest('[role="dialog"]:not([data-overlay="full"])');
+  return createPortal(
+    <Note key={open.key} note={open} isInDialog={Boolean(dialog)} />,
+    dialog ?? document.body,
+  );
 }
 
-/** For now, a field with the Markdown as it is stored. Package B makes it what docs/redesign/model.md says. */
-function Note({ note }: { note: OpenNote }) {
-  const { value, label, place, isWriting, readOnly = false, onChange, onMakeConcept } = note;
-  const [text, setText] = useState(value);
+function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
+  const { key, value, label, place, isWriting, isLeaving, readOnly = false } = note;
   const popup = useRef<HTMLDivElement>(null);
-  const [box] = useState(() => place.getBoundingClientRect());
+  const field = useRef<HTMLDivElement>(null);
+  const view = useRef<NoteView>(null);
+  const [hasView, setHasView] = useState(loaded !== null);
+  const [state, setState] = useState<NoteState>({ isBold: false, isItalic: false, isList: false });
+  const [isAbove] = useState(() => opensAbove(note));
+  const [opener] = useState(() => document.activeElement);
+  const follow = useFollowLink();
 
+  /** What is written, and what of it was handed over. */
+  const text = useRef(value);
+  const handedOver = useRef(value);
   const isTaken = useRef(false);
-  const commit = useEffectEvent(() => {
-    if (!isTaken.current && text !== value) onChange?.(text);
-  });
-  // However it closes, also when another note takes its place.
-  useEffect(() => () => commit(), []);
-  const close = useEffectEvent(() => closeNote(note.key));
+  const handOver = useDebouncedCallback(() => {
+    if (isTaken.current || text.current === handedOver.current) return;
+    handedOver.current = text.current;
+    note.onChange?.(text.current);
+  }, SAVE_DELAY);
+  const close = (returnsFocus = false) => {
+    handOver.flush();
+    closeNote(key);
+    if (returnsFocus) giveFocusBack(note, opener);
+  };
+  const remove = () => {
+    const before = text.current;
+    text.current = '';
+    handOver.call();
+    close(true);
+    if (!before) return;
+    toast({
+      title: 'Note deleted',
+      action: { label: 'Undo', onClick: () => note.onChange?.(before) },
+    });
+  };
+  const makeConcept = () => {
+    isTaken.current = true;
+    handOver.cancel();
+    closeNote(key);
+    note.onMakeConcept?.(text.current);
+  };
+
   useEffect(() => {
-    const isOutside = ({ target }: Event) => !popup.current?.contains(target as Node);
-    const press = (event: PointerEvent) => isOutside(event) && close();
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      close();
+    if (hasView || readOnly) return;
+    loadNoteView().then(
+      () => setHasView(true),
+      // It can be read, and the next one tries again.
+      console.warn,
+    );
+  }, [hasView, readOnly]);
+
+  const change = useEffectEvent((next: string) => {
+    text.current = next;
+    handOver.call();
+  });
+  const canWrite = useEffectEvent(() => useOpenNote.getState().open?.isWriting ?? false);
+  useLayoutEffect(() => {
+    if (!field.current || readOnly || !loaded) return;
+    const created = loaded.createNoteView(field.current, value, {
+      label,
+      isEditable: () => canWrite(),
+      onChange: (next) => change(next),
+      onState: setState,
+    });
+    view.current = created;
+    return () => {
+      view.current = null;
+      created.destroy();
     };
+  }, [hasView, readOnly, value, label]);
+
+  // A click has put the cursor where it belongs.
+  const hasClicked = useRef(false);
+  useLayoutEffect(() => {
+    if (!isWriting || !view.current) return;
+    view.current.setProps({});
+    if (!hasClicked.current) loaded?.focusAtEnd(view.current);
+  }, [isWriting, hasView]);
+
+  usePosition(popup, note, isAbove, isInDialog);
+
+  const press = useEffectEvent((event: PointerEvent) => {
+    if (isLeaving || popup.current?.contains(event.target as Node)) return;
+    close();
+  });
+  const keyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (isLeaving || event.isComposing) return;
+    const isInside = popup.current?.contains(event.target as Node);
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      event.preventDefault();
+      close(isWriting);
+    } else if (isInside || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+      return;
+    } else if (event.key === 'Enter' && place.hasFocus() && !readOnly) {
+      event.stopPropagation();
+      event.preventDefault();
+      beginWriting(key);
+    } else if (!isWriting && !(event.key === 'Tab' && place.hasFocus())) {
+      // Somebody writes elsewhere.
+      close();
+    }
+  });
+  const focusIn = useEffectEvent(({ target }: FocusEvent) => {
+    if (isLeaving || popup.current?.contains(target as Node) || place.hasFocus()) return;
+    // Only from here to another place, such as the search.
+    if (isWriting && view.current && !popup.current?.matches(':focus-within')) close();
+  });
+  useEffect(() => {
     window.addEventListener('pointerdown', press, true);
-    window.addEventListener('keydown', key, true);
+    window.addEventListener('keydown', keyDown, true);
+    window.addEventListener('focusin', focusIn);
     return () => {
       window.removeEventListener('pointerdown', press, true);
-      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('keydown', keyDown, true);
+      window.removeEventListener('focusin', focusIn);
     };
   }, []);
+
+  const leave = useEffectEvent(() => close());
   useEffect(() => {
-    if (isWriting) return;
+    if (isWriting || isLeaving) return;
     let timer = 0;
-    const move = ({ clientX: x, clientY: y, target }: PointerEvent) => {
-      const { left, right, top, bottom } = place.getBoundingClientRect();
-      const isOnAnchor = x >= left && x <= right && y >= top && y <= bottom;
-      if (isOnAnchor || popup.current?.contains(target as Node)) {
-        clearTimeout(timer);
-        timer = 0;
-      } else if (timer === 0) timer = window.setTimeout(close, LEAVING);
+    const stop = () => {
+      clearTimeout(timer);
+      timer = 0;
+    };
+    const move = (event: PointerEvent) => {
+      const isHere =
+        place.isAt(event) || place.hasFocus() || popup.current?.contains(event.target as Node);
+      if (isHere) stop();
+      else if (timer === 0) timer = window.setTimeout(leave, LEAVING);
+    };
+    const blur = () => {
+      if (place.hasFocus() && timer === 0) timer = window.setTimeout(leave, LEAVING);
     };
     window.addEventListener('pointermove', move);
+    window.addEventListener('focusout', blur);
     return () => {
-      clearTimeout(timer);
+      stop();
       window.removeEventListener('pointermove', move);
+      window.removeEventListener('focusout', blur);
     };
-  }, [isWriting, place]);
+  }, [isWriting, isLeaving, place]);
 
-  const isBelow = box.bottom < window.innerHeight * 0.6;
+  // Only what is written here stays here: a drawing listens to the whole page.
+  useEffect(() => {
+    const element = popup.current;
+    const keep = (event: KeyboardEvent) => {
+      if (!KEYS_OF_APP.includes(keyOf(event))) event.stopPropagation();
+    };
+    element?.addEventListener('keydown', keep);
+    return () => element?.removeEventListener('keydown', keep);
+  }, []);
+
+  const run = (name: 'bold' | 'italic' | 'list') => {
+    if (!view.current || !loaded) return;
+    loaded.NOTE_COMMANDS[name](view.current.state, view.current.dispatch);
+    view.current.focus();
+  };
+  const buttons = [
+    { name: 'bold', icon: Bold, label: 'Bold', shortcut: 'mod+b', isOn: state.isBold },
+    { name: 'italic', icon: Italic, label: 'Italic', shortcut: 'mod+i', isOn: state.isItalic },
+    { name: 'list', icon: List, label: 'List', shortcut: 'mod+shift+8', isOn: state.isList },
+  ] as const;
+
   return (
     <div
       ref={popup}
       role="dialog"
       aria-label={label}
       data-overlay
-      style={{
-        width: WIDTH,
-        left: Math.max(GAP, Math.min(box.left, window.innerWidth - WIDTH - GAP)),
-        ...(isBelow ? { top: box.bottom + GAP } : { bottom: window.innerHeight - box.top + GAP }),
+      data-note-popup
+      popover={isInDialog ? 'manual' : undefined}
+      onPointerDown={({ target }) => {
+        if (isWriting || readOnly || !(target instanceof Element) || target.closest('a')) return;
+        hasClicked.current = true;
+        beginWriting(key);
+        // At once, so that the browser puts the cursor where the click is.
+        view.current?.setProps({});
       }}
-      className="fixed z-50 flex flex-col gap-2 rounded-lg bg-raised p-2 shadow-popup"
+      onClick={(event) => {
+        const link = (event.target as Element).closest('a');
+        if (!link || !view.current) return;
+        event.preventDefault();
+        const href = link.getAttribute('href')!;
+        close();
+        follow(href, event);
+      }}
+      className={cn(
+        'fixed inset-auto z-50 m-0 flex max-w-80 flex-col overflow-hidden rounded-lg border-0 bg-raised p-0 text-fg shadow-popup transition-opacity duration-100 starting:opacity-0',
+        isAbove && 'flex-col-reverse',
+        isWriting ? 'w-80' : 'w-max min-w-24',
+        isLeaving && 'pointer-events-none opacity-0',
+      )}
     >
-      <Textarea
-        aria-label={label}
-        rows={2}
-        value={text}
-        readOnly={readOnly}
-        autoFocus={isWriting}
-        onFocus={() => beginWriting(note.key)}
-        onChange={(event) => setText(event.target.value)}
-        className="field-sizing-content max-h-60 resize-none"
-      />
-      {onMakeConcept && !readOnly && (
-        <Button
-          onClick={() => {
-            isTaken.current = true;
-            closeNote(note.key);
-            onMakeConcept(text);
-          }}
-          className="self-start"
+      <div
+        className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-2', isWriting && 'cursor-text')}
+        onPointerDown={({ target, currentTarget }) => {
+          // Below the last line.
+          if (!isWriting || target !== currentTarget || !view.current) return;
+          hasClicked.current = false;
+          setTimeout(() => view.current && loaded?.focusAtEnd(view.current));
+        }}
+      >
+        {hasView && !readOnly ? <div ref={field} /> : <NoteText note={value} />}
+      </div>
+      {isWriting && (
+        <div
+          role="toolbar"
+          aria-label="Note"
+          className={cn(
+            'flex shrink-0 items-center gap-0.5 border-line px-1.5 py-1',
+            isAbove ? 'border-b' : 'border-t',
+          )}
+          // The cursor stays in the note.
+          onMouseDown={(event) => event.preventDefault()}
         >
-          Make it a concept
-        </Button>
+          {buttons.map(({ name, icon, label: does, shortcut, isOn }) => (
+            <IconButton
+              key={name}
+              size="sm"
+              icon={icon}
+              label={does}
+              shortcut={shortcut}
+              active={isOn}
+              onClick={() => run(name)}
+            />
+          ))}
+          <span className="flex-1" />
+          {note.onMakeConcept && (
+            <Button size="sm" variant="ghost" icon={Shapes} onClick={makeConcept}>
+              Make it a concept
+            </Button>
+          )}
+          <IconButton size="sm" icon={Trash2} label="Delete" onClick={remove} />
+        </div>
       )}
     </div>
   );
+}
+
+/** Where the mouse is, or the first line. */
+function lineOf({ place }: OpenNote): DOMRect {
+  const rects = place.rects();
+  const hovered = rects.find(
+    ({ top, bottom, left, right }) =>
+      pointer.y >= top && pointer.y <= bottom && pointer.x >= left && pointer.x <= right,
+  );
+  return hovered ?? rects[0]!;
+}
+
+const pointer = { x: -1, y: -1 };
+window.addEventListener(
+  'pointermove',
+  ({ clientX, clientY }) => Object.assign(pointer, { x: clientX, y: clientY }),
+  { capture: true, passive: true },
+);
+
+function opensAbove(note: OpenNote): boolean {
+  const { top, bottom } = lineOf(note);
+  const below = window.innerHeight - bottom;
+  return below < ENOUGH && top > below;
+}
+
+/** Beside its anchor, and never outside of the window. What is written moves nothing that was there before. */
+function usePosition(
+  popup: React.RefObject<HTMLDivElement | null>,
+  note: OpenNote,
+  isAbove: boolean,
+  isInDialog: boolean,
+): void {
+  const [line] = useState(() => note.place.rects().indexOf(lineOf(note)));
+  const { place, isWriting, key } = note;
+  const close = useEffectEvent(() => {
+    if (!isWriting) closeNote(key);
+  });
+  useLayoutEffect(() => {
+    const element = popup.current!;
+    if (isInDialog) element.showPopover?.();
+    const put = () => {
+      const rects = place.rects();
+      const { left, top, bottom } = rects[Math.max(0, line)] ?? rects[0]!;
+      const { innerWidth, innerHeight } = window;
+      const room = (isAbove ? top : innerHeight - bottom) - 2 * GAP;
+      const height = Math.min(TALLEST, Math.max(room, 120));
+      const x = Math.max(GAP, Math.min(left, innerWidth - WIDTH - GAP));
+      const tall = Math.min(element.offsetHeight, height);
+      const y = isAbove ? innerHeight - top + GAP : bottom + GAP;
+      const edge = Math.max(GAP, Math.min(y, innerHeight - tall - GAP));
+      element.style.maxHeight = `${height}px`;
+      element.style.left = `${x}px`;
+      element.style.top = isAbove ? 'auto' : `${edge}px`;
+      element.style.bottom = isAbove ? `${edge}px` : 'auto';
+    };
+    put();
+    const sizes = new ResizeObserver(put);
+    sizes.observe(element);
+    const scroll = ({ target }: Event) => {
+      if (target instanceof Node && element.contains(target)) return;
+      put();
+      close();
+    };
+    window.addEventListener('resize', put);
+    window.addEventListener('scroll', scroll, true);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener('resize', put);
+      window.removeEventListener('scroll', scroll, true);
+    };
+  }, [popup, place, line, isAbove, isInDialog]);
+}
+
+/** After Escape, the keyboard is where it was. The focus of an editor also brings back its cursor. */
+function giveFocusBack({ place }: OpenNote, opener: Element | null): void {
+  const around = place
+    .element()
+    ?.closest<HTMLElement>('[contenteditable="true"], [tabindex], button, a');
+  const target = opener?.isConnected && opener !== document.body ? opener : around;
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
 }
