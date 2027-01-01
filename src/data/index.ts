@@ -133,7 +133,7 @@ export {
   type UndoResult,
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
-export { usesOf, useUses, type Use, type Uses } from './uses';
+export { findOnlyUsedHere, usesOf, useUses, type OnlyUsedHere, type Use, type Uses } from './uses';
 export {
   bringBackWorkspace,
   createWorkspace,

@@ -155,6 +155,15 @@ accents, by the same `normalizeText` that the app uses for titles. SQLite cannot
 - **Its filters** are in `search/narrowing.ts`. What they mean for titles is in the domain (`src/domain/queries/search-filter.ts`), and `search/narrowing.test.ts` compares both. A drawing is read before the
   search, because only `linksInDrawing` knows what a link is. That costs one row for each of its shapes, so nothing else of it leaves the database.
 
+## Where a concept is used
+
+Only for Tech and Life. The table `uses` has for every text and drawing to which concepts it leads, and `uses/` all questions about it.
+
+- **It is derived,** as the texts of the search are. `bringUpToDate` (`uses/table.ts`) stands in front of every question, in the same batch, and asks the log what has changed. Nobody who stores something has to think of it.
+- **Nothing ever waits,** and there are no portions: the database cuts the links out of the JSON itself (`uses/links.ts`), so the request computes nothing. A row is only written when a link has changed.
+- **The app gets what has changed, and counts itself** (`GET /workspaces/{id}/uses`, `src/data/leads.ts`). For filters of the API there are `USE_COUNTS`, `isUsedMoreThan` and `hasDrawing` in `uses/places.ts`.
+- **What counts as a link** is said twice: with SQL in `uses/links.ts`, and in `src/domain/document/concept-links.ts`. Raise `FORM` in `uses/table.ts` when it changes.
+
 ## Rules
 
 - **No transactions that look first and decide then.** Everything belongs into one `batch()`, whose first statement is a guard that

@@ -48,6 +48,18 @@ export function withSimulation(gateway: DataGateway): DataGateway {
       await simulate('read');
       return gateway.findLeading(conceptIds);
     },
+    readLeads: async (since) => {
+      await simulate('read');
+      return gateway.readLeads(since);
+    },
+    findParts: async (places) => {
+      await simulate('read');
+      return gateway.findParts(places);
+    },
+    findWritten: async (documentIds) => {
+      await simulate('read');
+      return gateway.findWritten(documentIds);
+    },
     searchTexts: async (query, limit, filter) => {
       await simulate('read');
       return gateway.searchTexts(query, limit, filter);

@@ -12,8 +12,8 @@ const PRIVATE = [
 ] as const;
 export const PRIVATE_TABLES: readonly string[] = PRIVATE;
 
-/** What the search has prepared from the records (`search/texts.ts`). It makes that again wherever it is missing. */
-const DERIVED = ['search_texts', 'search_progress'] as const;
+/** What the search (`search/texts.ts`) and “Used in” (`uses/table.ts`) have prepared from the records. They make it again wherever it is missing. */
+const DERIVED = ['search_texts', 'search_progress', 'uses', 'uses_progress'] as const;
 export const DERIVED_TABLES: readonly string[] = DERIVED;
 
 /** The user reads about each of them in every backup, so the compiler asks for the words (`tools/backup/write.ts`). */
