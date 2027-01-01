@@ -1,0 +1,139 @@
+topics:
+  home: { name: Home, color: green }
+  kitchen: { name: Kitchen, color: orange, in: home }
+  desk: { name: Desk, color: blue, in: home }
+  travel: { name: Travel, color: teal }
+  japan: { name: Japan, color: red, in: travel }
+  health: { name: Health, color: pink }
+  money: { name: Money, color: amber }
+
+concepts:
+  trip-to-japan:
+    name: Trip to Japan
+    type: plan
+    topics: [japan]
+    status: editing
+    priority: high
+    amount: 3200
+    page: |
+      Two weeks in autumn, when it is not too hot. Tokyo first, then Kyoto, then some quiet days by the sea.
+
+      ## Before
+
+      - [x] Is the passport still valid?
+      - [ ] Book the flight, {==at least three months before==}{>>Look on a Tuesday, and compare with the airport that is further away.<<}
+      - [ ] Learn to read the simple signs
+
+      ## Every day
+
+      Only one fixed thing a day. The best days of the last trip had no plan.
+  rail-pass:
+    name: Is a rail pass worth it?
+    topics: [japan, money]
+    status: new
+    priority: medium
+    amount: 330
+    page: |
+      Only with three long trips in a week. Count the single tickets first.
+  new-desk:
+    name: A better desk
+    type: plan
+    topics: [desk]
+    status: learning
+    priority: high
+    amount: 600
+    page: |
+      It has to go up and down, and be deep enough for the large screen.
+
+      | What | Why |
+      | --- | --- |
+      | 160 × 80 cm | Fits below the window |
+      | Goes down to 65 cm | Most only go to 72 |
+      | Two motors | Less noise, and it does not shake |
+
+      First try the one of a friend for a day.
+  quiet-keyboard:
+    name: A quiet keyboard
+    topics: [desk]
+    status: new
+    priority: low
+    amount: 90
+    page: |
+      So that nobody hears it in calls.
+  sharp-knife:
+    name: One good knife instead of six
+    topics: [kitchen]
+    status: solid
+    priority: medium
+    amount: 80
+    page: |
+      One large knife, one small one, and a stone to keep them sharp. The other five only take space.
+  soup-on-sunday:
+    name: Soup on Sunday
+    topics: [kitchen, health]
+    status: learning
+    priority: medium
+    page: |
+      A large pot on Sunday is dinner until Tuesday.
+
+      1. Fry two onions slowly. {>>Ten minutes, not three. That is the whole secret.<<}
+      2. Add what has to go: carrots, celery, the last potato.
+      3. Water, salt, one hour.
+  run-5-km:
+    name: Run 5 km without a break
+    type: plan
+    topics: [health]
+    status: learning
+    priority: high
+    page: |
+      Three times a week, slowly enough to talk.
+
+      - Week 1 to 3: one minute running, two minutes walking
+      - Week 4 to 6: five minutes running, one minute walking
+      - Week 7 and 8: as far as it goes
+  money-for-bad-days:
+    name: Money for bad days
+    type: plan
+    topics: [money]
+    status: solid
+    priority: high
+    amount: 6000
+    page: |
+      Three months of everything, in an account of its own. It is not for a holiday, and not for a desk.
+  walk-after-lunch:
+    name: A walk after lunch
+    topics: [health]
+    status: new
+    priority: low
+  year-plan:
+    name: What this year is about
+    type: wiki
+    topics: []
+    status: editing
+    priority: medium
+    page: |
+      Three things, not ten.
+
+      ![This year](drawing:drw_this-year)
+  plan-template:
+    name: Plan
+    type: template
+    topics: []
+    status: solid
+    priority: low
+    page: |
+      ## Why
+
+      ## What it costs
+
+      ## The next small step
+
+      - [ ]
+
+lines: |
+  quiet-keyboard > part-of > new-desk
+  rail-pass > part-of > trip-to-japan
+  money-for-bad-days > related > trip-to-japan | comes before
+line-notes:
+  money-for-bad-days--trip-to-japan: |
+    First this, then the flight.

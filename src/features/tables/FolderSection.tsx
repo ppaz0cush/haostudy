@@ -106,8 +106,10 @@ function FolderRow({ folder, level, hasMore, isOpen, isCurrent, drag }: FolderRo
         isCurrent && 'bg-active font-medium text-fg',
         drag.draggedId === id && 'opacity-50',
         place === 'in' && 'bg-accent-soft ring-1 ring-accent ring-inset',
-        place === 'before' && 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-accent',
-        place === 'after' && 'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent',
+        place === 'before' &&
+          'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-accent',
+        place === 'after' &&
+          'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent',
       )}
     >
       {hasMore ? (
