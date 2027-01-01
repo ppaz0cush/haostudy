@@ -56,6 +56,8 @@ interface ReadingPageProps {
   properties?: ReactNode;
   related?: ReactNode;
   renderText: (text: ReadingText) => ReactNode;
+  /** Below the text, in the same column. Not while only one section is shown. */
+  below?: ReactNode;
   /** The outline has written the first heading of a text that did not exist. */
   onCreate: (documentId: Id) => void;
 }
@@ -71,6 +73,7 @@ export function ReadingPage({
   properties,
   related,
   renderText,
+  below,
   onCreate,
 }: ReadingPageProps) {
   const navigate = useNavigate();
@@ -291,6 +294,7 @@ export function ReadingPage({
               >
                 {!hasOutline && <div className="mb-4">{renderHeading(false)}</div>}
                 {written}
+                {!isAlone && below}
               </article>
               {hasAside && (
                 <aside className="w-80 shrink-0 pt-10 @max-4xl:w-full">

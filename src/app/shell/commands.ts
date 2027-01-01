@@ -16,9 +16,10 @@ import type { Id, SubpageScope, Template } from '@/domain';
 import { DRAFT_ACTIONS } from '@/features/draft';
 import { openNewConcept, openNewQuestion } from '@/features/knowledge';
 import { routes, usePeek } from '@/navigation';
-import { CONCEPT_WORDS, HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_NEW, SPACE } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
+import { useCommandsOfSpace } from './commands-in-new';
 import { MAIN_PAGES, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
 import { useCurrentSubpage } from './SubpageLinks';
@@ -36,11 +37,10 @@ export interface Command {
   run: () => void;
 }
 
-/** What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. */
-export function useCommands(): Command[] {
+/** What can be done in Main, Draft and the Wiki only. */
+function useCommandsOfOld(): Command[] {
   const navigate = useNavigate();
   const { open } = usePeek();
-  const theme = useResolvedTheme();
   const subpage = useCurrentSubpage();
   const templates = useEntities(selectTemplates);
   /** What is created goes onto the page that is shown, if it can be there. */
@@ -102,13 +102,6 @@ export function useCommands(): Command[] {
       shortcut: SHORTCUTS.goWiki.keys,
       run: () => void switchWorkspace(VIA_WIKI_KEYS),
     },
-    {
-      id: 'go-render',
-      label: `Go to ${WORKSPACES.render.name}`,
-      icon: Globe,
-      shortcut: SHORTCUTS.goRender.keys,
-      run: () => void switchWorkspace('render'),
-    },
     ...(SPACE === 'draft'
       ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({
           id,
@@ -117,6 +110,24 @@ export function useCommands(): Command[] {
           run: () => void run(),
         }))
       : []),
+  ];
+}
+
+const useCommandsHere = IS_NEW ? useCommandsOfSpace : useCommandsOfOld;
+
+/** What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. */
+export function useCommands(): Command[] {
+  const navigate = useNavigate();
+  const theme = useResolvedTheme();
+  return [
+    ...useCommandsHere(),
+    {
+      id: 'go-render',
+      label: `Go to ${WORKSPACES.render.name}`,
+      icon: Globe,
+      shortcut: SHORTCUTS.goRender.keys,
+      run: () => void switchWorkspace('render'),
+    },
     {
       id: 'ai-access',
       label: 'Open AI access',

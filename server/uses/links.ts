@@ -6,8 +6,10 @@ import { SPACES } from '@/domain';
 
 /** What is no part of an id ends it. */
 const ID_SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-export const idAtStart = (text: string): string =>
-  `substr(${text}, 1, length(${text}) - length(ltrim(${text}, '${ID_SIGNS}')))`;
+/** The beginning of a text, as long as it has nothing but these signs. */
+const startOf = (text: string, signs: string): string =>
+  `substr(${text}, 1, length(${text}) - length(ltrim(${text}, '${signs}')))`;
+export const idAtStart = (text: string): string => startOf(text, ID_SIGNS);
 
 /** JSON writes these two signs with a backslash and a number, so nothing that is stored has them as they are. */
 const START = 'char(1)';
@@ -24,10 +26,13 @@ const textsCalled = (name: string, json: string): string => {
 };
 const firstText = (value: string): string => `substr(${value}, 1, instr(${value}, ${END}) - 1)`;
 
-/** The links in a note, which is Markdown with `[words](address)`, and is passed on as JSON. Here as well, the first row is none. */
+/**
+ * The links in a note, which is Markdown with `[words](address)` or only the address, and is passed on as JSON. Here as well, the first row is none. What follows a question mark or a
+ * number sign does not matter, so an address ends before it, as in `concept-links.ts` of the domain.
+ */
 const linksOfNote = (json: string): string =>
-  `json_each('[' || replace(${json}, '](', '","') || ']')`;
-const addressOf = (link: string): string => `substr(${link}, 1, instr(${link} || ')', ')') - 1)`;
+  `json_each('[' || replace(replace(${json}, '](', '","'), 'http', '","http') || ']')`;
+const addressOf = (link: string): string => `rtrim(${startOf(link, `${ID_SIGNS}./:%`)}, '.:')`;
 
 const inList = (names: readonly string[]): string => names.map((name) => `'/${name}'`).join(', ');
 const firstPart = (path: string): string =>

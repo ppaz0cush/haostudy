@@ -1,9 +1,13 @@
 import { useConcept } from '@/data';
 import type { Id } from '@/domain';
-import type { PassageTarget } from '@/navigation';
-import { ConceptContent, NoConcept } from './ConceptPage';
+import { usePeek, type PassageTarget } from '@/navigation';
+import { ConceptHeading } from './ConceptHeading';
+import { ConceptMenuButton } from './ConceptMenuButton';
+import { ConceptSections } from './ConceptSections';
+import { ConceptText } from './ConceptText';
+import { NoConcept } from './NoConcept';
 
-/** A concept in the side panel, which the shell shows for `?peek=concept:<id>`. Package B builds it. */
+/** A concept in the side panel, which the shell shows for `?peek=concept:<id>`. */
 export function ConceptPanel({
   conceptId,
   passage,
@@ -12,10 +16,18 @@ export function ConceptPanel({
   passage: PassageTarget | null;
 }) {
   const concept = useConcept(conceptId);
+  const { close } = usePeek();
   if (!concept) return <NoConcept />;
   return (
-    <div className="px-5 pb-10">
-      <ConceptContent concept={concept} blockId={passage?.blockId} />
+    <div className="px-5 pb-16">
+      <ConceptHeading
+        concept={concept}
+        actions={<ConceptMenuButton concept={concept} onDeleted={close} />}
+      />
+      <div className="mt-4">
+        <ConceptText key={concept.id} concept={concept} passage={passage} />
+      </div>
+      <ConceptSections concept={concept} />
     </div>
   );
 }

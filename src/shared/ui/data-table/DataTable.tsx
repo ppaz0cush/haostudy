@@ -48,6 +48,10 @@ interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
   /** Tables with the same key resume at the same scroll position. */
   scrollKey: string;
   empty: ReactNode;
+  /** Behind the last column. */
+  headerEnd?: ReactNode;
+  /** Below the last row. */
+  footer?: ReactNode;
 }
 
 const scrollPositions = new Map<string, number>();
@@ -70,6 +74,8 @@ export function DataTable<T extends { id: string }>({
   onRowKey,
   scrollKey,
   empty,
+  headerEnd,
+  footer,
 }: DataTableProps<T>) {
   // The virtualizer stays the same object while its rows change, so memoized rows would be outdated.
   'use no memo';
@@ -212,6 +218,8 @@ export function DataTable<T extends { id: string }>({
       style={{
         ...widthVariables(columns, layout.columnWidths),
         ['--cell-top' as string]: `${(rowHeight - lineHeight) / 2}px`,
+        // Rows leave the same room free, or their columns would not be below the headers.
+        ['--row-end' as string]: headerEnd ? '2rem' : '0px',
       }}
       className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_1px_0_var(--accent)]"
     >
@@ -223,6 +231,7 @@ export function DataTable<T extends { id: string }>({
           onLayoutChange={onLayoutChange}
           selectionState={allSelected ? 'all' : selectedVisible > 0 ? 'some' : 'none'}
           onToggleAll={() => onSelectionChange(allSelected ? new Set() : new Set(orderedIds))}
+          end={headerEnd}
         />
         {items.length === 0 ? (
           empty
@@ -261,6 +270,7 @@ export function DataTable<T extends { id: string }>({
             })}
           </div>
         )}
+        {footer}
       </div>
     </div>
   );

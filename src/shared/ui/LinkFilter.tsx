@@ -20,6 +20,7 @@ interface LinkFilterProps {
   match: Live<LinkMatch>;
   onChange: (value: Id[]) => void;
   onMatchChange: (match: LinkMatch) => void;
+  /** Empty for what is not to be mentioned. */
   nameOf: (id: Id) => string;
   /** The list to choose from, for example a TopicPicker. */
   picker: ReactNode;
@@ -36,7 +37,7 @@ export function LinkFilter({
   nameOf,
   picker,
 }: LinkFilterProps) {
-  const names = useLive(value).map(nameOf).join(', ');
+  const names = useLive(value).map(nameOf).filter(Boolean).join(', ');
   const summary: Record<LinkMatch, string> = {
     any: names,
     none: names && `not ${names}`,
