@@ -1,0 +1,114 @@
+import { CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
+import { copyText, createDocument, transact, useEntities } from '@/data';
+import {
+  choicesOf,
+  createConcept,
+  documentIdFor,
+  isEmptyDocument,
+  onOneLine,
+  TYPE_FIELD_ID,
+  updateConcepts,
+  type Concept,
+  type ConceptPatch,
+  type Id,
+} from '@/domain';
+import { openHistory } from '@/features/history';
+import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
+import { reasonOf } from '@/shared/lib/format';
+import type { MenuEntry, MenuItem } from '@/shared/ui/menu-types';
+import { toast } from '@/shared/ui/toast';
+import { nameOf } from './concept-name';
+import { removeConcepts } from './deleting/remove-concepts';
+
+/** What is done with concepts from the interface, with its wording and undo. */
+export const conceptActions = {
+  update(ids: readonly Id[], patch: ConceptPatch, label: string): void {
+    transact({ label }, (tx) => updateConcepts(tx, ids, patch));
+  },
+
+  /** With a page and drawings of its own. Lines and results belong to the one that it is a copy of. */
+  async duplicate({ title, typeId, topicIds, status, priority, values, documentId }: Concept) {
+    const blocks = documentId ? await copyText(documentId) : [];
+    const hasText = !isEmptyDocument(blocks);
+    const { id } = transact({ label: 'Duplicate concept' }, (tx) => {
+      const copy = createConcept(tx, {
+        // Lists show the first line.
+        title: title.replace(/^.*/, (line) => `${line} (copy)`),
+        ...{ typeId, topicIds, status, priority, values },
+      });
+      if (hasText) updateConcepts(tx, [copy.id], { documentId: documentIdFor(copy.id) });
+      return copy;
+    });
+    if (hasText) createDocument(id, blocks);
+    return id;
+  },
+};
+
+const typeEntries = ({ id, typeId }: Concept): MenuItem[] =>
+  choicesOf(useEntities.getState().choices.values(), TYPE_FIELD_ID).map((type) => ({
+    label: onOneLine(type.name),
+    tone: type.color,
+    checked: type.id === typeId,
+    onSelect: () => conceptActions.update([id], { typeId: type.id }, 'Set type'),
+  }));
+
+export interface ConceptMenuOptions {
+  /** Whether it fills the window already. */
+  isPage?: boolean;
+  /** Called after it has disappeared, where it is open. */
+  onDeleted?: () => void;
+}
+
+/** What can be done with one concept, wherever it is shown. */
+export const conceptMenu = (
+  concept: Concept,
+  { isPage, onDeleted }: ConceptMenuOptions = {},
+): MenuEntry[] => {
+  const { id } = concept;
+  const path = routes.concept(id);
+  return [
+    ...(isPage
+      ? []
+      : [
+          {
+            label: 'Open in the full window',
+            icon: Maximize2,
+            onSelect: () => openConcept(id, { show: 'full' }),
+          },
+        ]),
+    openInNewTab(path),
+    copyLink(path),
+    { type: 'separator' },
+    {
+      type: 'submenu',
+      label: 'Type',
+      icon: Shapes,
+      items: typeEntries(concept),
+    },
+    {
+      label: 'Duplicate',
+      icon: CopyPlus,
+      onSelect: () =>
+        void conceptActions.duplicate(concept).then(
+          (copyId) => openConcept(copyId),
+          (error: unknown) =>
+            toast({
+              title: `“${nameOf(concept)}” could not be copied`,
+              description: reasonOf(error),
+            }),
+        ),
+    },
+    {
+      label: 'Version history…',
+      icon: History,
+      onSelect: () => openHistory({ collection: 'concepts', id }),
+    },
+    { type: 'separator' },
+    {
+      label: 'Delete',
+      icon: Trash2,
+      danger: true,
+      onSelect: () => removeConcepts([id], onDeleted),
+    },
+  ];
+};

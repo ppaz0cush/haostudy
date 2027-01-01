@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { drawsConcepts, findOnlyUsedHere, transact, undoHandle, useEntities } from '@/data';
-import { deleteConcepts, type Concept, type Id } from '@/domain';
+import { deleteConcepts, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
+import { nameOf } from '../concept-name';
 
 interface Request {
   conceptIds: readonly Id[];
@@ -12,14 +13,10 @@ interface Request {
 export const useDeletion = create<{ request: Request | null }>()(() => ({ request: null }));
 export const closeDeletion = (): void => useDeletion.setState({ request: null });
 
-/** What lists show of a name that has several lines. */
-export const nameInList = ({ title }: Pick<Concept, 'title'>): string =>
-  title.trim().split('\n')[0]?.trim() || 'Untitled';
-
 /** “Pod”, or 3 concepts. */
 export function describeConcepts(ids: readonly Id[]): string {
   const concept = ids.length === 1 && useEntities.getState().concepts.get(ids[0]!);
-  return concept ? `“${nameInList(concept)}”` : plural(ids.length, 'concept');
+  return concept ? `“${nameOf(concept)}”` : plural(ids.length, 'concept');
 }
 
 /**

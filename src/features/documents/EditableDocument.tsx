@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
-import { isEmptyDocument, type DocBlock, type Id, type Template } from '@/domain';
+import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -11,6 +11,7 @@ import { MissingText } from './MissingText';
 import { TextPlaceContext } from './open-diagram';
 import type SafeEditor from './SafeEditor';
 import { useShownPassage } from './show-passage';
+import type { StartingText } from './starting-texts';
 import { useEarlyTyping } from './use-early-typing';
 
 let loadedEditor: typeof SafeEditor | null = null;
@@ -55,7 +56,7 @@ interface EditableDocumentProps {
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
   /** After the text was started with a template. */
-  onStart?: (template: Template) => void;
+  onStart?: (template: StartingText) => void;
   /** The heading of the only section that is shown. Everything without it. */
   onlySection?: Id | null;
   /** Shows the text in the same way, but it cannot be changed. */

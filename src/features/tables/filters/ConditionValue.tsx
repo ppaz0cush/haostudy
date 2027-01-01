@@ -25,7 +25,11 @@ interface ConditionValueProps {
 }
 
 /** What a condition compares with. */
-export function ConditionValue({ field, rule: { operator, value }, onChange }: ConditionValueProps) {
+export function ConditionValue({
+  field,
+  rule: { operator, value },
+  onChange,
+}: ConditionValueProps) {
   const kind = valueKind(field, operator);
   const [first] = value;
   switch (kind) {
@@ -101,7 +105,10 @@ function ChosenValues({
         ? concepts.get(id)?.title
         : options.find((option) => option.value === id)?.label;
   // What was deleted says nothing, so it is not shown either. It comes back with it.
-  const summary = value.flatMap((id) => nameOf(id) ?? []).map(onOneLine).join(', ');
+  const summary = value
+    .flatMap((id) => nameOf(id) ?? [])
+    .map(onOneLine)
+    .join(', ');
   return (
     <NestedPopover
       label={`Value: ${summary || 'nothing chosen'}`}

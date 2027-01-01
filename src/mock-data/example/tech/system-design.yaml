@@ -136,6 +136,18 @@ concepts:
     page: |
       When the network between two parts is broken, you can answer with old data, or not at all.
 
+  bloom-filter:
+    name: Bloom filter
+    topics: []
+    status: new
+    priority: low
+    page: |
+      Says “surely not in it” or “maybe in it”. Where is that useful?
+  raft:
+    name: Raft
+    topics: []
+    status: new
+    priority: medium
   interview-template:
     name: System design interview
     type: template

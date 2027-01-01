@@ -7,10 +7,10 @@ import { Button } from '@/shared/ui/Button';
 import { Checkbox } from '@/shared/ui/controls';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Loading, LoadProblem } from '@/shared/ui/feedback';
+import { nameOf } from '../concept-name';
 import {
   closeDeletion,
   describeConcepts,
-  nameInList,
   remove,
   removeWith,
   useDeletion,
@@ -142,13 +142,13 @@ function Choices({ found, onDecide }: ChoicesProps) {
                 style={{ paddingLeft: `${0.75 + Math.min(depth, 6) * 1.25}rem` }}
               >
                 <Checkbox
-                  label={nameInList(concept)}
+                  label={nameOf(concept)}
                   checked={goes}
                   onCheckedChange={(checked) => onDecide([id], checked)}
                   className="mt-0.75"
                 />
                 <span className="min-w-0 flex-1 wrap-anywhere">
-                  {nameInList(concept)}
+                  {nameOf(concept)}
                   {because.length > 0 && (
                     <span className="block text-fg-muted">{whereElse(because, concepts)}</span>
                   )}
@@ -190,7 +190,7 @@ function whereElse(places: readonly UsePlace[], concepts: ReadonlyMap<Id, Concep
   const [first, ...more] = new Set(
     places.flatMap(({ kind, conceptId }) => {
       const concept = concepts.get(conceptId);
-      return concept ? [`${WORDS[kind]} “${nameInList(concept)}”`] : [];
+      return concept ? [`${WORDS[kind]} “${nameOf(concept)}”`] : [];
     }),
   );
   return [first, ...(more.length > 0 ? [`and ${plural(more.length, 'more place')}`] : [])].join(
