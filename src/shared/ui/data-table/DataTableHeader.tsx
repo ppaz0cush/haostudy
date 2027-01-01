@@ -14,19 +14,14 @@ import { Checkbox } from '../controls';
 import type { MenuEntry } from '../menu-types';
 import { openMenu } from '../overlays';
 import { cellStyle, PINNED, PINNED_COLUMN, widthVariables } from './cell-style';
-import {
-  moveColumn,
-  placeColumn,
-  toggleSort,
-  type DataTableColumn,
-  type TableLayout,
-} from './table-model';
+import { toggleSort, type DataTableColumn, type TableLayout } from './table-model';
 
 interface DataTableHeaderProps<T> {
   columns: readonly DataTableColumn<T>[];
-  allColumns: readonly DataTableColumn<T>[];
   layout: TableLayout;
   onLayoutChange: (patch: Partial<TableLayout>) => void;
+  onReorder: (ids: string[]) => void;
+  onHide: (id: string) => void;
   selectionState: 'none' | 'some' | 'all';
   onToggleAll: () => void;
   /** Behind the last column. */
@@ -47,9 +42,10 @@ interface Resize {
 
 export function DataTableHeader<T>({
   columns,
-  allColumns,
   layout,
   onLayoutChange,
+  onReorder,
+  onHide,
   selectionState,
   onToggleAll,
   end,
@@ -102,6 +98,12 @@ export function DataTableHeader<T>({
     else showWidths(layout.columnWidths);
   };
 
+  /** Puts a column where another one is, or behind that. */
+  const place = (id: string, at: { id: string; isBehind: boolean }) => {
+    const others = columns.flatMap((column) => (column.id === id ? [] : [column.id]));
+    onReorder(others.toSpliced(others.indexOf(at.id) + (at.isBehind ? 1 : 0), 0, id));
+  };
+
   const endDrag = () => {
     setDraggedId(null);
     setTarget(null);
@@ -116,9 +118,7 @@ export function DataTableHeader<T>({
   const drop = (event: DragEvent) => {
     if (!draggedId) return;
     event.preventDefault();
-    if (target && target.id !== draggedId) {
-      onLayoutChange({ columnOrder: placeColumn(allColumns, layout, draggedId, target) });
-    }
+    if (target && target.id !== draggedId) place(draggedId, target);
     endDrag();
   };
 
@@ -132,10 +132,8 @@ export function DataTableHeader<T>({
           { id: column.id, desc },
         ],
       });
-    const move = (offset: -1 | 1) =>
-      onLayoutChange({
-        columnOrder: moveColumn(allColumns, layout, column.id, offset),
-      });
+    const before = columns[index - 1];
+    const after = columns[index + 1];
     const entries: MenuEntry[] = [];
     if (column.compare) {
       entries.push(
@@ -155,12 +153,17 @@ export function DataTableHeader<T>({
       );
     }
     entries.push(
-      { label: 'Move left', icon: ArrowLeft, disabled: index === 0, onSelect: () => move(-1) },
+      {
+        label: 'Move left',
+        icon: ArrowLeft,
+        disabled: !before,
+        onSelect: () => before && place(column.id, { id: before.id, isBehind: false }),
+      },
       {
         label: 'Move right',
         icon: ArrowRight,
-        disabled: index === columns.length - 1,
-        onSelect: () => move(1),
+        disabled: !after,
+        onSelect: () => after && place(column.id, { id: after.id, isBehind: true }),
       },
       {
         label: 'Reset width',
@@ -177,11 +180,8 @@ export function DataTableHeader<T>({
       entries.push({
         label: 'Hide column',
         icon: EyeOff,
-        onSelect: () => onLayoutChange({ hiddenColumns: [...layout.hiddenColumns, column.id] }),
+        onSelect: () => onHide(column.id),
       });
-    }
-    if (column.defaultEntry) {
-      entries.push({ type: 'separator' }, column.defaultEntry(anchor));
     }
     const more = column.menuEntries?.(anchor) ?? [];
     if (more.length > 0) entries.push({ type: 'separator' }, ...more);

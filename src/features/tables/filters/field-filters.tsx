@@ -10,7 +10,7 @@ import {
 import { capitalize } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/cn';
 import { useLive } from '@/shared/lib/live';
-import { DatePeriods, describeDates } from '@/shared/ui/DateFilterButton';
+import { DatePeriods, describeDates } from '@/shared/ui/DatePeriods';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 import { changeFilter, liveFilter, type OpenTableView } from '../open-view';
