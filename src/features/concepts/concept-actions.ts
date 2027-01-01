@@ -1,11 +1,13 @@
 import { CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
 import { copyText, createDocument, transact, undoHandle, useEntities } from '@/data';
 import {
+  choicesOf,
   createConcept,
   deleteConcepts,
   documentIdFor,
   isEmptyDocument,
   onOneLine,
+  TYPE_FIELD_ID,
   updateConcepts,
   type Concept,
   type ConceptPatch,
@@ -14,9 +16,8 @@ import {
 import { openHistory } from '@/features/history';
 import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
 import { plural, reasonOf } from '@/shared/lib/format';
-import type { MenuEntry } from '@/shared/ui/menu-types';
+import type { MenuEntry, MenuItem } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
-import { typeEntries } from './ready-fields';
 
 /** The name as it is said in a message. */
 export const nameOf = ({ title }: Pick<Concept, 'title'>): string => onOneLine(title) || 'Untitled';
@@ -57,6 +58,14 @@ export const conceptActions = {
   },
 };
 
+const typeEntries = ({ id, typeId }: Concept): MenuItem[] =>
+  choicesOf(useEntities.getState().choices.values(), TYPE_FIELD_ID).map((type) => ({
+    label: onOneLine(type.name),
+    tone: type.color,
+    checked: type.id === typeId,
+    onSelect: () => conceptActions.update([id], { typeId: type.id }, 'Set type'),
+  }));
+
 export interface ConceptMenuOptions {
   /** Whether it fills the window already. */
   isPage?: boolean;
@@ -69,7 +78,7 @@ export const conceptMenu = (
   concept: Concept,
   { isPage, onDeleted }: ConceptMenuOptions = {},
 ): MenuEntry[] => {
-  const { id, typeId } = concept;
+  const { id } = concept;
   const path = routes.concept(id);
   return [
     ...(isPage
@@ -88,9 +97,7 @@ export const conceptMenu = (
       type: 'submenu',
       label: 'Type',
       icon: Shapes,
-      items: typeEntries(typeId, (next) =>
-        conceptActions.update([id], { typeId: next }, 'Change type'),
-      ),
+      items: typeEntries(concept),
     },
     {
       label: 'Duplicate',

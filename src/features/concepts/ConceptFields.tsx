@@ -1,126 +1,41 @@
 import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { transact, useEntities, useUses } from '@/data';
-import { setValue, TYPE_FIELD_ID, valueOf, type Concept, type Field } from '@/domain';
-import { fieldKindOf } from '@/features/fields';
-import { HAS_PRACTICE } from '@/shared/config/space';
+import { Fragment } from 'react';
+import { useUses } from '@/data';
+import type { Concept } from '@/domain';
+import { useFacts, type ConceptFact } from '@/features/fields';
 import { plural } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/Button';
-import type { MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { ValueButton } from '@/shared/ui/Property';
-import { RelativeTime } from '@/shared/ui/RelativeTime';
-import { conceptActions } from './concept-actions';
-import { editMissed } from './missed';
-import {
-  choosePriority,
-  chooseStatus,
-  chooseTopics,
-  PriorityTag,
-  ResultTag,
-  StatusTag,
-  TopicTags,
-  typeEntries,
-  TypeTag,
-} from './ready-fields';
 
-/** Every fact about a concept that has a value, in one quiet row. What is empty can be added. */
+/** These say by themselves what they are. */
+const WITHOUT_NAME = new Set(['type', 'topics', 'status', 'priority', 'usedIn']);
+/** When a concept was made and changed stands in tables. */
+const NOT_HERE = new Set(['created', 'updated']);
+
+/** Everything about a concept that has a value, in one quiet row. What is empty can be added. */
 export function ConceptFields({ concept }: { concept: Concept }) {
-  const { id, typeId, topicIds, status, priority, lastResult, practicedAt, missed } = concept;
-  const usedIn = useUses().countOf(id);
-  const fields = useOwnFields(concept);
-  const update = conceptActions.update;
-
-  const empty: MenuItem[] = [
-    ...fields
-      .filter(({ value }) => value === undefined)
-      .map(({ field, edit, Icon }) => ({ label: field.name, icon: Icon, onSelect: edit })),
-    ...(HAS_PRACTICE && !missed
-      ? [{ label: 'Missed', onSelect: (anchor: PopupAnchor) => editMissed(anchor, concept) }]
-      : []),
-  ].map(({ onSelect, ...entry }) => ({ ...entry, onSelect: () => onSelect(rowOf(id)) }));
-
+  const { id } = concept;
+  const facts = useFacts().filter(({ name }) => !NOT_HERE.has(name));
+  // What the app fills in comes by itself.
+  const empty = facts.filter((fact) => fact.edit && fact.isEmpty(concept));
   return (
     <div
-      data-fields-of={id}
       role="group"
       aria-label="Fields"
-      className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-muted"
+      className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-fg-muted"
     >
-      <ValueButton
-        label="Type"
-        onOpen={(anchor) =>
-          openMenu(
-            anchor,
-            typeEntries(typeId, (next) => update([id], { typeId: next }, 'Change type')),
-          )
-        }
-      >
-        <TypeTag typeId={typeId} />
-      </ValueButton>
-      <ValueButton
-        label="Topics"
-        onOpen={(anchor) =>
-          chooseTopics(anchor, {
-            value: topicIds,
-            onChange: (next) => update([id], { topicIds: next }, 'Set topics'),
-          })
-        }
-      >
-        {topicIds.length > 0 ? (
-          <TopicTags ids={topicIds} />
-        ) : (
-          <span className="text-fg-faint">Topics</span>
-        )}
-      </ValueButton>
-      <ValueButton
-        label="Status"
-        onOpen={(anchor) =>
-          chooseStatus(anchor, {
-            value: status,
-            onChange: (next) => update([id], { status: next }, 'Set status'),
-          })
-        }
-      >
-        <StatusTag status={status} />
-      </ValueButton>
-      <ValueButton
-        label="Priority"
-        onOpen={(anchor) =>
-          choosePriority(anchor, {
-            value: priority,
-            onChange: (next) => update([id], { priority: next }, 'Set priority'),
-          })
-        }
-      >
-        <PriorityTag priority={priority} />
-      </ValueButton>
-      {HAS_PRACTICE && lastResult && (
-        <Fact label="Last result">
-          <ResultTag rating={lastResult} />
-          {practicedAt && <RelativeTime at={practicedAt} className="text-xs text-fg-faint" />}
-        </Fact>
-      )}
-      {usedIn > 0 && (
-        <Fact label="Drawings, links and lines in which it appears">
-          <span className="text-xs text-fg-faint">{`Used in ${plural(usedIn, 'place')}`}</span>
-        </Fact>
-      )}
-      {HAS_PRACTICE && missed && (
-        <ValueButton label="Missed" onOpen={(anchor) => editMissed(anchor, concept)}>
-          <span className="text-fg-faint">Missed</span>
-          <span className="line-clamp-3 whitespace-pre-line">{missed}</span>
-        </ValueButton>
-      )}
-      {fields.map(
-        ({ field, value, edit, Value }) =>
-          value !== undefined && (
-            <ValueButton key={field.id} label={field.name} onOpen={edit}>
-              <span className="text-fg-faint">{field.name}</span>
-              <Value field={field} value={value} />
-            </ValueButton>
-          ),
-      )}
+      {facts
+        .filter((fact) => !fact.isEmpty(concept))
+        .map((fact) => (
+          <Fragment key={fact.name}>
+            {fact.name === 'usedIn' ? (
+              <UsedIn id={id} />
+            ) : (
+              <FactInRow fact={fact} concept={concept} />
+            )}
+          </Fragment>
+        ))}
       {empty.length > 0 && (
         <IconButton
           icon={Plus}
@@ -128,42 +43,49 @@ export function ConceptFields({ concept }: { concept: Concept }) {
           label="Add a field"
           aria-haspopup="menu"
           className="text-fg-faint"
-          onClick={({ currentTarget }) => openMenu(currentTarget, empty)}
+          onClick={({ currentTarget: button }) =>
+            openMenu(
+              button,
+              empty.map(({ label, icon, edit }) => ({
+                label,
+                icon,
+                onSelect: () => edit?.(button, [id]),
+              })),
+            )
+          }
         />
       )}
     </div>
   );
 }
 
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <span title={label} className="flex items-center gap-1.5">
-    {children}
-  </span>
-);
+function FactInRow({ fact, concept }: { fact: ConceptFact; concept: Concept }) {
+  const { name, label, render, edit } = fact;
+  const value = (
+    <>
+      {!WITHOUT_NAME.has(name) && <span className="text-fg-faint">{label}</span>}
+      {render(concept)}
+    </>
+  );
+  return edit ? (
+    <ValueButton label={label} onOpen={(anchor) => edit(anchor, [concept.id])}>
+      {value}
+    </ValueButton>
+  ) : (
+    <span title={label} className="flex min-h-6.5 items-center gap-1">
+      {value}
+    </span>
+  );
+}
 
-const rowOf = (id: string): PopupAnchor =>
-  document.querySelector(`[data-fields-of="${CSS.escape(id)}"]`) ?? { x: 0, y: 0 };
-
-/** His own fields in their order, with what this concept has in them. Without those that only a later version of the app knows. */
-function useOwnFields(concept: Concept) {
-  const fields = useEntities((state) => state.fields);
-  const choices = useEntities((state) => state.choices);
-  return [...fields.values()]
-    .filter(({ id }) => id !== TYPE_FIELD_ID)
-    .toSorted((a, b) => a.order - b.order)
-    .flatMap((field: Field) => {
-      const kind = fieldKindOf(field.holds);
-      if (!kind) return [];
-      const value = valueOf(concept, field, choices);
-      const edit = (anchor: PopupAnchor) =>
-        kind.edit(anchor, {
-          field,
-          value,
-          onChange: (next) =>
-            transact({ label: `Set ${field.name}`, mergeKey: `${concept.id} ${field.id}` }, (tx) =>
-              setValue(tx, [concept.id], field.id, next),
-            ),
-        });
-      return [{ field, value, edit, Value: kind.Value, Icon: kind.icon }];
-    });
+/** Where exactly is below the text. */
+function UsedIn({ id }: { id: string }) {
+  const count = useUses().countOf(id);
+  return (
+    count > 0 && (
+      <span title="Drawings, pages and lines" className="text-fg-faint">
+        {`Used in ${plural(count, 'place')}`}
+      </span>
+    )
+  );
 }

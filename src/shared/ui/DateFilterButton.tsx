@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import { ANY_DATE, type DateFilter } from '@/domain';
 import { cn } from '../lib/cn';
+import { formatDay } from '../lib/format';
 import { useLive, type Live } from '../lib/live';
 import { FilterButton } from './FilterButton';
 import { Input } from './Input';
@@ -13,20 +14,13 @@ const PERIODS = [
   { days: 30, label: 'Last 30 days' },
 ] as const;
 
-const dayName = (day: string): string =>
-  new Date(`${day}T00:00`).toLocaleDateString('en', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-
 function describe(filter: DateFilter): string {
   if (filter.type === 'any') return '';
   if (filter.type === 'last')
     return PERIODS.find(({ days }) => days === filter.days)?.label ?? `Last ${filter.days} days`;
   const { from, to } = filter;
-  if (from && to) return `${dayName(from)} – ${dayName(to)}`;
-  return from ? `Since ${dayName(from)}` : to ? `Until ${dayName(to)}` : '';
+  if (from && to) return `${formatDay(from)} – ${formatDay(to)}`;
+  return from ? `Since ${formatDay(from)}` : to ? `Until ${formatDay(to)}` : '';
 }
 
 /** Without a limit, the browser takes years with more digits, which no filter understands. */
