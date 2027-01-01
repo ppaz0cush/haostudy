@@ -42,13 +42,13 @@ describe('the versions of a text', () => {
     await write(app, textId, 'Second, longer');
     const { current, earlier } = await app.readVersions('documents', textId);
     expect(current).toMatchObject({ writtenBy: 'Test' });
-    const undo = await app.restoreText(owner, earlier.at(-1)!.revision);
+    const undo = await app.restorePage(owner, earlier.at(-1)!.revision);
     expect(app.getCachedDocument(textId)?.plainText).toBe('First');
     await app.persistence.flush();
     expect(await storedText(app, textId)).toBe('First');
     expect(await earlierTexts(app, textId)).toContain('Second, longer');
 
-    undo();
+    await undo?.();
     await app.persistence.flush();
     expect(await storedText(app, textId)).toBe('Second, longer');
   });
@@ -58,7 +58,7 @@ describe('the versions of a text', () => {
     await write(other, textId, 'Second\n\nAdded elsewhere');
     const { earlier } = await app.readVersions('documents', textId);
     app.saveDocument(textId, markdownToBlocks('Written here'));
-    await app.restoreText(owner, earlier.at(-1)!.revision);
+    await app.restorePage(owner, earlier.at(-1)!.revision);
     await app.persistence.flush();
     // What was here a moment ago is on the server, with what came from elsewhere.
     expect((await earlierTexts(app, textId))[0]).toContain('Written here');
@@ -69,7 +69,7 @@ describe('the versions of a text', () => {
     const { earlier } = await app.readVersions('documents', textId);
     app.control.fail = true;
     app.saveDocument(textId, markdownToBlocks('Only here'));
-    await expect(app.restoreText(owner, earlier[0]!.revision)).rejects.toThrow('not saved yet');
+    await expect(app.restorePage(owner, earlier[0]!.revision)).rejects.toThrow('not saved yet');
     expect(app.getCachedDocument(textId)?.plainText).toBe('Only here');
   });
 
@@ -78,7 +78,7 @@ describe('the versions of a text', () => {
     app.transact({ label: 'Edit' }, (tx) => updateConcepts(tx, [owner.id], { documentId: null }));
     expect(app.textIdOf(owner)).toBe(textId);
     const { earlier } = await app.readVersions('documents', textId);
-    await app.restoreText(owner, earlier[0]!.revision);
+    await app.restorePage(owner, earlier[0]!.revision);
     expect(app.useEntities.getState().concepts.get(owner.id)?.documentId).toBe(textId);
   });
 });
@@ -115,7 +115,7 @@ describe('the versions of a drawing', () => {
     const undo = await app.restoreDrawingVersion(id, revision);
     expect(await drawn(app, id)).toEqual(['Boxes']);
     expect((await app.readVersions('drawings', id)).earlier).toHaveLength(2);
-    await undo();
+    await undo?.();
     expect(await drawn(app, id)).toEqual(['Circles']);
   });
 

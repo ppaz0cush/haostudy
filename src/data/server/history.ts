@@ -1,6 +1,7 @@
 import {
   migrateRecord,
   type ContentVersions,
+  type DrawingThen,
   type OwnerlessList,
   type PastRecord,
   type RecordHistory,
@@ -38,6 +39,12 @@ export function createHistoryGateway(
         table,
         await read<PastRecord>(['records', table, id, 'versions', String(revision)]),
       ) as never,
+    async readDrawingsThen(documentId, revision) {
+      const path = ['records', 'documents', documentId, 'versions', String(revision), 'drawings'];
+      return (await read<{ drawings: DrawingThen[] }>(path)).drawings;
+    },
+    restorePage: (documentId, revision) =>
+      connection.send('POST', `/documents/${encodeURIComponent(documentId)}/restore`, { revision }),
     async readHistory(collection, id, before) {
       const path = ['records', collection, id, 'history'];
       const { states, next } = await read<RecordHistory>(path, { before });

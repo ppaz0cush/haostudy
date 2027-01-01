@@ -1,5 +1,5 @@
 import type { PlaceToLookAt } from '@/contract';
-import type { Id } from '@/domain';
+import { ASKS_ABOUT_ID, type Id } from '@/domain';
 import { CURRENT_WORKSPACE, type Condition } from '../shared/selection';
 import { conceptAt, noteLeadsTo } from './links';
 
@@ -25,9 +25,10 @@ export const PLACES = `
   CROSS JOIN uses d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.table_name = 'drawings' AND d.record_id = shown.value
   CROSS JOIN json_each(d.concept_ids) used WHERE used.value <> p.page_id`;
 
-/** “Used in”: `concept_id` and `number`, the places above and the lines. A concept that is used nowhere has no row. */
+/** “Used in”: `concept_id` and `number`, the places above and the lines, without what `withoutAsked` in the domain leaves out. A concept that is used nowhere has no row. */
 export const USE_COUNTS = `SELECT concept_id, count(*) AS number FROM (
-    SELECT concept_id FROM (${PLACES})
+    SELECT concept_id FROM (${PLACES}) p WHERE p.drawing_id IS NOT NULL OR NOT EXISTS (
+      SELECT 1 FROM relationships r WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND r.source_id = p.concept_id AND r.target_id = p.page_id AND r.type_id = '${ASKS_ABOUT_ID}')
     UNION ALL SELECT source_id FROM relationships WHERE workspace_id = ${CURRENT_WORKSPACE}
     UNION ALL SELECT target_id FROM relationships WHERE workspace_id = ${CURRENT_WORKSPACE}
   ) GROUP BY concept_id`;
