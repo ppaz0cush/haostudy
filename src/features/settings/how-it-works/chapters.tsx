@@ -440,8 +440,8 @@ export const CHAPTERS: readonly Chapter[] = [
             lost.
           </li>
           <li>
-            <b>The filter has simple buttons for every day.</b> “Advanced” has and, or, not and
-            groups, and also knows your own fields.
+            <b>The filter has simple buttons for every day.</b> “More” has all other fields, also
+            your own. “Advanced” has and, or, not and groups.
           </li>
           <li>
             <b>A new concept gets what the filter asks for,</b> for example the topic Kafka.

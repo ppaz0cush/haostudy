@@ -103,8 +103,9 @@ All new records have `Timestamps`. In the user interface, a `Relationship` is a 
 
 ### One filter
 
-`TableFilter` replaces the filters of concepts, questions and boards: `text, topicIds, topicMatch, typeIds, statuses, priorities, results (Rating | 'never'), updated, created, practiced, advanced`.
+`TableFilter` replaces the filters of concepts, questions and boards: `text, topicIds, topicMatch, typeIds, statuses, priorities, results (Rating | 'never'), updated, created, practiced, rules, advanced`.
 
+- `rules` are the simple filters for all other fields, also his own. All of them must match, whatever `advanced` says. It is missing when there is none.
 - `topicIds` with "any" also matches every topic below. "none" excludes them as well. A rule about topics in `advanced` does the same.
 - `advanced` is what `conditions.ts` has today, but what can be asked comes from a catalog of fields and what each holds, which also has his own ones as `field:<id>`. Ready-made: `topics, type, status,
 priority, result, practiced, missed, usedIn, document, drawing, connectedTo, updated, created, words`. Operators: `any, none, empty, filled, equal, more, less, before, after, within`. A group can be

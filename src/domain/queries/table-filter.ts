@@ -49,6 +49,11 @@ export interface TableFilter {
   updated: DateFilter;
   created: DateFilter;
   practiced: DateFilter;
+  /**
+   * For every other field, also those of the user: each has a button once it is asked for. All of them must match, whatever `advanced` says. Missing when there is none, as in table
+   * views from before.
+   */
+  rules?: readonly TableRule[] | undefined;
   advanced: TableConditions;
 }
 
@@ -66,6 +71,12 @@ export const EMPTY_TABLE_FILTER: TableFilter = {
   practiced: ANY_DATE,
   advanced: NO_TABLE_CONDITIONS,
 };
+
+/** Every rule in it, also those in groups. */
+export const rulesOf = ({ rules = [], advanced }: TableFilter): TableRule[] => [
+  ...rules,
+  ...advanced.rules.flatMap((part) => (isRuleGroup(part) ? part.rules : [part])),
+];
 
 export const isRuleGroup = (rule: TableRule | TableRuleGroup): rule is TableRuleGroup =>
   'rules' in rule;
@@ -109,7 +120,8 @@ export interface KnownToFilter {
 
 const ready = (name: string): TableField => tableFieldCalled(name, new Map(), null)!;
 
-const moveDay = (day: string, by: number): string =>
+/** So many days later, or earlier. */
+export const moveDay = (day: string, by: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + by * DAY_MS).toISOString().slice(0, 10);
 
 /** In which order the combinators are applied: like in a sentence, each group for itself. Nothing at all when nothing is asked. */
@@ -158,6 +170,7 @@ export function meaningOf(filter: TableFilter, known: KnownToFilter, today: stri
       ...dated('updated', filter.updated),
       ...dated('created', filter.created),
       ...dated('practiced', filter.practiced),
+      ...(filter.rules ?? []).flatMap((one) => rule(known, today, one) ?? []),
       ...[join(filter.advanced.combinator, conditions) ?? []].flat(),
       ...(asksForTemplates(filter)
         ? []
@@ -167,9 +180,9 @@ export function meaningOf(filter: TableFilter, known: KnownToFilter, today: stri
 }
 
 /** Templates are only shown to somebody who asks for them. */
-export const asksForTemplates = ({ typeIds, advanced }: TableFilter): boolean =>
+export const asksForTemplates = ({ typeIds, rules = [], advanced }: TableFilter): boolean =>
   typeIds.includes(TEMPLATE_TYPE_ID) ||
-  advanced.rules.some((part) => {
+  [...rules, ...advanced.rules].some((part) => {
     const isNegated = isRuleGroup(part) && part.negated;
     return (isRuleGroup(part) ? part.rules : [part]).some(
       ({ field, operator, value, muted }) =>
