@@ -70,7 +70,8 @@ export function GraphSvg({
       height={fullHeight}
       viewBox={`${x - PADDING} ${y - PADDING} ${fullWidth} ${fullHeight}`}
       fontFamily={FONT}
-      className="h-auto w-full"
+      // In a text, BlockNote takes the width away from every picture like this one.
+      className="h-auto! w-full!"
     >
       {frames.map((frame) => {
         const tone = colors.tone(frame.color);

@@ -59,7 +59,8 @@ export function MapPicture({
       height={height}
       viewBox={`${bounds.x - PADDING} ${bounds.y - PADDING} ${width} ${height}`}
       fontFamily={FONT}
-      className="h-auto w-full"
+      // In a text, BlockNote takes the width away from every picture like this one.
+      className="h-auto! w-full!"
     >
       <MapLines map={map} placed={placed} knowledge={knowledge} colors={colors} onNote={onNote} />
       {placed.map((item) => (
