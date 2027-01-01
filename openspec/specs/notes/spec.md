@@ -60,7 +60,7 @@ A click into a note SHALL make it writable in its place. It SHALL have several l
 
 ### Requirement: Notes go along
 
-Copying, moving, undo, the trash, earlier versions, backups and "Make it a concept" SHALL take notes along.
+Copying, moving, undo, the trash, earlier versions, backups and "Point to a concept" SHALL take notes along.
 
 #### Scenario: Copying a paragraph
 

@@ -124,7 +124,10 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
 
   const sayIsThere = (titles: readonly string[]) =>
     toast({
-      title: `${titles.map((title) => `“${onOneLine(title)}”`).join(', ')} ${titles.length === 1 ? 'is' : 'are'} on this graph already`,
+      title:
+        titles.length === 1
+          ? `“${onOneLine(titles[0]!)}” is on this graph already`
+          : `${titles.length} concepts are on this graph already`,
     });
 
   /** Puts a concept that exists on a node, and turns the arrows to it into lines. */

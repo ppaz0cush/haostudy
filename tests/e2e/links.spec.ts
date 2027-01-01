@@ -74,7 +74,7 @@ test.describe('“@” in a text', () => {
     await openEmptyText(page);
     await page.keyboard.type('Compare with @Flash sale');
     await page.keyboard.press('ArrowDown');
-    await expect(chosen(page)).toHaveText('Create “Flash sale”');
+    await expect(chosen(page)).toHaveText('New concept “Flash sale”');
     await page.keyboard.press('Enter');
     await page.keyboard.type(' and others');
     const link = pageEditor(page).getByRole('link', { name: 'Flash sale' });

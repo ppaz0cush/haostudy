@@ -88,7 +88,8 @@ concept, and keeps the last name when that is gone.
 
 **A frame names nothing that is in it:** a node names its frame, and is only in it as long as its middle is, so ask `src/domain/graph/frames.ts` and never the id alone.
 
-**"Make it a concept"** (`makeConcept`) is one step with the change of the page or drawing. The concept gets the topics of the page, and the note becomes the first text of its own page.
+**"Point to a concept"** is how a node or words of a text come to a concept: to the one that is called so, to another one, or to a new one (`makeConcept`). All of it is one step with the change of the page or drawing. A new concept gets the
+topics of the page, and the note becomes the first text of its own page. With a concept that existed, the note stays where it is, and nothing is written on its page.
 
 **Lines are global.** The same two concepts can be connected several times with different kinds, but not twice with the same kind and direction. Kinds read from both sides ("uses", "used by"). "related to" always exists; when another kind is
 deleted, its lines become "related to".
