@@ -181,8 +181,9 @@ export function Exploration({ center }: { center: Concept }) {
               onNodeContextMenu={(event, node) => {
                 event.preventDefault();
                 canvas.select([node.id]);
+                const point = { x: event.clientX, y: event.clientY };
                 openMenu(
-                  { x: event.clientX, y: event.clientY },
+                  point,
                   exploredMenu(
                     {
                       conceptId: node.id,
@@ -191,6 +192,7 @@ export function Exploration({ center }: { center: Concept }) {
                       hiddenCount: node.data.more,
                     },
                     commands,
+                    point,
                   ),
                 );
               }}

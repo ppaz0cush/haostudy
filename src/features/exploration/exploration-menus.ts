@@ -3,7 +3,7 @@ import { useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { conceptMenu } from '@/features/concepts';
 import { SHORTCUTS } from '@/shared/shortcuts';
-import type { MenuEntry } from '@/shared/ui/menu-types';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 export interface ExplorationCommands {
   open: (conceptId: Id) => void;
@@ -28,6 +28,7 @@ interface NodeState {
 export function exploredMenu(
   { conceptId, isCenter, isExpanded, hiddenCount }: NodeState,
   commands: ExplorationCommands,
+  anchor: PopupAnchor,
 ): MenuEntry[] {
   const concept = useEntities.getState().concepts.get(conceptId);
   if (!concept) return [];
@@ -72,7 +73,7 @@ export function exploredMenu(
       onSelect: () => commands.drawLine(conceptId),
     },
     { type: 'separator' },
-    ...conceptMenu(concept),
+    ...conceptMenu(concept, { anchor }),
   ];
 }
 

@@ -5,13 +5,13 @@ import {
   exploreFrom,
   hiddenNeighbors,
   ownLabels,
-  withRoomForLines,
   type Direction,
   type Id,
   type OwnLabel,
   type Relationship,
   type TraversalOptions,
 } from '@/domain';
+import { fitWords } from '@/features/drawings';
 import type { ArrowEdge } from '@/features/graph-canvas';
 import { spread } from '@/shared/lib/spread-arrows';
 import { usePreferences } from '@/shared/preferences';
@@ -93,7 +93,7 @@ export function useExploration({
         [...found.distances].map(([id, distance]) => ({
           id,
           distance,
-          title: concepts.get(id)?.title ?? '',
+          title: concepts.get(id)?.title || 'Untitled',
         })),
         found.relationships.map(({ sourceId, targetId }) => ({
           source: sourceId,
@@ -110,19 +110,20 @@ export function useExploration({
       [...placement].flatMap(([id, box]): ExploredNode[] => {
         const concept = concepts.get(id);
         if (!concept) return [];
-        const { x, y, width, height } = withRoomForLines(box, concept.title);
+        const { x, y, width } = box;
+        // It can have been renamed since it got its place.
+        const words = fitWords(concept.title || 'Untitled', width, 'rounded');
         return [
           {
             id,
             type: 'concept',
             position: { x, y },
             width,
-            height,
+            height: Math.max(box.height, words.height),
             connectable: false,
             data: {
-              title: concept.title || 'Untitled',
+              words: words.lines.join('\n'),
               color: topics.get(concept.topicIds[0] ?? '')?.color ?? 'gray',
-              shape: 'rounded',
               isDimmed: topicId !== null && !concept.topicIds.includes(topicId),
               isCenter: id === centerId,
               more: hiddenNeighbors(adjacency, id, (other) => placement.has(other), traversal).size,

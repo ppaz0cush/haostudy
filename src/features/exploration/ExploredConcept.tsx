@@ -1,15 +1,16 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus } from 'lucide-react';
 import { createContext, use } from 'react';
-import { shownLines, type ColorName, type Id, type NodeShape } from '@/domain';
+import type { ColorName, Id } from '@/domain';
+import { NODE_TEXT } from '@/features/drawings';
 import { NodeOutline } from '@/features/graph-canvas';
 import { cn } from '@/shared/lib/cn';
 
 /** `type` instead of `interface` because React Flow needs an index signature. */
 type ExploredData = {
-  title: string;
+  /** Its name with the breaks that it gets in its width. */
+  words: string;
   color: ColorName;
-  shape: NodeShape;
   isDimmed: boolean;
   isCenter: boolean;
   /** Connected concepts that are not on the canvas. */
@@ -22,25 +23,25 @@ export const ExpandContext = createContext<(conceptId: Id) => void>(() => {});
 
 export function ExploredConcept({ id, data, selected }: NodeProps<ExploredNode>) {
   const expand = use(ExpandContext);
-  const { title, color, shape, isDimmed, isCenter, more } = data;
+  const { words, color, isDimmed, isCenter, more } = data;
   return (
     <div
       data-tone={color}
       data-testid={`node-${id}`}
       className={cn(
-        'relative flex size-full cursor-pointer items-center justify-center px-2.5 text-tone-fg',
+        'relative flex size-full cursor-pointer items-center justify-center text-tone-fg',
         isDimmed && 'opacity-20',
         selected && 'concept-selected',
         isCenter && 'concept-focus',
       )}
+      style={{
+        fontSize: NODE_TEXT.size,
+        fontWeight: NODE_TEXT.weight,
+        lineHeight: `${NODE_TEXT.line}px`,
+      }}
     >
-      <NodeOutline shape={shape} dashed={false} />
-      <span
-        className="pointer-events-none relative line-clamp-3 min-w-0 text-center leading-tight font-medium break-words whitespace-pre-line"
-        style={{ WebkitLineClamp: Math.max(3, shownLines(title)) }}
-      >
-        {title}
-      </span>
+      <NodeOutline shape="rounded" dashed={false} />
+      <span className="pointer-events-none relative text-center whitespace-pre">{words}</span>
       {more > 0 && (
         <button
           type="button"

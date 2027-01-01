@@ -1,4 +1,5 @@
-import { forceLayout, suggestNodeSize, type Id, type LayoutLink } from '@/domain';
+import { forceLayout, type Id, type LayoutLink } from '@/domain';
+import { suggestSize } from '@/features/drawings';
 import { centerOf, type Box } from '@/features/graph-canvas';
 
 export type Placement = ReadonlyMap<Id, Box>;
@@ -26,7 +27,7 @@ export function placeConcepts(
       const box = keepInPlace ? current.get(id) : undefined;
       return {
         id,
-        ...(box ? { ...box, ...centerOf(box) } : suggestNodeSize(title)),
+        ...(box ? { ...box, ...centerOf(box) } : suggestSize(title, 'rounded')),
         ...(keepInPlace ? { fixed: box !== undefined } : { fixed: distance === 0, ring: distance }),
       };
     }),
