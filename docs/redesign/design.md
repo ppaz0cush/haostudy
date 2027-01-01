@@ -255,28 +255,31 @@ the same result each time. It never writes into the old workspaces.
 
 ## Packages
 
-| Package                   | Owns                                                                                                                                                                                                              | Needs                  |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| **F0** Frame              | `domain/spaces.ts`, `server/workspaces`, `navigation`, the router, `.dependency-cruiser.cjs`, empty registries and the interfaces between the parts, the list `NOT_YET`                                           | –                      |
-| **F1** Records            | `domain/{entities,transaction,references,operations,undoing}`, `queries/{conditions,table-filter}`, `contract/{schemas,stored,migrations}`, `0022`, `server/{records,shared}`, `data/{merge,revert,transactions}` | F0                     |
-| **F2** Texts and drawings | `domain/{document,notes,graph,mindmap,excalidraw}`, `editor-schema.ts`, `server/documents/blocks.ts`, readers in `tools/backup/pages`                                                                             | F0                     |
-| **F3** First conversion   | `contract/conversion`, demo content in Tech and Life, `makeConcept`                                                                                                                                               | F1, F2                 |
-| **A** Tables              | `features/tables`, the sidebar                                                                                                                                                                                    | F3; uses from E        |
-| **B** Pages and notes     | `features/{concepts,notes,documents}`, the blocks question and table view                                                                                                                                         | F3                     |
-| **C** Drawings            | `features/{drawings,graph-canvas}`                                                                                                                                                                                | F3                     |
-| **E** Server and AI       | `server/` except what F0 and F1 own, `data/uses.ts`, `docs/api.md`, `docs/ai.md`                                                                                                                                  | F3. Begins with uses   |
-| **D** Practice, deleting  | `features/practice`, the dialog for deleting, results, old versions of a page in the app                                                                                                                          | A, B, E                |
-| **G** Surroundings        | `features/{exploration,history,search,settings,ai-activity,open-tab,welcome,reading}`, the command palette                                                                                                        | A, B, E                |
-| **F** Full conversion     | `contract/conversion`, `data/{backup,recovery}`, all backups of earlier versions, `tools/stored/compare`                                                                                                          | F3, formats of B and C |
-| **S** Switch              | removes everything old, addresses, specs, documents, scenarios                                                                                                                                                    | all                    |
-| **L** Moving the data     | `tools/release`, history and trash, a rehearsal of going back and forward                                                                                                                                         | S, and the user's word |
+F0 is done: the spaces, addresses, registries (`src/features/README.md`, "What is plugged in"), interfaces and `NOT_YET` (`tests/not-yet.ts`). Use them as they are.
 
-Overlaps: C owns drawings also where they are in a text (`DrawingBlock`, `DrawingHost`), B the rest of the text. A owns the button "+ New", C and B register their entries. The button for practice is an action on a
-table view, D registers it. B owns the page of a concept, D adds sections. E gives `/uses`, D the dialog. A block that is new is registered by who builds it.
+| Package                  | Owns                                                                                                                                                                                                              | Needs                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **F1** Records           | `domain/{entities,transaction,references,operations,undoing}`, `queries/{conditions,table-filter}`, `contract/{schemas,stored,migrations}`, `0022`, `server/{records,shared}`, `data/{merge,revert,transactions}` | –                                |
+| **N** Notes              | `domain/notes`, the note of words and blocks through `domain/document`, `features/notes`, what shows notes in `features/documents`, `server/documents/blocks.ts`, readers in `tools/backup/pages`                 | –                                |
+| **C** Drawings           | `domain/{graph,mindmap,excalidraw}`, `nodesIn`, `features/{drawings,graph-canvas}`, `DrawingBlock` and `DrawingHost`, `?drawing=`, what the shell has for them. Begins with the domain, because F3 waits for it   | `NoteHost` from N, lines from F1 |
+| **U** Uses               | `server/uses`, `data/uses.ts`, which concepts are only used in one place, addresses with any kind of id in `server/mentions` and `data/ids-in.ts`                                                                 | –                                |
+| **F3** First conversion  | `contract/conversion`, demo content in Tech and Life, `makeConcept`                                                                                                                                               | F1, N, the domain of C           |
+| **A** Tables             | `features/{tables,fields}`, the sidebar, the block `tableView`                                                                                                                                                    | F3, U                            |
+| **B** Pages              | `features/{concepts,documents}`, the block `question`, the entries of "+ New", lines on the page                                                                                                                  | F3, N                            |
+| **E** Server and AI      | `server/` except what others own, `docs/api.md`, `docs/ai.md`                                                                                                                                                     | F3, U                            |
+| **D** Practice, deleting | `features/practice`, the dialog for deleting, results, old versions of a page in the app                                                                                                                          | A, B, E                          |
+| **G** Surroundings       | `features/{exploration,history,search,settings,ai-activity,open-tab,welcome,reading}`, the command palette, shortcuts                                                                                             | A, B, E                          |
+| **F** Full conversion    | `contract/conversion`, `data/{backup,recovery}`, all backups of earlier versions, `tools/stored/compare`                                                                                                          | F3, formats of B and C           |
+| **S** Switch             | removes everything old, addresses, specs, documents, scenarios                                                                                                                                                    | all                              |
+| **L** Moving the data    | `tools/release`, history and trash, a rehearsal of going back and forward                                                                                                                                         | S, and the user's word           |
+
+Overlaps: C owns drawings also where they are in a text, N and B the rest of the text. A owns the button "+ New", B registers its entries, also one for each kind of drawing that C offers. The button for practice is
+an action on a table view, D registers it. B owns the page of a concept, D adds sections. U says what is used where, D builds the dialog. `fields` is below `tables` and `concepts`, which both use its
+editors for fields and topics. The block `tableView` remembers the order of practice as well.
 
 **`NOT_YET`:** tests that compare the app with the tools, and `knip`, may know what is not finished, each entry with the package that finishes it. S empties it.
 
-**`0022_one_model.sql`** is changed only by F1 and the coordinator, as long as nothing is published. F1 makes a `version-21` example of the old spaces, S the final one.
+**`0022_one_model.sql`** is changed only by F1, U (its derived table) and the coordinator, as long as nothing is published. F1 makes a `version-21` example of the old spaces, S the final one.
 
 ## Rules for everybody
 
