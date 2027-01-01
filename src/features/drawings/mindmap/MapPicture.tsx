@@ -86,7 +86,7 @@ export function MapPicture({
 }
 
 function BranchPicture({
-  item: { branch, depth, tone, side, x, y, width, height, lines },
+  item: { branch, rank, tone, side, x, y, width, height, lines },
   colors,
   widthOf,
 }: {
@@ -94,12 +94,12 @@ function BranchPicture({
   colors: Colors;
   widthOf: ((text: string, size: number, weight: number) => number) | null;
 }) {
-  const { size, weight, across, down } = styleOf(depth);
+  const { size, weight, across, down } = styleOf(rank);
   const own = colors.tone(tone);
-  const isMain = depth === 1;
+  const isMain = rank === 1;
   const box =
-    depth === 0
-      ? { fill: colors.center, stroke: 'none' }
+    rank === 0
+      ? { fill: colors.center(tone), stroke: 'none' }
       : isMain
         ? { fill: own.background, stroke: own.line }
         : null;
@@ -108,7 +108,7 @@ function BranchPicture({
   return (
     <g data-tone={tone} opacity={isUntitled ? 0.6 : undefined}>
       {box && (
-        <rect x={x} y={y} width={width} height={height} rx={depth === 0 ? 14 : 8} style={box} />
+        <rect x={x} y={y} width={width} height={height} rx={rank === 0 ? 14 : 8} style={box} />
       )}
       {lines.map((line, index) => (
         <text
@@ -121,7 +121,7 @@ function BranchPicture({
           textLength={widthOf && line ? Math.round(widthOf(line, size, weight)) : undefined}
           lengthAdjust={widthOf ? 'spacingAndGlyphs' : undefined}
           style={{
-            fill: depth === 0 ? '#ffffff' : isMain ? own.text : colors.text,
+            fill: rank === 0 ? '#ffffff' : isMain ? own.text : colors.text,
             whiteSpace: 'pre',
           }}
         >

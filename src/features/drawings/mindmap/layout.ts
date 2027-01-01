@@ -2,6 +2,7 @@ import {
   branchesIn,
   findBranch,
   parentOf,
+  tonesOn,
   type Branch,
   type ColorName,
   type Mindmap,
@@ -22,6 +23,7 @@ export interface PlacedBranch {
   branch: Branch;
   parentId: string | null;
   depth: number;
+  rank: Rank;
   side: Side;
   tone: ColorName;
   x: number;
@@ -40,29 +42,35 @@ const LABEL_ROOM = 26;
 export const LINE_HEIGHT = 1.4;
 export const UNTITLED = 'New branch';
 
+/** How it looks: 0 in the middle, 1 in a box, 2 as text with a line. */
+type Rank = 0 | 1 | 2;
+const rankOf = ({ isBoxed }: Branch, depth: number): Rank =>
+  depth === 0 ? 0 : depth === 1 || isBoxed ? 1 : 2;
 const STYLES = [
   { size: 18, weight: 650, across: 42, down: 24 },
   { size: 14, weight: 600, across: 30, down: 14 },
   { size: 13, weight: 450, across: 30, down: 10 },
 ] as const;
-export const styleOf = (depth: number) => STYLES[Math.min(depth, 2) as 0 | 1 | 2];
+export const styleOf = (rank: Rank) => STYLES[rank];
 
-type Size = Pick<PlacedBranch, 'width' | 'height' | 'lines'>;
+type Size = Pick<PlacedBranch, 'rank' | 'width' | 'height' | 'lines'>;
 /** Measuring is what takes longest, and most branches stay the same. */
 const known = new WeakMap<Look['measure'], Map<string, Size>>();
 const MOST_KNOWN = 5_000;
 
 function sizeOf(branch: Branch, depth: number, look: Look): Size {
   const words = look.wordsOf(branch) || UNTITLED;
-  const key = `${Math.min(depth, 2)}-${words}`;
+  const rank = rankOf(branch, depth);
+  const key = `${rank}-${words}`;
   const sizes = known.get(look.measure) ?? new Map<string, Size>();
   known.set(look.measure, sizes);
   const existing = sizes.get(key);
   if (existing) return existing;
-  const { size, weight, across, down } = styleOf(depth);
+  const { size, weight, across, down } = styleOf(rank);
   const widthOf = (text: string) => look.measure(text, size, weight);
   const lines = breakLines(words, MAX_WIDTH, widthOf);
   const found = {
+    rank,
     lines,
     width: Math.ceil(Math.max(44, Math.max(...lines.map(widthOf)) + across)),
     height: Math.ceil(lines.length * size * LINE_HEIGHT + down),
@@ -75,7 +83,9 @@ function sizeOf(branch: Branch, depth: number, look: Look): Size {
 const gapBelow = (depth: number) => (depth === 0 ? 26 : 9);
 
 /** Everything that is not folded away, with its place. A branch stands in the middle of what is below it. */
-export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBranch[] {
+export function layout(map: Mindmap, look: Look): PlacedBranch[] {
+  const { root, isFree, center } = map;
+  const tones = tonesOn(map);
   const placed: PlacedBranch[] = [];
   const heights = new Map<Branch, number>();
   const heightOf = (branch: Branch, depth: number): number => {
@@ -103,7 +113,7 @@ export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBra
       parentId: parent.branch.id,
       depth,
       side,
-      tone: branch.tone ?? parent.tone,
+      tone: tones.get(branch.id)!,
       x: side === 'right' ? edge : edge - size.width,
       y: middle - size.height / 2,
     };
@@ -150,7 +160,7 @@ export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBra
     parentId: null,
     depth: 0,
     side: 'right',
-    tone: 'gray',
+    tone: tones.get(root.id)!,
     x: x - size.width / 2,
     y: y - size.height / 2,
   };

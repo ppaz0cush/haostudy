@@ -6,6 +6,8 @@ import {
   addSibling,
   branchesIn,
   changeMap,
+  colorBelow,
+  colorBranch,
   conceptBranches,
   copyBranch,
   createBranch,
@@ -16,6 +18,7 @@ import {
   parentOf,
   readMindmap,
   removeBranch,
+  tonesOn,
   toOutline,
   wordsOnMindmap,
   writeMindmap,
@@ -87,13 +90,12 @@ describe('what is on a mindmap', () => {
 });
 
 describe('changing a mindmap', () => {
-  it('gives each main branch a color of its own, and the side with less on it', () => {
+  it('gives each main branch the side with less on it', () => {
     const grown = changeMap(map(), (copy) => {
       for (const id of ['a', 'b', 'c']) addChild(copy, 'root', branch(id));
     });
     const [a, b, c] = grown.root.children;
     expect([a!.side, b!.side, c!.side]).toEqual(['right', 'left', 'right']);
-    expect(new Set([a!.tone, b!.tone, c!.tone]).size).toBe(3);
   });
 
   it('puts a sibling right below, and opens what is folded for a child', () => {
@@ -140,10 +142,10 @@ describe('changing a mindmap', () => {
     before.lines = [{ id: '1', from: 'b', to: 'c', text: '' }];
     const next = changeMap(before, (copy) => {
       moveBranch(copy, 'b', 'c');
-      detachBranch(copy, 'b', 'green');
+      detachBranch(copy, 'b');
     });
     expect(next.lines).toHaveLength(1);
-    expect(next.root.children.at(-1)).toMatchObject({ id: 'b', isLoose: true, tone: 'green' });
+    expect(next.root.children.at(-1)).toMatchObject({ id: 'b', isLoose: true });
   });
 
   it('copies a branch as something new', () => {
@@ -152,6 +154,52 @@ describe('changing a mindmap', () => {
     expect(toOutline(copy)).toBe(toOutline(original));
     expect(copy).toMatchObject({ link: original.link, note: 'RAM' });
     expect(branchesIn(copy).some(({ id }) => id === 'a' || id === 'b')).toBe(false);
+  });
+});
+
+describe('the colors of a map from before every branch had its own', () => {
+  /** As it was stored then: only main branches say theirs, and "odd" was colored by hand, which was no box. */
+  const old = map(
+    {
+      ...branch('a', branch('1', branch('11')), { ...branch('odd'), tone: 'pink' }),
+      tone: 'green',
+    },
+    { ...branch('b'), tone: 'orange' },
+  );
+  const looksOf = (one: Mindmap) =>
+    Object.fromEntries(
+      [...tonesOn(one)].map(([id, tone]) => [
+        id,
+        findBranch(one.root, id)!.isBoxed ? `${tone} box` : tone,
+      ]),
+    );
+  const LOOKS = {
+    root: 'blue',
+    a: 'green',
+    1: 'green',
+    11: 'green',
+    odd: 'pink',
+    b: 'orange',
+  };
+  const after = (change: (copy: Mindmap) => void) => looksOf(changeMap(old, change));
+
+  it('are as they were, and another color changes only the one that gets it', () => {
+    expect(looksOf(old)).toEqual(LOOKS);
+    expect(after((copy) => colorBranch(copy, 'a', 'red'))).toEqual({ ...LOOKS, a: 'red' });
+    expect(after((copy) => colorBranch(copy, 'root', 'amber'))).toEqual({
+      ...LOOKS,
+      root: 'amber',
+    });
+    expect(after((copy) => colorBranch(copy, '1', 'red'))).toEqual({ ...LOOKS, 1: 'red box' });
+    expect(after((copy) => colorBelow(copy, 'a'))).toEqual({ ...LOOKS, odd: 'green' });
+  });
+
+  it('go along when something is moved', () => {
+    expect(after((copy) => moveBranch(copy, '1', 'b'))).toEqual(LOOKS);
+    expect(after((copy) => moveBranch(copy, '1', 'root'))).toEqual(LOOKS);
+    expect(after((copy) => detachBranch(copy, '1'))).toEqual(LOOKS);
+    // It had a box as a main branch.
+    expect(after((copy) => moveBranch(copy, 'b', 'a'))).toEqual({ ...LOOKS, b: 'orange box' });
   });
 });
 

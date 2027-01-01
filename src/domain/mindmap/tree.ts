@@ -18,8 +18,10 @@ export interface Branch {
   isFolded?: boolean;
   /** Of a main branch. */
   side?: Side;
-  /** Everything below it has the same, unless it has one of its own. */
+  /** The one that it was given. Ask `tonesOn` for the one that it has: on older maps, only main branches say it. */
   tone?: ColorName;
+  /** Only further down: it has the box of a main branch, because he has chosen its color or it was one before. Otherwise only its line has the color. */
+  isBoxed?: boolean;
   /** Stands on its own, without a line. Only directly below the one in the middle. */
   isLoose?: boolean;
   /** Where the user has put it: the edge that faces the branch above it, and its middle. */
@@ -45,18 +47,8 @@ export interface Mindmap {
   hidesConnections?: boolean;
 }
 
-/** The colors that branches get, one after the other. */
-const TONES: readonly ColorName[] = [
-  'blue',
-  'green',
-  'orange',
-  'purple',
-  'teal',
-  'pink',
-  'amber',
-  'red',
-  'indigo',
-];
+/** Of the one in the middle, and so of everything on a map on which he never chooses another one. */
+export const FIRST_TONE: ColorName = 'blue';
 
 export const createBranch = (text = ''): Branch => ({
   id: crypto.randomUUID(),
@@ -102,7 +94,7 @@ export function changeMap(map: Mindmap, change: (copy: Mindmap) => void): Mindma
   return copy;
 }
 
-/** A main branch gets a color of its own, and the side with less on it. */
+/** A main branch gets the side with less on it. Its box needs no saying. */
 function settle(root: Branch, branch: Branch): void {
   const others = root.children.filter((child) => child !== branch);
   const weightOf = (side: Side) =>
@@ -110,9 +102,59 @@ function settle(root: Branch, branch: Branch): void {
       .filter((child) => (child.side ?? 'right') === side && !child.isLoose)
       .reduce((sum, child) => sum + branchesIn(child).length, 0);
   branch.side ??= weightOf('right') <= weightOf('left') ? 'right' : 'left';
-  branch.tone ??=
-    TONES.find((tone) => others.every((child) => child.tone !== tone)) ??
-    TONES[others.length % TONES.length]!;
+  delete branch.isBoxed;
+}
+
+/** The color that each branch has. What does not say it itself is from an older map, and has that of the one above it. */
+export function tonesOn({ root }: Mindmap): Map<string, ColorName> {
+  const tones = new Map<string, ColorName>([[root.id, root.tone ?? FIRST_TONE]]);
+  walkBranches(root, (branch, parent) => {
+    if (!parent) return;
+    const above = parent === root ? 'gray' : tones.get(parent.id)!;
+    tones.set(branch.id, branch.tone ?? above);
+  });
+  return tones;
+}
+
+/** Something new, with everything below it, looks like the branch before it. */
+export function lookLike(map: Mindmap, branch: Branch, beforeId: string): void {
+  const before = findBranch(map.root, beforeId) ?? map.root;
+  const tone = tonesOn(map).get(before.id)!;
+  for (const one of branchesIn(branch)) {
+    one.tone = tone;
+    if (before.isBoxed) one.isBoxed = true;
+  }
+}
+
+/** Changes only this one. Null makes it like the one above it again, without a box of its own. */
+export function colorBranch(map: Mindmap, id: string, tone: ColorName | null): void {
+  const { root } = map;
+  const branch = findBranch(root, id);
+  if (!branch) return;
+  const [parent, tones] = [parentOf(root, id), tonesOn(map)];
+  for (const child of branch.children) child.tone ??= tones.get(child.id)!;
+  branch.tone = tone ?? tones.get(parent?.id ?? root.id)!;
+  if (!tone) delete branch.isBoxed;
+  else if (parent && parent !== root) branch.isBoxed = true;
+}
+
+/** Gives the color of a branch to everything below it. What stands on its own is below nothing. */
+export function colorBelow(map: Mindmap, id: string): void {
+  const branch = findBranch(map.root, id);
+  if (!branch) return;
+  const tone = tonesOn(map).get(id)!;
+  for (const child of branch.children) {
+    if (!child.isLoose) for (const one of branchesIn(child)) one.tone = tone;
+  }
+}
+
+/** Every branch says itself how it looks, so that a part of the map looks the same elsewhere. */
+export function sayLooks(map: Mindmap): void {
+  const tones = tonesOn(map);
+  walkBranches(map.root, (branch, parent) => {
+    branch.tone = tones.get(branch.id)!;
+    if (!parent || parent === map.root) branch.isBoxed = true;
+  });
 }
 
 export function addChild({ root }: Mindmap, parentId: string, branch: Branch): void {
@@ -153,26 +195,29 @@ function takeOut({ root }: Mindmap, id: string): string {
   return (parent.children[index] ?? parent.children[index - 1] ?? parent).id;
 }
 
-/** Puts it below another branch, unless that is somewhere below it itself. */
+/** Puts it below another branch, unless that is somewhere below it itself. It looks as before. */
 export function moveBranch(map: Mindmap, id: string, toId: string, side?: Side): void {
   const { root } = map;
   const branch = findBranch(root, id);
   if (!branch || branch === root || findBranch(branch, toId) || !findBranch(root, toId)) return;
+  branch.tone = tonesOn(map).get(id)!;
+  if (toId !== root.id && root.children.includes(branch)) branch.isBoxed = true;
   takeOut(map, id);
   for (const one of branchesIn(branch)) delete one.at;
   delete branch.side;
   delete branch.isLoose;
-  if (toId !== root.id) delete branch.tone;
-  else if (side) branch.side = side;
+  if (toId === root.id && side) branch.side = side;
   addChild(map, toId, branch);
 }
 
 /** Lets it stand on its own. It keeps its color. */
-export function detachBranch(map: Mindmap, id: string, tone: ColorName): void {
+export function detachBranch(map: Mindmap, id: string): void {
   const branch = findBranch(map.root, id);
   if (!branch || branch === map.root) return;
+  branch.tone = tonesOn(map).get(id)!;
+  delete branch.isBoxed;
   takeOut(map, id);
-  map.root.children.push({ ...branch, tone: branch.tone ?? tone, isLoose: true });
+  map.root.children.push({ ...branch, isLoose: true });
 }
 
 /** The same once more, for another place. */

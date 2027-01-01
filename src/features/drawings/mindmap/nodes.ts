@@ -7,6 +7,7 @@ import { styleOf, type PlacedBranch } from './layout';
 export interface BranchLook extends Record<string, unknown> {
   lines: readonly string[];
   depth: number;
+  rank: PlacedBranch['rank'];
   side: PlacedBranch['side'];
   tone: ColorName;
   isUntitled: boolean;
@@ -51,7 +52,7 @@ export function createNodeMaker() {
 }
 
 function toNode(
-  { branch, x, y, width, height, lines, depth, side, tone }: PlacedBranch,
+  { branch, x, y, width, height, lines, depth, rank, side, tone }: PlacedBranch,
   { knowledge, selectedId, writingId, targetId, movingIds, isConnecting }: Situation,
 ): BranchNode {
   const target = targetOf(branch, knowledge);
@@ -73,6 +74,7 @@ function toNode(
     data: {
       lines,
       depth,
+      rank,
       side,
       tone,
       isUntitled: !branch.text && !target,
@@ -88,7 +90,7 @@ function toNode(
   };
 }
 
-export const fontOf = (depth: number) => {
-  const { size, weight } = styleOf(depth);
+export const fontOf = (rank: PlacedBranch['rank']) => {
+  const { size, weight } = styleOf(rank);
   return { fontSize: size, fontWeight: weight };
 };

@@ -68,6 +68,8 @@
  */
 [data-tone] {
   --tone-solid: oklch(var(--tone-solid-l) var(--c) var(--h));
+  /* White words can be read on it, in both themes. */
+  --tone-strong: oklch(0.53 var(--c) var(--h));
   --tone-bg: oklch(var(--tone-bg-l) calc(var(--c) * var(--tone-bg-c)) var(--h));
   --tone-line: oklch(var(--tone-line-l) calc(var(--c) * var(--tone-line-c)) var(--h));
   --tone-fg: oklch(var(--tone-fg-l) calc(var(--c) * var(--tone-fg-c)) var(--h));

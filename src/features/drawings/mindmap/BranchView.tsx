@@ -19,7 +19,7 @@ interface BranchActions {
 export const BranchActionsContext = createContext<BranchActions | null>(null);
 
 export function BranchView({ id, data }: NodeProps<BranchNode>) {
-  const { lines, depth, side, tone, isUntitled, hint, below, isFolded } = data;
+  const { lines, depth, rank, side, tone, isUntitled, hint, below, isFolded } = data;
   const { toggleFold, onNote, onOpened } = use(BranchActionsContext)!;
   return (
     <div
@@ -27,11 +27,11 @@ export function BranchView({ id, data }: NodeProps<BranchNode>) {
       title={hint}
       className={cn(
         'map-node',
-        depth === 0 ? 'map-node-center' : depth === 1 && 'map-node-main',
+        rank === 0 ? 'map-node-center' : rank === 1 && 'map-node-main',
         data.isSelected && 'map-node-selected',
         data.isTarget && 'map-node-target',
       )}
-      style={fontOf(depth)}
+      style={fontOf(rank)}
     >
       <span className={cn('whitespace-pre', isUntitled && 'opacity-60')}>{lines.join('\n')}</span>
       {data.isWriting && <Words id={id} />}

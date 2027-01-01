@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findBranch, toOutline, writeMindmap, type JsonValue, type Mindmap } from '@/domain';
+import {
+  findBranch,
+  fromOutline,
+  toOutline,
+  writeMindmap,
+  type JsonValue,
+  type Mindmap,
+} from '@/domain';
 import { createEditing } from './editing';
 import type { Look } from './layout';
 
@@ -239,6 +246,52 @@ describe('undo', () => {
     expect(words()).toBe('- From elsewhere');
     expect(saved).toEqual([]);
   });
+});
+
+it('makes every new branch like the one before it, wherever it comes', () => {
+  const write = (text: string) => {
+    editing.change(text);
+    editing.finish();
+    return state().selectedId!;
+  };
+  const look = (id: string) => {
+    const { tone, isBoxed } = findBranch(state().map.root, id)!;
+    return isBoxed ? `${tone} box` : tone;
+  };
+  start({ branches: [{ id: 'root', text: 'Cache' }], lines: [] });
+  editing.add('root', 'child');
+  const first = write('Redis');
+  expect(look(first)).toBe('blue');
+  editing.add(first, 'child');
+  const below = write('Sets');
+  expect(look(below)).toBe('blue');
+
+  editing.color(below, 'purple');
+  expect([look(first), look(below)]).toEqual(['blue', 'purple box']);
+  editing.add(below, 'sibling');
+  expect(look(write('Hashes'))).toBe('purple box');
+  // On an empty place, also after one that was given up, and with nothing selected.
+  editing.addLoose({ x: 500, y: 0 });
+  editing.cancel();
+  editing.select(null);
+  editing.addLoose({ x: 500, y: 300 });
+  const alone = write('Loose');
+  expect(look(alone)).toBe('purple');
+  editing.color('root', 'amber');
+  editing.select(null);
+  editing.add('root', 'child');
+  expect(look(write('Main'))).toBe('purple');
+
+  editing.select(first);
+  editing.paste(fromOutline('- TTL\n  - LRU'), { x: 0, y: 0 });
+  expect(findBranch(state().map.root, state().selectedId)).toMatchObject({
+    tone: 'blue',
+    children: [{ tone: 'blue' }],
+  });
+  editing.colorBelow(first);
+  expect([look(below), look(alone)]).toEqual(['blue box', 'purple']);
+  editing.undo();
+  expect(look(below)).toBe('purple box');
 });
 
 it('draws one line between two branches, and none that says the same', () => {

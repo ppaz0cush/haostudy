@@ -1,4 +1,4 @@
-import type { ColorName } from '@/domain';
+import { FIRST_TONE, type ColorName } from '@/domain';
 
 interface Tone {
   solid: string;
@@ -14,8 +14,8 @@ export interface Colors {
   line: string;
   text: string;
   muted: string;
-  center: string;
-  /** In the app, what has the color needs `data-tone` as well. */
+  /** What a mindmap is about, with white words on it. In the app, what has a color needs `data-tone` as well. */
+  center: (name: ColorName) => string;
   tone: (name: ColorName) => Tone;
 }
 
@@ -33,7 +33,7 @@ export const PAGE_COLORS: Colors = {
   line: 'var(--line-strong)',
   text: 'var(--fg)',
   muted: 'var(--fg-muted)',
-  center: 'var(--accent-solid)',
+  center: (name) => (name === FIRST_TONE ? 'var(--accent-solid)' : 'var(--tone-strong)'),
   tone: () => TONE,
 };
 
@@ -77,7 +77,8 @@ export const PICTURE_COLORS: Colors = {
   line: '#c5c9d2',
   text: toHex(0.25, 0.012, 264),
   muted: toHex(0.46, 0.014, 264),
-  center: toHex(0.53, 0.17, 253),
+  center: (name) =>
+    name === FIRST_TONE ? toHex(0.53, 0.17, 253) : toHex(0.53, TONES[name][1], TONES[name][0]),
   tone(name) {
     const [hue, chroma] = TONES[name];
     return {
