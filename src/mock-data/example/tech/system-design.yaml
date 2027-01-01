@@ -1,0 +1,259 @@
+topics:
+  system-design: { name: System design, color: teal }
+  building-blocks: { name: Building blocks, color: teal, in: system-design }
+  caching: { name: Caching, color: red, in: building-blocks }
+  messaging: { name: Messaging, color: gray, in: building-blocks }
+  reliability: { name: Reliability, color: green, in: system-design }
+
+concepts:
+  design-ticketmaster:
+    name: Design Ticketmaster
+    type: wiki
+    topics: [system-design]
+    status: learning
+    priority: high
+    kind: realworld
+    minutes: 45
+    practiced: [15 no, 1 partly]
+    missed: How long a seat is held
+    page: |
+      People look at events all day, and buy tickets in a few very busy minutes. So reading has to be cheap, and buying has to be correct.
+
+      ## What it has to do
+
+      - [x] Search for events
+      - [x] Show which seats are free
+      - [x] Buy a seat, and never sell it twice
+      - [ ] Get money back (say that you leave it out)
+
+      ## The plan
+
+      ![From the browser to the seat](drawing:drw_ticketmaster)
+
+      ## The hard part: one seat, a thousand people
+
+      When somebody chooses a seat, it is {==held for some minutes==}{>>- 10 minutes are usual
+      - Say who frees it: nobody has to, if the check looks at the time<<}, so nobody else can buy it. If he does not pay in this time, it is free again. How that works: [two people and the same seat](/concepts/cpt_q-same-seat).
+
+      ## When it gets very busy
+
+      A **waiting room** in front lets in only as many people as the database can take. All others see their place in the line. It is better to let people wait than to let everything break.
+  design-chat:
+    name: Design a chat system
+    type: wiki
+    topics: [system-design, messaging]
+    status: editing
+    priority: medium
+    kind: realworld
+    minutes: 45
+    page: |
+      ## What is special
+
+      The server has to reach the phone, not only the other way round. So every phone keeps a connection open (*WebSocket*) to a gateway.
+
+      ## How a message goes
+
+      1. The phone sends it to its gateway.
+      2. The gateway stores it, with a number that grows in each chat.
+      3. It looks up at which gateway the other person is, and sends it there.
+      4. If he is offline, he gets a push message, and loads what is missing later: *“everything after number 812”*.
+
+      ## Still open
+
+      - How do groups with 10,000 people work?
+      - Where is it stored who is online?
+  cache:
+    name: Cache
+    topics: [caching]
+    status: solid
+    priority: high
+    kind: trade-off
+    minutes: 5
+    practiced: [44 partly, 10 good]
+    page: |
+      A fast copy of something that is slow to get. The usual way is *cache-aside*:
+
+      1. Look in the cache.
+      2. If it is not there, read the database, and put it into the cache {==with a time to live==}{>>Even a wrong copy is gone after some minutes then. Never leave it out.<<}.
+      3. When something changes, change the database, and **delete** it from the cache.
+
+      The hard part is not storing it, it is knowing when it is wrong.
+  load-balancer:
+    name: Load balancer
+    topics: [building-blocks]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 3
+    practiced: [110 partly]
+    page: |
+      Stands in front of several equal servers and gives each request to one of them. It asks them all the time whether they are well, and leaves out those that are not.
+
+      It only works if the servers keep nothing to themselves. Who is signed in belongs in a database, a cache or a token.
+  rate-limiter:
+    name: Rate limiter
+    topics: [reliability, building-blocks]
+    status: learning
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    practiced: [6 no]
+    missed: Token bucket
+    page: |
+      Allows each user only so many requests, and answers the others with `429`.
+
+      The most used way is the **token bucket:** each user has a bucket with, for example, 10 tokens, and gets one back every second. Each request takes one. So somebody can be quick for a moment, but not for long.
+  idempotency-key:
+    name: Idempotency key
+    topics: [reliability]
+    status: solid
+    priority: high
+    kind: realworld
+    minutes: 5
+    practiced: [34 no, 19 partly, 5 good]
+    page: |
+      The client makes an id for what it wants to do, and sends it with every attempt. The server remembers the id with its answer. If the same id comes again, it does nothing and gives the same answer.
+
+      So *“try again”* is always safe, also when nobody knows whether the first attempt has arrived.
+  message-queue:
+    name: Message queue
+    topics: [messaging]
+    status: learning
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    page: |
+      The sender leaves a message and goes on. Somebody else does the work later.
+
+      - **Good:** a peak of work becomes a line, and the sender does not fail when the other one is down.
+      - **Bad:** the sender does not know the result, and there is one more thing that can break.
+  cap:
+    name: CAP
+    topics: [reliability, databases]
+    status: new
+    priority: low
+    kind: theory
+    page: |
+      When the network between two parts is broken, you can answer with old data, or not at all.
+
+  interview-template:
+    name: System design interview
+    type: template
+    topics: [system-design]
+    status: solid
+    priority: low
+    page: |
+      ## What it has to do
+
+      - [ ] The three most important things
+      - [ ] What you leave out
+
+      ## How large it is
+
+      | What | How many |
+      | --- | --- |
+      | Users each day | |
+      | Requests each second | |
+      | Data each year | |
+
+      ## The plan
+
+      Draw it, and explain one request from the beginning to the end.
+
+      ## The hard part
+
+      ## What breaks first
+
+  q-cache-worse:
+    name: When does a cache make things worse?
+    type: question
+    topics: [caching]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 5
+    asks: [cache]
+    practiced: [18 no, 7 partly]
+    missed: Many miss at the same moment
+    page: |
+      - **Nearly everything is asked for only once.** Then you look in two places each time.
+      - **Old data hurts,** such as the number of free seats.
+      - **Everybody misses at the same moment.** A popular entry ends, and a thousand requests go to the database at once. Let one of them load it, and the others wait.
+      - **The system no longer works without it.** If the database cannot take the load alone, an empty cache after a restart stops everything.
+  q-rate-limit-many:
+    name: How do you limit requests when there are many servers?
+    type: question
+    topics: [reliability]
+    status: learning
+    priority: medium
+    kind: realworld
+    minutes: 10
+    asks: [rate-limiter]
+    page: |
+      If each server counts for itself, a user gets the limit once for each server. So they have to count together, usually in Redis.
+
+      Reading and writing must be one step, or two servers both read “9 of 10” and both say yes. A small Lua script in Redis does that.
+
+      **If Redis is down:** allow the request. A limit that is missing for a minute is better than a website that is down. {>>Except for signing in: there, guessing passwords is the danger.<<}
+  q-retry-payment:
+    name: The payment service did not answer. Do you try again?
+    type: question
+    topics: [reliability]
+    status: solid
+    priority: high
+    kind: realworld
+    minutes: 5
+    asks: [idempotency-key]
+    practiced: [32 no, 14 good]
+    page: |
+      Yes, but only with the same **idempotency key**. No answer does not mean that nothing happened: the money may be gone already.
+
+      1. Make the key before the first attempt, and store it with the order.
+      2. Try again with the same key, each time after a longer wait, with some chance in it.
+      3. After some attempts, stop, and mark the order as “not clear”. A job asks the payment service later what has happened.
+  q-queue-or-call:
+    name: When do you use a queue instead of calling a service directly?
+    type: question
+    topics: [messaging]
+    status: editing
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    asks: [message-queue]
+    practiced: [92 partly]
+    page: |
+      A **queue**, when the user does not have to wait for the result: sending a mail, making a picture smaller, writing statistics.
+
+      A **direct call**, when the next step needs the answer: is the password right, is the seat free?
+
+      A good sentence for the interview: *“What does the user see while this is happening?”*
+  q-slow-service:
+    name: One service gets slow. How do you keep it from taking the others down?
+    type: question
+    topics: [reliability]
+    status: learning
+    priority: high
+    kind: realworld
+    minutes: 10
+    asks: [thread-pool, load-balancer]
+    page: |
+      Slow is worse than down, because everybody waits, and waiting needs threads and connections.
+
+      - **Time limits** for every call, shorter than the one of whoever called you.
+      - **A circuit breaker:** after many errors, do not call at all for some seconds, and answer at once with something simpler.
+      - **A limit for each service,** so that one slow one cannot take all threads.
+      - **Try again rarely.** Three attempts at each of three levels are 27 requests.
+
+lines: |
+  design-ticketmaster > uses > optimistic-locking
+  design-ticketmaster > uses > cache | for events, never for free seats
+  design-ticketmaster > uses > idempotency-key
+  design-chat > uses > message-queue
+  rate-limiter > related > load-balancer | often stands in
+  message-queue > related > kafka-partition
+  cache > related > cap | brings the same question as
+  rate-limiter > related > design-ticketmaster | keeps too many people out of
+line-notes:
+  design-ticketmaster--cache: |
+    Names, dates and pictures: **yes**, for minutes.
+    Free seats: **no**. The seat plan may be a few seconds old, but buying asks the database.

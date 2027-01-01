@@ -4,6 +4,7 @@ import { useEntities } from '@/data';
 import type { TablePracticeOrder } from '@/domain';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { EmptyState } from '@/shared/ui/feedback';
+import { AddExampleContent } from './AddExampleContent';
 import { layoutOf } from './layouts';
 import type { ShownTableView } from './table-actions';
 import { TableViewHead } from './TableViewHead';
@@ -31,6 +32,7 @@ export function StartPage() {
           icon={Folder}
           title="Nothing is shown here yet"
           description="Your folders and their table views come here."
+          action={<AddExampleContent />}
           className="flex-1"
         />
       )}
