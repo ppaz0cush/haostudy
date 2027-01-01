@@ -3,4 +3,6 @@
 What is unfinished or untested, by package, for the agent who tests and cleans up after the user has looked at the app. Nothing may be published before this list is empty.
 
 - **All:** built without tests since 2027-01-01 16:41. `npm run check`, the scenarios and the tools project have not run since the frame (F0), where all of them passed.
-- **Order of what is left:** tests for everything new, `version-21` example, full conversion of old data (F), surroundings (G), switch and removal of everything old (S), moving the data of the website (L).
+- **Old data:** the user moves his notes by hand (2027-01-01 16:49). So nothing converts them, and the packages F and L of the design are dropped. Main, Draft and the Wiki stay until he says that he
+  has moved everything. Whatever is published must still let him read them.
+- **Order of what is left:** tests for everything new, server and AI (E), surroundings (G), removal of everything old (S).
