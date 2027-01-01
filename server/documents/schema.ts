@@ -6,7 +6,7 @@ import { dates, named, versionField } from '../http/schemas';
 const textOrTable = z.any().meta({
   type: ['array', 'object'],
   description:
-    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink), and in Tech and Life note, which is what the user sees when he hovers over these words; code can only be combined with a note, and cannot be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video, drawing and diagram have no content',
+    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink), and note, which is what the user sees when he hovers over these words; code can only be combined with a note, and cannot be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video, drawing and question have no content',
 });
 
 const block = z
@@ -22,7 +22,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. diagram, several drawings about the same thing: name; nested in it are its layers (drawing, with the name of the layer as caption) and its notes. boxNote, what a box in one of the layers is about: key, which the box has in its link; its content is the title, and the text is nested. Only the user draws, so layers, notes and keys have to stay, and none can be added. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify). Every block in Tech and Life: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address. Only the user adds and removes drawings, and adds questions. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
     }),
     content: textOrTable.optional(),
     get children() {
@@ -98,12 +98,9 @@ export const documentSchema = named(
       version: versionField,
       owner: z
         .object({
-          type: z.enum(['concept', 'question', 'attempt', 'template', 'result']),
+          type: z.literal('concept'),
           id: z.string(),
-          title: z.string().meta({
-            description:
-              'For an attempt, that of its question, and for a result, that of its concept',
-          }),
+          title: z.string(),
         })
         .nullable()
         .meta({
@@ -119,7 +116,7 @@ export const documentSchema = named(
     })
     .meta({
       description:
-        'The text of a concept, the answer to a question, or an attempt of the user at one. It is stored as blocks; Markdown is made from them for reading',
+        'The text of the page of a concept; for a question, that is the answer. It is stored as blocks; Markdown is made from them for reading',
     }),
   {
     id: 'doc_cpt_cache_aside',
@@ -136,7 +133,7 @@ export type DocumentAnswer = z.output<typeof documentSchema>;
 const text = {
   markdown: z.string().optional().meta({
     description:
-      'Headings (# to ######), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Images are ![caption](attachment:<file id>). Boxes for hints as at GitHub: "> [!NOTE]", also TIP, IMPORTANT, WARNING and CAUTION, with the text in the following lines that begin with ">". Folded parts: "<details>", "<summary>Title</summary>" and "</details>" on lines of their own, with an empty line before and after the content; "<summary><h2>Title</h2></summary>" for a heading. No other HTML. In Tech and Life, words can have a note that is seen when hovering over them, {==words==}{>>note<<}, and a block as well, {>>note<<} at its end, or in the next line below a table, code or picture. A note has lines (<br> or real ones), "- ", "1. ", bold, italic, code and links. Keep the notes that are there',
+      'Headings (# to ######), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Images are ![caption](attachment:<file id>). Boxes for hints as at GitHub: "> [!NOTE]", also TIP, IMPORTANT, WARNING and CAUTION, with the text in the following lines that begin with ">". Folded parts: "<details>", "<summary>Title</summary>" and "</details>" on lines of their own, with an empty line before and after the content; "<summary><h2>Title</h2></summary>" for a heading. No other HTML. Words can have a note that is seen when hovering over them, {==words==}{>>note<<}, and a block as well, {>>note<<} at its end, or in the next line below a table, code or picture. A note has lines (<br> or real ones), "- ", "1. ", bold, italic, code and links. Keep the notes that are there',
   }),
   blocks: z.array(blockSchema).optional().meta({
     description: 'For everything that Markdown cannot express. Send either this or `markdown`',

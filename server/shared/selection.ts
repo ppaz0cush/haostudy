@@ -148,7 +148,7 @@ export const select = <K extends TableName>(
 
 export const all = <K extends TableName>(table: K): Selection<K> => select(table, allOf([]));
 
-/** For what is certain not to exist yet, such as the nodes of a board that is about to be created. */
+/** For what is certain not to exist yet, such as the text of a concept that is about to be created. */
 export const none = <K extends TableName>(table: K): Selection<K> => withIds(table, []);
 
 export const withIds = <K extends TableName>(table: K, ids: readonly Id[] = []): Selection<K> => ({

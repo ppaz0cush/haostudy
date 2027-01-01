@@ -61,7 +61,6 @@ export async function deleteForGood(
              AND record_id IN (SELECT value FROM json_each(?3))`,
           )
           .bind(id, table, list),
-        ...(table === 'drawings' ? [db.prepare(LEFT_BY_BOARDS).bind(id, list)] : []),
         db.prepare(SQL[table].remove).bind(id, list),
       ]),
       ...(request.content ? [] : forgetRecords(db, id, request)),
@@ -72,11 +71,6 @@ export async function deleteForGood(
     await deleteForGood(db, workspaceId, request, actor);
   }
 }
-
-/** What an earlier version of the app has left of a board that it has deleted: it does not know this table. */
-const LEFT_BY_BOARDS = `DELETE FROM board_drawings WHERE workspace_id = ?1
-  AND drawing_id IN (SELECT value FROM json_each(?2))
-  AND NOT EXISTS (SELECT 1 FROM boards b WHERE b.workspace_id = ?1 AND b.id = board_id)`;
 
 /** The deletions `c` that are meant. Without a step, these are all. */
 const MEANT = 'c.revision <= ?2 AND (?3 IS NULL OR c.step_id = ?3)';
