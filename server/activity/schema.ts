@@ -49,7 +49,7 @@ const thing = named(
   called.extend({
     of: called.nullable().meta({
       description:
-        'Where to find what has no page of its own: a text at its concept, a node on its board',
+        'Where to find what has no page of its own: a text at its concept, a choice at its field',
     }),
   }),
   exampleThing,
