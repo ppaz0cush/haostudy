@@ -23,13 +23,17 @@ export async function takeBackPages(
   actor: string,
   isLast: boolean,
 ): Promise<{ changed: number; stays: Map<Note, Remainder> }> {
-  const { publicIds, linksOfOthers } = await readOthers(db, new Set(open.map(({ id }) => id)));
+  const { publicSince, linksOfOthers } = await readOthers(
+    db,
+    outline,
+    new Set(open.map(({ id }) => id)),
+  );
   const found = new Map(open.map(({ id, now }) => [id, now as string | null]));
   const states = new Map([...found].map(([id, now]) => [id, parse(now)]));
   const fields = new Map<Note, string[]>();
   // Of each page, the latest first.
   for (const note of open) {
-    const taken = takeBackNote(note, states.get(note.id) ?? null, publicIds.has(note.id));
+    const taken = takeBackNote(note, states.get(note.id) ?? null, publicSince.get(note.id));
     states.set(note.id, taken.next);
     fields.set(note, taken.stays);
   }
@@ -75,22 +79,38 @@ export async function takeBackPages(
   return { changed: changes.length, stays };
 }
 
-/** Which pages everybody can open, and the links of those that the job has not touched. */
-async function readOthers(db: D1Database, ids: ReadonlySet<Id>) {
+/** Since when everybody can open it: from before the job, or before it was undone when this brings it back, or only after that. */
+type PublicSince = 'before' | 'after';
+
+/** Which pages are public, and the links of those that the job has not touched. */
+async function readOthers(
+  db: D1Database,
+  { workspace, jobId, isBringingBack }: Outline,
+  ids: ReadonlySet<Id>,
+) {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.link, EXISTS (SELECT 1 FROM public_links l WHERE l.kind = 'render' AND l.target_id = p.id) AS isPublic
-       FROM render_pages p`,
+      `SELECT p.id, p.link, iif(l.since > ${isBringingBack ? 'coalesce(j.undone_at, j.started_at)' : 'j.started_at'}, 'after', 'before') AS since,
+         l.link IS NOT NULL AS isPublic
+       FROM render_pages p JOIN ai_jobs j ON j.workspace_id = ?1 AND j.id = ?2
+         LEFT JOIN public_links l ON l.link = p.link AND l.kind = 'render' AND l.target_id = p.id`,
     )
-    .all<{ id: Id; link: string; isPublic: 0 | 1 }>();
+    .bind(workspace.id, jobId)
+    .all<{ id: Id; link: string; since: PublicSince; isPublic: 0 | 1 }>();
   return {
-    publicIds: new Set(results.flatMap(({ id, isPublic }) => (isPublic ? id : []))),
+    publicSince: new Map(
+      results.flatMap(({ id, since, isPublic }) => (isPublic ? [[id, since] as const] : [])),
+    ),
     linksOfOthers: results.flatMap(({ id, link }) => (ids.has(id) ? [] : link)),
   };
 }
 
 /** What becomes of a page, and which fields of it stay as they are. */
-function takeBackNote(note: Note, now: State, isPublic: boolean): { next: State; stays: string[] } {
+function takeBackNote(
+  note: Note,
+  now: State,
+  publicSince: PublicSince | undefined,
+): { next: State; stays: string[] } {
   const [before, after] = [parse(note.before), parse(note.after)];
   // What somebody else has deleted stays deleted, and what is there again is no work of this job.
   if (after === null) return { next: now ?? before, stays: [] };
@@ -98,7 +118,7 @@ function takeBackNote(note: Note, now: State, isPublic: boolean): { next: State;
   if (before === null) {
     const stays = [
       ...FIELDS.filter((field) => now[field] !== after[field]),
-      ...(isPublic ? ['isPublic'] : []),
+      ...(publicSince ? ['isPublic'] : []),
     ];
     return { next: stays.length > 0 ? now : null, stays };
   }
@@ -107,11 +127,17 @@ function takeBackNote(note: Note, now: State, isPublic: boolean): { next: State;
   );
   // Others may know the link of a page that has become public since.
   const stays = changed.filter(
-    (field) => now[field] !== after[field] || (field === 'link' && isPublic),
+    (field) => now[field] !== after[field] || (field === 'link' && publicSince),
   );
   const back = changed.filter((field) => !stays.includes(field));
-  const next = { ...now, ...Object.fromEntries(back.map((field) => [field, before[field]])) };
-  return { next, stays };
+  // Nobody else has ever seen the HTML from before. He can make the page private, and then take the rest back.
+  const isForHimAlone = publicSince === 'after' && back.includes('sha256');
+  const next = {
+    ...now,
+    ...Object.fromEntries(back.map((field) => [field, before[field]])),
+    ...(isForHimAlone && { sha256: now.sha256 }),
+  };
+  return { next, stays: isForHimAlone ? [...stays, 'isPublic'] : stays };
 }
 
 /** Another page can have the link by now. Then this one keeps the link that it has, or stays deleted. Changes `states`, and returns the pages that this is about. */
