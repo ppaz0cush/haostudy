@@ -6,7 +6,7 @@ import { readDatabase } from './database.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
 import { applyMigrations, readMigrations } from './migrations.ts';
 
-/** Brings the database in a folder to the version of the code, or makes one. Fails when the code could not work with it. */
+/** Brings the database in a folder to the version of the code, or makes one. */
 export async function updateDatabase(folder: DataFolder): Promise<void> {
   const file = databaseIn(folder.state);
   const [damage] = existsSync(file)
@@ -22,6 +22,11 @@ export async function updateDatabase(folder: DataFolder): Promise<void> {
     );
   }
   if (waiting.length > 0) await applyMigrations(folder.state);
+}
+
+/** Fails when the code could not work with the database, although it has seen the same migrations. */
+export function requireTables(folder: DataFolder): void {
+  const file = databaseIn(folder.state);
   const { needed } = readDatabase(file, findSchemaDifferences);
   if (needed.length === 0) return;
   throw new Refusal(

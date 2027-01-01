@@ -44,13 +44,16 @@ const readFolder = (path: string): Contents =>
       }),
   );
 
+const FOLDER_OF_WORKSPACE = new RegExp(`(?<=^|/)(${SPACES.join('|')})/$`);
+
 /** Whoever packs an unpacked backup again usually puts its folder into the archive. */
 function withoutFolder(contents: Contents): Contents | null {
   const marker = [MANIFEST_PATH, DUMP_PATH, DATA_PATH]
     .flatMap((name) =>
       [...contents.keys()]
         .filter((path) => `/${path}`.endsWith(`/${name}`))
-        .map((path) => path.slice(0, -name.length)),
+        // The folder of a workspace belongs to the backup, also when nothing else of it is left.
+        .map((path) => path.slice(0, -name.length).replace(FOLDER_OF_WORKSPACE, '')),
     )
     .toSorted((a, b) => a.length - b.length)[0];
   if (marker === undefined) return null;
@@ -72,6 +75,12 @@ export async function spacesIn(contents: Contents): Promise<readonly Space[]> {
     String(app).startsWith('haostudy') ? TOO_OLD : `${DATA_PATH} is no backup of HaoStudy.`,
   );
 }
+
+/** Those of which a complete backup has lost the present data. What Settings downloads has only one, and lacks nothing. */
+export const lostSpaces = (contents: Contents): readonly Space[] => {
+  const lost = SPACES.filter((space) => !contents.has(dataPathOf(space)));
+  return contents.has(DATA_PATH) ? [] : lost;
+};
 
 export const TOO_OLD =
   'This backup is from before Tech and Life, and cannot be opened any more. Its texts can still be read: unpack it and open index.html, if it has one.';

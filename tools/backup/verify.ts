@@ -9,7 +9,15 @@ import { checkIntegrity, type Finding } from '../stored/integrity.ts';
 import { openLocal } from '../stored/local.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { countAll } from '../stored/tables.ts';
-import { DATA_PATH, DUMP_PATH, openContents, spacesIn, type Contents } from './contents.ts';
+import {
+  DATA_PATH,
+  dataPathOf,
+  DUMP_PATH,
+  lostSpaces,
+  openContents,
+  spacesIn,
+  type Contents,
+} from './contents.ts';
 import { checkFiles, readManifest, type Manifest } from './manifest.ts';
 import { openComplete, openPresent } from './open-backup.ts';
 import { build } from './restore.ts';
@@ -72,7 +80,10 @@ const checkPresent = ({ path, contents }: Backup, result: Verification): Promise
     withPresent(path, contents, async (present) => {
       result.notes.push(...present.repairs);
       result.findings = await checkIntegrity(present);
-      return present.missingFiles.map((name) => `the file “${name}” is missing`);
+      return [
+        ...lostSpaces(contents).map((space) => `${dataPathOf(space)} is missing`),
+        ...present.missingFiles.map((name) => `the file “${name}” is missing`),
+      ];
     }),
   );
 
@@ -114,7 +125,7 @@ async function restoreDump({
   manifest,
   folder,
 }: Backup & { manifest: Manifest }): Promise<string[]> {
-  const source = await openComplete(path, contents, manifest);
+  const source = await openComplete(path, contents, manifest.files);
   try {
     const { missingFiles, comparison } = await build(source, folder);
     const known = manifest.missingFiles.map(({ sha256 }) => sha256);
