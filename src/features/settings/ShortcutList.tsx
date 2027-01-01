@@ -55,6 +55,18 @@ const OF_NEW: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   switchWorkspace: IS_PRACTICED ? 'Life' : 'Tech',
   goWiki: 'Wiki',
   goRender: SHORTCUTS.goRender.label,
+  tableFilter: SHORTCUTS.tableFilter.label,
+  tableEnter: SHORTCUTS.tableEnter.label,
+  tableViews: 'Switch table view',
+  tableOpen: SHORTCUTS.tableOpen.label,
+  tableRename: 'Edit name',
+  tableSelect: SHORTCUTS.tableSelect.label,
+  tableStatus: SHORTCUTS.tableStatus.label,
+  tablePriority: SHORTCUTS.tablePriority.label,
+  tableTopics: SHORTCUTS.tableTopics.label,
+  reveal: 'Show the answer',
+  back: 'Back to the one before',
+  leaveAttempt: 'Leave “Missed”, to rate with 1, 2, 3',
 };
 
 const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): Shortcut[] => {
@@ -63,6 +75,7 @@ const LISTED = Object.entries<Shortcut>(SHORTCUTS).flatMap(([name, shortcut]): S
     return label ? [{ ...shortcut, label }] : [];
   }
   if (IS_NEW) {
+    if (shortcut.group === 'Practice' && !IS_PRACTICED) return [];
     const label = OF_NEW[name as keyof typeof SHORTCUTS] ?? (shortcut.isNew && shortcut.label);
     return label ? [{ ...shortcut, label }] : [];
   }

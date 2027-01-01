@@ -8,4 +8,6 @@ Going through a table view one concept at a time, only in Tech: answer without l
   lost. After going back, the result of this practice is corrected, and none is added.
 - **Before the answer, only the name is shown.** Whatever else is added to the page comes after it, because it would help.
 
+The sidebar shows `RunningPracticeLink` while a practice is going on, so that he finds back to it from every other page.
+
 Two things are plugged in by `src/app/plugged-in.ts`: the button on every table view (`practiceAction`), and the results on the page of a concept (`practiceHistory`).
