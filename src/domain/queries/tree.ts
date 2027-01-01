@@ -60,3 +60,12 @@ export function nearestTopics<T extends Branch>(topics: Lookup<T>, ids: readonly
   const above = new Set(ids.flatMap((id) => itemsAbove(topics, id).map((topic) => topic.id)));
   return ids.filter((id) => !above.has(id));
 }
+
+/** Those that are in each other, if this one is among them. None is the usual answer. */
+export function circleWith<T extends Branch>(branches: Lookup<T>, id: Id): T[] {
+  const branch = branches.get(id);
+  const above = itemsAbove(branches, id);
+  return branch && (branch.parentId === id || above.at(-1)?.parentId === id)
+    ? [branch, ...above]
+    : [];
+}

@@ -1,6 +1,12 @@
 import { migrateRecord, TABLE_NAMES } from '@/contract';
 import type { Id, TrashedEntity } from '@/domain';
-import { readStates, selectAll, selectNeighbours, type State } from '../../shared/neighbours';
+import {
+  readStates,
+  selectAll,
+  selectNeighbours,
+  selectTrees,
+  type State,
+} from '../../shared/neighbours';
 import { all, none, type Selection } from '../../shared/selection';
 import { readEntryRecords } from '../trash';
 
@@ -36,6 +42,8 @@ export async function selectForReturn(
     ...TABLE_NAMES.map(none),
     ...selectAll(records.map(placeOf)),
     ...selectNeighbours(states),
-    ...(records.some(({ collection }) => collection === 'subpages') ? [all('subpages')] : []),
+    ...selectTrees(records.map(({ collection }) => collection)),
+    // Whether a value is a list depends on its field.
+    all('fields'),
   ];
 }
