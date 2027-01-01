@@ -10,7 +10,7 @@ export const overviewRoutes = createRouter().openapi(
     tags: ['Overview and search'],
     summary: 'Start here: what there is and how it is organized',
     description:
-      'The meaning of the words, how much there is, all topics with what needs practice, and all kinds of connection',
+      'The meaning of the words, how much there is, all topics with how well the user knows them, his fields, folders and table views, and all kinds of line',
     responses: answers(overviewSchema, 'The overview'),
   }),
   async (c) => c.json(await getOverview(c.env.DB), 200),

@@ -8,53 +8,25 @@ interface Page {
 
 /** Every page of the app, with its path in src/app/router.tsx. A test compares both (src/app/ai-pages.test.tsx). */
 export const PAGES: Readonly<Record<string, Page>> = {
-  knowledge: {
-    title: 'Knowledge',
+  'folders/:folderId': {
+    title: 'Folder',
     shows:
-      'A table of all concepts, and the subpages that the user has made for them. list_records has both: `kind` concepts and subpages',
+      'A folder with its table views as tabs. `view` in the address is the one that is open. fetch with the id of a table view has its filter, and list_records with `tableViewId` the concepts that it shows',
   },
-  'knowledge/pages/:subpageId': { title: 'Subpage', shows: 'The concepts that were put on it' },
-  'concepts/:conceptId': { title: 'Concept', shows: 'The concept with its text and connections' },
-  questions: {
-    title: 'Questions',
+  'concepts/:conceptId': {
+    title: 'Concept',
     shows:
-      'A table of all questions, and the subpages that the user has made for them. list_records has both: `kind` questions and subpages',
-  },
-  'questions/pages/:subpageId': { title: 'Subpage', shows: 'The questions that were put on it' },
-  'questions/:questionId': { title: 'Question', shows: 'The question with its answer' },
-  'questions/:questionId/attempts/:attemptId': {
-    title: 'Attempt',
-    shows: 'What the user has written when he answered the question from memory',
-  },
-  boards: {
-    title: 'Boards',
-    shows:
-      'All boards, and the subpages that the user has made for them. list_records has both: `kind` boards and subpages',
-  },
-  'boards/pages/:subpageId': { title: 'Subpage', shows: 'The boards that were put on it' },
-  'boards/:boardId': {
-    title: 'Board',
-    shows: 'The board. `focus` in the address is the concept that it points to',
+      'The page of a concept with its fields and lines. `drawing` in the address is one of its drawings in full',
   },
   'explore/:centerId': {
     title: 'Explore',
     shows:
-      'A picture of what is around it. get_graph has the same: `of` is its id, and `depth` and `direction` are as in the address',
+      'A picture of what is around a concept. get_graph has the same: `of` is its id, and `depth` and `direction` are as in the address',
   },
-  'topics/:topicId/:tab?': {
-    title: 'Topic',
-    shows:
-      'Its fundamentals, a graph of its concepts, its questions and its concepts, each in a tab. list_records with `topicIds` has all of its questions, concepts and boards',
-  },
-  revision: {
-    title: 'Revision',
-    shows:
-      'What is due: the questions that need practice, and how well the user knows each topic. list_records with `kind` questions, `needsPractice` and `sort` practice has the questions, get_overview the topics',
-  },
-  'revision/practice': {
+  practice: {
     title: 'Practice',
     shows:
-      'One question after the other, for the user to answer from memory. list_records with `kind` questions, `needsPractice` and `sort` practice has them in the same order',
+      'What he is practicing at this moment, one concept after the other. Only his browser knows that. What is due: list_records with `due`',
   },
   trash: { title: 'Trash', shows: 'What was deleted. list_trash has it' },
   'ai-activity': {
@@ -66,11 +38,13 @@ export const PAGES: Readonly<Record<string, Page>> = {
     title: 'AI activity',
     shows: 'One job with everything in it. list_ai_activity with `job` has the same',
   },
-  'templates/:templateId': {
-    title: 'Template',
-    shows: 'A template with its text and topics, written like any text. fetch has the same',
-  },
   'settings/:section?/:itemId?': { title: 'Settings', shows: 'See SETTINGS' },
+};
+
+/** What an address without a page opens. */
+const START: Page = {
+  title: 'Start',
+  shows: 'The folder that he had open last. get_overview has all folders with their table views',
 };
 
 /** The sections of the settings, by what stands in the address. The same test compares them. */
@@ -78,29 +52,24 @@ export const SETTINGS = {
   'how-it-works': {
     title: 'How it works',
     shows:
-      'In Tech and Life: what everything in the app is called and what it does, in simple words for the user. No tool has it',
+      'What everything in the app is called and what it does, in simple words for the user. No tool has it',
   },
   appearance: { title: 'Appearance', shows: 'How the app looks and behaves. get_settings has it' },
-  topics: { title: 'Topics', shows: 'All topics. list_records has them: `kind` topics' },
-  fields: { title: 'Fields', shows: 'In Tech and Life: the types of concepts, and the fields that the user has made' },
-  templates: {
-    title: 'Templates',
-    shows: 'What texts can start with. list_records has them: `kind` templates',
-  },
-  search: {
-    title: 'Search',
-    shows: 'The templates of the search, which are filters with a name. get_settings has them',
+  topics: { title: 'Topics', shows: 'The tree of topics. list_records has it: `kind` topics' },
+  fields: {
+    title: 'Fields',
+    shows:
+      'The types of concepts, and the fields that the user has made. list_records has them: `kind` fields',
   },
   relationships: {
-    title: 'Connections',
-    shows: 'All kinds of connection. list_records has them: `kind` connection_kinds',
+    title: 'Lines',
+    shows: 'All kinds of line. list_records has them: `kind` line_kinds',
   },
   data: {
     title: 'Data and backup',
     shows:
       'How much space is used, and when the last backup was made: get_settings has it. Only the user can download a backup or replace his data with one',
   },
-  updates: { title: 'Updates', shows: 'Which version of the app runs. No tool has it' },
   account: {
     title: 'Account',
     shows: 'The password, and where the user is signed in. Only the user can see and change it',
@@ -111,10 +80,6 @@ export const SETTINGS = {
       'The AIs and programs that may use HaoStudy, and whether they may change something. Only the user can see and change it',
   },
   shortcuts: { title: 'Shortcuts', shows: 'The keys that the app understands. No tool has them' },
-  developer: {
-    title: 'Developer',
-    shows: 'What helps to find mistakes in the app. Nothing of it is knowledge, and no tool has it',
-  },
 } satisfies Record<string, Page>;
 
 export interface Address {
@@ -136,19 +101,21 @@ export function readAddress(given: string, origin: string): Address | null {
   }
   const url = URL.parse(text, `${origin}/`);
   if (!url) return null;
-  // The same path is the same page in every workspace. An address that names none of them is from before the main one had /main, or was written by hand.
+  // The same path is the same page in every workspace. An address that names none of them was written by hand, or is from a text.
   const { inside: path } = splitPath(url.pathname);
   const parts = path.split('/').filter(Boolean).map(decoded);
-  if (parts.length === 0) parts.push('knowledge');
   // What answers have for the content of a file: /api/v1/files/<id>/content
   if (parts[0] === 'api') return parts[3] ? { id: parts[3], blockId: null, page: null } : null;
-  const found = findPage(parts);
+  const found = parts.length === 0 ? { page: START, id: null } : findPage(parts);
   if (!found) return null;
   const page = { ...found.page, path };
   const [panel, inPanel, ...block] = url.searchParams.get('peek')?.split(':') ?? [];
-  if (inPanel && (panel === 'concept' || panel === 'question')) {
+  if (inPanel && panel === 'concept') {
     return { id: inPanel, blockId: block.join(':') || null, page };
   }
+  // A drawing in full, or a table view in its folder: that is what he looks at.
+  const inside = url.searchParams.get('drawing') ?? url.searchParams.get('view');
+  if (found.id && inside) return { id: inside, blockId: null, page };
   if (!found.id && url.origin !== new URL(origin).origin) return null;
   return { id: found.id, blockId: decoded(url.hash.slice(1)) || null, page };
 }
@@ -174,7 +141,7 @@ function findPage(parts: readonly string[]): { page: Page; id: Id | null } | nul
         : name === parts[index],
     );
     if (!fits || parts.length > names.length) continue;
-    // The last one is what the page is about: the attempt, and not its question.
+    // The last one is what the page is about.
     const id = names.findLastIndex((name, index) => /Id\??$/.test(name) && parts[index]);
     return {
       page: (parts[0] === 'settings' && settingsPage(parts[1])) || page,

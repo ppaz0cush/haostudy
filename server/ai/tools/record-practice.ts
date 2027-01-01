@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
-import { newReview } from '../../questions/reviews';
-import { newReviewSchema } from '../../questions/schema';
+import { newResult } from '../../practice/results';
+import { newResultSchema } from '../../practice/schema';
 import { edit } from '../../shared/edit';
 import { ofRecord, placed, together } from '../../shared/steps';
 import { defineChange } from '../tool';
@@ -9,34 +9,33 @@ import { MOST_AT_ONCE } from './saving';
 export const recordPracticeTool = defineChange({
   name: 'record_practice',
   title: 'Record practice',
-  description:
-    'Notes how well the user has just answered questions, up to 50 in one step. Use it when you practice with him: ask the question without showing the answer, let him answer, compare it with the answer that is saved, and agree with him on the confidence. It counts as practiced now, and decides what he practices next. Never record something that he has not answered in this conversation. What was recorded before can be read, but not changed. When he says what he has missed or forgotten, first add that to the `note` of the question with save_questions, in a few words and together with what is there: he sees it the next time. Do this before you record, because that gives the question another `version`.',
+  description: `Notes how well the user has just known concepts, up to ${MOST_AT_ONCE} in one step: no, partly or good. Only use it when he has asked you to record it, and only for what he has answered in this conversation. He decides the rating, not you: compare his answer with the page, say what you think, and ask him.
+
+It counts as practiced now, and decides what comes again when: no tomorrow, partly in 3 days, good in a week. What was recorded before can be read (list_records with \`kind\` results), but not changed. What he did not remember, he writes himself into "Missed" in the app. Only Tech has practice.`,
   effect: 'changes',
+  about: 'practiceResults',
   input: z.strictObject({
-    answers: z
+    results: z
       .array(
         z.strictObject({
-          questionId: z.string().meta({ description: 'The id of the question' }),
-          ...newReviewSchema.shape,
+          conceptId: z.string().meta({ description: 'The id of the concept' }),
+          ...newResultSchema.shape,
         }),
       )
       .min(1)
       .max(MOST_AT_ONCE)
-      .meta({ description: 'Each question that he has answered, with how well he knew it' }),
+      .meta({ description: 'Each concept that he has answered, with how well he knew it' }),
   }),
-  isOnlyForMain: true,
-  ifWrong: 'Only the main workspace has questions, so this has no `workspace`',
-  covers: ['POST /questions/{id}/reviews'],
-  run({ editor }, { answers }) {
+  covers: ['POST /concepts/{id}/results'],
+  run({ editor }, { results }) {
     const { load, change } = together(
-      answers.map(({ questionId, ...review }, index) =>
-        placed(`answers.${index}`, () => ofRecord(newReview(questionId, review))),
+      results.map(({ conceptId, rating }, index) =>
+        placed(`results.${index}`, () => ofRecord(newResult(conceptId, rating))),
       ),
     );
     return edit(editor, {
       load,
-      // The version would also fit the question, whose note the AI may not have read.
-      change: (copy) => ({ recorded: change(copy).map((it) => ({ ...it, version: undefined })) }),
+      change: (copy) => ({ recorded: change(copy).map(({ version: _, ...result }) => result) }),
     });
   },
 });

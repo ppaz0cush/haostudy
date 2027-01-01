@@ -1,57 +1,38 @@
 import type { TableName, WireRecords } from '@/contract';
-import type { Id, SubpageScope } from '@/domain';
+import type { Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import type { WorkingCopy } from './working-copy';
 
 /** What programs call the records, in singular. */
 export const NAMES = {
-  topics: 'topic',
-  subpages: 'subpage',
   concepts: 'concept',
-  relationshipTypes: 'connection kind',
-  relationships: 'connection',
-  boards: 'board',
-  boardFrames: 'frame',
-  boardNodes: 'node',
-  questions: 'question',
-  questionReviews: 'review',
-  attempts: 'attempt',
-  savedViews: 'view',
-  templates: 'template',
-  documents: 'document',
-  drawings: 'drawing',
-  attachments: 'file',
+  topics: 'topic',
   fields: 'field',
   choices: 'choice',
   folders: 'folder',
   tableViews: 'table view',
+  relationships: 'line',
+  relationshipTypes: 'kind of line',
   practiceResults: 'result',
+  documents: 'document',
+  drawings: 'drawing',
+  attachments: 'file',
 } as const satisfies Record<TableName, string>;
 
 /** Where to find the ids of what does not exist under the given one. */
 const LISTS: Record<TableName, string> = {
-  topics: 'GET /topics lists all',
-  subpages: 'GET /subpages lists all',
   concepts: 'GET /search finds concepts by their words',
-  relationshipTypes: 'GET /connection-kinds lists all',
-  relationships: 'GET /concepts/{id} lists the connections of a concept',
-  boards: 'GET /boards lists all',
-  boardFrames: 'GET /boards/{id} lists the frames of a board',
-  boardNodes: 'GET /boards/{id} lists the nodes of a board',
-  questions: 'GET /search finds questions by their words',
-  questionReviews: 'GET /questions/{id} lists the reviews of a question',
-  attempts: 'GET /questions/{id}/attempts lists the attempts at a question',
-  savedViews: 'GET /views lists all',
-  templates: 'GET /templates lists all',
-  documents:
-    'A document has the id of its concept, question, attempt or template, or the one that these name',
+  topics: 'GET /topics lists all',
+  fields: 'GET /fields lists all',
+  choices: 'GET /fields lists all with their choices',
+  folders: 'GET /folders lists all',
+  tableViews: 'GET /table-views lists all',
+  relationships: 'GET /concepts/{id} lists the lines of a concept',
+  relationshipTypes: 'GET /line-kinds lists all',
+  practiceResults: 'GET /concepts/{id}/results lists those of a concept',
+  documents: 'A document has the id of its concept, or the one that this names',
   drawings: 'GET /drawings lists all',
   attachments: 'GET /files lists all',
-  fields: 'The app shows all of them',
-  choices: 'The app shows all of them',
-  folders: 'The app shows all of them',
-  tableViews: 'The app shows all of them',
-  practiceResults: 'The app shows them at their concept',
 };
 
 export const notFound = (table: TableName, id: Id): ApiError =>
@@ -79,21 +60,5 @@ export function requireReferences(
   throw new ApiError(
     'inconsistent',
     `${field}: there is no ${NAMES[table]} "${missing}". ${LISTS[table]}`,
-  );
-}
-
-/** A question can only be on a subpage of Questions, and so on. */
-export function requireSubpages(
-  copy: WorkingCopy,
-  scope: SubpageScope,
-  ids: readonly Id[] | undefined,
-  field = 'body.subpageIds',
-): void {
-  requireReferences(copy, 'subpages', field, ids);
-  const wrong = ids?.find((id) => copy.get('subpages', id)?.scope !== scope);
-  if (wrong === undefined) return;
-  throw new ApiError(
-    'inconsistent',
-    `${field}: the subpage "${wrong}" is not for ${scope}. ${LISTS.subpages}, and \`of\` says what each is for`,
   );
 }

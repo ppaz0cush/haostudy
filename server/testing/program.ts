@@ -1,8 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
 import {
-  addConceptToBoard,
-  createBoard,
   createRelationship,
   BASES,
   type Id,
@@ -52,8 +50,7 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
     };
     await saveChanges(db, workspaceId, request, 'browser');
   };
-  // The other workspace may have it already, and then it comes from there first.
-  if (space !== 'wiki') await untilSaved(() => store([RELATED_TO]));
+  await untilSaved(() => store([RELATED_TO]));
   return {
     ...client,
     workspaceId,
@@ -64,24 +61,9 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
       return answer.id;
     },
     store,
-    /** Only the user connects concepts and makes boards, in the app. Both say the id of what is new. */
+    /** Only the user makes lines, in the app. Says the id of the new one. */
     connect: (sourceId: Id, targetId: Id, typeId = RELATED_TO.id): Promise<Id> =>
       changeAs(null, (copy) => createRelationship(copy, { sourceId, targetId, typeId })!.id, db),
-    makeBoard: (
-      board: Parameters<typeof createBoard>[1],
-      conceptIds: readonly Id[] = [],
-    ): Promise<Id> =>
-      changeAs(
-        null,
-        (copy) => {
-          const { id } = createBoard(copy, board);
-          conceptIds.forEach((conceptId, index) =>
-            addConceptToBoard(copy, id, conceptId, { x: index * 300, y: 0 }),
-          );
-          return id;
-        },
-        db,
-      ),
   };
 }
 
@@ -96,12 +78,9 @@ export async function startProgram(name = 'Copilot') {
   const startIn = async (space: Space) =>
     programIn(space, (await startSpace(space)).id, createClient({ key, base: BASES[space].api }));
   return {
-    ...(await programIn('main', id, createClient({ key }))),
+    ...(await programIn('tech', id, createClient({ key }))),
     session,
     /** The same program in another workspace, which has no content either. */
-    startDraft: () => startIn('draft'),
-    startWiki: () => startIn('wiki'),
-    startTech: () => startIn('tech'),
     startLife: () => startIn('life'),
   };
 }

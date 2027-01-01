@@ -3,7 +3,7 @@ import { nowIso, type Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { SQL } from '../records/statements';
 import { isCurrent, isRefusedByGuard, requireWorkspace } from '../workspaces/workspaces';
-import { deletions, documentsOfDeleted, drawingsOfDeleted } from './deleted';
+import { deletions, documentsOfDeleted } from './deleted';
 import { hasNoOwner, isShown, isShownNowhere, ownerlessBefore } from './ownerless';
 
 /**
@@ -125,7 +125,7 @@ async function findDocuments(
   return results.map(({ id }) => id);
 }
 
-/** Drawings that are only in these documents, belong to a board that is meant, or to nothing at all. */
+/** Drawings that are only in these documents, or that nothing shows at all. */
 async function findDrawings(
   db: D1Database,
   workspaceId: string,
@@ -137,12 +137,11 @@ async function findDrawings(
   const isMeant =
     request.content?.table === 'drawings'
       ? IS_NAMED
-      : `(${IS_LEFT_OVER} OR ${isShown(isIn('d.id'), isIn('v.record_id'))}
-          OR t.id IN (SELECT id FROM (${drawingsOfDeleted(MEANT)})))`;
+      : `(${IS_LEFT_OVER} OR ${isShown(isIn('d.id'), isIn('v.record_id'))})`;
   const { results } = await db
     .prepare(
       `SELECT t.id FROM drawings t WHERE ${MAY_BE_DELETED} AND ${isMeant}
-       AND ${isShownNowhere(isIn('d.id', 'NOT'), isIn('v.record_id', 'NOT'), request.content ? undefined : `NOT (${MEANT})`)}`,
+       AND ${isShownNowhere(isIn('d.id', 'NOT'), isIn('v.record_id', 'NOT'))}`,
     )
     .bind(...parametersOf(workspaceId, request), JSON.stringify(documents))
     .all<{ id: Id }>();

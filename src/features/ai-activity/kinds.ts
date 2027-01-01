@@ -26,8 +26,8 @@ interface Kind {
 export const KINDS: Record<ActivityType, Kind> = {
   concept: { icon: Lightbulb, nouns: NOUNS.concepts },
   topic: { icon: Hash, nouns: NOUNS.topics },
-  connection: { icon: Spline, nouns: NOUNS.relationships },
-  'connection kind': { icon: Spline, nouns: NOUNS.relationshipTypes },
+  line: { icon: Spline, nouns: NOUNS.relationships },
+  'kind of line': { icon: Spline, nouns: NOUNS.relationshipTypes },
   field: { icon: SlidersHorizontal, nouns: NOUNS.fields },
   choice: { icon: CircleDot, nouns: NOUNS.choices },
   folder: { icon: Folder, nouns: NOUNS.folders },

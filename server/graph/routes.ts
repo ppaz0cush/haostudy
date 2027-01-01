@@ -7,10 +7,10 @@ export const graphRoutes = createRouter().openapi(
   createRoute({
     method: 'get',
     path: '/graph',
-    tags: ['Connections'],
-    summary: 'Explore what is around a concept or question',
+    tags: ['Lines'],
+    summary: 'Explore what is around a concept',
     description:
-      'Follows connections step by step, whatever board they are on. Use it to understand how something belongs together before you explain or extend it',
+      'Follows lines step by step, whatever drawing they are on. Use it to understand how something belongs together before you explain or extend it',
     request: { query: graphQuery },
     responses: answers(graphSchema, 'The concepts nearby and what connects them'),
   }),
