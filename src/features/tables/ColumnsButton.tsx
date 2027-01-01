@@ -16,9 +16,11 @@ export const ColumnsButton = ({ view }: { view: OpenTableView }) => (
     size="sm"
     variant="ghost"
     icon={Settings2}
+    title="Columns"
     onClick={({ currentTarget }) => openPopover(currentTarget, () => <Columns view={view} />)}
   >
-    Columns
+    {/* Beside the side panel, the names of the table views need the room. */}
+    <span className="@max-3xl:sr-only">Columns</span>
   </Button>
 );
 

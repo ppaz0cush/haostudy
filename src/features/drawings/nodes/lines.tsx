@@ -108,7 +108,8 @@ export function lineMenu(
     {
       label: line.note ? 'Edit note' : 'Add a note',
       icon: MessageSquareText,
-      onSelect: () => showLineNote(id, at, true),
+      // The menu gives the keyboard back when it closes, and the note would close with that.
+      onSelect: () => void setTimeout(() => showLineNote(id, at, true)),
     },
     {
       label: 'Has a direction',

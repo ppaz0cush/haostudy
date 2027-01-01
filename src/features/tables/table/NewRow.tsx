@@ -1,8 +1,9 @@
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
-import { transact } from '@/data';
-import { createConcept, filterTable, onOneLine, type TableContext } from '@/domain';
-import type { NewConceptGiven } from '@/features/concepts';
+import { useRef, useState } from 'react';
+import { createNewConcept, transact } from '@/data';
+import { filterTable, type Id, type TableContext } from '@/domain';
+import { nameOf, type NewConceptGiven } from '@/features/concepts';
+import { changeConcepts } from '@/features/fields';
 import { openConcept } from '@/navigation';
 import { useUncommittedInput } from '@/shared/hooks/use-uncommitted-input';
 import { toast } from '@/shared/ui/toast';
@@ -17,28 +18,45 @@ interface NewRowProps {
 /** The last row: a name and Enter make a concept with what the filter asks for, and the field is ready for the next one. Leaving it keeps what is written, except with Escape. */
 export function NewRow({ view, context, given }: NewRowProps) {
   const [draft, setDraft] = useState('');
-  const create = () => {
+  /** What was made while he is still in the field, for example because he looks something up in another window. He can go on with the name then. */
+  const made = useRef<{ id: Id; title: string } | null>(null);
+  const save = () => {
     const title = draft.trim();
-    if (!title) return;
-    setDraft('');
-    const concept = transact({ label: `Create “${onOneLine(title)}”` }, (tx) =>
-      createConcept(tx, { ...given, title }),
+    if (!title || title === made.current?.title) return;
+    if (made.current) {
+      changeConcepts([made.current.id], 'Rename concept', { title });
+      made.current.title = title;
+      return;
+    }
+    const name = `“${nameOf({ title })}”`;
+    const concept = transact({ label: `Create ${name}` }, (tx) =>
+      createNewConcept(tx, { ...given, title }),
     );
+    made.current = { id: concept.id, title };
     const isShown = filterTable([concept], view.filter, context).length > 0;
     toast({
       id: 'concept-created',
-      title: `Created “${onOneLine(title)}”`,
+      title: `Created ${name}`,
       description: isShown ? undefined : 'The filter of this table view hides it.',
       action: { label: 'Open', onClick: () => openConcept(concept.id) },
     });
   };
-  const input = useUncommittedInput(create);
+  const input = useUncommittedInput(save);
+  /** Ready for the next one. */
+  const startAnew = () => {
+    made.current = null;
+    setDraft('');
+  };
+  const finish = () => {
+    input.commit();
+    startAnew();
+  };
   return (
     <form
       className="sticky left-0 flex w-fit items-start border-b border-transparent text-fg-muted focus-within:text-fg"
       onSubmit={(event) => {
         event.preventDefault();
-        input.commit();
+        finish();
       }}
     >
       <span className="flex h-8 w-9 items-center justify-center">
@@ -53,17 +71,20 @@ export function NewRow({ view, context, given }: NewRowProps) {
           setDraft(target.value);
           input.note();
         }}
-        onBlur={input.commit}
+        onBlur={({ currentTarget: field }) => {
+          input.commit();
+          if (document.activeElement !== field) startAnew();
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            input.commit();
+            finish();
           } else if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             input.clear();
-            if (draft) setDraft('');
+            if (draft) startAnew();
             else event.currentTarget.blur();
           }
         }}

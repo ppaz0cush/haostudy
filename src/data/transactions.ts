@@ -87,6 +87,12 @@ interface HistoryState {
   scopes: ReadonlyMap<string, Stacks>;
 }
 
+/** What taking a step back has to look at. */
+const idsOfContent = (content: ContentStep): Id[] => [
+  content.id,
+  ...(content.kind === 'new text' ? referencedDrawingIds(content.after) : []),
+];
+
 const EMPTY: Stacks = { undo: [], redo: [], changedAt: 0, latestId: null };
 const useHistoryStore = create<HistoryState>()(() => ({ scopes: new Map() }));
 
@@ -101,7 +107,7 @@ function setStacks(scope: string, patch: Partial<Stacks>) {
     ...done,
     ...undone,
   ]);
-  pinContents(new Set(entries.flatMap(({ contents }) => contents.map(({ id }) => id))));
+  pinContents(new Set(entries.flatMap(({ contents }) => contents.flatMap(idsOfContent))));
 }
 
 export interface TransactOptions {
@@ -245,6 +251,12 @@ function removesDrawnSince({ before, after, drawn }: TextStep): boolean {
   });
 }
 
+/** Whether somebody has drawn in it since it was made. When it is not known any more, it may be. */
+function isDrawnOn(id: Id): boolean {
+  const drawing = getCachedDrawing(id);
+  return drawing === undefined || drawing.updatedAt !== drawing.createdAt;
+}
+
 /** Whether taking a step back would take away what somebody has written or drawn since. */
 function isInTheWay(content: ContentStep): boolean {
   switch (content.kind) {
@@ -253,7 +265,8 @@ function isInTheWay(content: ContentStep): boolean {
       return removesDrawnSince(content);
     case 'new text': {
       const now = getCachedDocument(content.id);
-      return content.isThere && now !== undefined && !isSameContent(now.blocks, content.after);
+      const isWritten = now !== undefined && !isSameContent(now.blocks, content.after);
+      return content.isThere && (isWritten || referencedDrawingIds(content.after).some(isDrawnOn));
     }
     // It is only known as a whole.
     case 'drawing':

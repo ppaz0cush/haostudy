@@ -42,7 +42,6 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
@@ -136,7 +135,6 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
 
   const makeConcepts = (ids: readonly string[], given?: { note?: string; title?: string }) => {
     if (!pageOf) return;
-    const pages: ReturnType<typeof makeConcept>['document'][] = [];
     editing.both((copy) => {
       const nodes = copy.nodes.filter(
         (node) =>
@@ -145,7 +143,8 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           !existingConcept(node, knowledgeNow()),
       );
       if (nodes.length === 0) return;
-      transact({ label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' }, (tx) => {
+      const label = nodes.length === 1 ? 'Make a concept' : 'Make concepts';
+      transact({ label }, (tx, contents) => {
         for (const node of nodes) {
           const text = (given?.title ?? node.text).trim();
           const note = given?.note ?? node.note ?? '';
@@ -156,12 +155,11 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           });
           // Its page begins with it.
           delete node.note;
-          pages.push(made.document);
+          if (made.document) contents.addText(made.document);
         }
         turnIntoLines(tx, copy);
       });
     });
-    storePages(pages);
   };
 
   const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);

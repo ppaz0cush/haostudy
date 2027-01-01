@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   CircleDashed,
   Clock,
+  FilterX,
   Flag,
   ListFilter,
   Shapes,
@@ -25,6 +26,7 @@ import {
 } from '@/domain';
 import { PRIORITY_CHOICES, RESULT_CHOICES, STATUS_CHOICES, TopicPicker } from '@/features/fields';
 import { IS_PRACTICED } from '@/shared/config/space';
+import { cn } from '@/shared/lib/cn';
 import { plural } from '@/shared/lib/format';
 import { useLive, type Live } from '@/shared/lib/live';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -72,7 +74,7 @@ export function TableFilters({ view, context }: TableFiltersProps) {
         onValueChange={(text) => set({ text })}
         placeholder="Filter by name"
         aria-label="Filter by name"
-        className="w-52 @max-[72rem]:w-40"
+        className="w-52 @max-[72rem]:w-40 @max-xl:w-32"
       />
       <TopicFilter view={view} />
       <ChoiceFilter
@@ -126,17 +128,25 @@ export function TableFilters({ view, context }: TableFiltersProps) {
         onClear={() => set({ advanced: NO_TABLE_CONDITIONS })}
       />
       {DATES.map(({ key, label, icon }) => (
-        <DateFilterButton
-          key={key}
-          icon={icon}
-          label={label}
-          value={liveFilter(view, key)}
-          onChange={(dates) => set({ [key]: dates })}
-        />
+        // Beside the side panel, one row has to be enough. “Advanced” asks for the same dates.
+        <span key={key} className={cn(view.filter[key].type === 'any' && '@max-3xl:hidden')}>
+          <DateFilterButton
+            icon={icon}
+            label={label}
+            value={liveFilter(view, key)}
+            onChange={(dates) => set({ [key]: dates })}
+          />
+        </span>
       ))}
       {isFiltered(view) && (
-        <Button size="sm" variant="ghost" onClick={() => clearFilter(view)}>
-          Clear filters
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={FilterX}
+          title="Clear filters"
+          onClick={() => clearFilter(view)}
+        >
+          <span className="@max-[72rem]:sr-only">Clear filters</span>
         </Button>
       )}
     </>
@@ -155,6 +165,7 @@ function TopicFilter({ view }: { view: OpenTableView }) {
       match={liveFilter(view, 'topicMatch')}
       onChange={onChange}
       onMatchChange={(topicMatch) => changeFilter(view, { topicMatch })}
+      onClear={() => changeFilter(view, { topicIds: [], topicMatch: 'any' })}
       // One that was deleted says nothing, so it is not shown either. It comes back with it.
       nameOf={(id) => onOneLine(topics.get(id)?.name ?? '')}
       picker={<LiveTopicPicker value={chosen} onChange={onChange} />}

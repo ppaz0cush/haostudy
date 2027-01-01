@@ -13,9 +13,23 @@ What is unfinished or untested, by package, for the agent who tests and cleans u
   clicked; Life not opened. A hit in a drawing does not say which node. The search finds notes in Excalidraw only when its `plainText` has them.
 - **N (notes):** old tests need changes (`NoteHost.test.tsx`, `unknown-content.test.tsx`, perhaps the writer of Markdown). Not tried: what an AI sends and reads, readable backups, Firefox, reduced motion.
   `src/data/simulation` writes no notes.
+- **B (page of a concept):** no tests. Not tried: without a connection, two computers, Firefox, only the keyboard, very long names and texts, "Only this section", a field of his own added with "+" on the page,
+  the other entries in the menu of a line, another type from the menu, going to the passage from "Appears in", pages in Life. A question in a template is the same one on every page that starts with it, and has no
+  line to these pages; the same in a copy. A question made in a text, or a concept made with "@", is a step of its own for Ctrl+Z outside of the text. "Used in" counts a question that is on a page twice, as a line and as a place.
+  Will fail: `plugged-in.test.tsx` and the tests of `vocabulary.ts` and of the editor's blocks, because of the block `question`; formatting; unused exports.
 - **F1 (records):** never run: repair of circles and leftovers from two computers, restoring one earlier value, backup and restore of the new records, sorting and practice with many concepts. Not measured:
   10,000 concepts with 20 fields. After a reload, a concept that is restored loses a topic that was deleted meanwhile, instead of getting the one above. Will fail: the checksum of `0022`, the missing
   `version-21` example, raw INSERTs in tests.
+- **A (folders, tables, fields, filters):** no tests; `TableViewActions.test.tsx` was adapted and never run. Main, Draft and the Wiki were not opened after changes in the shared table, `OptionPicker`, `InlineEdit`,
+  `LinkFilter` and `DateFilterButton`. Not tried: a text that another tab changes while it is being edited, circles of folders or topics from two computers, no connection, typing Vietnamese. Worth a test first:
+  `setValue` with a deleted choice, `NewRow`, `ValueInput`, several concepts with different topics, order after dragging. Measured only in the development build. Missing: the name column does not stay when the
+  table is scrolled sideways, order of choices, keys for type and own fields; "Used in is 0" counts only lines until the server has answered; at 1,000 pixels with the panel open the table is very narrow.
+  `layout.groupBy` is stored and nothing shows it.
+- **D (practice, deleting, example content):** no tests. Not tried: deleting several concepts of which some have drawings, another tab that changes something while the dialog is open, practice with thousands, without a
+  connection, and with a concept that is deleted meanwhile. Right after drawing, deleting may not ask, because the app does not know the drawing yet; nothing is lost. Old versions of a page together with its
+  drawings are not built.
+- **N, second part:** after "Make it a concept" is taken back, one more Ctrl+Z seems to do nothing. Not tried: taking it back after somebody has written on the new page, notes in mindmaps and Excalidraw. Pasting a copied
+  picture logs `ERR_UNKNOWN_URL_SCHEME` once.
 - **Not built, decided by the user for now:** table views as cards, the block `tableView` on a page.
 - **To remove when he says so, after his check:** everything old (S), and from the list that he got: the old example content, the app on his own computer with "AI sees your screen", exploration, search
   templates, defaults for new records, changing dates by hand.

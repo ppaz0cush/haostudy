@@ -39,7 +39,7 @@ interface NewFieldOptions {
 export const openNewField = (anchor: PopupAnchor, options: NewFieldOptions = {}): void =>
   openPopover(anchor, (close) => <NewField {...options} onDone={close} />);
 
-export function NewField({
+function NewField({
   shownIn,
   onCreated,
   onDone,

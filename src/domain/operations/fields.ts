@@ -116,8 +116,14 @@ export function setValue(
     const concept = tx.get('concepts', id);
     if (!concept) continue;
     const { [fieldId]: before, ...others } = concept.values;
-    if (isSame(before, value)) continue;
-    const values = isEmptyValue(value) ? others : { ...others, [fieldId]: value! };
+    // Nobody sees a choice that was deleted, so nobody has taken it away. It comes back with its choice.
+    const unseen =
+      field.isMultiple && Array.isArray(before)
+        ? (before as readonly Id[]).filter((choice) => !choices.get(choice))
+        : [];
+    const next = unseen.length > 0 ? [...((value ?? []) as readonly Id[]), ...unseen] : value;
+    if (isSame(before, next)) continue;
+    const values = isEmptyValue(next) ? others : { ...others, [fieldId]: next! };
     tx.update('concepts', id, { values, updatedAt });
   }
   return true;
