@@ -79,14 +79,15 @@ const drawnElementSchema = named(
   'DrawingElement',
   z.object({
     id: z.string(),
-    kind: z.enum([...kinds, 'freehand', 'image', 'other', 'branch']).meta({
+    kind: z.enum([...kinds, 'freehand', 'image', 'other', 'branch', 'node']).meta({
       description:
-        'text: words without a shape. line: an arrow without a head. frame: a box with a name around others. freehand: drawn with a pen, and only its place is known. branch: of a mindmap',
+        'text: words without a shape. line: an arrow without a head. frame: a box with a name around others. freehand: drawn with a pen, and only its place is known. branch: of a mindmap. node: of a knowledge graph. Lines between its concepts are no elements of it, see GET /graph',
     }),
     words: z.string().optional().meta({
       description:
         'In a shape or on an arrow. A text consists of them, and of a frame they are the name',
     }),
+    note: z.string().optional().meta({ description: 'What the user has noted on it, as Markdown' }),
     from: z.string().optional().meta({
       description: 'arrow, line: the id of the element where it starts',
     }),
@@ -98,11 +99,10 @@ const drawnElementSchema = named(
       description: 'Of a mindmap: the id of the branch above it',
     }),
     linkTo: z.string().optional().meta({
-      description:
-        'On a board or mindmap: the id of the concept or question that opens when the user clicks the element',
+      description: 'The id of the concept whose page the element opens',
     }),
     color: z.enum(colors).optional().meta({
-      description: 'Of the line, with a pale filling. Black if it is missing',
+      description: 'Of the filling, or of the line when there is none. Black if it is missing',
     }),
     x: z.number().optional().meta({ description: 'The left edge' }),
     y: z.number().optional().meta({ description: 'The upper edge. It grows downwards' }),
