@@ -35,7 +35,7 @@ const OF_WIKI: Partial<Record<keyof typeof SHORTCUTS, string>> = {
 /** The same for Tech and Life. Those that only these two have are marked in the registry (`isNew`). */
 const OF_NEW: Partial<Record<keyof typeof SHORTCUTS, string>> = {
   search: SHORTCUTS.search.label,
-  searchEverything: SHORTCUTS.searchEverything.label,
+  searchEverything: 'Clear the search filters',
   help: SHORTCUTS.help.label,
   newConcept: SHORTCUTS.newConcept.label,
   ...(IS_PRACTICED && { newQuestion: SHORTCUTS.newQuestion.label }),

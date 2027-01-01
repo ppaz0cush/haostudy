@@ -123,7 +123,7 @@ export function useCommandsOfSpace(): Command[] {
   return [
     ...create,
     ...practice,
-    page(routes.start, 'Go to the folder that was open last', Folder),
+    page(routes.start, 'Go to the last folder', Folder),
     page(routes.aiActivity(), 'Open AI activity', Bot),
     page(routes.trash, 'Open trash', Trash2),
     page(routes.settings(), 'Open settings', Settings, SHORTCUTS.goSettings.keys),

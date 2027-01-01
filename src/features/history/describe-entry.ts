@@ -89,13 +89,20 @@ export function describeEntry(entry: TrashEntry): string {
   // That a connection was hidden on a board is not worth mentioning, unlike the topic or the page of a board.
   const links = partsOf(
     changed,
-    TABLES.filter((table) => table !== 'boards' || isLabel || isPage),
+    TABLES.filter(
+      (table) =>
+        (table !== 'boards' || isLabel || isPage) &&
+        !(table === 'topics' && kinds.has('topics')),
+    ),
   );
+  // They have moved one step up when it was deleted.
+  const below = kinds.has('topics') ? (changed.topics ?? 0) : 0;
   const verb = isLabel ? 'used by' : isPage ? 'for' : 'linked from';
   return capitalize(
     [
       itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),
       ...(belongings.length > 0 ? [`with ${sayAll(belongings)}`] : []),
+      ...(below > 0 ? [`with ${plural(below, 'topic')} below it, which stayed`] : []),
       ...(links.length > 0 ? [`${verb} ${sayAll(links)}`] : []),
     ].join(', '),
   );
