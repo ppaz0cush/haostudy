@@ -12,7 +12,7 @@ on this folder; it depends on nothing.
 | `mindmap/`    | What is on a mindmap: its branches and lines, how they are stored, and lists of other programs                                                                  |
 | `graph/`      | The same for a knowledge graph, and what can be done with one: `changeGraph` with what `editing.ts`, `frames.ts`, `copying.ts` and `lines.ts` have              |
 | `excalidraw/` | What an element of Excalidraw says, leads to and has as a note, and how somebody else than Excalidraw changes one                                               |
-| `mermaid/`    | Diagrams that are written as code: which text is one, the address that shows it, and repairing what AIs write                                                    |
+| `mermaid/`    | Diagrams that are written as code: which text is one, the address that shows it, and repairing what AIs write                                                   |
 | `notes/`      | What a note can have: reading, writing, its words, and turning it into the first blocks of a page.                                                              |
 | `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since                                                                    |
 

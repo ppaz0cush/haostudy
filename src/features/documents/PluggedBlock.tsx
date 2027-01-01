@@ -3,7 +3,6 @@ import { use } from 'react';
 import type { DocBlock, Id } from '@/domain';
 import { PluggedPart } from '@/shared/ui/PluggedPart';
 import { TextPlaceContext } from './text-place';
-import type { DocumentEditor } from './editor-schema';
 import { PAGE_BLOCKS, type BlockProps, type PageBlock } from './page-blocks';
 
 /** The blocks that other features bring, as the editor needs them. */
@@ -79,13 +78,4 @@ export function PluggedBlock({ id, blockId, props, onChange, onRemove }: Plugged
       </PluggedPart>
     </div>
   );
-}
-
-/** Opens what the block that is selected as a whole leads to, as a click on it does. Returns false when there is none. */
-export function openSelectedBlock(editor: DocumentEditor): boolean {
-  if (!editor.isFocused()) return false;
-  const { block } = editor.getTextCursorPosition();
-  if (!PAGE_BLOCKS.find(block.type)?.opensWithEnter) return false;
-  editor.domElement?.querySelector<HTMLElement>(`[data-id="${CSS.escape(block.id)}"] a`)?.click();
-  return true;
 }
