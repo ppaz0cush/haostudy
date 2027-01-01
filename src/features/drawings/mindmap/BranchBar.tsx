@@ -1,7 +1,9 @@
 import { Link2, Network, Pencil, Plus, Spline, Unlink } from 'lucide-react';
 import { useEntities } from '@/data';
 import { isSameName, type Branch } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { Button, IconButton } from '@/shared/ui/Button';
+import { ConceptButtons } from '../nodes/ConceptButtons';
 import type { MapSupport } from '../engine';
 import type { MapEditing } from './editing';
 import type { Target } from './knowledge';
@@ -23,14 +25,30 @@ export function BranchBar({
   branch,
   target,
   editing,
-  commands: { open, link, related },
+  commands: { open, link, related, makeConcept, note },
   support,
   onCreated,
   onDone,
 }: BranchBarProps) {
   return (
     <>
-      {open ? (
+      {IS_NEW ? (
+        <ConceptButtons
+          words={branch.text}
+          conceptId={target?.title == null ? null : target.id}
+          isPointing={branch.link !== undefined}
+          hasNote={branch.note !== undefined}
+          onMakeConcept={makeConcept ?? null}
+          onPoint={(anchor) => link?.(anchor)}
+          onTakeOff={() => {
+            editing.unlink(branch.id);
+            onDone();
+          }}
+          onNote={(anchor) => note?.(anchor)}
+          // A letter alone is written on the branch.
+          noteKey="alt+n"
+        />
+      ) : open ? (
         <>
           <Button size="sm" variant="ghost" className="min-w-0 shrink" onClick={open}>
             <span className="max-w-56 truncate">

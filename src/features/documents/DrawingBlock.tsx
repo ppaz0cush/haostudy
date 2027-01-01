@@ -2,6 +2,8 @@ import { createReactBlockSpec } from '@blocknote/react';
 import { Copy, CopyPlus } from 'lucide-react';
 import { copyDrawing } from '@/data';
 import { DRAWING_BLOCK, type Id } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
+import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { IconButton } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
@@ -83,7 +85,13 @@ function DrawingBlock({
         label="Drawing width"
         onResized={(next) => onChange({ width: next })}
       >
-        <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
+        <div
+          className={cn(
+            'absolute right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100',
+            // The signs of what is drawn stand at upper right corners, and can be used on the page.
+            IS_NEW ? 'bottom-1.5' : 'top-1.5',
+          )}
+        >
           <IconButton
             icon={CopyPlus}
             variant="default"

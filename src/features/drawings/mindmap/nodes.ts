@@ -1,5 +1,6 @@
 import type { Node } from '@xyflow/react';
-import { branchesIn, isSame, type ColorName, type Mindmap } from '@/domain';
+import { branchesIn, isSame, type ColorName, type Id, type Mindmap } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { targetOf, type Knowledge } from './knowledge';
 import { styleOf, type PlacedBranch } from './layout';
 
@@ -10,8 +11,10 @@ export interface BranchLook extends Record<string, unknown> {
   side: PlacedBranch['side'];
   tone: ColorName;
   isUntitled: boolean;
-  /** The color of what it leads to. */
+  /** The color of what it leads to. In Tech and Life, a sign says that it is a concept. */
   mark: ColorName | null;
+  conceptId: Id | null;
+  note: string | undefined;
   /** What it leads to, when that is not what it says. */
   hint: string | undefined;
   /** How many branches are below it. */
@@ -76,7 +79,9 @@ function toNode(
       side,
       tone,
       isUntitled: !branch.text && !target,
-      mark: branch.link ? (target?.tone ?? 'gray') : null,
+      mark: branch.link && !IS_NEW ? (target?.tone ?? 'gray') : null,
+      conceptId: IS_NEW && target?.title != null ? target.id : null,
+      note: IS_NEW ? branch.note : undefined,
       hint: title && title !== lines.join(' ') ? title : undefined,
       below: branchesIn(branch).length - 1,
       isFolded: Boolean(branch.isFolded),

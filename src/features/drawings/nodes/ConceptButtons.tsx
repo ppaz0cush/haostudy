@@ -17,6 +17,7 @@ interface ConceptButtonsProps {
   onPoint: (anchor: Element) => void;
   onTakeOff: () => void;
   onNote: (anchor: Element) => void;
+  noteKey?: string;
 }
 
 /** What every node can be and have, whichever kind of drawing it is on. */
@@ -29,6 +30,7 @@ export function ConceptButtons({
   onPoint,
   onTakeOff,
   onNote,
+  noteKey = 'm',
 }: ConceptButtonsProps) {
   const title = useEntities((state) => state.concepts.get(conceptId ?? '')?.title);
   return (
@@ -66,7 +68,7 @@ export function ConceptButtons({
         size="sm"
         icon={MessageSquareText}
         label={hasNote ? 'Edit note' : 'Add a note'}
-        shortcut="m"
+        shortcut={noteKey}
         onClick={({ currentTarget }) => onNote(currentTarget)}
       />
     </>
