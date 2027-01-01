@@ -5,7 +5,7 @@ import {
   MessageCircleQuestion,
   type LucideIcon,
 } from 'lucide-react';
-import { createDocument, createDrawing, createNewConcept, transact } from '@/data';
+import { createDrawing, createNewConcept, transact } from '@/data';
 import {
   documentIdFor,
   drawingBlock,
@@ -17,6 +17,7 @@ import {
   type DocBlock,
   type Id,
   type Space,
+  type Tx,
 } from '@/domain';
 import { OFFERED_DRAWINGS, type DrawingKind } from '@/features/drawings';
 import { setEditing } from '@/features/reading';
@@ -31,6 +32,9 @@ function askForNewName(anchor: PopupAnchor, label: string): Promise<string | nul
   import('./pages').catch(console.warn);
   return askForName(anchor, `Name of the new ${label.toLowerCase()}`);
 }
+
+/** He can have deleted it. */
+const existingType = (tx: Tx, typeId: Id): Id | null => tx.get('choices', typeId)?.id ?? null;
 
 interface EntryOfType {
   typeId: Id;
@@ -48,7 +52,7 @@ const entryOfType = ({ typeId, label, ...rest }: EntryOfType): NewEntry => ({
     const title = await askForNewName(anchor, label);
     if (!title) return;
     const { id } = transact({ label: `Create ${label.toLowerCase()}` }, (tx) =>
-      createNewConcept(tx, { ...given, title, typeId }),
+      createNewConcept(tx, { ...given, title, typeId: existingType(tx, typeId) }),
     );
     noteJustCreated(id);
     openConcept(id);
@@ -72,11 +76,6 @@ const entryOfDrawing = (kind: DrawingKind): NewEntry => ({
 function createWithDrawing(title: string, kind: DrawingKind, given: NewConceptGiven): [Id, Id] {
   // First, so that the page never leads to nothing.
   const drawingId = createDrawing(kind.empty);
-  const { id } = transact({ label: `Create ${kind.label.toLowerCase()}` }, (tx) => {
-    const concept = createNewConcept(tx, { ...given, title, typeId: given.typeId ?? IDEA_TYPE_ID });
-    updateConcepts(tx, [concept.id], { documentId: documentIdFor(concept.id) });
-    return concept;
-  });
   // With a line to write in below it.
   const line: DocBlock = {
     id: crypto.randomUUID(),
@@ -85,7 +84,17 @@ function createWithDrawing(title: string, kind: DrawingKind, given: NewConceptGi
     content: [],
     children: [],
   };
-  createDocument(id, [drawingBlock(drawingId), line]);
+  const { id } = transact({ label: `Create ${kind.label.toLowerCase()}` }, (tx, contents) => {
+    const concept = createNewConcept(tx, {
+      ...given,
+      title,
+      typeId: existingType(tx, given.typeId ?? IDEA_TYPE_ID),
+    });
+    const documentId = documentIdFor(concept.id);
+    updateConcepts(tx, [concept.id], { documentId });
+    contents.addText({ id: documentId, blocks: [drawingBlock(drawingId), line] });
+    return concept;
+  });
   return [id, drawingId];
 }
 

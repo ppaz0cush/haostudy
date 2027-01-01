@@ -26,6 +26,7 @@ import {
 import { IS_NEW } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
+import { isEditable } from '@/shared/shortcuts';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { toast } from '@/shared/ui/toast';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
@@ -173,8 +174,10 @@ async function insertPlugged(
     // The user may have left the page meanwhile.
     if (!editor.domElement) return;
     if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
-    // A popup that has asked for something gives the keyboard back to what had it before the text.
-    setTimeout(() => editor.domElement && editor.focus());
+    // A popup that has asked for something gives the keyboard back to what had it before the text. Whoever has clicked into another field instead wants to write there.
+    setTimeout(() => {
+      if (editor.domElement && (props || !isEditable(document.activeElement))) editor.focus();
+    });
   } catch (error) {
     toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }
