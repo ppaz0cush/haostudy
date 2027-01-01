@@ -111,7 +111,6 @@ function Choices({ found, onDecide }: ChoicesProps) {
   const concepts = useEntities((state) => state.concepts);
   const going = found.filter(({ goes }) => goes);
   if (found.length === 0) return <p className="text-fg-muted">There is nothing else on it.</p>;
-  const depths = new Map<Id, number>();
   return (
     <>
       <div className="flex items-center justify-between">
@@ -134,10 +133,8 @@ function Choices({ found, onDecide }: ChoicesProps) {
         )}
       </div>
       <ul aria-label="Goes along" className="rounded-md border border-line py-1">
-        {found.map(({ concept, pageOf, goes, because, hasText, hasDrawing }) => {
+        {asTree(found).map(({ concept, goes, because, hasText, hasDrawing, depth }) => {
           const { id } = concept;
-          const depth = (depths.get(pageOf) ?? -1) + 1;
-          depths.set(id, depth);
           return (
             <li key={id}>
               <label
@@ -170,22 +167,33 @@ function Choices({ found, onDecide }: ChoicesProps) {
   );
 }
 
-const MOST_PLACES = 2;
+/** What is on the page of another one comes right below it. */
+function asTree(found: readonly OnlyUsedHere[]): (OnlyUsedHere & { depth: number })[] {
+  const ids = new Set(found.map(({ concept }) => concept.id));
+  const below = Map.groupBy(found, ({ pageOf }) => (ids.has(pageOf) ? pageOf : null));
+  const list = (page: Id | null, depth: number): (OnlyUsedHere & { depth: number })[] =>
+    (below.get(page) ?? []).flatMap((item) => [
+      { ...item, depth },
+      ...list(item.concept.id, depth + 1),
+    ]);
+  return list(null, 0);
+}
+
 const WORDS: Readonly<Record<UsePlace['kind'], string>> = {
   drawing: 'in a drawing of',
   link: 'linked on',
   line: 'has a line to',
 };
 
-/** “In a drawing of “Kafka”, has a line to “Offset”, and 3 more places”. Enough to know why it is not chosen. */
+/** “has a line to “Offset”, and 3 more places”. Enough to know why it is not chosen. */
 function whereElse(places: readonly UsePlace[], concepts: ReadonlyMap<Id, Concept>): string {
-  const words = new Set(
+  const [first, ...more] = new Set(
     places.flatMap(({ kind, conceptId }) => {
       const concept = concepts.get(conceptId);
       return concept ? [`${WORDS[kind]} “${nameInList(concept)}”`] : [];
     }),
   );
-  const shown = [...words].slice(0, MOST_PLACES);
-  const more = words.size - shown.length;
-  return [...shown, ...(more > 0 ? [`and ${plural(more, 'more place')}`] : [])].join(', ');
+  return [first, ...(more.length > 0 ? [`and ${plural(more.length, 'more place')}`] : [])].join(
+    ', ',
+  );
 }

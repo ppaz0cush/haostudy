@@ -24,7 +24,7 @@ export function describeConcepts(ids: readonly Id[]): string {
 
 /**
  * Deletes concepts from everywhere in Tech and Life: at once, with “Undo”, or after the question what goes along when drawings on their pages lead to others (`DeletionHost`).
- * Without a connection it does not ask, and everything else stays.
+ * Without a connection nobody knows where else they are used. Then he can only delete these.
  */
 export function removeConcepts(conceptIds: readonly Id[], onDeleted?: () => void): void {
   if (conceptIds.some(drawsConcepts)) {
