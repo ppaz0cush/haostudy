@@ -6,6 +6,7 @@ import {
   deleteChoice,
   deleteField,
   onOneLine,
+  reorder,
   TYPE_FIELD_ID,
   updateChoice,
   updateField,
@@ -61,6 +62,9 @@ export const fieldActions = {
       (tx) => updateChoice(tx, id, patch),
     );
   },
+
+  reorderChoices: (fieldId: Id, ids: readonly Id[]): void =>
+    transact({ label: `Reorder ${kindOf(fieldId)}s` }, (tx) => reorder(tx, 'choices', ids)),
 
   removeChoice({ id, fieldId, name }: Choice): void {
     const isType = fieldId === TYPE_FIELD_ID;

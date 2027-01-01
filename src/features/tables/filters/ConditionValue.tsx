@@ -1,4 +1,4 @@
-import { useEntities } from '@/data';
+import { useEntities, type EntityState } from '@/data';
 import {
   choicesOf,
   onOneLine,
@@ -85,11 +85,14 @@ const READY_MADE: Readonly<Record<string, readonly Choice<string>[]>> = {
   result: RESULT_CHOICES,
 };
 
+export type Known = Pick<EntityState, 'choices' | 'topics' | 'concepts'>;
+
 /** The names of values, in one line. What was deleted says nothing, so it is not in it either. It comes back with it. */
-export function useNamesOf({ name, own }: TableField): (ids: readonly (string | number)[]) => string {
-  const choices = useEntities((state) => state.choices);
-  const topics = useEntities((state) => state.topics);
-  const concepts = useEntities((state) => state.concepts);
+export function namesOf(
+  { name, own }: Pick<TableField, 'name' | 'own'>,
+  ids: readonly (string | number)[],
+  { choices, topics, concepts }: Known,
+): string {
   const nameOf = (id: Id): string | undefined => {
     if (name === 'topics') return topics.get(id)?.name;
     if (name === 'connectedTo') return concepts.get(id)?.title;
@@ -97,11 +100,17 @@ export function useNamesOf({ name, own }: TableField): (ids: readonly (string | 
     const choice = choices.get(id);
     return choice?.fieldId === (own?.id ?? TYPE_FIELD_ID) ? choice.name : undefined;
   };
-  return (ids) =>
-    ids
-      .flatMap((id) => nameOf(String(id)) ?? [])
-      .map(onOneLine)
-      .join(', ');
+  return ids
+    .flatMap((id) => nameOf(String(id)) ?? [])
+    .map(onOneLine)
+    .join(', ');
+}
+
+export function useKnown(): Known {
+  const choices = useEntities((state) => state.choices);
+  const topics = useEntities((state) => state.topics);
+  const concepts = useEntities((state) => state.concepts);
+  return { choices, topics, concepts };
 }
 
 interface ValuesProps {
@@ -139,7 +148,7 @@ export function ValueList({ field: { name, own }, value, onChange }: ValuesProps
 }
 
 function ChosenValues(props: ValuesProps) {
-  const summary = useNamesOf(props.field)(props.value);
+  const summary = namesOf(props.field, props.value, useKnown());
   return (
     <NestedPopover
       label={`Value: ${summary || 'nothing chosen'}`}

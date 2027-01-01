@@ -11,6 +11,7 @@ import {
   type Id,
 } from '@/domain';
 import { fieldActions, fieldKindOf, openNewField } from '@/features/fields';
+import { useRowDrag } from '@/shared/hooks/use-row-drag';
 import { Button } from '@/shared/ui/Button';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 import { SettingGroup } from '@/shared/ui/SettingRow';
@@ -38,9 +39,12 @@ function Choices({ fieldId, level = 0 }: { fieldId: Id; level?: number }) {
   );
   const ids = choices.map(({ id }) => id);
   const kind = fieldId === TYPE_FIELD_ID ? 'type' : 'choice';
+  const drag = useRowDrag(ids, (next) => fieldActions.reorderChoices(fieldId, next));
   const row = (choice: Choice) => (
     <NamedRow
       key={choice.id}
+      id={choice.id}
+      drag={drag}
       kind={kind}
       name={choice.name}
       onRename={(name) => fieldActions.updateChoice(choice, { name })}
@@ -91,6 +95,9 @@ export function FieldSettings() {
     .filter(({ id }) => id !== TYPE_FIELD_ID)
     .toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const ids = fields.map(({ id }) => id);
+  const drag = useRowDrag(ids, (next) =>
+    transact({ label: 'Reorder fields' }, (tx) => reorder(tx, 'fields', next)),
+  );
   return (
     <>
       <SettingGroup title="Types" description="What a concept is. Each has one, or none.">
@@ -104,6 +111,8 @@ export function FieldSettings() {
           <div key={field.id} className="mb-3">
             <ul>
               <NamedRow
+                id={field.id}
+                drag={drag}
                 kind="field"
                 name={field.name}
                 onRename={(name) => fieldActions.rename(field.id, name)}
