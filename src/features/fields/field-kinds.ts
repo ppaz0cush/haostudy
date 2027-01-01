@@ -19,7 +19,7 @@ export interface FieldKind {
   /** What it is called where a field is made: “Number”. */
   label: string;
   icon: LucideIcon;
-  /** The value in a cell, on a card and on the page of a concept. Only shown when there is one. */
+  /** The value in a cell and on the page of a concept. Only shown when there is one. */
   Value: ComponentType<ValueProps>;
   /**
    * Lets the user choose or write another value, in a popup beside `anchor`. `onChange` is called with each new value; undefined takes it away. With several concepts at a time,

@@ -49,7 +49,7 @@ import { openTextEditor } from './TextEditor';
 import { TopicPicker } from './TopicPicker';
 import { WrittenText } from './WrittenText';
 
-/** Something about a concept, ready-made or a field of the user: how it looks and how it is changed, in a table, on a card and on its page. */
+/** Something about a concept, ready-made or a field of the user: how it looks and how it is changed, in a table and on its page. */
 export interface ConceptFact {
   /** As columns, sorting and filters name it (`TableField.name`): “status”, “field:<id>”. */
   name: string;
