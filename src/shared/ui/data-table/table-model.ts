@@ -33,6 +33,8 @@ export interface DataTableColumn<T> {
   needsHeader?: boolean;
   /** Opens an editor for the cell when it is clicked. */
   edit?: (row: T, anchor: HTMLElement) => void;
+  /** Whether this row has something to edit there. A click opens the row if not. Missing when every row has. */
+  canEdit?: (row: T) => boolean;
   /** The entry in the menu of the header that sets what new rows have here. */
   defaultEntry?: (anchor: PopupAnchor) => MenuEntry;
   /** What else can be done with the column, at the end of that menu. */

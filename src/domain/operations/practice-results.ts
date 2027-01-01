@@ -105,6 +105,13 @@ function passOn(tx: Tx, { id, conceptId, rating }: PracticeResult, instead: Rati
   tx.update('practiceResults', next.id, { previousRating: instead });
 }
 
+/** Whether the results of its concept stay in their order if this one has another date. Another one can have been noted or corrected in between since. */
+function keepsOrder(tx: Tx, result: PracticeResult, practicedAt: string): boolean {
+  const now = resultsOf(tx, result.conceptId);
+  const then = inOrder(now.map((other) => (other.id === result.id ? { ...other, practicedAt } : other)));
+  return then.every(({ id }, place) => id === now[place]?.id);
+}
+
 /** Undoes that a result or its date was corrected, unless that was changed again since. Its concept has to be counted again then. */
 export function takeBackCorrectedResult(
   tx: Tx,
@@ -117,7 +124,11 @@ export function takeBackCorrectedResult(
     passOn(tx, result, original.rating);
     tx.update('practiceResults', result.id, { rating: original.rating, updatedAt: nowIso() });
   }
-  if (original.practicedAt !== corrected.practicedAt && result.practicedAt === corrected.practicedAt) {
+  if (
+    original.practicedAt !== corrected.practicedAt &&
+    result.practicedAt === corrected.practicedAt &&
+    keepsOrder(tx, result, original.practicedAt)
+  ) {
     tx.update('practiceResults', result.id, {
       practicedAt: original.practicedAt,
       updatedAt: nowIso(),

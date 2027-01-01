@@ -20,9 +20,12 @@ const growVariable = (id: string): string => `--grow-${inName(id)}`;
  */
 export const PINNED =
   '@md:sticky @md:z-1 [background:linear-gradient(var(--row-tint,transparent),var(--row-tint,transparent)),var(--bg)]';
-/** Behind the checkbox, with a line while something is below it. */
+/** Beside the checkbox, with a line while something is below it. */
 export const PINNED_COLUMN =
   '@md:left-9 @md:group-data-scrolled/grid:shadow-[1px_0_0_var(--line-strong)]';
+/** The pinned column leaves this much room for the others, or nothing could be seen of them in a narrow table however far it is scrolled. */
+const besideOthers = (width: number): string =>
+  `min(${width}px, max(13rem, 100cqw - 15rem))`;
 
 /** Column widths are CSS variables on the grid, shared by the header and every row. */
 export const cellStyle = <T>(column: DataTableColumn<T>): CSSProperties => ({
@@ -36,8 +39,11 @@ export const widthVariables = <T>(
   chosen: TableLayout['columnWidths'],
 ): Record<string, string> =>
   Object.fromEntries(
-    columns.flatMap(({ id, width, grow }) => [
-      [widthVariable(id), `${chosen[id] ?? width}px`],
+    columns.flatMap(({ id, width, grow, hideable }) => [
+      [
+        widthVariable(id),
+        hideable === false ? besideOthers(chosen[id] ?? width) : `${chosen[id] ?? width}px`,
+      ],
       [growVariable(id), grow && chosen[id] === undefined ? '1' : '0'],
     ]),
   );

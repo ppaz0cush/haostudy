@@ -77,7 +77,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
-  const { name, label, width, align, text, render, isEmpty, edit, own } = fact;
+  const { name, label, width, align, text, render, isEmpty, edit, isCorrection, own } = fact;
   return {
     id: name,
     header: label,
@@ -89,6 +89,7 @@ const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Conce
     compare: SORTED_ALREADY,
     descendingFirst: DESCENDING_FIRST.includes(name),
     ...(edit && { edit: ({ id }, anchor) => edit(anchor, [id]) }),
+    ...(isCorrection && { canEdit: (concept) => !isEmpty(concept) }),
     menuEntries: (anchor) => [
       ...defaultEntry(fact, {
         anchor,
