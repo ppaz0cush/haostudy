@@ -137,7 +137,7 @@ test.describe('“@” in a text', () => {
     const lines = ['as @levelsio says', 'npm i @tiptap/core', '@Override'];
     for (const line of lines) {
       await page.keyboard.type(line);
-      await expect(option(page, /^Create/)).toBeVisible();
+      await expect(option(page, /^New concept/)).toBeVisible();
       await expect(chosen(page)).toHaveCount(0);
       await page.keyboard.press('Enter');
       await expect(list(page)).toBeHidden();

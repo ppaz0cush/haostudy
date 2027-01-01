@@ -43,9 +43,9 @@ function ConceptPicker({
   return (
     <div
       role="presentation"
-      onKeyDownCapture={({ key }) => {
+      onKeyDownCapture={({ key, nativeEvent }) => {
         // Once the list has closed and given the keyboard back.
-        if (key === 'Escape' && onEscape) setTimeout(onEscape);
+        if (key === 'Escape' && !nativeEvent.isComposing && onEscape) setTimeout(onEscape);
       }}
     >
       <OptionPicker

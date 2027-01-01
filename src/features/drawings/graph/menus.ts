@@ -250,7 +250,7 @@ export function selectionMenu(ids: readonly string[], context: MenuContext): Men
   const texts = nodeIds.filter((id) => !commands.isConcept(id));
   return [
     { type: 'label', label: plural(ids.length, 'thing') },
-    ...(texts.length > 0
+    ...(texts.length > 0 && commands.canMakeConcepts
       ? [
           {
             label: `Point ${plural(texts.length, 'node')} to ${texts.length === 1 ? 'a concept' : 'concepts'}`,

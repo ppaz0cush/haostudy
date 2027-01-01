@@ -300,6 +300,7 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     present,
     place,
     movable,
+    canMakeConcepts: pageOf !== null,
     addBeside(id: string): void {
       const free = placeBeside(id);
       if (free) reveal([add(free.center, id, free.staying)]);
