@@ -11,7 +11,7 @@ import {
   type Id,
   type ShownLine,
 } from '@/domain';
-import { bendFor } from '@/shared/lib/edge-geometry';
+import { spread } from '@/shared/lib/spread-arrows';
 import type { DrawingDraft } from '../engine';
 
 /** What a graph shows of the knowledge. */
@@ -70,7 +70,7 @@ export interface ShownArrow {
   bend: number;
 }
 
-/** Everything between the nodes. What goes between the same two is spread, so that it stays apart. */
+/** Everything between the nodes. */
 export function arrowsOn(graph: Graph, knowledge: Knowledge): ShownArrow[] {
   const { relationshipTypes } = knowledge;
   const there = new Set(graph.nodes.map(({ id }) => id));
@@ -94,12 +94,5 @@ export function arrowsOn(graph: Graph, knowledge: Knowledge): ShownArrow[] {
         };
       }),
   ];
-  const pairOf = ({ from, to }: { from: string; to: string }) => [from, to].toSorted().join(' ');
-  const pairs = Map.groupBy(all, pairOf);
-  return all.map((arrow) => {
-    const pair = pairs.get(pairOf(arrow))!;
-    // The bend is counted from the direction in which it is drawn, so it is mirrored for the other one.
-    const mirrored = arrow.from > arrow.to ? -1 : 1;
-    return { ...arrow, bend: bendFor(pair.indexOf(arrow), pair.length) * mirrored };
-  });
+  return spread(all);
 }

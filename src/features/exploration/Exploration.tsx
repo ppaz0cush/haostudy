@@ -1,59 +1,44 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import type { Id } from '@/domain';
+import type { Concept, Id } from '@/domain';
+import { openLinePicker } from '@/features/concepts';
+import { lineMenu, showLineNote, Signs } from '@/features/drawings';
 import {
-  CanvasActionsContext,
+  ArrowSignContext,
+  ArrowView,
   FIT_VIEW,
   fitBoxes,
   GraphCanvas,
+  keepVisible,
   revealBoxes,
   useCanvasState,
   ZoomControls,
-  type ConceptNode,
-  type RelationshipEdge,
+  type ArrowEdge,
 } from '@/features/graph-canvas';
-import {
-  connectionMenu,
-  openBoardPicker,
-  openConnectionPicker,
-  showConceptTab,
-} from '@/features/knowledge';
-import { questionActions } from '@/features/questions';
-import { routes, usePeek } from '@/navigation';
-import { LINE_WORDS } from '@/shared/config/space';
+import { openConcept } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { usePreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { toastUndo } from '@/shared/ui/toast';
+import { ExpandContext, ExploredConcept, type ExploredNode } from './ExploredConcept';
 import { ExplorationHeader } from './ExplorationHeader';
-import type { ExplorationCenter } from './exploration-center';
-import {
-  canvasMenu,
-  conceptNodeMenu,
-  questionNodeMenu,
-  type ExplorationCommands,
-} from './exploration-menus';
+import { canvasMenu, exploredMenu, type ExplorationCommands } from './exploration-menus';
 import { EMPTY_PICTURE, redoIn, undoIn, withStep, type Picture } from './exploration-history';
 import { explorationMemory } from './exploration-memory';
 import type { Placement } from './place-concepts';
-import { openSaveMenu } from './save-as-board';
 import { TopicLegend } from './TopicLegend';
-import { isConnection, useExploration } from './use-exploration';
+import { useExploration } from './use-exploration';
 import { useExplorationUrl } from './use-exploration-url';
 
-/**
- * Discovers what is connected to a concept across all boards. Everything here is temporary:
- * expanding, hiding and moving never change a board.
- */
-export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) {
+const nodeTypes = { concept: ExploredConcept };
+const edgeTypes = { arrow: ArrowView };
+
+/** The concepts and lines around one concept. Everything here is temporary: expanding, hiding and moving never change a drawing. */
+export function Exploration({ center }: { center: Concept }) {
   const centerId = center.id;
-  const isQuestion = (id: Id) => center.type === 'question' && id === centerId;
-  const flow = useReactFlow<ConceptNode, RelationshipEdge>();
-  const navigate = useNavigate();
-  const peek = usePeek();
+  const flow = useReactFlow<ExploredNode, ArrowEdge>();
   const url = useExplorationUrl(centerId);
   const tool = usePreferences((preferences) => preferences.boardTool);
   const [topicId, setTopicId] = useState<Id | null>(null);
@@ -63,7 +48,7 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
 
   const selectedIds = useMemo(() => new Set(selectedKey.split(' ').filter(Boolean)), [selectedKey]);
   const { nodes, edges, total, state, setState, findLabels } = useExploration({
-    center,
+    centerId,
     depth: url.depth,
     direction: url.direction,
     typeIds: url.typeIds,
@@ -81,11 +66,10 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   const { placement, expandedIds, hiddenIds } = state;
   const change = (label: string, picture: Partial<Picture>) =>
     setState(withStep(state, label, picture));
-  const move = (moved: readonly ConceptNode[]) => {
+  const move = (moved: readonly ExploredNode[]) => {
     const next = movedTo(placement, moved);
     if (next === placement) return;
-    const what = moved.length > 1 ? 'concepts' : isQuestion(moved[0]!.id) ? 'question' : 'concept';
-    change(`Move ${what}`, { placement: next });
+    change(moved.length > 1 ? 'Move concepts' : 'Move concept', { placement: next });
   };
   useShortcut(SHORTCUTS.undo.keys, () => {
     const undone = undoIn(state);
@@ -106,20 +90,18 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
       );
   });
 
-  const elementOf = (conceptId: Id) =>
-    document.querySelector(`[data-testid="node-${conceptId}"]`) ?? document.body;
   const commands: ExplorationCommands = {
-    open: (id) => peek.open({ type: isQuestion(id) ? 'question' : 'concept', id }),
-    openQuestions: (id) => {
-      showConceptTab('questions');
-      peek.open({ type: 'concept', id });
+    open: (id) => {
+      openConcept(id);
+      const box = placement.get(id);
+      if (box) keepVisible(flow, box);
     },
     exploreFrom: (id) => {
       if (id !== centerId) url.exploreFrom(id);
     },
-    expand: (id) => change(`Expand ${LINE_WORDS.many}`, { expandedIds: [...expandedIds, id] }),
+    expand: (id) => change('Expand lines', { expandedIds: [...expandedIds, id] }),
     collapse: (id) =>
-      change(`Collapse ${LINE_WORDS.many}`, {
+      change('Collapse lines', {
         expandedIds: expandedIds.filter((expanded) => expanded !== id),
       }),
     hide: (ids) => {
@@ -129,12 +111,10 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
           hiddenIds: [...hiddenIds, ...others],
         });
     },
-    connect: (id) =>
-      isQuestion(id)
-        ? questionActions.chooseConcepts(elementOf(id), [id])
-        : openConnectionPicker(elementOf(id), { conceptId: id }),
-    addToBoard: (id) => openBoardPicker(elementOf(id), [id]),
-    showBoard: (boardId, conceptId) => void navigate(routes.board(boardId, conceptId)),
+    drawLine: (id) => {
+      const node = document.querySelector(`[data-testid="node-${id}"]`);
+      openLinePicker(node ?? document.body, id);
+    },
     reset: () => {
       setTopicId(null);
       change('Start over', EMPTY_PICTURE);
@@ -146,14 +126,14 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
   const [single] = selectedIds.size === 1 ? selectedIds : [];
   const onSingle = (run: (id: Id) => void) => () => single && run(single);
   const forSingle = { enabled: single !== undefined, outsidePanel: true };
-  useShortcut(SHORTCUTS.tableOpen.keys, onSingle(commands.open), forSingle);
-  useShortcut(SHORTCUTS.boardExplore.keys, onSingle(commands.exploreFrom), forSingle);
-  useShortcut(SHORTCUTS.boardConnect.keys, onSingle(commands.connect), forSingle);
-  useShortcut([SHORTCUTS.boardRemove.keys, 'backspace'], () => commands.hide([...selectedIds]), {
+  useShortcut(SHORTCUTS.graphOpen.keys, onSingle(commands.open), forSingle);
+  useShortcut(SHORTCUTS.explore.keys, onSingle(commands.exploreFrom), forSingle);
+  useShortcut(SHORTCUTS.exploreLine.keys, onSingle(commands.drawLine), forSingle);
+  useShortcut([SHORTCUTS.exploreHide.keys, 'backspace'], () => commands.hide([...selectedIds]), {
     enabled: selectedIds.size > 0,
     outsidePanel: true,
   });
-  useShortcut(SHORTCUTS.boardFit.keys, commands.fit, { outsidePanel: true });
+  useShortcut(SHORTCUTS.graphFit.keys, commands.fit, { outsidePanel: true });
   useShortcut(SHORTCUTS.closePanel.keys, () => canvas.select([]), {
     enabled: selectedIds.size > 0,
     outsidePanel: true,
@@ -167,67 +147,69 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
         total={total}
         url={url}
         findLabels={findLabels}
-        onSave={(anchor) =>
-          openSaveMenu(anchor, center, placement, (boardId) => void navigate(routes.board(boardId)))
-        }
       />
       <div className="relative min-h-0 flex-1">
-        <CanvasActionsContext
-          value={{
-            renamingId: null,
-            onRename: () => {},
-            onRenameEnd: () => {},
-            onResizeEnd: () => {},
-            onExpand: commands.expand,
-          }}
-        >
-          <GraphCanvas
-            tool={tool}
-            nodes={canvas.nodes}
-            edges={canvas.edges}
-            onNodesChange={canvas.onNodesChange}
-            defaultViewport={initialViewport}
-            fitView={!initialViewport}
-            onInit={() => setReady(true)}
-            onMoveEnd={(_, viewport) => explorationMemory.keepViewport(centerId, viewport)}
-            onNodeDoubleClick={(_, node) => commands.open(node.id)}
-            onNodeDragStop={(_, __, moved) => move(moved)}
-            onSelectionDragStop={(_, moved) => move(moved)}
-            onNodeContextMenu={(event, node) => {
-              event.preventDefault();
-              canvas.select([node.id]);
-              const point = { x: event.clientX, y: event.clientY };
-              if (isQuestion(node.id)) {
-                openMenu(point, questionNodeMenu(node.id, commands));
-                return;
-              }
-              openMenu(
-                point,
-                conceptNodeMenu(
-                  {
-                    conceptId: node.id,
-                    isCenter: node.id === centerId,
-                    isExpanded: expandedIds.includes(node.id),
-                    hiddenCount: node.data.more ?? 0,
-                  },
-                  commands,
-                ),
-              );
-            }}
-            onEdgeContextMenu={(event, edge) => {
-              event.preventDefault();
-              if (!isConnection(edge.id)) return;
-              const point = { x: event.clientX, y: event.clientY };
-              openMenu(point, connectionMenu(edge.id, point));
-            }}
-            onPaneContextMenu={(event) => {
-              event.preventDefault();
-              openMenu({ x: event.clientX, y: event.clientY }, canvasMenu(commands));
-            }}
+        <ExpandContext value={commands.expand}>
+          <ArrowSignContext
+            value={({ id, ...sign }) => (
+              <Signs
+                {...sign}
+                conceptId={null}
+                onNote={(anchor, isWriting) => showLineNote(id, anchor, isWriting)}
+              />
+            )}
           >
-            <ZoomControls />
-          </GraphCanvas>
-        </CanvasActionsContext>
+            <GraphCanvas<ExploredNode, ArrowEdge>
+              tool={tool}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              nodes={canvas.nodes}
+              edges={canvas.edges}
+              onNodesChange={canvas.onNodesChange}
+              defaultViewport={initialViewport}
+              fitView={!initialViewport}
+              // A click would leave the keyboard at the one before.
+              nodesFocusable={false}
+              onInit={() => setReady(true)}
+              onMoveEnd={(_, viewport) => explorationMemory.keepViewport(centerId, viewport)}
+              onNodeClick={({ shiftKey, ctrlKey, metaKey }, node) => {
+                // With these, several are selected.
+                if (!shiftKey && !ctrlKey && !metaKey) commands.open(node.id);
+              }}
+              onNodeDragStop={(_, __, moved) => move(moved)}
+              onSelectionDragStop={(_, moved) => move(moved)}
+              onNodeContextMenu={(event, node) => {
+                event.preventDefault();
+                canvas.select([node.id]);
+                const point = { x: event.clientX, y: event.clientY };
+                openMenu(
+                  point,
+                  exploredMenu(
+                    {
+                      conceptId: node.id,
+                      isCenter: node.id === centerId,
+                      isExpanded: expandedIds.includes(node.id),
+                      hiddenCount: node.data.more,
+                    },
+                    commands,
+                    point,
+                  ),
+                );
+              }}
+              onEdgeContextMenu={(event, edge) => {
+                event.preventDefault();
+                const point = { x: event.clientX, y: event.clientY };
+                openMenu(point, lineMenu(edge.id, point));
+              }}
+              onPaneContextMenu={(event) => {
+                event.preventDefault();
+                openMenu({ x: event.clientX, y: event.clientY }, canvasMenu(commands));
+              }}
+            >
+              <ZoomControls />
+            </GraphCanvas>
+          </ArrowSignContext>
+        </ExpandContext>
         <TopicLegend nodes={nodes} value={topicId} onChange={setTopicId} />
         {(expandedIds.length > 0 || hiddenIds.length > 0) && (
           <div
@@ -245,23 +227,11 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
             </Button>
           </div>
         )}
-        {nodes.length === 1 && center.type === 'question' && hiddenIds.length === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 mt-16 flex flex-col items-center gap-2 text-fg-faint">
-            No knowledge is linked to this question yet.
-            <Button
-              variant="primary"
-              className="pointer-events-auto"
-              onClick={(event) => questionActions.chooseConcepts(event.currentTarget, [centerId])}
-            >
-              Link knowledge
-            </Button>
-          </div>
-        )}
-        {nodes.length === 1 && center.type === 'concept' && (
+        {nodes.length === 1 && (
           <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-14 text-center text-fg-faint">
             Nothing is connected in this way yet.
             <br />
-            Right-click the concept to connect it.
+            Right-click the concept to draw a line.
           </p>
         )}
       </div>
@@ -270,7 +240,7 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
 }
 
 /** The same placement when everything was put down where it was. */
-function movedTo(placement: Placement, moved: readonly ConceptNode[]): Placement {
+function movedTo(placement: Placement, moved: readonly ExploredNode[]): Placement {
   const next = new Map(placement);
   let hasMoved = false;
   for (const { id, position } of moved) {

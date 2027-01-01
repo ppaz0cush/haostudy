@@ -21,7 +21,9 @@ export function ConceptFields({ concept }: { concept: Concept }) {
   const { id } = concept;
   const facts = useFacts().filter(({ name }) => !NOT_HERE.has(name));
   // What the app fills in comes by itself.
-  const empty = facts.filter((fact) => fact.edit && fact.isEmpty(concept) && !isAlways(fact));
+  const empty = facts.filter(
+    (fact) => fact.edit && !fact.isCorrection && fact.isEmpty(concept) && !isAlways(fact),
+  );
   return (
     <div
       role="group"

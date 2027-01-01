@@ -36,6 +36,7 @@ import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { ChoiceTags, PriorityBadge, ResultBadge, StatusBadge, TopicTags } from './badges';
 import { ChoicePicker } from './ChoicePicker';
 import { applyChange, changeBetween, changeConcepts, changeTopics, shared } from './concept-changes';
+import { openDatesEditor, openPracticedEditor } from './DatesEditor';
 import { fieldKindOf } from './field-kinds';
 import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
 import { openTextEditor } from './TextEditor';
@@ -59,6 +60,8 @@ export interface ConceptFact {
   text?: (concept: Concept) => string;
   /** Lets him change it, in a popup beside `anchor`. All of the concepts get what he chooses. Missing for what only the app fills in. */
   edit?: (anchor: PopupAnchor, conceptIds: readonly Id[]) => void;
+  /** The app fills it in, and he can only correct it. So it is not offered where something is added. */
+  isCorrection?: true;
   /** The one that the user has made. */
   own?: Field;
 }
@@ -194,6 +197,8 @@ const READY_MADE: Readonly<Record<string, ReadyMade>> = {
     isEmpty: ({ practicedAt }) => practicedAt === null,
     render: ({ practicedAt }) =>
       practicedAt && <RelativeTime at={practicedAt} className="text-fg-muted" />,
+    isCorrection: true,
+    edit: (anchor, [id]) => id && openPracticedEditor(anchor, id),
   },
   missed: {
     label: 'Missed',
@@ -225,6 +230,8 @@ const READY_MADE: Readonly<Record<string, ReadyMade>> = {
     width: 96,
     isEmpty: () => false,
     render: ({ updatedAt }) => <RelativeTime at={updatedAt} className="text-fg-muted" />,
+    isCorrection: true,
+    edit: (anchor, [id]) => id && openDatesEditor(anchor, id, 'updatedAt'),
   },
   created: {
     label: 'Created',
@@ -232,6 +239,8 @@ const READY_MADE: Readonly<Record<string, ReadyMade>> = {
     width: 96,
     isEmpty: () => false,
     render: ({ createdAt }) => <RelativeTime at={createdAt} className="text-fg-muted" />,
+    isCorrection: true,
+    edit: (anchor, [id]) => id && openDatesEditor(anchor, id, 'createdAt'),
   },
 };
 

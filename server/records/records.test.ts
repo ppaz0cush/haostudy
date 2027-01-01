@@ -267,6 +267,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     filter: { ...EMPTY_TABLE_FILTER, text: NASTY },
     columns: ['title', 'field:fld_1'],
     layout: FIRST_LAYOUT,
+    defaults: {},
     practiceOrder: 'weak',
     order: 0.5,
     createdAt: T1,

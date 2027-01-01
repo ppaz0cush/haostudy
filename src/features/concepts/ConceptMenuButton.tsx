@@ -7,11 +7,13 @@ import { conceptMenu, type ConceptMenuOptions } from './concept-actions';
 export const ConceptMenuButton = ({
   concept,
   ...options
-}: { concept: Concept } & ConceptMenuOptions) => (
+}: { concept: Concept } & Omit<ConceptMenuOptions, 'anchor'>) => (
   <IconButton
     icon={Ellipsis}
     label="Concept actions"
     aria-haspopup="menu"
-    onClick={({ currentTarget }) => openMenu(currentTarget, conceptMenu(concept, options))}
+    onClick={({ currentTarget: anchor }) =>
+      openMenu(anchor, conceptMenu(concept, { ...options, anchor }))
+    }
   />
 );

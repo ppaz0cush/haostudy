@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import type { GivenByFilter, Space } from '@/domain';
+import type { ConceptDefaults, Space } from '@/domain';
 import { createRegistry } from '@/shared/lib/registry';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 
 /** What a new concept has from the beginning, because the table view in which it is made asks every concept for it. Nothing of it is missing by mistake. */
-export type NewConceptGiven = GivenByFilter;
+export type NewConceptGiven = ConceptDefaults;
 
 /** Something that can be made with “+ New”: a concept, a question, a concept with an empty knowledge graph. */
 export interface NewEntry {

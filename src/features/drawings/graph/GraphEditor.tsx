@@ -21,11 +21,14 @@ import { useStore } from 'zustand';
 import { historyTurns, redo, takeTurn, undo, useEntities } from '@/data';
 import { findFrame, findNode, resizeFrame, resizeNode, type Box, type Point } from '@/domain';
 import {
+  ArrowSignContext,
+  ArrowView,
+  type ArrowEdge,
   CanvasActionsContext,
   centerOf,
   GraphCanvas,
+  keepVisible,
   positionOf,
-  revealBoxes,
   useCanvasState,
   ZoomControls,
   FrameView,
@@ -42,7 +45,7 @@ import { LinkBar } from '../LinkBar';
 import { loadFont } from '../text-lines';
 import { sayUndo } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
-import { ArrowNoteContext, ArrowView } from './ArrowView';
+import { Signs } from '../nodes/Signs';
 import { copyTo, readPasted } from './clipboard';
 import { createGraphEditing, shownGraph } from './editing';
 import { FindOnGraph } from './FindOnGraph';
@@ -58,7 +61,7 @@ import {
   selectionMenu,
   type MenuContext,
 } from './menus';
-import { isThing, toCanvas, type ArrowEdge, type GraphCanvasNode } from './nodes';
+import { isThing, toCanvas, type GraphCanvasNode } from './nodes';
 import { ThingActionsContext, ThingView } from './ThingView';
 import { useGraphCommands } from './use-graph-commands';
 
@@ -81,8 +84,6 @@ const NUDGES: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-/** What opens beside the canvas may have to be loaded first. */
-const UNTIL_LAID_OUT = 1_500;
 /** Dropping an arrow nearer than this to where it began means nothing. */
 const NEAR = 30;
 
@@ -206,19 +207,11 @@ function Canvas({
   };
   const atPointer = () => (pointer.current ? flow.screenToFlowPosition(pointer.current) : middle());
 
-  /** The page beside the canvas takes some of its room, and must not cover what it is about. */
   const stayVisible = (id: string) => {
-    const canvasArea = area.current;
     const node = onCanvas.nodes.find((one) => one.id === id);
-    if (!canvasArea || !node) return;
-    const box = {
-      ...positionOf(node, (other) => onCanvas.nodes.find((one) => one.id === other)),
-      width: node.width ?? 0,
-      height: node.height ?? 0,
-    };
-    const observer = new ResizeObserver(() => revealBoxes(flow, [box]));
-    observer.observe(canvasArea);
-    setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
+    if (!node) return;
+    const { x, y } = positionOf(node, (other) => onCanvas.nodes.find((one) => one.id === other));
+    keepVisible(flow, { x, y, width: node.width ?? 0, height: node.height ?? 0 });
   };
   const openPage = (id: string) => {
     const conceptId = existingConcept(findNode(graph, id) ?? {}, knowledge);
@@ -552,7 +545,15 @@ function Canvas({
             },
           }}
         >
-          <ArrowNoteContext value={commands.showNote}>
+          <ArrowSignContext
+            value={({ id, ...sign }) => (
+              <Signs
+                {...sign}
+                conceptId={null}
+                onNote={(anchor, isWriting) => commands.showNote(id, anchor, isWriting)}
+              />
+            )}
+          >
             <GraphCanvas<GraphCanvasNode, ArrowEdge>
               tool={tool}
               nodeTypes={nodeTypes}
@@ -631,7 +632,7 @@ function Canvas({
               <ZoomControls />
               {bar && bar.boxes.length > 0 && <BarAt boxes={bar.boxes}>{bar.content}</BarAt>}
             </GraphCanvas>
-          </ArrowNoteContext>
+          </ArrowSignContext>
         </ThingActionsContext>
       </CanvasActionsContext>
       <GraphToolbar
