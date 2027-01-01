@@ -1,4 +1,11 @@
-import { CALLOUT_BLOCK, calloutOfSign, createId, DEFAULT_CALLOUT, MERMAID_BLOCK } from '@/domain';
+import {
+  CALLOUT_BLOCK,
+  calloutOfSign,
+  createId,
+  DEFAULT_CALLOUT,
+  isTextColor,
+  MERMAID_BLOCK,
+} from '@/domain';
 import type { DocBlock, DocInline, DocText } from '@/domain';
 
 /** Notion's own format. Only here, a folded part is something else than a point of a list. */
@@ -160,11 +167,10 @@ function readText(source: NotionText): DocInline[] {
   });
 }
 
-const COLORS = ['gray', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
-
 function readColor(value: unknown): DocText['styles'] {
   if (typeof value !== 'string') return {};
+  // Notion writes “teal” for what it calls green.
   const [name = '', background] = value.replace('teal', 'green').split('_');
-  if (!COLORS.includes(name)) return {};
+  if (!isTextColor(name)) return {};
   return background ? { backgroundColor: name } : { textColor: name };
 }

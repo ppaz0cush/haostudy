@@ -217,6 +217,16 @@ test.describe('documents', () => {
       ),
       block('quote', {}, styled('plain quote')),
       block('quote', { textColor: 'purple' }, styled('purple quote')),
+      block(
+        'paragraph',
+        { backgroundColor: 'indigo' },
+        styled('teal words', { textColor: 'teal' }),
+      ),
+      block(
+        'paragraph',
+        {},
+        styled('brown words', { textColor: 'brown', backgroundColor: 'amber' }),
+      ),
       block('checkListItem', { checked: true }, styled('done task')),
       block(
         'table',
@@ -233,6 +243,8 @@ test.describe('documents', () => {
     ];
     const texts = ['green text', 'blue mark', 'red block', 'nested block', 'plain quote'].concat([
       'purple quote',
+      'teal words',
+      'brown words',
       'done task',
       'plain header',
       'pink header',
@@ -258,6 +270,96 @@ test.describe('documents', () => {
       expect(await looks(reader), theme).toEqual(editor);
       expect(new Set(editor.map(({ color }) => color)).size, 'different colors').toBeGreaterThan(5);
     }
+  });
+
+  test('offers the same colors for words, blocks and cells, and keeps one that is not offered any more', async ({
+    page,
+    server,
+  }) => {
+    const cell = (text: string, props = {}) => ({
+      type: 'tableCell',
+      content: styled(text),
+      props,
+    });
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_idempotency-key', [
+      block('paragraph', {}, styled('Brownwords', { textColor: 'brown' })),
+      block(
+        'table',
+        {},
+        {
+          type: 'tableContent',
+          rows: [{ cells: [cell('Yellowcell', { backgroundColor: 'yellow' }), cell('Plaincell')] }],
+        },
+      ),
+    ]);
+    await page.goto('/concepts/cpt_idempotency-key');
+    const editor = pageEditor(page);
+    const words = editor.getByText('Brownwords');
+    const entries = page.getByRole('menuitem').filter({ hasText: /^(Default|[A-Z][a-z]+)$/ });
+    const offered = ['Default', 'Gray', 'Red', 'Orange', 'Amber', 'Green', 'Teal', 'Blue'].concat([
+      'Indigo',
+      'Purple',
+      'Pink',
+    ]);
+    const present = page.getByRole('menuitem').filter({ has: page.getByLabel('Selected') });
+    const openColors = () => page.getByRole('menuitem', { name: 'Colors' }).click();
+    const close = async () => {
+      while ((await page.getByRole('menuitem').count()) > 0) {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
+    };
+
+    await words.dblclick();
+    await page.getByRole('button', { name: 'Colors' }).click();
+    await expect(entries).toHaveText([...offered, 'Brown', ...offered]);
+    await expect(present).toHaveText(['Brown', 'Default']);
+    await entries.filter({ hasText: 'Teal' }).last().click();
+    await expect(present).toHaveText(['Brown', 'Teal']);
+    await close();
+    await words.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and more');
+
+    await words.hover();
+    await page.getByRole('button', { name: 'Open block menu' }).click();
+    await openColors();
+    await expect(entries.filter({ hasNotText: /note|link/ })).toContainText(offered);
+    await entries.filter({ hasText: 'Green' }).last().click();
+    await expect(present).toHaveText(['Default', 'Green']);
+    await close();
+
+    const yellow = editor.getByText('Yellowcell');
+    await yellow.hover();
+    await page.locator('.bn-table-cell-handle').click();
+    await openColors();
+    await expect(present).toHaveText(['Default', 'Yellow']);
+    await expect(entries.filter({ hasText: 'Indigo' })).toHaveCount(2);
+    await close();
+    await yellow.hover();
+    await page.locator('.bn-table-handle').first().click();
+    await openColors();
+    await entries.filter({ hasText: 'Pink' }).first().click();
+    await entries.filter({ hasText: 'Indigo' }).first().click();
+    await expect(present).toHaveText(['Indigo', 'Default']);
+    await close();
+
+    const stored = async () => {
+      const { blocks } = await readStored(server, 'documents', 'doc_cpt_idempotency-key');
+      return JSON.stringify(JSON.parse(String(blocks)));
+    };
+    await expect.poll(stored).toContain('"backgroundColor":"yellow","textColor":"indigo"');
+    expect(await stored()).toContain('"textColor":"brown","backgroundColor":"teal"');
+    await page.keyboard.press('Control+z');
+    await expect.poll(stored).not.toContain('indigo');
+    expect(await stored()).toContain('"backgroundColor":"yellow"');
+    await reload(page);
+    await expect(words).toHaveText('Brownwords and more');
+    await page.getByRole('radio', { name: 'View' }).click();
+    const shown = page.getByRole('article').getByText('Brownwords');
+    await expect(shown).toHaveCSS('color', 'oklch(0.78 0.056 50)');
   });
 
   test('a pasted image is stored with the document', async ({ page }) => {

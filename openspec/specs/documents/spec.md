@@ -337,6 +337,21 @@ The app SHALL show documents in reading contexts, such as practice and earlier v
 - **WHEN** text, a whole block or a table cell has a color or an alignment
 - **THEN** the reader shows both like the editor, in both themes
 
+### Requirement: Colors
+
+Words, whole blocks and the cells of a table SHALL be able to have a color for the letters and one behind them. Everything that offers one SHALL offer "Default" and then the same ten as for topics, lines and nodes, in the same order. Every color SHALL be readable on every other one, in both themes.
+
+#### Scenario: Choose one
+
+- **WHEN** the user chooses words and presses "Colors", or opens "Colors" in the menu of a block, a cell, a row or a column
+- **THEN** he can choose letters and background one after the other, the present colors are marked, and every choice is saved
+
+#### Scenario: A color that is not offered any more
+
+- **WHEN** words, a block or a cell are brown or yellow, from before or from Notion
+- **THEN** they stay so while the user writes around them, copies them or brings back an old version, and are shown in this color everywhere
+- **AND** the menu shows it as the present one, as long as they have it
+
 #### Scenario: Files
 
 - **WHEN** a document contains a file, a recording or a video

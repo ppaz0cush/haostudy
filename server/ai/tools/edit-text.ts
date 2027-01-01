@@ -9,7 +9,12 @@ import {
   type TextChange,
 } from '../../documents/documents';
 import { comparedBlocks } from '../../documents/parts';
-import { newTextSchema, replacementSchema, type NewText } from '../../documents/schema';
+import {
+  COLOR_NAMES,
+  newTextSchema,
+  replacementSchema,
+  type NewText,
+} from '../../documents/schema';
 import { ApiError } from '../../http/errors';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
@@ -30,10 +35,12 @@ const textChange = z.strictObject({
     }),
   blockId: z.string().optional().meta({ description: 'From read_text with format "parts"' }),
   markdown: newTextSchema.shape.markdown,
-  blocks: z.string().optional().meta({
-    description:
-      'Instead of `markdown`, only for what Markdown cannot express: a list of blocks as JSON, in the form that read_text gives with format "blocks". A block with the id of an existing one takes its place and keeps what you leave out, such as its colors or `children`; "default" takes a color away, and [] what is nested',
-  }),
+  blocks: z
+    .string()
+    .optional()
+    .meta({
+      description: `Instead of \`markdown\`, only for what Markdown cannot express: a list of blocks as JSON, in the form that read_text gives with format "blocks". A block with the id of an existing one takes its place and keeps what you leave out, such as its colors or \`children\`; "default" takes a color away, and [] what is nested. \`textColor\` and \`backgroundColor\`, in the \`styles\` of words and the \`props\` of blocks and table cells, are ${COLOR_NAMES}`,
+    }),
   discardFormatting: replacementSchema.shape.discardFormatting,
 });
 type Given = z.output<typeof textChange>;

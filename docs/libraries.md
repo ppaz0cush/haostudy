@@ -70,6 +70,9 @@ Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the ne
 | `@blocknote/*`            | 0.58     | 0.59.1, or some weeks without complaints. 0.59.0 of 2026-12-22 rebuilds tables, and many of its repairs are of its own mistakes. All checks pass with it. What he writes with is worth waiting for                                                                                                                                                                                                                             |
 | `@types/node`             | `.nvmrc` | The project needs a newer Node. A test compares them                                                                                                                                                                                                                                                                                                                                                                           |
 
+**BlockNote:** `TextColors.tsx` replaces the list of colors inside of its menus. It finds them by a class name, and its entries only work in them as long as both use one copy of Base UI (`npm ls @base-ui/react`).
+`documents.spec` opens these menus and fails when an update changes that.
+
 **Excalidraw** is changed while the app is built (`vite.config.ts`), so an update can break that. `drawings.spec` fails when the names of its files or the address of its
 fonts no longer fit. Nothing fails when only the longer time for its font worker (`.ttl||1e3`) is gone: then the pictures of drawings are larger on a slow
 start, so look for that text yourself. `package.json` also replaces three packages below it that had known vulnerabilities (`overrides`); see whether

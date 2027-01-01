@@ -510,6 +510,10 @@ export const CHAPTERS: readonly Chapter[] = [
             nothing on hover.
           </li>
           <li>
+            <b>Colors are the same everywhere:</b> for words, blocks and table cells you choose from
+            the same ten as for topics, lines and nodes.
+          </li>
+          <li>
             <b>Older versions are kept.</b> An old page comes back with its notes and drawings. Each
             drawing has older versions of its own, too.
           </li>

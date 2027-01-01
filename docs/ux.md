@@ -89,6 +89,8 @@ document of a new concept, below a pasted image, below the first heading of a te
 - All colors, sizes and fonts are tokens in `src/shared/styles/tokens.css`. Components never contain hex values.
 - Text is easy to read on every surface, at least 4.5 to 1. `tokens.test.ts` measures it. `bg-active` and `bg-accent-soft` make faint text
   on them stronger on their own.
+- **There is one list of colors** (`COLORS` in the domain), whatever gets one: topics, choices, kinds of line, nodes, and words, blocks and cells of a page. `colorEntries` and `ColorChoice` offer it, and
+  `tokens.css` has the hue and strength of each. Only Excalidraw has colors of its own.
 - Colored things carry meaning: topic, status, priority, kind of line, kind of callout. Everything else is neutral.
 - One primary button per view. Icons support labels; icon-only buttons need a tooltip with their name.
 - Both themes matter. The user works in the dark one, and the page opts out of the Dark Reader extension.

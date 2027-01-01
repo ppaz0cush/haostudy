@@ -38,7 +38,7 @@ export const PAGE_COLORS: Colors = {
 };
 
 /** Hue and chroma, as in `tokens.css`. */
-const TONES: Record<ColorName, readonly [hue: number, chroma: number]> = {
+export const TONES: Record<ColorName, readonly [hue: number, chroma: number]> = {
   gray: [264, 0.018],
   red: [24, 0.165],
   orange: [50, 0.145],
