@@ -74,11 +74,11 @@ export function saveDrawing(
   if (!current) throw new Error('The drawing is not loaded');
   if (isSame(current.content, content)) return;
   const isLatest = isSame(current.content, basedOn);
-  const joined = isLatest ? content : joinDrawings(basedOn, content, current.content);
-  const next = joined
-    ? { content: joined }
-    : { content, conflicts: [...current.conflicts, current.content] };
-  store({ ...current, ...next, updatedAt: nowIso() }, current, newFiles.map(addFile));
+  const joined = isLatest ? null : joinDrawings(basedOn, content, current.content);
+  const conflicts =
+    isLatest || joined?.isComplete ? current.conflicts : [...current.conflicts, current.content];
+  const next = { ...current, content: joined?.content ?? content, conflicts, updatedAt: nowIso() };
+  store(next, current, newFiles.map(addFile));
 }
 
 /**

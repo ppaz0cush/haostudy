@@ -9,7 +9,6 @@ import {
   type DrawingPreview,
   type Id,
 } from '@/domain';
-import { useLoaded } from '@/shared/hooks/use-loaded';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
@@ -24,8 +23,8 @@ import { showNoteOn } from './nodes/note';
 import { Signs } from './nodes/Signs';
 import { pictureUrl, updatePicture, type ShownPicture } from './picture';
 import { StepInTextContext } from './step-in-text';
-import { loadFont } from './text-lines';
 import { Unavailable } from './Unavailable';
+import { useFont } from './use-font';
 
 interface DrawingViewProps {
   id: Id;
@@ -69,6 +68,11 @@ export function DrawingView(props: DrawingViewProps) {
             <LivePicture {...props} drawing={entry.value} kind={kind} Picture={kind.Picture} />
           ) : (
             <StoredPicture {...props} drawing={entry.value} kind={kind} />
+          )}
+          {entry.value.conflicts.length > 0 && (
+            <p role="status" className="mt-2 text-xs text-fg-muted">
+              The same thing was changed in two places. Open the drawing to see the other version.
+            </p>
           )}
         </ErrorBoundary>
       );
@@ -307,12 +311,7 @@ function LivePicture({
   const { drawing, width, kind } = props;
   const { id, content } = drawing;
   const onNote = useNotes(props);
-  const { value: hasFont } = useLoaded(null, () =>
-    loadFont().then(
-      () => true,
-      () => true,
-    ),
-  );
+  const hasFont = useFont();
   const isBeingEdited = useOpenDrawing((state) => state.id === id);
   const isEmpty = content.scene === null;
   const isOutdated = !isEmpty && !isBeingEdited && !hasCurrentPreview(drawing);

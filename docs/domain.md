@@ -77,7 +77,8 @@ selecting some that have one opens it. A concept has none, because it has a page
 
 ## Drawings
 
-A drawing belongs to the page that shows it. Copying or pasting it creates an independent one. Its images are shared, because files never change. What was drawn in two places at the same time is joined (`joinDrawings`), and when both have changed the same thing, both versions are kept until the user has chosen. Only the user draws ([why](decisions/0017-only-the-user-draws.md)).
+A drawing belongs to the page that shows it. Copying or pasting it creates an independent one. Its images are shared, because files never change. What was drawn in two places at the same time goes together (`joinDrawings`). Only
+where both have changed the same thing, the later change counts, and the other version is kept until the user has chosen. Only the user draws ([why](decisions/0017-only-the-user-draws.md)).
 
 **A node is the same in all three kinds:** words, perhaps a note, and perhaps the address of one concept. `drawn-nodes.ts` says what is on a drawing, whichever kind it is. As long as nothing else was written on it (`isNamed`), a node is called like its
 concept, and keeps the last name when that is gone.

@@ -27,7 +27,11 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 - **What something drawn leads to is an address** (`/concepts/<id>`), in all three kinds, so whoever looks for addresses finds it. `nodesIn(content)` in `src/domain/drawn-nodes.ts` tells what is on any drawing,
   with words, note and concept. The note of an element of
   Excalidraw is its `customData.note`.
-- **What was drawn on two computers at the same time is joined** (`joinDrawings` in the domain), as long as both have not changed the same thing. Otherwise both versions stay, and he chooses.
+- **What was drawn on two computers at the same time is joined** (`joinDrawings` in the domain). Only where both have changed the same thing, such as the place of one shape, the later change counts.
+  The other version is kept then, and the drawing says so, on the page as well as in its bar, until he has chosen. Excalidraw gives each shape new numbers by only opening a drawing (`version`, `index` …):
+  they do not count as drawn.
+- **A graph and a mindmap are drawn live wherever they are shown**, also an old version, because the picture that is stored as a file has no font of the app inside (`DrawingPicture`, `useFont`). A picture
+  of Excalidraw brings its font. One that was made without a connection would have a wrong one, so it is not stored, and made later.
 - One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved. Drawing begins at once, also without a connection, because
   this is only between the tabs of one browser: what the server has in addition arrives a moment later.
 - **What arrives from elsewhere is never drawn over.** The canvas takes it over once it is ready, and not while a text is open (`onWriting`), because Excalidraw writes its
@@ -38,7 +42,7 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
   (`src/shared/lib/when-idle.ts`). `tests/perf/drawing.spec.ts` measures it.
 - The canvas appears only with everything that belongs to it, and closes only when a pasted image has arrived (`onBusy`). In both cases,
   something that the user has just drawn or pasted was lost before.
-- Every drawing has an SVG for a light background with fonts and images inside, so it stays readable even without
+- Every drawing has an SVG for a light background with its images inside, and with its fonts if Excalidraw made it, so it stays readable even without
   its engine. It is made when the canvas closes, and again whenever it does not fit to the content.
 - **Nobody ever sees an old picture**, because it would be wrong after the drawing was changed elsewhere. When the server puts an earlier version back, it cannot make a picture, so
   it takes the old one away, and the first tab that shows the drawing makes a new one. Until then a tab says that it is being made, in the

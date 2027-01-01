@@ -136,22 +136,22 @@ After a drawing was changed elsewhere, or an earlier version was brought back, t
 
 ### Requirement: One tab draws
 
-Only one tab SHALL draw in a drawing at a time. What two computers have drawn without knowing of each other SHALL be joined. When both have changed the same thing, both versions SHALL stay until the user chooses.
+Only one tab SHALL draw in a drawing at a time. What two computers have drawn without knowing of each other SHALL go together. Where both have changed the same thing, the later change SHALL count, and the other version SHALL stay until the user chooses.
 
 #### Scenario: A second tab
 
 - **WHEN** a drawing is open in one tab and is opened in another one
 - **THEN** the second one says so and does not change it
 
-#### Scenario: Two computers without a connection
+#### Scenario: Two computers, one perhaps without a connection
 
-- **WHEN** one computer adds a node and the other one moves another node
+- **WHEN** one computer adds a node or a shape and the other one moves another one
 - **THEN** the drawing has both changes as soon as both are online, and nobody is asked
 
 #### Scenario: The same node
 
-- **WHEN** both have changed the words of the same node
-- **THEN** both versions of the drawing stay, and the user can look at both before he chooses
+- **WHEN** both have changed the words or the place of the same node
+- **THEN** the later change counts, the drawing and its page say that there is another version, and the user can look at both before he chooses
 
 ### Requirement: Drawings stay on the computer
 

@@ -6,8 +6,8 @@ import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/r
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { createDrawing, useEntities } from '@/data';
-import { DRAWING_BLOCK, type DrawingContent, type Id } from '@/domain';
-import { DRAWING_KINDS, openDrawing } from '@/features/drawings';
+import { DRAWING_BLOCK, type Id } from '@/domain';
+import { DRAWING_KINDS, openDrawing, type DrawingKind } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { isEditable } from '@/shared/shortcuts';
@@ -64,8 +64,9 @@ export function BlockMenu({
   /** Stores the text, before something opens that is a part of it. */
   onInserted: () => void;
 }) {
-  const addDrawing = (empty: DrawingContent) => {
-    const drawingId = createDrawing(empty);
+  const addDrawing = ({ begin }: DrawingKind) => {
+    const name = useEntities.getState().concepts.get(ownerId)?.title ?? '';
+    const drawingId = createDrawing(begin(name));
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     onInserted();
     openDrawing(drawingId, ownerId);
@@ -93,7 +94,7 @@ export function BlockMenu({
         const kind = DRAWING_KINDS.find(
           ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
         );
-        if (kind) addDrawing(kind.empty);
+        if (kind) addDrawing(kind);
         else insert(editor, entry, { steps, pageOf: ownerId });
       }}
     />

@@ -37,7 +37,7 @@ export function DrawingCanvas({
   const isNearlyFull = useIsNearlyFull(drawing.content);
   return (
     <>
-      <DrawingHeader format={drawing.content.format}>
+      <DrawingHeader format={drawing.content.format} pageOf={pageOf}>
         {isNearlyFull && (
           <span role="status" className="text-fg-muted">
             This drawing is almost as large as one can be. Go on with a new one soon.

@@ -206,7 +206,9 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
         if (event.key === 'Escape') closeDrawing();
       }}
     >
-      <DrawingHeader {...(format && { format })}>{done}</DrawingHeader>
+      <DrawingHeader {...(format && { format })} pageOf={pageOf}>
+        {done}
+      </DrawingHeader>
       {content()}
     </div>
   );
