@@ -16,7 +16,7 @@ export const drawingRoutes = createRouter()
       path: '/drawings',
       tags,
       summary: 'List drawings',
-      description: 'With the text in them and the concept or question they belong to',
+      description: 'With the text in them, and the concept they belong to',
       request: { query: z.strictObject(pageQuery) },
       responses: answers(drawingPageSchema, 'One page of drawings, the one edited last first'),
     }),

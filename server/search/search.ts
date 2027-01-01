@@ -137,14 +137,16 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
   const foldedTitle = normalizeText(title);
   const others = words.filter((word) => !foldedTitle.includes(word));
   const wanted = others.length > 0 ? others : words;
-  const drawings = JSON.parse(row.drawn ?? '{}') as Record<string, { text: string; format: string }>;
+  const drawings = JSON.parse(row.drawn ?? '{}') as Record<
+    string,
+    { text: string; format: string }
+  >;
   const drawn = Object.fromEntries(
     Object.entries(drawings).map(([drawingId, { text }]) => [drawingId, text]),
   );
   const blocks = row.blocks ? (JSON.parse(row.blocks) as DocBlock[]) : [];
   const passage = findPassage(blocks, wanted, drawn) ?? findPassage(blocks, words, drawn);
-  const isMissed =
-    rateLine(missed ?? '', wanted) > (passage ? rateLine(passage.text, wanted) : 0);
+  const isMissed = rateLine(missed ?? '', wanted) > (passage ? rateLine(passage.text, wanted) : 0);
   const format = drawings[passage?.drawingId ?? '']?.format;
   return {
     type: TYPES[tableName]!,
@@ -162,7 +164,6 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
     excerpt: passage && excerptOf(passage.text.trim(), words, EXCERPT),
     blockId: passage?.blockId || null,
     noteOn: passage?.noteOn ?? null,
-    drawing:
-      passage?.drawingId && format !== undefined ? { id: passage.drawingId, format } : null,
+    drawing: passage?.drawingId && format !== undefined ? { id: passage.drawingId, format } : null,
   };
 }

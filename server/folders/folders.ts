@@ -91,11 +91,8 @@ export const folderChange = (
   },
 });
 
-export const changeFolder = (
-  editor: Editor,
-  id: Id,
-  change: FolderChange,
-): Promise<FolderAnswer> => editRecord(editor, folderChange(id, change));
+export const changeFolder = (editor: Editor, id: Id, change: FolderChange): Promise<FolderAnswer> =>
+  editRecord(editor, folderChange(id, change));
 
 /** With the folders and table views in it. No concept is deleted, because none is in a folder. */
 export const removalOfFolders = (ids: readonly Id[]): Removal => ({

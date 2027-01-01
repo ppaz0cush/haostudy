@@ -51,19 +51,19 @@ export async function takeBackRecords(
     deleted: new Set(notes.flatMap((it) => (it.wasThere && !it.isThere ? it.id : []))),
     rewritten: workedOn.things,
     uses: await findUses(db, {
-        workspaceId: workspace.id,
-        created: new Map([...created].map(([ref, it]) => [ref, it.notes.at(-1)!.first])),
-        untouchedTexts: workedOn.untouchedTexts,
-        texts,
-        returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
-          before && !after && !now.get(collection, id)
-            ? contentFieldsOf(collection).flatMap((field) =>
-                idsIn(before, field).map((text) => [collection, id, text]),
-              )
-            : [],
-        ),
-        loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
-      }),
+      workspaceId: workspace.id,
+      created: new Map([...created].map(([ref, it]) => [ref, it.notes.at(-1)!.first])),
+      untouchedTexts: workedOn.untouchedTexts,
+      texts,
+      returning: [...loaded.notes.keys()].flatMap(({ collection, id, before, after }) =>
+        before && !after && !now.get(collection, id)
+          ? contentFieldsOf(collection).flatMap((field) =>
+              idsIn(before, field).map((text) => [collection, id, text]),
+            )
+          : [],
+      ),
+      loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
+    }),
     parentOf: loaded.parentOf,
     undecided: new Set(left.flatMap((it) => (exists(it) ? it.id : []))),
   });

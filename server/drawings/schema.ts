@@ -12,8 +12,7 @@ export const drawingSchema = named(
       version: versionField,
       text: z.string().meta({ description: 'All text in the drawing' }),
       shownIn: shownIn.meta({
-        description:
-          'The concept on whose page it is. Null: on none at the moment',
+        description: 'The concept on whose page it is. Null: on none at the moment',
       }),
       picture: z
         .object({ fileId: z.string(), width: z.number(), height: z.number() })

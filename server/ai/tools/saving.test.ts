@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DocBlock } from '@/domain';
 import type { ConceptAnswer } from '../../concepts/schema';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
@@ -33,11 +32,10 @@ describe('concepts', () => {
   it('are created with their texts and changed in one step', async () => {
     const { id: old, version } = await program.ask<ConceptAnswer>('POST', '/concepts', {
       title: 'Old',
-      description: 'My words',
       document: { markdown: 'My text' },
     });
     const { concepts } = await save(
-      { title: 'Bộ nhớ đệm 🎉', description: 'Giữ dữ liệu gần.', markdown: LONG },
+      { title: 'Bộ nhớ đệm 🎉', markdown: LONG },
       { id: old, version, title: 'New name', priority: 'high' },
       { title: 'With code', markdown: CODE },
       { title: 'Without text', markdown: '  \n' },
@@ -50,14 +48,13 @@ describe('concepts', () => {
       { title: 'Without text', isNew: true },
     ]);
     const [long, changed, code, empty] = concepts;
-    expect(long!.url).toBe(`http://localhost/main/concepts/${long!.id}`);
+    expect(long!.url).toBe(`http://localhost/tech/concepts/${long!.id}`);
     expect((await markdownOf(long!.id))?.trim()).toBe(LONG.trim());
     expect((await markdownOf(code!.id))?.trim()).toBe(CODE);
     expect(await markdownOf(empty!.id)).toBeUndefined();
     expect(await markdownOf(old)).toBe('My text\n');
     expect(await program.ask('GET', `/concepts/${old}`)).toMatchObject({
       version: changed!.version,
-      description: 'My words',
       priority: 'high',
     });
   });
@@ -67,10 +64,11 @@ describe('concepts', () => {
     const wrong: [object, string][] = [
       [{ id: 'cpt_nobody', title: 'x' }, 'concepts.1: There is no concept "cpt_nobody"'],
       [{ title: 'x', topicIds: ['top_no'] }, 'concepts.1.topicIds: there is no topic "top_no"'],
-      [{ description: 'x' }, 'concepts.1.title'],
+      [{ topicIds: [] }, 'concepts.1.title'],
+      [{ title: 'x', status: 'solid' }, 'concepts.1.status: Nobody but the user'],
       [{ title: ' ' }, 'concepts.1.title'],
       [{ id, markdown: 'x' }, 'concepts.1.markdown: only for a new one'],
-      [{ title: 'x', archived: true }, 'concepts.1.archived: only for one that exists'],
+      [{ title: 'x', type: 'poem' }, 'concepts.1.type: there is no type "poem"'],
       [{ id, name: 'x' }, 'name'],
     ];
     const twice = await save({ id, title: 'A' }, { title: 'New' }, { id, title: 'B' });
@@ -100,7 +98,6 @@ describe('concepts', () => {
 
 it('says that something with the same title exists already, and creates it all the same', async () => {
   const lock = await program.create('/concepts', { title: 'Ổ khoá' });
-  await program.ask('PATCH', `/concepts/${lock}`, { archived: true });
   await program.create('/concepts', { title: 'Ổ khoa' });
   interface Answer {
     concepts: Saved[];
@@ -114,110 +111,53 @@ it('says that something with the same title exists already, and creates it all t
     expect.stringMatching(/There are 2 with the title "ổ {2}KHOÁ" now/),
     expect.stringContaining(`${concepts[1]!.id}, ${concepts[2]!.id}`),
   ]);
-  expect(notes![0]).toContain(`${lock} (archived)`);
+  expect(notes![0]).toContain(lock);
   expect((await save('New')).notes).toBeUndefined();
 
   const topicId = await program.create('/topics', { name: 'Java' });
   const topic = await ai.use<{ notes?: string[] }>('save_topic', { name: 'JAVA', color: 'teal' });
   expect(topic.notes).toEqual([expect.stringContaining(topicId)]);
-  const questionId = await program.create('/questions', { title: 'Why?' });
-  const question = await ai.use<{ notes?: string[] }>('save_questions', {
-    questions: [{ title: 'why?' }],
-  });
-  expect(question.notes).toEqual([expect.stringContaining(questionId)]);
 });
 
-it('questions come with an answer and what they are about', async () => {
-  const conceptId = await program.create('/concepts', { title: 'Redis' });
-  const { questions } = await ai.use<{ questions: Saved[] }>('save_questions', {
-    questions: [
-      { title: 'Redis nhanh vì sao?', conceptIds: [conceptId], answer: CODE },
-      { title: 'And when not?', note: 'Think of memory' },
-    ],
+it('a question is a concept of this type, and its page is the answer', async () => {
+  const { concepts } = await ai.use<{ concepts: Saved[] }>('save_concepts', {
+    concepts: [{ title: 'Redis nhanh vì sao?', type: 'question', markdown: CODE }],
   });
-  const [first, second] = questions;
-  expect(first!.url).toBe(`http://localhost/main/questions/${first!.id}`);
-  expect((await markdownOf(first!.id))?.trim()).toBe(CODE);
-  expect(await program.ask('GET', `/questions/${first!.id}`)).toMatchObject({
-    conceptIds: [conceptId],
-    reviewCount: 0,
-  });
-  const again = await ai.use('save_questions', {
-    questions: [{ id: second!.id, version: second!.version, note: '', archived: true }],
-  });
-  expect(again.error).toBeUndefined();
-  expect(await program.ask('GET', `/questions/${second!.id}`)).toMatchObject({
-    title: 'And when not?',
-    note: '',
-    archivedAt: expect.any(String),
-  });
-  const wrong = await ai.use('save_questions', { questions: [{ id: first!.id, answer: 'x' }] });
-  expect(wrong.error).toContain('questions.0.answer: only for a new one');
-});
-
-it('a kind of connection is created and changed, and what uses it reads like it', async () => {
-  const kind = await ai.use<Saved>('save_connection_kind', {
-    name: 'causes',
-    inverseName: 'is caused by',
-    directed: true,
-  });
-  const a = await program.create('/concepts', { title: 'A' });
-  const b = await program.create('/concepts', { title: 'B' });
-  const connection = await program.connect(a, b, kind.id);
-  const changed = await ai.use('save_connection_kind', { id: kind.id, name: 'gây ra 🔥' });
-  expect(changed.error).toBeUndefined();
-  expect(await program.ask('GET', `/connections/${connection}`)).toMatchObject({
-    reads: 'A gây ra 🔥 B',
+  const { id } = concepts[0]!;
+  expect((await markdownOf(id))?.trim()).toBe(CODE);
+  expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject({
+    type: 'question',
+    status: 'new',
+    practiceCount: 0,
   });
 });
 
-it('a link can have the address of an answer, and is stored without the one of the workspace', async () => {
-  const hrefs = async (id: string, { ask }: Pick<Program, 'ask'>) => {
-    const { blocks } = await ask<{ blocks: DocBlock[] }>('GET', `/documents/${id}?format=blocks`);
-    return blocks.flatMap((block) =>
-      (block.content as { href?: string }[]).map(({ href }) => href),
-    );
-  };
-  const save = async (workspace: string, concept: object) => {
-    const { concepts } = await ai.use<{ concepts: Saved[] }>('save_concepts', {
-      workspace,
-      concepts: [concept],
-    });
-    return concepts[0]!;
-  };
-  const { id, url } = await save('main', { title: 'Redis' });
-  const elsewhere = [`/draft/concepts/${id}`, `/wiki/concepts/${id}`];
-  const markdown = [url, `/main/concepts/${id}`, `/concepts/${id}#b`, ...elsewhere]
-    .map((address) => `[it](${address})`)
-    .join('\n\n');
-
-  const linking = await save('main', { title: 'Cache', markdown });
-  const [website, ...paths] = await hrefs(linking.id, program);
-  expect(website).toBe(`http://localhost/concepts/${id}`);
-  expect(paths).toEqual([`/concepts/${id}`, `/concepts/${id}#b`, ...elsewhere]);
-  expect(await program.ask('GET', `/mentions?of=${id}`)).toMatchObject({
-    items: [{ id: linking.id }],
-  });
-
-  // In Draft, a path without a workspace means Draft.
-  const draft = await program.startDraft();
-  const thought = await save('draft', { title: 'Thought', markdown });
-  expect(await hrefs(thought.id, draft)).toEqual([
-    `http://localhost/concepts/${id}`,
-    `/main/concepts/${id}`,
-    `/concepts/${id}#b`,
-    ...elsewhere,
-  ]);
-});
-
-it('topics and subpages are created and changed', async () => {
+it('what structures the concepts is created and changed', async () => {
   const topic = await ai.use<Saved>('save_topic', { name: 'Hệ thống', color: 'teal' });
-  const java = await ai.use<Saved>('save_subpage', { name: 'Java', of: 'concepts' });
-  const inner = await ai.use('save_subpage', { name: 'Luồng', of: 'concepts', parentId: java.id });
-  expect(topic.error ?? java.error ?? inner.error).toBeUndefined();
-  expect(java).toMatchObject({ url: `http://localhost/main/knowledge/pages/${java.id}` });
-  const moved = await ai.use('save_subpage', { id: java.id, of: 'boards' });
-  expect(moved.error).toContain('of: only for a new one');
+  const below = await ai.use<Saved>('save_topic', { name: 'Redis', parentId: topic.id });
+  const field = await ai.use<Saved & { choices: Saved[] }>('save_field', {
+    name: 'Mức độ',
+    holds: 'choices',
+    choices: [{ name: 'khó' }],
+  });
+  const folder = await ai.use<Saved>('save_folder', { name: 'Thư mục 🗂️' });
+  const view = await ai.use<Saved>('save_table_view', {
+    folderId: folder.id,
+    name: 'Khó',
+    topicIds: [topic.id],
+    where: [{ field: 'Mức độ', operator: 'any', value: ['khó'] }],
+    newFields: [{ field: 'Mức độ', value: ['khó'] }],
+  });
+  for (const { error } of [topic, below, field, folder, view]) expect(error).toBeUndefined();
+  expect(view.url).toBe(`http://localhost/tech/folders/${folder.id}?view=${view.id}`);
+
+  const moved = await ai.use('save_field', { id: field.id, holds: 'text' });
+  expect(moved.error).toContain('holds: only for a new one');
+  const more = await ai.use<{ choices: { name: string }[] }>('save_field', {
+    id: field.id,
+    choices: [{ name: 'dễ' }],
+  });
+  expect(more.choices.map(({ name }) => name)).toEqual(['khó', 'dễ']);
   const renamed = await ai.use<Saved>('save_topic', { id: topic.id, name: 'Systems 🖥️' });
   expect(renamed).toMatchObject({ id: topic.id });
   expect(await program.ask('GET', `/topics/${topic.id}`)).toMatchObject({
@@ -227,23 +167,20 @@ it('topics and subpages are created and changed', async () => {
 });
 
 it('practice is recorded as it happens now', async () => {
-  const id = await program.create('/questions', { title: 'What is a lock?' });
-  const answer = await ai.use('record_practice', { answers: [{ questionId: id, confidence: 2 }] });
-  expect(answer).toMatchObject({ recorded: [{ questionId: id, confidence: 2 }] });
-  // It would allow the AI to replace a note that it has not read.
+  const id = await program.create('/concepts', { title: 'What is a lock?', type: 'question' });
+  const answer = await ai.use('record_practice', { results: [{ conceptId: id, rating: 'no' }] });
+  expect(answer).toMatchObject({ recorded: [{ conceptId: id, rating: 'no' }] });
   expect(JSON.stringify(answer)).not.toContain('"version"');
-  expect(await program.ask('GET', `/questions/${id}`)).toMatchObject({
-    confidence: 2,
-    reviewCount: 1,
-  });
+  const practiced = { result: 'no', practiceCount: 1 };
+  expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject(practiced);
   const wrong = await ai.use('record_practice', {
-    answers: [
-      { questionId: id, confidence: 5 },
-      { questionId: 'qst_no', confidence: 5 },
+    results: [
+      { conceptId: id, rating: 'good' },
+      { conceptId: 'cpt_no', rating: 'good' },
     ],
   });
-  expect(wrong.error).toContain('answers.1: There is no question "qst_no"');
-  expect(await program.ask('GET', `/questions/${id}`)).toMatchObject({ reviewCount: 1 });
+  expect(wrong.error).toContain('results.1: There is no concept "cpt_no"');
+  expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject(practiced);
 });
 
 it('a small file can be uploaded, and shown in a text', async () => {

@@ -1,19 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TrashPage } from '@/contract';
 import { startProgram, type Program } from '../../testing/program';
-import {
-  attempt,
-  board,
-  concept,
-  connection,
-  kind,
-  place,
-  question,
-  removal,
-  review,
-  text,
-  topic,
-} from '../../testing/records';
+import { concept, connection, kind, removal, result, text, topic } from '../../testing/records';
 import type { RestoredEntry } from './schema';
 
 let program: Program;
@@ -32,9 +20,7 @@ async function writeAll() {
     concept('cpt_kafka', { title: NAME, documentId: 'doc_kafka', topicIds: ['top_data'] }),
     concept('cpt_redis', { topicIds: ['top_data'] }),
     connection('rel_1', 'cpt_kafka', 'cpt_redis'),
-    board('brd_1'),
-    place('nod_1', 'brd_1', 'cpt_kafka'),
-    question('qst_1', { conceptIds: ['cpt_redis', 'cpt_kafka'] }),
+    result('res_1', 'cpt_kafka'),
   ]);
 }
 
@@ -68,19 +54,16 @@ describe('an entry of the trash', () => {
     expect(answer).toMatchObject({
       restored: expect.arrayContaining([
         { type: 'concept', id: 'cpt_kafka' },
-        { type: 'connection', id: 'rel_1' },
-        { type: 'node', id: 'nod_1' },
+        { type: 'line', id: 'rel_1' },
+        { type: 'result', id: 'res_1' },
       ]),
-      changed: [{ type: 'question', id: 'qst_1' }],
+      changed: [],
       stays: [],
       unlinked: [],
     });
     expect(withoutVersions(await program.ask('GET', '/concepts/cpt_kafka'))).toEqual(before);
     expect(await program.ask('GET', '/documents/cpt_kafka?format=text')).toMatchObject({
       text: 'Phân vùng 🙂 <b>\n```',
-    });
-    expect(await program.ask('GET', '/questions/qst_1')).toMatchObject({
-      concepts: [{ id: 'cpt_redis' }, { id: 'cpt_kafka' }],
     });
     expect((await list()).total).toBe(0);
   });
@@ -96,7 +79,7 @@ describe('an entry of the trash', () => {
     });
     await restore(conceptStep!);
     expect(await restore(connectionStep!)).toMatchObject({
-      restored: [{ type: 'connection', id: 'rel_1' }],
+      restored: [{ type: 'line', id: 'rel_1' }],
     });
 
     await remove('/concepts/cpt_kafka');
@@ -106,7 +89,7 @@ describe('an entry of the trash', () => {
       restored: expect.arrayContaining([{ type: 'concept', id: 'cpt_kafka' }]),
       stays: [
         {
-          type: 'connection',
+          type: 'line',
           id: 'rel_1',
           because: 'needs',
           needs: [{ type: 'concept', id: 'cpt_redis' }],
@@ -115,7 +98,7 @@ describe('an entry of the trash', () => {
     });
     await restore(redis!);
     expect(await restore(kafka!)).toMatchObject({
-      restored: [{ type: 'connection', id: 'rel_1' }],
+      restored: [{ type: 'line', id: 'rel_1' }],
       stays: [],
     });
   });
@@ -133,19 +116,19 @@ describe('an entry of the trash', () => {
 
   it('keeps what the user has changed since', async () => {
     await writeAll();
-    await remove('/concepts/cpt_kafka');
+    await remove('/topics/top_data');
     await program.store([
-      concept('cpt_new'),
-      question('qst_1', { title: 'Mới', conceptIds: ['cpt_new', 'cpt_redis'] }),
+      topic('top_new'),
+      concept('cpt_redis', { title: 'Mới', topicIds: ['top_new'] }),
     ]);
     const [step] = await entries();
     await restore(step!);
-    const { title, concepts } = await program.ask<{ title: string; concepts: { id: string }[] }>(
+    const { title, topicIds } = await program.ask<{ title: string; topicIds: string[] }>(
       'GET',
-      '/questions/qst_1',
+      '/concepts/cpt_redis',
     );
     expect(title).toBe('Mới');
-    expect(concepts.map(({ id }) => id).toSorted()).toEqual(['cpt_kafka', 'cpt_new', 'cpt_redis']);
+    expect(topicIds.toSorted()).toEqual(['top_data', 'top_new']);
   });
 
   it('is refused when the same exists again, or when nothing is there any more', async () => {
@@ -176,39 +159,20 @@ describe('an entry of the trash', () => {
   });
 });
 
-describe('practice', () => {
-  const withPractice = () =>
-    program.store([
-      question('qst_1', { reviewCount: 1, lastReviewedAt: '2026-01-03T00:00:00.000Z' }),
-      review('rev_1', 'qst_1'),
-      text('doc_atm', 'Bài làm của tôi'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm', reviewId: 'rev_1' }),
-    ]);
+it('practice comes back together with its concept, and never alone', async () => {
+  await writeAll();
+  await program.store([removal('practiceResults', 'res_1', 's')]);
+  expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
+  expect((await list()).total).toBe(1);
 
-  it('comes back together with its question', async () => {
-    await withPractice();
-    await remove('/questions/qst_1');
-    const [step] = await entries();
-    expect(await restore(step!)).toMatchObject({ restored: { length: 3 }, stays: [] });
-    expect(await program.ask('GET', '/questions/qst_1')).toMatchObject({ reviewCount: 1 });
-  });
-
-  it('does not come back alone', async () => {
-    await withPractice();
-    await program.store([removal('attempts', 'atm_1', 's')]);
-    expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
-    expect((await list()).total).toBe(1);
-  });
-
-  it('stays in the trash when it was deleted at the same moment as something else', async () => {
-    await withPractice();
-    await program.store([concept('cpt_1')]);
-    await program.store([removal('attempts', 'atm_1', 's'), removal('concepts', 'cpt_1', 's')]);
-    expect(await restore('s')).toMatchObject({
-      restored: [{ type: 'concept', id: 'cpt_1' }],
-      stays: [{ type: 'attempt', id: 'atm_1', because: 'practice' }],
-    });
-    expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
+  await program.store([result('res_2', 'cpt_redis')]);
+  await program.store([
+    removal('practiceResults', 'res_2', 't'),
+    removal('relationships', 'rel_1', 't'),
+  ]);
+  expect(await restore('t')).toMatchObject({
+    restored: [{ type: 'line', id: 'rel_1' }],
+    stays: [{ type: 'result', id: 'res_2', because: 'practice' }],
   });
 });
 
