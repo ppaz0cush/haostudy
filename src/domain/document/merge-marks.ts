@@ -52,6 +52,23 @@ function bringMarks(base: DocBlock, marked: DocBlock, text: DocBlock): DocBlock 
   let end = before.length;
   while (end > start && end + shift > start && isSame(end - 1, end - 1 + shift)) end--;
 
+  // "cached " before "cache" could also be "ached c" behind its first letter. It begins where a word does.
+  const longer = shift > 0 ? letters : before;
+  const isWordStart = (at: number) => at === 0 || /\s/.test(before[at - 1]!.letter);
+  let back = 0;
+  if (end + Math.min(shift, 0) === start) {
+    while (
+      !isWordStart(start - back) &&
+      longer[start - back - 1]!.letter === longer[start - back - 1 + Math.abs(shift)]!.letter
+    ) {
+      back++;
+    }
+  }
+  if (isWordStart(start - back)) {
+    start -= back;
+    end -= back;
+  }
+
   const result = [...letters];
   for (const [index, old] of before.entries()) {
     const now = after[index]!;

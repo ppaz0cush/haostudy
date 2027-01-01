@@ -123,7 +123,8 @@ export function takeBackJob(
   summarizeResults(tx, [
     ...new Set(
       changes.flatMap(({ collection, before, after }) =>
-        collection === 'practiceResults' ? (before ?? after)!.conceptId : [],
+        // What it has made and taken back itself was never there.
+        collection === 'practiceResults' ? ((before ?? after)?.conceptId ?? []) : [],
       ),
     ),
   ]);

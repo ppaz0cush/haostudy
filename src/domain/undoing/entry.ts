@@ -65,11 +65,15 @@ function toChanges(
       .map(({ collection, id }) => nameOf(collection, id)),
   );
   const isDeleted = (collection: CollectionName, id: Id) => deleted.has(nameOf(collection, id));
+  // What was changed and deleted before it was saved is here twice. The deletion knows how it was at last.
+  const latest = records.filter(
+    ({ kind, collection, id }) => kind === 'delete' || !isDeleted(collection, id),
+  );
   const parents = new Map(
-    records.flatMap((it) => (it.collection === 'topics' ? [[it.id, it.value.parentId]] : [])),
+    latest.flatMap((it) => (it.collection === 'topics' ? [[it.id, it.value.parentId]] : [])),
   );
   const parentOf = (id: Id) => (parents.has(id) ? parents.get(id) : parentElsewhere(id));
-  return records.map(
+  return latest.map(
     ({ kind, collection, id, value: before }) =>
       ({
         collection,

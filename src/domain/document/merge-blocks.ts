@@ -33,13 +33,22 @@ export function withUniqueIds(
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
  * that one side deleted remains if the other side changed it. A note is changed on its own, also while
- * somebody else writes in the same block, and so are links and styles.
+ * somebody else writes in the same block, and so are links, styles and the blocks that are indented below it.
  */
 export const mergeBlocks = (
   base: readonly DocBlock[],
   mine: readonly DocBlock[],
   theirs: readonly DocBlock[],
 ): DocBlock[] => withUniqueIds(combine(base, mine, theirs), [base, mine, theirs].flatMap(allIds));
+
+const alone = (block: DocBlock): DocBlock => ({ ...block, children: [] });
+
+/** One block with what both have changed. Null when two are needed for that. */
+function joinAlone(base: DocBlock, mine: DocBlock, theirs: DocBlock): DocBlock | null {
+  if (isSameContent(theirs, base)) return mine;
+  if (isSameContent(mine, base)) return theirs;
+  return mergeNotes(base, mine, theirs) ?? mergeMarks(base, mine, theirs);
+}
 
 function combine(
   base: readonly DocBlock[],
@@ -60,9 +69,11 @@ function combine(
     }
     if (isSameContent(own, other) || isSameContent(other, original)) return [own];
     if (isSameContent(own, original)) return [other];
-    const withBoth =
-      original && (mergeNotes(original, own, other) ?? mergeMarks(original, own, other));
-    return withBoth ? [withBoth] : [own, other];
+    if (!original) return [own, other];
+    // What is indented below a block is not a part of its words, and both can have changed it in other places.
+    const children = combine(original.children, own.children, other.children);
+    const joined = joinAlone(alone(original), alone(own), alone(other));
+    return joined ? [{ ...joined, children }] : [{ ...own, children }, alone(other)];
   };
 
   // Follow the side that moved blocks around; additions of the other side are filled in.

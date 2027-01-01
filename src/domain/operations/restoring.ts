@@ -27,7 +27,9 @@ export function fitRestored(
   fitRelationships(tx, now, idsOf('relationships'));
   for (const collection of TREES)
     for (const id of idsOf(collection)) fitPlace(tx, collection, id, now);
-  for (const collection of PARTS) for (const id of idsOf(collection)) fitPart(tx, collection, id);
+  for (const collection of PARTS) {
+    for (const id of idsOf(collection)) fitPart(tx, collection, id, now);
+  }
   for (const id of idsOf('concepts')) fitType(tx, id);
   // Another concept can have been given the name in the meantime.
   if (!keepsNames) {
@@ -120,14 +122,20 @@ function fitPlace(tx: Tx, collection: (typeof TREES)[number], id: Id, now?: Look
 
 /** They cannot be without what they belong to. */
 const PARTS = ['choices', 'tableViews', 'practiceResults'] as const;
-function fitPart(tx: Tx, collection: (typeof PARTS)[number], id: Id): void {
-  if (missingOwnersOf(tx, collection, tx.get(collection, id) ?? null)) tx.remove(collection, id);
+
+/** When the folder in which a table view was does not exist any more, it stays in the one where it is `now`. */
+function fitPart(tx: Tx, collection: (typeof PARTS)[number], id: Id, now?: Lookup): void {
+  const owners = linkFieldsOf(collection);
+  const hasOwners = (part: object) =>
+    owners.every(([field, owner]) => idsIn(part, field).every((ownerId) => tx.get(owner, ownerId)));
+  const part = tx.get(collection, id);
+  if (!part || hasOwners(part)) return;
+  const current = now?.get(collection, id);
+  if (current && hasOwners(current)) {
+    const place = Object.fromEntries(owners.map(([field]) => [field, idsIn(current, field)[0]]));
+    tx.update(collection, id, place);
+  } else tx.remove(collection, id);
 }
-const missingOwnersOf = (tx: Tx, collection: (typeof PARTS)[number], part: object | null) =>
-  part !== null &&
-  linkFieldsOf(collection).some(([field, owner]) =>
-    idsIn(part, field).some((ownerId) => !tx.get(owner, ownerId)),
-  );
 
 function fitType(tx: Tx, conceptId: Id): void {
   const typeId = tx.get('concepts', conceptId)?.typeId;
