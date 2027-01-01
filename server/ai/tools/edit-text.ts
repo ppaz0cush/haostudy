@@ -61,9 +61,9 @@ Change as little as possible: replace the one paragraph and not the whole text. 
 
 A note is a small text that he sees when he hovers: {==words==}{>>note<<} on some words, {>>note<<} at the end of a block on all of it. To add one, replace the block with the same text and the note in it. Keep the notes that are there.
 
-You cannot draw. When he wants something drawn, offer Mermaid: a code block with \`\`\`mermaid and perhaps a name (\`\`\`mermaid Key rotation). He opens it with a click.
+You cannot draw. Offer Mermaid instead: a code block with \`\`\`mermaid and perhaps a name (\`\`\`mermaid Key rotation). He opens it with a click.
 
-Some texts have formatting that Markdown cannot express, such as colors. A change that would destroy it is refused and says what to do. Drawings are blocks as well: keep them, and only "remove" one when he asks for exactly that. To put a question on a page, make the concept first (save_concepts), then send its id as \`question\`. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. To link to a concept, write [words](/concepts/<id>). The changes are made one after the other, and each sees the result of the ones before. The user can take everything back.`,
+Some texts have formatting that Markdown cannot express, such as colors. A change that would destroy it is refused and says what to do. A drawing is a block as well: "remove" it only when he asks for exactly that. To put a question on a page, make the concept first, then send its id as \`question\`. An image has to be stored with upload_file first; one from another website becomes a link. To link to a concept, write [words](/concepts/<id>). The changes are made one after the other, and each sees the result of the ones before. The user can take everything back.`,
   effect: 'changes',
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, or of the text itself' }),

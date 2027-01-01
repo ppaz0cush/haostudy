@@ -153,7 +153,7 @@ export type NewText = z.output<typeof newTextSchema>;
 
 const discardFormatting = z.boolean().optional().meta({
   description:
-    'Only if the user wants it: true replaces text although a note is missing in the new one, or, with `markdown`, although it has formatting that Markdown cannot express. That is lost then',
+    'Only if the user wants it: true replaces text although a note or a drawing is missing in the new one, or, with `markdown`, although it has formatting that Markdown cannot express. That is lost then',
 });
 
 export const replacementSchema = named(

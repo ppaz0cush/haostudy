@@ -63,6 +63,8 @@ const SAID_AS: Readonly<Record<string, string>> = {
 const nameOf = (table: TableName, field: string) => SAID_AS[`${table}.${field}`] ?? field;
 /** What is in the answers in one piece can be sent in several. */
 const SENT_AS: Readonly<Record<string, string>> = {
+  'relationships.sourceId': 'sourceId',
+  'relationships.targetId': 'targetId',
   'tableViews.filter': 'where',
   'tableViews.defaults': 'newType',
   'practiceResults.rating': 'rating',

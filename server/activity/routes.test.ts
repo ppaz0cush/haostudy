@@ -331,32 +331,24 @@ describe('undoing with the API', () => {
     });
   });
 
-  it('is not brought back by a program when the user has undone it, although it may undo the rest', async () => {
+  it('can be brought back and undone further by a program, also when the user has undone it', async () => {
     await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 4', priority: 'high' });
     await ai('PATCH', '/concepts/cpt_a', { title: 'Kafka 5' }, 'Other');
     expect((await press('undo')).job).toMatchObject({ state: 'partly_undone' });
     await undo('Other');
     expect((await undo()).job).toMatchObject({ state: 'undone', undoneBy: 'key: Copilot' });
-    const forbidden = { error: { code: 'forbidden', message: expect.stringMatching(/himself/) } };
-    expect(await bringBack()).toMatchObject(forbidden);
     expect(await program.ask('GET', '/concepts/cpt_a')).toMatchObject({ title: 'Kafka' });
-    await press('bring-back');
-    await undo();
     expect((await bringBack()).job).toMatchObject({ state: 'done', broughtBackBy: 'key: Copilot' });
   });
 
-  it('is only for the user when practice was recorded, but not when it was deleted with its concept', async () => {
+  it('takes back practice as well, also of a concept that was deleted meanwhile and is back', async () => {
     await ai('POST', '/concepts/cpt_b/results', { rating: 'good' });
     await ai('DELETE', '/concepts/cpt_b', undefined, 'Clean up');
     const results = () =>
       env.DB.prepare('SELECT count(*) AS number FROM practice_results').first('number');
     expect(await undo('Clean up')).toMatchObject({ job: { state: 'undone' } });
-    expect(await undo()).toMatchObject({
-      error: { code: 'forbidden', message: expect.stringMatching(/practice/) },
-    });
-    expect(await find()).toMatchObject({ state: 'done', undoneAt: null });
     expect(await results()).toBe(1);
-    expect(await press('undo')).toMatchObject({ job: { state: 'undone' } });
+    expect(await undo()).toMatchObject({ job: { state: 'undone' } });
     expect(await results()).toBe(0);
   });
 

@@ -238,7 +238,7 @@ const FOR_EVER = 'It never changes';
 
 /** The fields that an AI is told about, and that nobody can change over the API. */
 export const NOT_CHANGEABLE: Fields = {
-  concepts: { lastResult: BY_ITSELF, practicedAt: BY_ITSELF, practiceCount: BY_ITSELF },
+  concepts: { lastResult: BY_ITSELF, practiceCount: BY_ITSELF },
   choices: { fieldId: FOR_EVER },
   practiceResults: { conceptId: FOR_EVER, previousRating: BY_ITSELF },
   drawings: {

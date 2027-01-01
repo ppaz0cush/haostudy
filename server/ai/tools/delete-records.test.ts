@@ -62,16 +62,17 @@ it('deletes nothing when one of them cannot be deleted', async () => {
   expect((await remove(['concept', id], ['choice', 'cho_question'])).error).toContain(
     'the app itself needs it',
   );
-  expect((await remove(['concept', id], ['result', 'res_1'])).error).toContain('records.1.type');
+  expect((await remove(['concept', id], ['drawing', 'drw_1'])).error).toContain('edit_text');
   expect((await remove(['folder', id])).error).toContain('no folder');
   expect(await exists(`/concepts/${id}`)).toBe(true);
 });
 
-it('two things with a line between them can go together', async () => {
+it('a concept can go together with its line and its result', async () => {
   const a = await program.create('/concepts', { title: 'A' });
   const b = await program.create('/concepts', { title: 'B' });
   const line = await program.connect(a, b);
-  expect((await remove(['line', line])).error).toContain('Only the user');
-  const answer = await remove(['concept', a], ['concept', b]);
-  expect(answer.deleted).toEqual({ concept: 2, line: 1 });
+  const result = await program.create(`/concepts/${a}/results`, { rating: 'no' });
+  const answer = await remove(['concept', a], ['line', line], ['result', result]);
+  expect(answer.deleted).toEqual({ concept: 1, line: 1, result: 1 });
+  expect(await program.ask('GET', `/concepts/${b}`)).toMatchObject({ lines: [] });
 });

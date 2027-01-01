@@ -44,7 +44,7 @@ export const deleteRecordsTool = defineChange({
 - a concept takes its page with its drawings, its lines and its results along. Concepts that are in its drawings or that it links to stay, unless you name them as well: see preview_deletion. Links to it lead nowhere then
 - a line: both concepts stay. It is gone in every graph
 - a kind of line: in Tech and in Life at once. Its lines stay and become "related to". fetch says how many that are in each (\`lineCounts\`): tell him before
-- a result of practice: as if he had not practiced it that time
+- a result of practice: as if he had not practiced it that time. The trash does not list it on its own, but undo_ai_job brings it back
 - a topic: no concept is deleted. Its concepts get the topic above it, and the topics below it move there
 - a field takes its choices along. The values of the concepts are hidden, and come back with it
 - a choice: the concepts that had it stay. A type of concepts is a choice, too, of the field "fld_type"; its concepts have no type then
@@ -99,7 +99,9 @@ The types "question" and "template" and the kind "related to" cannot be deleted,
         return {
           deleted: countTypes(deleted),
           changed: countTypes(changed),
-          note: 'Everything that was deleted is in the trash, where the user can restore it',
+          note: wanted.every(({ table }) => table === 'practiceResults')
+            ? 'The trash does not list results on their own. undo_ai_job with this job brings them back'
+            : 'Everything that was deleted is in the trash, where the user can restore it',
           url: urlOf({ origin, space }, PATHS.trash),
         };
       },

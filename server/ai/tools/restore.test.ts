@@ -47,9 +47,19 @@ describe('from the trash', () => {
     expect((await ai.ask('fetch', { id: 'cpt_kafka' })).text).toContain('Phân vùng 🙂');
   });
 
-  it('is no line that the user has deleted on its own', async () => {
+  it('can be a line that was deleted on its own, and a kind of line', async () => {
+    const reads = async () =>
+      ((await ai.ask('list_records', { kind: 'lines' })).items as Item[]).map((it) => it['reads']);
+    await ai.ask('delete_records', {
+      job: 'Weg',
+      records: [{ type: 'kind of line', id: 'rlt_uses' }],
+    });
     await program.store([removal('relationships', 'rel_1', 'step')]);
-    await expect(ai.ask('restore', { job, entry: 'step' })).rejects.toThrow('Only the user');
+    await ai.ask('restore', { job, entry: 'step' });
+    expect(await reads()).toEqual(['Hàng đợi related to cpt_redis']);
+    const [kinds] = await inTrash();
+    await ai.ask('restore', { job, entry: kinds!['entry'] });
+    expect(await reads()).toEqual(['Hàng đợi rlt_uses cpt_redis']);
   });
 });
 
@@ -80,17 +90,43 @@ describe('an earlier version', () => {
     expect(await read()).toContain('x < 1;');
   });
 
-  it('of a drawing is only for the user', async () => {
+  it('of a page brings back its drawings, also those that are not on it now, and one of them alone', async () => {
     const [old, now] = ['{"elements":[1]}', '{"elements":[2]}'];
-    await program.store([drawing('drw_1', old), text('doc_kafka', 'words', ['drw_1'])]);
+    await program.store([drawing('drw_1', old), text('doc_kafka', 'Lần một', ['drw_1'])]);
     await program.store([drawing('drw_1', now, '2026-05-01T00:00:00.000Z')]);
-    const { versions } = await ai.ask('get_history', { id: 'drw_1' });
-    const { revision } = versions.earlier[0];
+    await ai.ask('edit_text', {
+      job: 'Viết',
+      id: 'cpt_kafka',
+      version: (await ai.ask('read_text', { id: 'cpt_kafka' })).version,
+      changes: [{ action: 'remove', blockId: 'b_drw_1' }],
+    });
+    const drawn = () => program.ask('GET', '/drawings/drw_1/content');
+    const page = async () => (await ai.ask('fetch', { id: 'cpt_kafka' })).text as string;
+
+    const { versions } = await ai.ask('get_history', { id: 'cpt_kafka' });
     const { version } = versions.current;
-    await expect(ai.ask('restore', { job, id: 'drw_1', revision, version })).rejects.toThrow(
-      'Only the user draws',
-    );
-    expect(await program.ask('GET', '/drawings/drw_1/content')).toEqual({ elements: [2] });
+    const { revision } = versions.earlier.at(0);
+    const then = await ai.ask('get_history', { id: 'cpt_kafka', revision });
+    expect(then).toMatchObject({
+      text: expect.stringContaining('Lần một'),
+      drawings: [{ id: 'drw_1' }],
+    });
+    const answer = await ai.ask('restore', { job, id: 'cpt_kafka', revision, version });
+    expect(await page()).toContain('drawing:drw_1');
+    // As it was when the page was replaced, and not as he had begun it.
+    expect(await drawn()).toEqual({ elements: [2] });
+
+    const ofDrawing = (await ai.ask('get_history', { id: 'drw_1' })).versions;
+    const earlier = { revision: ofDrawing.earlier[0].revision, version: ofDrawing.current.version };
+    const alone = await ai.ask('restore', { job, id: 'drw_1', ...earlier });
+    expect(alone).toMatchObject({ title: 'Hàng đợi', drawings: ['drw_1'] });
+    expect(await drawn()).toEqual({ elements: [1] });
+    const stale = { ...earlier, version: '2026-01-01T00:00:00.000Z' };
+    await expect(ai.ask('restore', { job, id: 'drw_1', ...stale })).rejects.toThrow('changed');
+
+    await undo(answer.job);
+    expect(await drawn()).toEqual({ elements: [2] });
+    expect(await page()).not.toContain('drawing:drw_1');
   });
 });
 
@@ -109,12 +145,22 @@ describe('earlier values', () => {
     expect(await read()).toMatchObject({ title: 'Mới', priority: 'high' });
   });
 
-  it('of the status do not come back, because only the user sets it', async () => {
-    await program.store([concept('cpt_redis', { status: 'solid' })]);
-    const { changes, version } = await ai.ask('get_history', { id: 'cpt_redis' });
-    const { revision } = changes[0];
-    const earlier = { id: 'cpt_redis', revision, version, fields: ['status'] };
-    await expect(ai.ask('restore', { job, ...earlier })).rejects.toThrow('Nobody but the user');
+  it('can be the status, and the two ends of a line', async () => {
+    await program.store([
+      concept('cpt_redis', { status: 'solid' }),
+      connection('rel_1', 'cpt_redis', 'cpt_kafka'),
+    ]);
+    for (const [id, fields] of [
+      ['cpt_redis', ['status']],
+      ['rel_1', ['sourceId', 'targetId']],
+    ] as const) {
+      const { changes, version } = await ai.ask('get_history', { id });
+      await ai.ask('restore', { job, id, revision: changes[0].revision, version, fields });
+    }
+    expect(await program.ask('GET', '/concepts/cpt_redis')).toMatchObject({
+      status: 'new',
+      lines: [{ reads: 'Hàng đợi rlt_uses cpt_redis' }],
+    });
   });
 });
 
