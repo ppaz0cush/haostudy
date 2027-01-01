@@ -11,6 +11,11 @@ export interface ChangeSet {
   changes: readonly EntityChange[];
   /** The dates are what the user changed. Undoing anything else is a modification of its own. */
   restoresDates?: boolean;
+  /**
+   * What these changes have created was there before, and had only been deleted. So what leads to it did that before as well, and is no reason to keep it when it is deleted again: a
+   * deletion leaves values, links and nodes as they are.
+   */
+  bringsBack?: boolean;
 }
 
 /**
@@ -25,9 +30,9 @@ export interface ChangeSet {
 export function takeBackStep(
   tx: Tx,
   now: Pick<Tx, 'get'>,
-  { changes, restoresDates = false }: ChangeSet,
+  { changes, restoresDates = false, bringsBack = false }: ChangeSet,
 ): void {
-  if (isWorkedOnSince(tx, changes)) return;
+  if (isWorkedOnSince(tx, changes, bringsBack)) return;
   const created = changes.filter(({ before }) => !before);
   removeCreated(tx, created);
   for (const { collection, id, before, after } of changes) {
@@ -74,10 +79,10 @@ export function hasEffect({ changes, restoresDates }: ChangeSet): boolean {
 }
 
 /** Whether removing what this step created would destroy work that is not part of it. */
-function isWorkedOnSince(tx: Tx, changes: readonly EntityChange[]): boolean {
+function isWorkedOnSince(tx: Tx, changes: readonly EntityChange[], bringsBack: boolean): boolean {
   const created = changes.filter(({ before }) => !before);
   if (created.length === 0) return false;
-  const usedElsewhere = idsInUse(tx, new Set(changes.map(({ id }) => id)));
+  const usedElsewhere = idsInUse(tx, new Set(changes.map(({ id }) => id)), !bringsBack);
   return created.some(({ collection, id, after }) => {
     if (!after) return false;
     const current = tx.get(collection, id);

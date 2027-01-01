@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import {
+  findPlaces,
   hasEffect,
   isSame,
   isSameContent,
+  pageLeads,
   referencedDrawingIds,
   type ChangeSet,
   type DocBlock,
@@ -15,7 +17,8 @@ import {
 import { pinContents } from './content-cache';
 import { getCachedDocument, loadDocument, saveDocument } from './documents';
 import { getCachedDrawing, saveDrawing } from './drawings';
-import { createRecordingTx } from './entity-store';
+import { createRecordingTx, useEntities } from './entity-store';
+import { presentLeads } from './leads';
 import { publish } from './publish';
 import { revert } from './revert';
 
@@ -111,6 +114,7 @@ export interface TransactOptions {
   /** Asked before it is taken back or done again. For a step that only makes sense together with something else, such as a node on a canvas that points to what was made. */
   isPossible?: () => boolean;
   restoresDates?: ChangeSet['restoresDates'];
+  bringsBack?: ChangeSet['bringsBack'];
 }
 
 /** Collects what is to become of texts and drawings. */
@@ -166,7 +170,7 @@ export function transact<T>(
   const result = operation(tx, staged);
   const changes = tx.changes();
   const contents = steps();
-  const { label, mergeKey, undoable = true, isPossible, restoresDates } = options;
+  const { label, mergeKey, undoable = true, isPossible, restoresDates, bringsBack } = options;
   // Arranging what is arranged already, for example. Undoing it could only say that it was kept.
   if (undoable && contents.length === 0 && !hasEffect({ changes, restoresDates })) {
     setHistory({ latestId: null });
@@ -200,6 +204,7 @@ export function transact<T>(
         mergeKey,
         isPossible,
         restoresDates,
+        bringsBack,
         at,
         turn,
       };
@@ -300,17 +305,40 @@ function reversed(content: ContentStep): ContentStep {
   return { ...content, before: after, after: before, drawn: drawnAt(before, after) };
 }
 
+/**
+ * Whether a link or a node leads to a concept that this step has made. Without it, they would lead nowhere. What the step has written itself goes together with it, and a canvas
+ * looks after its own nodes (`isPossible`).
+ */
+function isLedTo({ changes, contents, isPossible, bringsBack }: HistoryEntry): boolean {
+  if (isPossible || bringsBack) return false;
+  const made = new Set(
+    changes.flatMap(({ collection, id, before }) =>
+      collection === 'concepts' && !before ? id : [],
+    ),
+  );
+  if (made.size === 0) return false;
+  const { texts, drawings } = presentLeads();
+  for (const { id } of contents) {
+    texts.delete(id);
+    drawings.delete(id);
+  }
+  const others = [...useEntities.getState().concepts.values()].filter(({ id }) => !made.has(id));
+  const places = findPlaces(pageLeads(others, texts, drawings));
+  return [...made].some((id) => places.has(id));
+}
+
 /** Takes a step back, all of it or nothing, and returns the one that leads to it again. What was written since stays. */
 function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean } {
   const { contents } = entry;
   const refused = { opposite: entry, done: false };
-  if (entry.isPossible?.() === false || contents.some(isInTheWay)) return refused;
+  if (entry.isPossible?.() === false || contents.some(isInTheWay) || isLedTo(entry)) return refused;
   const changes = revert(entry);
   if (entry.changes.length > 0 && changes.length === 0) return refused;
   const opposite = {
     ...entry,
     changes,
     contents: contents.map(reversed),
+    bringsBack: !entry.bringsBack,
     mergeKey: undefined,
   };
   const isDifferent = contents.map(takeBackContent).some(Boolean);

@@ -31,22 +31,44 @@ async function readFiles(): Promise<Attachment[]> {
   }
 }
 
-/** Null when there is nothing. */
-export async function readUnsavedFromBefore(): Promise<Blob | null> {
-  const texts = journals().map((key, index) => ({
-    path: `changes/${index + 1}.json`,
-    content: new Blob([localStorage.getItem(key) ?? '']),
-    compress: true,
-  }));
-  const files = (await readFiles()).map(({ id, name, blob }) => ({
-    path: `files/${id} ${name.replaceAll(/[/\\]/g, '-')}`,
-    content: blob,
-  }));
-  if (texts.length + files.length === 0) return null;
-  return (await createZip([...texts, ...files])).file;
+export interface UnsavedFromBefore {
+  file: Blob;
+  /** The names of images that the browser could not read. They are not in the file. */
+  missing: readonly string[];
+  /** Only what is in the file, and what nobody can read. A tab with the old app may have left something since. */
+  throwAway: () => Promise<void>;
 }
 
-export function throwAwayUnsavedFromBefore(): void {
-  for (const key of journals()) localStorage.removeItem(key);
-  indexedDB.deleteDatabase(DATABASE);
+/** Null when there is nothing. */
+export async function readUnsavedFromBefore(): Promise<UnsavedFromBefore | null> {
+  const texts = journals().map((key) => ({ key, text: localStorage.getItem(key) ?? '' }));
+  // The texts are worth more. Nothing that could not be read at all is thrown away.
+  const files = await readFiles().catch((error: unknown) => {
+    console.warn(error);
+    return null;
+  });
+  if (texts.length + (files?.length ?? 0) === 0) return null;
+  const { file, skipped } = await createZip([
+    ...texts.map(({ text }, index) => ({
+      path: `changes/${index + 1}.json`,
+      content: new Blob([text]),
+      compress: true,
+    })),
+    ...(files ?? []).map((one) => ({ path: pathOf(one), content: one.blob })),
+  ]);
+  return {
+    file,
+    missing: (files ?? []).filter((one) => skipped.includes(pathOf(one))).map(({ name }) => name),
+    async throwAway() {
+      for (const { key, text } of texts) {
+        if (localStorage.getItem(key) === text) localStorage.removeItem(key);
+      }
+      const known = new Set(files?.map(({ id }) => id));
+      const isInFile = files && (await readFiles()).every(({ id }) => known.has(id));
+      if (isInFile) indexedDB.deleteDatabase(DATABASE);
+    },
+  };
 }
+
+const pathOf = ({ id, name }: Attachment): string =>
+  `files/${id} ${name.replaceAll(/[/\\]/g, '-')}`;

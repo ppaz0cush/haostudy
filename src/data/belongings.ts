@@ -4,6 +4,7 @@ import {
   isSame,
   type CollectionName,
   type Collections,
+  type Concept,
   type EntityChange,
   type Id,
   type ParentOf,
@@ -11,6 +12,7 @@ import {
 } from '@/domain';
 import type { TableName } from '@/contract';
 import type { UnsavedChange } from './gateway/types';
+import { presentLeads } from './leads';
 import { persistence } from './persistence';
 import { publish } from './publish';
 import { revert } from './revert';
@@ -41,9 +43,27 @@ const withoutLinks = <K extends CollectionName>(
   parentOf: ParentOf,
 ) => afterDeletion(table, record as Collections[K], (_, id) => ids.has(id), parentOf);
 
+/** To which the pages of these concepts lead, by links and by nodes. */
+function conceptsOnPages(deletions: readonly UnsavedChange[]): Set<Id> {
+  const { texts, drawings } = presentLeads();
+  return new Set(
+    deletions.flatMap((change) => {
+      if (change.table !== 'concepts') return [];
+      const { documentId } = beforeDeletion(change) as Concept;
+      const text = texts.get(documentId ?? '');
+      if (!text) return [];
+      return [
+        ...text.conceptIds,
+        ...text.drawingIds.flatMap((id) => drawings.get(id)?.conceptIds ?? []),
+      ];
+    }),
+  );
+}
+
 /**
  * A deletion also takes away what belongs to a record: the lines and results of a concept, or the table views of a folder. `overruled` are deletions that do not happen after all, because somebody has
- * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records.
+ * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records, with the concepts on their pages:
+ * these went along because they were only used there, and now a link or a node would lead nowhere.
  */
 export function keepBelongings(overruled: readonly UnsavedChange[]): void {
   const steps = new Set(overruled.flatMap(({ step }) => step ?? []));
@@ -54,16 +74,23 @@ export function keepBelongings(overruled: readonly UnsavedChange[]): void {
       step &&
       isCollection(table) &&
       // Several deletions can take links from the same record, and it only names the last of them.
-      (value || (steps.has(step) && PARTS.includes(table))),
+      (value || (steps.has(step) && (PARTS.includes(table) || table === 'concepts'))),
   );
+  const onPages = conceptsOnPages(overruled);
+  const isPart = (change: UnsavedChange): boolean =>
+    change.table === 'concepts' && !change.value
+      ? onPages.has(change.id)
+      : mentions(beforeDeletion(change), staying);
   const belongings = new Set<UnsavedChange>();
-  // Until nothing is added: folders can be in each other.
+  // Until nothing is added: folders can be in each other, and so can pages.
   for (let known = -1; known < belongings.size;) {
     known = belongings.size;
     for (const change of candidates) {
-      if (belongings.has(change) || !mentions(beforeDeletion(change), staying)) continue;
+      if (belongings.has(change) || !isPart(change)) continue;
       belongings.add(change);
-      if (!change.value) staying.add(change.id);
+      if (change.value) continue;
+      staying.add(change.id);
+      for (const id of conceptsOnPages([change])) onPages.add(id);
     }
   }
   const topics = new Map(

@@ -38,7 +38,7 @@ export async function restoreFromTrash(step: string, label: string): Promise<Res
   await check();
   const records = await trash().readTrashEntry(step);
   if (!records) return null;
-  const { restored, incomplete, replaced, unlinked } = transact({ label }, (tx) =>
+  const { restored, incomplete, replaced, unlinked } = transact({ label, bringsBack: true }, (tx) =>
     restoreEntry(tx, createRecordingTx(), records),
   );
   const { get } = createRecordingTx();

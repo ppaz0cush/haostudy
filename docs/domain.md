@@ -116,7 +116,7 @@ drawing of its own takes along what is only used there. In doubt it stays.
 
 What was deleted stays in the trash, with its page, until the user deletes it there for good. Texts and drawings that lost their owner in another way are listed there as well, for example a drawing whose block was deleted.
 
-**Taking back that something was created** removes it only while nothing else uses it and nobody has changed it. Dates do not count as a change.
+**Taking back that something was created** removes it only while nothing else uses it, no link and no node leads to it, and nobody has changed it. Dates do not count as a change.
 
 **What undo brings back** has to follow these rules, too, whatever has happened since (`fitRestored`). It no longer refers to anything that is gone, and a line does not return when the two concepts are connected in that way again.
 

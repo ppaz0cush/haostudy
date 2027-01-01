@@ -49,9 +49,13 @@ export const linkFieldsOf = (
     target === 'documents' || target === 'drawings' ? [] : [[field, target]],
   );
 
+/** The records that it cannot be without. */
+export const linksOfRecord = (collection: CollectionName, record: object): Id[] =>
+  linkFieldsOf(collection).flatMap(([field]) => idsIn(record, field));
+
 /** Everything that a record needs, with the fields and choices of its values. They may be missing, but taking back that one was made must not hide what the user has chosen since. */
 export const idsNeededBy = (collection: CollectionName, record: object): Id[] => [
-  ...linkFieldsOf(collection).flatMap(([field]) => idsIn(record, field)),
+  ...linksOfRecord(collection, record),
   ...Object.entries((record as Partial<Pick<Concept, 'values'>>).values ?? {}).flatMap(
     ([fieldId, value]) => [fieldId, ...(Array.isArray(value) ? (value as readonly Id[]) : [])],
   ),
