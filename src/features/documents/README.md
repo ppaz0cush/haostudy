@@ -57,8 +57,8 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.
-- `cursor.ts` decides where typing goes on: below a file that was just inserted, and at the end after a click below the text. What it
-  adds belongs to the undo step of the file.
+- `cursor.ts` decides where typing goes on: below a file that was just inserted, and at the end after a click below the text. What it adds belongs to the undo step of the file. It also renews the cursor in an
+  empty line before the first key, because Chrome takes no letters there when nothing but a drawing or a divider is above it.
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - **Notes:** `note-schema.ts` gives words the style `note`, and every block the property `note`. `editor-notes.ts` shows ●, opens the notes of an editor, remembers where each of them belongs

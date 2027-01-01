@@ -22,7 +22,7 @@ test.use({
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
-const CONCEPT = 'cpt_redis-functions';
+const CONCEPT = 'cpt_raft';
 const ID = 'drw_queue';
 /** A queue, with these words for its two shapes. */
 const queue = (first: string, second = 'Người xử lý'): Drawn[] => [
@@ -149,13 +149,12 @@ test('an AI sees what he has drawn by hand, and cannot change it', async ({ page
 
   const ai = await connectAi(server, 'ChatGPT');
   const { text } = await ai<{ text: string }>('fetch', { id });
-  const seen = text.split('\n').filter((line) => line.startsWith('{'));
-  const elements = seen.map((line) => JSON.parse(line) as { kind: string; words?: string });
-  expect(elements.map(({ kind }) => kind)).toEqual(['box', 'image', 'freehand']);
-  expect(elements[0]!.words).toBe('Hàng đợi');
+  expect(text).toContain('- Hàng đợi, box,');
+  expect(text).toMatch(/^- .*\bimage\b/m);
+  expect(text).toContain('1 stroke is drawn by hand');
   // ChatGPT still knows this tool from before.
   const change = ai('save_drawing', { job: 'Vẽ', id, elements: [{ id: 'new', kind: 'box' }] });
-  await expect(change).rejects.toThrow(/Only the user .* draws/);
+  await expect(change).rejects.toThrow(/Only the user draws/);
   expect(await readElements(server, id)).toEqual(before);
   // Only the copy of the app for development has it, and never what is built.
   await expect(ai('draw', { job: 'Draw', shapes: [] })).rejects.toThrow('Unknown tool: draw');
@@ -183,13 +182,9 @@ test('two computers change a drawing at the same time, and nothing is lost', asy
   const stored = await readStored(server, 'drawings', ID);
   expect(stored['plainText']).toContain('Mới 🐇');
   expect(stored['plainText']).toContain('Ở đây');
-  const [other] = JSON.parse(String(stored['conflicts'])) as object[];
-  expect(JSON.stringify(other)).toContain('Ở nơi khác');
-
-  await open(page, 'Mới 🐇').click();
-  await waitForCanvas(page);
-  await page.getByRole('button', { name: 'Show the other version' }).click();
-  await finish(page);
+  // They have changed different things, so there is nothing to choose.
+  expect(stored['plainText']).toContain('Ở nơi khác');
+  expect(stored['conflicts']).toBe('[]');
   await expect(page.locator('[data-picture-of]')).toHaveAccessibleName(/Ở nơi khác/);
 });
 

@@ -5,7 +5,6 @@ import {
   expect,
   positionOnBoard,
   reload,
-  sidebar,
   test,
   visit,
   waitUntilSaved,
@@ -25,13 +24,12 @@ const branch = (page: Page, text: string) =>
     .filter({ has: page.getByText(text, { exact: true }) });
 const branches = (page: Page) => map(page).locator('.map-node');
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Branch' });
-const mode = (page: Page, name: 'View' | 'Edit') => page.getByRole('radio', { name, exact: true });
 const placeOf = (page: Page, text: string) => positionOnBoard(branch(page, text));
 const sort = (page: Page) => page.getByRole('button', { name: 'Sort', exact: true });
 const line = (page: Page, text: string) =>
   map(page).locator('.map-grab', { has: page.locator('title', { hasText: text }) });
 const label = (page: Page, text: string) => map(page).locator('.map-label', { hasText: text });
-const picture = (scope: Page | Locator) => scope.locator('.mindmap-picture svg');
+const picture = (scope: Page | Locator) => scope.locator('.doc-drawing');
 
 /** Where it comes to rest: branches glide to their places. */
 async function middleOf(locator: Locator): Promise<{ x: number; y: number }> {
@@ -43,7 +41,6 @@ async function middleOf(locator: Locator): Promise<{ x: number; y: number }> {
   return centerOf(locator);
 }
 
-const ID = 'brd_map';
 const CENTER = { id: 'center', text: 'Bộ nhớ đệm 🚀' };
 const below = (id: string, text: string, more: object = {}) => ({
   id,
@@ -58,15 +55,15 @@ const leadingTo = (concept: string) => ({ link: `/concepts/cpt_${concept}`, isNa
 const storeMap = (server: TestServer, stored: readonly object[], more: object = {}) =>
   storeMindmap(
     server,
-    { id: ID, drawingId: 'drw_map', name: 'Caching' },
+    { id: 'cpt_map', drawingId: 'drw_map', title: 'Caching' },
     [CENTER, ...stored],
     more,
   );
-async function openMap(page: Page, id = ID): Promise<void> {
-  await visit(page, `/boards/${id}`);
+async function openMap(page: Page): Promise<void> {
+  await visit(page, '/concepts/cpt_map?drawing=drw_map');
   await expect(branches(page).first()).toBeVisible();
-  await expect(mode(page, 'Edit')).toBeChecked();
 }
+const done = (page: Page) => page.getByRole('button', { name: 'Done', exact: true }).click();
 async function storedBranches(server: TestServer): Promise<Record<string, unknown>[]> {
   const { content } = await readStored(server, 'drawings', 'drw_map');
   const { scene } = JSON.parse(String(content)) as {
@@ -74,19 +71,18 @@ async function storedBranches(server: TestServer): Promise<Record<string, unknow
   };
   return scene.branches;
 }
-async function newBoard(page: Page, name: string): Promise<void> {
-  await visit(page, '/boards');
-  await page.getByRole('button', { name: 'New board' }).click();
-  await page.getByRole('textbox', { name: 'Board name' }).fill(name);
-  await page.getByRole('radio', { name: 'Mindmap' }).click();
-  await page.getByRole('textbox', { name: 'Board name' }).press('Enter');
+async function newMindmap(page: Page, name: string): Promise<void> {
+  await visit(page, '/folders/fol_everything');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Mindmap' }).click();
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
   await expect(words(page, name)).toBeVisible();
-  await expect(mode(page, 'Edit')).toBeChecked();
 }
 
-test.describe('a board that is a mindmap', () => {
+test.describe('a mindmap', () => {
   test('grows with the keyboard, and is still there after a reload', async ({ page }) => {
-    await newBoard(page, 'Học Redis 🚀');
+    await newMindmap(page, 'Học Redis 🚀');
     await page.keyboard.press('Tab');
     await page.keyboard.type('Bộ nhớ đệm');
     await page.keyboard.press('Tab');
@@ -106,7 +102,7 @@ test.describe('a board that is a mindmap', () => {
     await page.keyboard.type('g b');
     await page.keyboard.press('Escape');
     await expect(words(page, 'Eviction')).toBeVisible();
-    await expect(page).toHaveURL(/\/boards\/brd_/);
+    await expect(page).toHaveURL(/drawing=drw_/);
 
     await page.keyboard.press('Delete');
     await expect(words(page, 'Eviction')).toHaveCount(0);
@@ -115,17 +111,13 @@ test.describe('a board that is a mindmap', () => {
     await reload(page);
     await expect(branches(page)).toHaveCount(4);
     await expect(map(page).getByText('second line')).toBeVisible();
-
-    await sidebar(page).getByRole('link', { name: 'Boards', exact: true }).click();
-    const row = page.getByRole('row', { name: /Học Redis/ });
-    await expect(row.getByRole('img', { name: 'Mindmap' })).toBeVisible();
   });
 
   test('has every letter although the page is closed in the middle of a word', async ({
     page,
     context,
   }) => {
-    await newBoard(page, 'Unfinished');
+    await newMindmap(page, 'Unfinished');
     await page.keyboard.press('Tab');
     await page.keyboard.type('Chưa xo');
     await waitUntilSaved(page);
@@ -196,23 +188,23 @@ test.describe('a board that is a mindmap', () => {
 
   test('is not changed by looking at it', async ({ page, server }) => {
     await storeMap(server, [
-      below('a', 'An old name', leadingTo('redis-cluster')),
+      below('a', 'An old name', leadingTo('idempotency-key')),
       below('b', 'Kept', { parent: 'gone' }),
     ]);
     const before = await readStored(server, 'drawings', 'drw_map');
-    const board = await readStored(server, 'boards', ID);
+    const concept = await readStored(server, 'concepts', 'cpt_map');
     await openMap(page);
-    await expect(words(page, 'Redis Cluster')).toBeVisible();
+    await expect(words(page, 'Idempotency key')).toBeVisible();
     await expect(words(page, 'Kept')).toBeVisible();
     await branch(page, 'Kept').dblclick();
     await page.keyboard.press('Escape');
-    await branch(page, 'Redis Cluster').click();
+    await branch(page, 'Idempotency key').click();
     await page.keyboard.press('Escape');
-    await sidebar(page).getByRole('link', { name: 'Knowledge', exact: true }).click();
+    await done(page);
     await waitUntilSaved(page);
     const after = await readStored(server, 'drawings', 'drw_map');
     expect(after['content']).toEqual(before['content']);
-    expect(await readStored(server, 'boards', ID)).toEqual(board);
+    expect(await readStored(server, 'concepts', 'cpt_map')).toEqual(concept);
   });
 
   test('keys and menus do what they say, wherever the focus was before', async ({
@@ -225,7 +217,7 @@ test.describe('a board that is a mindmap', () => {
     await map(page).focus();
     await page.keyboard.type('cg b');
     await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(page).toHaveURL(/brd_map/);
+    await expect(page).toHaveURL(/cpt_map/);
 
     await branch(page, 'Redis').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Add branch below it' }).click();
@@ -246,10 +238,10 @@ test.describe('a board that is a mindmap', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByText('Click the branch to connect with')).toHaveCount(0);
     await branch(page, 'Redis').click();
-    await bar(page).getByRole('button', { name: 'Lead to…' }).click();
-    await page.keyboard.type('Redis Cluster');
+    await bar(page).getByRole('button', { name: 'Point to a concept' }).click();
+    await page.keyboard.type('Idempotency key');
     await page.keyboard.press('Enter');
-    await bar(page).getByRole('button', { name: 'Remove link' }).click();
+    await bar(page).getByRole('button', { name: 'Take off the concept' }).click();
     await page.keyboard.press('Tab');
     await page.keyboard.type('Right below');
     await page.keyboard.press('Enter');
@@ -289,31 +281,30 @@ test.describe('branches and the knowledge', () => {
     page,
     server,
   }) => {
-    await storeMap(server, [below('a', 'My own words'), below('b', 'Hash Slots')]);
+    await storeMap(server, [below('a', 'My own words')]);
     await openMap(page);
     await branch(page, 'My own words').click();
-    await bar(page).getByRole('button', { name: 'Lead to…' }).click();
-    await page.keyboard.type('Redis Cluster');
+    await bar(page).getByRole('button', { name: 'Point to a concept' }).click();
+    await page.keyboard.type('Idempotency key');
     await page.keyboard.press('Enter');
     // Nobody changes what he has written.
     await expect(words(page, 'My own words')).toBeVisible();
-    await bar(page).getByRole('button', { name: 'Redis Cluster' }).click();
-    const panel = page.getByRole('complementary', { name: 'Concept' });
-    await expect(panel.getByRole('textbox', { name: 'Title' })).toHaveValue('Redis Cluster');
-
     await branch(page, 'My own words').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Show its title' }).click();
-    await expect(words(page, 'Redis Cluster')).toBeVisible();
+    await expect(words(page, 'Idempotency key')).toBeVisible();
     await waitUntilSaved(page);
-    await saveElsewhere(server, 'concepts', 'cpt_redis-cluster', (concept) => ({
+    await saveElsewhere(server, 'concepts', 'cpt_idempotency-key', (concept) => ({
       ...concept,
-      title: 'Cụm Redis',
+      title: 'Khóa một lần',
     }));
     await page.reload();
-    await expect(words(page, 'Cụm Redis')).toBeVisible();
+    await expect(words(page, 'Khóa một lần')).toBeVisible();
+    await branch(page, 'Khóa một lần').click();
+    await bar(page).getByRole('button', { name: 'Khóa một lần' }).click();
+    await expect(page.getByRole('textbox', { name: 'Name' }).last()).toHaveText('Khóa một lần');
   });
 
-  test('“@” in a new branch finds a concept, and the board is mentioned there', async ({
+  test('“@” in a new branch finds a concept, and the mindmap is named there', async ({
     page,
     server,
   }) => {
@@ -321,34 +312,29 @@ test.describe('branches and the knowledge', () => {
     await openMap(page);
     await page.keyboard.press('Tab');
     await page.keyboard.press('@');
-    await page.keyboard.type('Redis Sentinel');
+    await page.keyboard.type('Bloom filter');
     await page.keyboard.press('Enter');
-    await expect(words(page, 'Redis Sentinel')).toBeVisible();
+    await expect(words(page, 'Bloom filter')).toBeVisible();
     // Going away without a choice leaves nothing behind.
     await page.keyboard.press('Tab');
     await page.keyboard.press('@');
     await page.keyboard.press('Escape');
     await expect(branches(page)).toHaveCount(2);
     await waitUntilSaved(page);
-    await page.goto('/concepts/cpt_redis-sentinel');
-    await expect(page.getByRole('main').getByRole('link', { name: 'Caching' })).toBeVisible();
+    await page.goto('/concepts/cpt_bloom-filter');
+    const places = page.getByRole('region', { name: 'Appears in' });
+    await expect(places.getByRole('link', { name: 'Caching' })).toBeVisible();
   });
 
-  test('a branch is no connection, and connections appear by themselves', async ({
-    page,
-    server,
-  }) => {
+  test('a branch is no line, and lines appear by themselves', async ({ page, server }) => {
     await storeMap(server, [
-      below('a', '', leadingTo('redis-cluster')),
-      below('b', '', leadingTo('redis-hash-slots')),
-      below('c', '', { ...leadingTo('kafka'), side: 'left' }),
+      below('a', '', leadingTo('api-server')),
+      below('b', '', leadingTo('etcd')),
+      below('c', '', { ...leadingTo('kafka-partition'), side: 'left' }),
     ]);
     const count = async () => {
-      const { connections } = await server.request<{ connections: unknown[] }>(
-        'GET',
-        '/concepts/cpt_kafka?include=connections',
-      );
-      return connections.length;
+      const path = '/concepts/cpt_kafka-partition?include=lines';
+      return (await server.request<{ lines: unknown[] }>('GET', path)).lines.length;
     };
     const before = await count();
     await openMap(page);
@@ -356,16 +342,16 @@ test.describe('branches and the knowledge', () => {
     // Onto the concept that it is connected with: the words are on the branch now.
     await drag(
       page,
-      await middleOf(branch(page, 'Hash Slots')),
-      await middleOf(branch(page, 'Redis Cluster')),
+      await middleOf(branch(page, 'etcd')),
+      await middleOf(branch(page, 'API server')),
     );
     await expect(line(page, 'uses')).toHaveCount(0);
     await expect(label(page, 'uses')).toBeVisible();
     // And onto one that it has nothing to do with: nothing new is connected.
     await drag(
       page,
-      await middleOf(branch(page, 'Apache Kafka')),
-      await middleOf(branch(page, 'Redis Cluster')),
+      await middleOf(branch(page, 'Partition')),
+      await middleOf(branch(page, 'API server')),
     );
     await waitUntilSaved(page);
     expect(await count()).toBe(before);
@@ -377,9 +363,9 @@ test.describe('branches and the knowledge', () => {
       ['c', 'a'],
     ]);
 
-    await branch(page, 'Apache Kafka').click();
+    await branch(page, 'Partition').click();
     await bar(page).getByRole('button', { name: 'Connect' }).click();
-    await branch(page, 'Redis Cluster').click();
+    await branch(page, 'API server').click();
     await page.getByRole('menuitem', { name: 'depends on' }).click();
     // As it reads from the branch above.
     await expect(label(page, 'required by')).toBeVisible();
@@ -395,19 +381,19 @@ test.describe('branches and the knowledge', () => {
     expect(await count()).toBe(before);
     await expect(branches(page)).toHaveCount(4);
 
-    await page.getByRole('button', { name: 'Connections between concepts' }).click();
+    await page.getByRole('button', { name: 'Lines between concepts' }).click();
     await expect(label(page, 'uses')).toHaveCount(0);
     await reload(page);
-    await expect(branch(page, 'Hash Slots')).toBeVisible();
+    await expect(branch(page, 'etcd')).toBeVisible();
     await expect(label(page, 'uses')).toHaveCount(0);
   });
 
   test('adds what a concept is connected with', async ({ page, server }) => {
-    await storeMap(server, [below('a', '', leadingTo('redis-cluster'))]);
+    await storeMap(server, [below('a', '', leadingTo('api-server'))]);
     await openMap(page);
-    await branch(page, 'Redis Cluster').click();
+    await branch(page, 'API server').click();
     await bar(page).getByRole('button', { name: 'Related…' }).click();
-    for (const title of ['Hash Slots', 'Redis Failover']) {
+    for (const title of ['etcd', 'Scheduler']) {
       await page.keyboard.type(title);
       await page.keyboard.press('Enter');
       await expect(words(page, title)).toBeVisible();
@@ -420,15 +406,15 @@ test.describe('branches and the knowledge', () => {
 
 test.describe('a mindmap in a text', () => {
   test('is written over the text, shown in it, and belongs to it alone', async ({ page }) => {
-    await visit(page, '/concepts/cpt_redis-functions');
+    await visit(page, '/concepts/cpt_raft');
     await page.locator('.bn-editor').click();
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('/mindmap');
     await page.getByRole('option', { name: /Mindmap/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Mindmap' });
-    await expect(field(page)).toBeFocused();
-    await page.keyboard.type('Ý chính');
+    const dialog = page.getByRole('dialog', { name: 'Drawing', exact: true });
+    // Its middle is called like the page.
+    await expect(words(page, 'Raft')).toBeVisible();
     await page.keyboard.press('Tab');
     await page.keyboard.type('Nhánh 1');
     await page.keyboard.press('Enter');
@@ -437,7 +423,7 @@ test.describe('a mindmap in a text', () => {
     await expect(dialog).toHaveCount(0);
     await expect(picture(page).getByText('Nhánh 1')).toBeVisible();
     await reload(page);
-    await expect(picture(page).getByText('Ý chính')).toBeVisible();
+    await expect(picture(page).getByText('Nhánh 1')).toBeVisible();
 
     await page.getByRole('button', { name: 'Duplicate drawing' }).focus();
     await page.keyboard.press('Enter');
@@ -448,7 +434,7 @@ test.describe('a mindmap in a text', () => {
       .click();
     await branch(page, 'Nhánh 1').click();
     await page.keyboard.press('Delete');
-    await page.getByRole('button', { name: 'Done' }).click();
+    await done(page);
     await expect(picture(page).getByText('Nhánh 1')).toHaveCount(1);
   });
 
@@ -456,7 +442,7 @@ test.describe('a mindmap in a text', () => {
     await storeMap(server, [
       below('a', 'Redis & <Sets>', { isFolded: true }),
       below('b', 'Ẩn đi\u00a0🚀', { parent: 'a' }),
-      below('c', '', leadingTo('redis-cluster')),
+      below('c', '', leadingTo('idempotency-key')),
     ]);
     const pictures: string[] = [];
     await page.exposeFunction('notePicture', (svg: string) => pictures.push(svg));
@@ -474,10 +460,10 @@ test.describe('a mindmap in a text', () => {
     await openMap(page);
     await expect(words(page, 'Ẩn đi 🚀')).toHaveCount(0);
     // It is made when he goes away.
-    await sidebar(page).getByRole('link', { name: 'Knowledge', exact: true }).click();
+    await done(page);
     await expect.poll(() => pictures.length).toBeGreaterThan(0);
     const [svg = ''] = pictures;
-    for (const text of ['Redis &amp; &lt;Sets&gt;', 'Ẩn đi\u00a0🚀', 'Redis Cluster']) {
+    for (const text of ['Redis &amp; &lt;Sets&gt;', 'Ẩn đi\u00a0🚀', 'Idempotency key']) {
       expect(svg).toContain(text);
     }
     expect(svg).not.toContain('var(');
@@ -491,28 +477,17 @@ test.describe('a mindmap in a text', () => {
     expect(width).toBeGreaterThan(200);
   });
 
-  test('works in the Wiki, where only lines are drawn between branches', async ({ page }) => {
-    await visit(page, '/wiki');
-    await sidebar(page).getByRole('link', { name: 'Wiki', exact: true }).click();
-    for (const name of ['Gateway', 'Chat']) {
-      await visit(page, '/wiki');
-      await sidebar(page).getByRole('link', { name: 'Wiki', exact: true }).click();
-      await page.getByRole('button', { name: 'New wiki' }).first().click();
-      await expect(page.getByRole('combobox')).toBeFocused();
-      await page.keyboard.type(name);
-      await page.keyboard.press('Enter');
-      await expect(page).toHaveTitle(new RegExp(name));
-    }
-    await page.getByRole('main').locator('.bn-editor').first().click();
+  test('connects two branches without a concept by a line that is only drawn', async ({ page }) => {
+    await visit(page, '/concepts/cpt_raft');
+    await page.locator('.bn-editor').click();
     await page.keyboard.type('/mindmap');
     await page.getByRole('option', { name: /Mindmap/ }).click();
-    await expect(field(page)).toBeFocused();
+    // Its middle is called like the page.
+    await expect(words(page, 'Raft')).toBeVisible();
     await page.keyboard.press('Tab');
-    await page.keyboard.press('@');
     await page.keyboard.type('Gateway');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
-    await page.keyboard.press('@');
     await page.keyboard.type('Chat');
     await page.keyboard.press('Enter');
     await branch(page, 'Chat').click();
@@ -522,7 +497,7 @@ test.describe('a mindmap in a text', () => {
     await page.getByRole('textbox', { name: 'Words on the line' }).fill('đi qua');
     await page.keyboard.press('Enter');
     await expect(line(page, 'đi qua')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Done' }).click();
+    await done(page);
     await waitUntilSaved(page);
     await page.reload();
     await expect(picture(page).getByText('Gateway')).toBeVisible();
@@ -530,43 +505,7 @@ test.describe('a mindmap in a text', () => {
 });
 
 test.describe('a mindmap in several places', () => {
-  test('is written in one tab, and looked at in the other one', async ({
-    page,
-    context,
-    server,
-  }) => {
-    await storeMap(server, [
-      below('a', 'Redis'),
-      below('a1', 'Sets', { parent: 'a' }),
-      below('c', '', leadingTo('redis-cluster')),
-    ]);
-    await openMap(page);
-    const other = await context.newPage();
-    await visit(other, `/boards/${ID}`);
-    await expect(words(other, 'Redis')).toBeVisible();
-    await expect(mode(other, 'View')).toBeChecked();
-    await map(other).focus();
-    await other.keyboard.press('Tab');
-    await expect(branches(other)).toHaveCount(4);
-    // Closing a branch is no change here.
-    await branch(other, 'Redis').hover();
-    await other.getByRole('button', { name: 'Fold', exact: true }).click();
-    await expect(words(other, 'Sets')).toHaveCount(0);
-    await branch(other, 'Redis Cluster').click();
-    await expect(other.getByRole('complementary', { name: 'Concept' })).toBeVisible();
-    await expect(words(page, 'Sets')).toBeVisible();
-
-    await branch(page, 'Redis').click();
-    await page.keyboard.press('Tab');
-    await page.keyboard.type('Từ tab kia');
-    await page.keyboard.press('Enter');
-    await waitUntilSaved(page);
-    await other.bringToFront();
-    await other.getByRole('button', { name: /^Unfold/ }).click();
-    await expect(words(other, 'Từ tab kia')).toBeVisible();
-  });
-
-  test('keeps both versions when two computers have changed it without a connection', async ({
+  test('has what both computers have added without a connection', async ({
     page,
     context,
     server,
@@ -587,28 +526,27 @@ test.describe('a mindmap in several places', () => {
     await context.setOffline(false);
     await waitUntilSaved(page);
     const { content, conflicts } = await readStored(server, 'drawings', 'drw_map');
-    const all = `${String(content)}${String(conflicts)}`;
-    expect(all).toContain('Here');
-    expect(all).toContain('There');
+    expect(content).toContain('Here');
+    expect(content).toContain('There');
+    expect(conflicts).toBe('[]');
   });
 });
 
-test('the buttons of a branch stay on the canvas in a small window, beside an open concept', async ({
-  page,
-  server,
-}) => {
+test('the buttons of a branch stay on the canvas in a small window', async ({ page, server }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
   await storeMap(server, [
     below('a', 'Một câu rất dài không có dấu xuống dòng nào cả và vẫn phải đọc được'),
-    below('b', '', { ...leadingTo('redis-cluster'), side: 'left' }),
+    below('b', '', { ...leadingTo('idempotency-key'), side: 'left' }),
   ]);
   await openMap(page);
-  await branch(page, 'Redis Cluster').click();
-  await bar(page).getByRole('button', { name: 'Redis Cluster' }).click();
-  await expect(page.getByRole('complementary', { name: 'Concept' })).toBeVisible();
   const canvas = (await map(page).boundingBox())!;
-  await branch(page, 'Redis Cluster').click();
-  const box = (await bar(page).boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(canvas.x);
-  expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  for (const text of [
+    'Idempotency key',
+    'Một câu rất dài không có dấu xuống dòng nào cả và vẫn phải đọc được',
+  ]) {
+    await branch(page, text).click();
+    const box = (await bar(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  }
 });

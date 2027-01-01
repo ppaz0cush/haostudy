@@ -7,7 +7,7 @@ export const picture = (scope: Page | Locator) => scope.locator('.doc-drawing im
 export const widthOf = (image: Locator) =>
   image.evaluate((element) => (element as HTMLImageElement).naturalWidth);
 
-export async function openEditor(page: Page, concept = 'redis-functions'): Promise<Locator> {
+export async function openEditor(page: Page, concept = 'raft'): Promise<Locator> {
   await page.goto(`/concepts/cpt_${concept}`);
   const editor = page.locator('.bn-editor');
   await editor.click();
@@ -31,8 +31,7 @@ interface TextEditor {
 }
 
 /**
- * Puts an empty drawing at the cursor. No menu offers a drawing without a diagram any more, but texts from before
- * have them, and everything about them has to work.
+ * Puts an empty drawing at the cursor, without opening it as the menu of blocks does.
  */
 export async function addDrawing(page: Page): Promise<Locator> {
   const id = `drw_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
@@ -125,7 +124,7 @@ export async function pasteImage(page: Page): Promise<void> {
 }
 
 export async function finish(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(canvas(page)).toHaveCount(0);
   // What was focused before gets the focus back a moment later.
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');

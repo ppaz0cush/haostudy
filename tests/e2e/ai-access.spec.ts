@@ -182,7 +182,7 @@ test.describe('a new key', () => {
 
   /** What a program with the key gets. */
   async function send(url: string, key: string, method: string, body?: object): Promise<number> {
-    const response = await fetch(`${url}/api/v1/concepts/cpt_redis`, {
+    const response = await fetch(`${url}/api/v1/concepts/cpt_cache`, {
       method,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : null,
@@ -259,12 +259,12 @@ test('the address can be copied, also where the browser does not let a button do
 }) => {
   await page.goto('/settings/account');
   await page.getByRole('region', { name: 'Password' }).getByRole('link').click();
-  await expect(page).toHaveURL('/main/settings/ai');
-  await visit(page, '/knowledge');
+  await expect(page).toHaveURL('/tech/settings/ai');
+  await visit(page, '/folders/fol_everything');
   await page.keyboard.press('Control+k');
   await page.keyboard.type('ai access');
   await page.getByRole('option', { name: 'Open AI access' }).click();
-  await expect(page).toHaveURL('/main/settings/ai');
+  await expect(page).toHaveURL('/tech/settings/ai');
 
   const address = `${server.url}/mcp`;
   await expect(page.getByLabel('Address for AIs', { exact: true })).toHaveValue(address);

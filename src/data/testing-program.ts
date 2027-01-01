@@ -14,8 +14,7 @@ export function programActions(
 ): [string, (run: number) => Promise<unknown>][] {
   const byLength = documents.toSorted((a, b) => b.blocks.length - a.blocks.length);
   const longest = concepts.find(({ documentId }) => documentId === byLength[0]!.id)!;
-  // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
-  const long = byLength.find(({ id }) => id !== 'doc_stress')!;
+  const long = byLength[0]!;
   const [first] = concepts as [Concept];
   const add = (run: number) =>
     ask<{ id: string }>('POST', '/concepts', {
@@ -30,7 +29,7 @@ export function programActions(
     }
   };
   const writeTexts = async (job: string) => {
-    const written = concepts.filter(({ documentId }) => documentId && documentId !== 'doc_stress');
+    const written = concepts.filter(({ documentId }) => documentId);
     for (const { id } of written.slice(0, 20)) {
       await ask('POST', `/documents/${id}/blocks`, { markdown: TEXT }, job);
     }

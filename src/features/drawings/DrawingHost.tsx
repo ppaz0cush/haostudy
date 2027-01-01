@@ -141,22 +141,27 @@ function InFront({ id, notice, beside }: HostProps & { id: Id }) {
 /**
  * Returns a function that brings back the focus and the text cursor. Drawing removes the cursor,
  * and text editors do not notice that, so nothing could be typed afterwards. The focus goes to the
- * picture when what had it is gone, because the editor may have been loading or replace its blocks.
+ * picture when what had it is gone, because the editor may have been loading or replace its blocks. Beside a table, the
+ * whole page of the concept is gone while the canvas is open, and its picture appears a moment after it was closed.
  */
 function rememberCursor(id: Id): () => void {
   const element = document.activeElement;
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  return () => {
-    // The page behind cannot take the focus until the canvas is gone.
-    setTimeout(() => {
-      const target = element?.isConnected
+  const focusAgain = (until: number) => {
+    const target =
+      element?.isConnected && element !== document.body
         ? element
         : document.querySelector(`[data-picture-of="${id}"]`);
-      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    if (target instanceof HTMLElement) {
+      target.focus({ preventScroll: true });
       if (range && selection?.rangeCount === 0) selection.addRange(range);
-    });
+    } else if (Date.now() < until && document.activeElement === document.body) {
+      setTimeout(focusAgain, 50, until);
+    }
   };
+  // The page behind cannot take the focus until the canvas is gone.
+  return () => void setTimeout(focusAgain, 0, Date.now() + 2000);
 }
 
 function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {

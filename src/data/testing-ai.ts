@@ -16,15 +16,13 @@ export function aiActions(
   call: Call,
   { collections: { concepts }, documents, fileId }: WorkspaceSnapshot & { fileId: string },
 ): [string, (run: number) => Promise<unknown>][] {
-  const longest = documents
-    .filter(({ id }) => id !== 'doc_stress')
-    .toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
+  const longest = documents.toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
   const { id } = concepts.find(({ documentId }) => documentId === longest.id)!;
   return [
     ['AI: what there is', () => call('get_overview', {})],
     ['AI: search', () => call('search', { query: 'cache' })],
     ['AI: a concept with everything', () => call('fetch', { id })],
-    ['AI: what would go with it', () => call('preview_deletion', { ids: [id] })],
+    ['AI: what would go with it', () => call('preview_deletion', { conceptIds: [id] })],
     ['AI: 200 concepts', () => call('list_records', { kind: 'concepts', limit: 200 })],
     ['AI: three steps around a concept', () => call('get_graph', { of: id, depth: 3, limit: 300 })],
     ['AI: the longest document', () => call('read_text', { id })],

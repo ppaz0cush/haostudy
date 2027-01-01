@@ -13,7 +13,7 @@ async function hashedFile(page: Page): Promise<string> {
 
 test.describe('the page', () => {
   test('is protected at every address, and stays out of search engines', async ({ page }) => {
-    for (const path of ['/', '/index.html', '/concepts/cpt_redis-functions', '/render']) {
+    for (const path of ['/', '/index.html', '/concepts/cpt_raft', '/render']) {
       const response = await visit(page, path);
       expect(response.ok(), path).toBe(true);
       expect(response.headers(), path).toMatchObject({
@@ -69,7 +69,7 @@ test.describe('other websites', () => {
 });
 
 test('files that can contain scripts get no access to the app', async ({ page, context }) => {
-  await page.goto('/concepts/cpt_redis-functions');
+  await page.goto('/concepts/cpt_raft');
   const editor = page.locator('.bn-editor');
   await editor.click();
   const paste = (name: string, type: string, text: string) =>
@@ -90,13 +90,10 @@ test('files that can contain scripts get no access to the app', async ({ page, c
   await expect(editor.getByText('article.html')).toBeVisible();
   await waitUntilSaved(page);
 
-  // The fundamentals have ordinary links, and the menu of the browser offers to open those in a new tab.
-  await page.goto('/topics/top_redis');
-  await page.getByRole('button', { name: 'Choose concepts' }).click();
-  await page.getByRole('combobox', { name: 'Concepts' }).fill('redis functions');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  const section = page.getByRole('region', { name: 'Redis Functions' });
+  // For reading, a page has ordinary links, and the menu of the browser offers to open those in a new tab.
+  await page.getByRole('button', { name: 'Concept actions' }).click();
+  await page.getByRole('menuitem', { name: 'Version history…' }).click();
+  const section = page.getByRole('region', { name: 'Preview' });
   const image = await section.getByRole('img').getAttribute('src');
   const article = await section.getByRole('link', { name: 'article.html' }).getAttribute('href');
 

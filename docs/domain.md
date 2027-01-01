@@ -68,7 +68,7 @@ midnight to midnight where he is. The server cannot know where that is: it takes
 
 ## Pages, links and notes
 
-**Links on pages** are normal links to `/concepts/<id>` (`src/domain/document/links.ts`), stored without the workspace, which is never another one. They are no lines, and nothing changes them when their target is renamed or deleted.
+**Links on pages** are normal links to `/concepts/<id>` (`src/domain/document/links.ts`), with or without the website and the workspace in front, as they were written. They are no lines, and nothing changes them when their target is renamed or deleted.
 
 **A note belongs to exactly one place** and is stored in it: words, a block, a node, an arrow or a line. It is Markdown with a few things (`src/domain/notes`), and everything that walks through texts has to keep it. Words have one note, so
 selecting some that have one opens it. A concept has none, because it has a page.

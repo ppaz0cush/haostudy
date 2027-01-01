@@ -31,40 +31,40 @@ test.describe('the width of columns', () => {
   test.use({ viewport: { width: 1920, height: 900 } });
 
   test('follows the pointer, stays after a reload, and can be reset', async ({ page }) => {
-    await page.goto('/knowledge');
-    const { width: original } = await edges(page, 'Concept');
+    await page.goto('/folders/fol_everything');
+    const { width: original } = await edges(page, 'Name');
     await drag(page, 'Topics', 80);
     await drag(page, 'Topics', -60);
-    await drag(page, 'Concept', -200);
-    await drag(page, 'Concept', 50);
-    const { width } = await edges(page, 'Concept');
+    await drag(page, 'Name', -200);
+    await drag(page, 'Name', 50);
+    const { width } = await edges(page, 'Name');
     const cell = page.getByRole('row').nth(1).locator('[data-column=title]');
     expect((await cell.boundingBox())!.width).toBeCloseTo(width, 0);
 
     await reload(page);
-    await expect.poll(async () => (await edges(page, 'Concept')).width).toBeCloseTo(width, 0);
+    await expect.poll(async () => (await edges(page, 'Name')).width).toBeCloseTo(width, 0);
 
-    for (const name of ['Topics', 'Concept']) {
+    for (const name of ['Topics', 'Name']) {
       await header(page, name).click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Reset width' }).click();
     }
-    await expect.poll(async () => (await edges(page, 'Concept')).width).toBeCloseTo(original, 0);
+    await expect.poll(async () => (await edges(page, 'Name')).width).toBeCloseTo(original, 0);
   });
 
   test('follows the pointer where several columns share the space', async ({ page }) => {
-    await page.goto('/boards');
-    await drag(page, 'Board', -80);
-    await drag(page, 'Board', 40);
-    await drag(page, 'Description', -100);
+    await page.goto('/folders/fol_everything');
+    await drag(page, 'Name', -80);
+    await drag(page, 'Name', 40);
+    await drag(page, 'Priority', 40);
     await drag(page, 'Topics', 60);
   });
 
   test('stays when its border is only clicked', async ({ page }) => {
-    await page.goto('/boards');
-    const { right, middle, width } = await edges(page, 'Board');
+    await page.goto('/folders/fol_everything');
+    const { right, middle, width } = await edges(page, 'Name');
     await page.mouse.click(right, middle);
-    expect((await edges(page, 'Board')).width).toBe(width);
-    await header(page, 'Board').click({ button: 'right' });
+    expect((await edges(page, 'Name')).width).toBe(width);
+    await header(page, 'Name').click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Reset width' })).toBeDisabled();
   });
 });

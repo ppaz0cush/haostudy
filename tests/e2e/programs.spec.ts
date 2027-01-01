@@ -1,71 +1,63 @@
 import { comeBack } from './ai';
 import { addParagraph, pageEditor } from './editors';
-import { expect, openBoard, reload, test } from './fixtures';
+import { expect, reload, test } from './fixtures';
 import { createElsewhere } from './stored';
 
-test('what a program writes and the user places on another computer appears in the open app', async ({
+test('what a program writes appears in the open app, with the line that he has drawn elsewhere', async ({
   page,
   server,
 }) => {
-  await openBoard(page, 'redis-overview');
-  const concept = await server.request<{ id: string; createdAt: string }>('POST', '/concepts', {
-    title: 'Written by a program',
-    document: { markdown: '## In short\n\nA text with **bold** words.' },
-  });
-  const { id: conceptId, createdAt } = concept;
+  await page.goto('/folders/fol_everything');
+  const { id, createdAt } = await server.request<{ id: string; createdAt: string }>(
+    'POST',
+    '/concepts',
+    {
+      title: 'Written by a program',
+      document: { markdown: '## In short\n\nA text with **bold** words.' },
+    },
+  );
   await createElsewhere(server, 'relationships', {
     id: 'rel_new',
-    sourceId: conceptId,
+    sourceId: id,
     typeId: 'rlt_uses',
-    targetId: 'cpt_redis',
+    targetId: 'cpt_cache',
     directed: true,
     label: '',
-    createdAt,
-    updatedAt: createdAt,
-  });
-  await createElsewhere(server, 'boardNodes', {
-    id: 'nod_new',
-    boardId: 'brd_redis-overview',
-    conceptId,
-    x: 0,
-    y: -300,
-    width: 200,
-    height: 60,
-    shape: 'rectangle',
-    color: null,
-    frameId: null,
+    note: '',
     createdAt,
     updatedAt: createdAt,
   });
   await comeBack(page);
-  await expect(page.getByTestId(`node-${concept.id}`)).toContainText('Written by a program');
+  await page.getByLabel('Filter by name').fill('written by');
+  const row = page.getByRole('row', { name: /Written by a program/ });
+  await expect(row).toBeVisible();
 
-  await page.goto(`/concepts/${concept.id}`);
+  await page.goto(`/concepts/${id}`);
   await expect(pageEditor(page).getByRole('heading', { name: 'In short' })).toBeVisible();
   await expect(pageEditor(page).locator('strong')).toHaveText('bold');
-  await expect(
-    page.getByRole('main').getByRole('link', { name: 'Redis', exact: true }),
-  ).toBeVisible();
+  const lines = page.getByRole('region', { name: 'Lines' });
+  await expect(lines.getByRole('link', { name: 'Cache', exact: true })).toBeVisible();
 
-  await server.request('DELETE', `/concepts/${concept.id}`);
-  await openBoard(page, 'redis-overview');
-  await expect(page.getByTestId(`node-${concept.id}`)).toHaveCount(0);
+  await server.request('DELETE', `/concepts/${id}`);
+  await page.goto('/concepts/cpt_cache');
+  await expect(lines).toBeVisible();
+  await expect(lines.getByRole('link', { name: 'Written by a program' })).toHaveCount(0);
 });
 
 test('a program corrects a paragraph while the user writes in the same document', async ({
   page,
   server,
 }) => {
-  await page.goto('/concepts/cpt_rate-limiting');
-  await expect(pageEditor(page)).toContainText('A limit is a policy');
+  await page.goto('/concepts/cpt_rate-limiter');
+  await expect(pageEditor(page)).toContainText('Allows each user');
   await addParagraph(page, pageEditor(page), 'The user has just written this');
 
-  const text = '/documents/cpt_rate-limiting';
+  const text = '/documents/cpt_rate-limiter';
   const { parts } = await server.request<{ parts: { id: string; markdown: string }[] }>(
     'GET',
     `${text}?format=parts`,
   );
-  const old = parts.find(({ markdown }) => markdown.startsWith('A limit is a policy'))!;
+  const old = parts.find(({ markdown }) => markdown.startsWith('Allows each user'))!;
   await server.request('PUT', `${text}/blocks/${old.id}`, { markdown: 'Corrected by a program.' });
   await page.keyboard.type(', and goes on writing.');
   await comeBack(page);
@@ -75,7 +67,7 @@ test('a program corrects a paragraph while the user writes in the same document'
     await expect(pageEditor(page)).toContainText(
       'The user has just written this, and goes on writing.',
     );
-    await expect(pageEditor(page)).not.toContainText('A limit is a policy');
+    await expect(pageEditor(page)).not.toContainText('Allows each user');
   };
   await expectBoth();
   await reload(page);
