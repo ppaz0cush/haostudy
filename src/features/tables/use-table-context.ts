@@ -17,7 +17,7 @@ export function useTableContext(): TableContext {
       topics,
       concepts,
       countOf: uses.countOf,
-      hasGraph: uses.hasGraph,
+      hasDrawing: uses.hasDrawing,
       connectedWith: (id) => lines.get(id)?.map(({ otherId }) => otherId) ?? [],
       now: Date.now(),
     }),
