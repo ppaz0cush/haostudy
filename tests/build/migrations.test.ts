@@ -24,7 +24,7 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
  * new one instead. A new one is added here, and as long as nobody else has used it, you may correct it and its checksum.
  */
 const CHECKSUMS = {
-  '0001_tech_and_life.sql': '6053890a0959f73e0175fa0b29bc477410db4ed1d8e70d9b1b5e9947a8386835',
+  '0001_tech_and_life.sql': 'ce73bdeefbb9ece33857ecc97c6f8a4e591c92fd1eb903a42f67ac1f4cf4d144',
 };
 
 interface Column {

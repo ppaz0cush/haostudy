@@ -16,4 +16,4 @@ here is stored.
 - `exploration-history.ts`: undo and redo of these, between the steps of the general history (`historyTurns` in the data layer).
 - At most 120 concepts are drawn; the closest and best connected ones win.
 
-Tests: `place-concepts.test.ts`, `exploration-history.test.ts`.
+Tests: `place-concepts.test.tsx`, `exploration-history.test.ts`.

@@ -105,7 +105,9 @@ describe('pages for reading without the app', () => {
 
   it('says how concepts are connected, as far as the connection has a name', () => {
     expect(everything().get('concepts/Everything.html')).toContain('> because : CON/../');
-    expect(everything().get('concepts/CON .. “Titel” i 日本語.html')).toContain('>Everything</a>');
+    expect(everything().get('concepts/CON .. “Titel” i 日本語.html')).toContain(
+      '>Everything. A note',
+    );
   });
 
   it('never runs anything and never opens an address that could', () => {

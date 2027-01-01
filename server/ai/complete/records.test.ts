@@ -53,7 +53,6 @@ const SAID_AS: Readonly<Record<string, string>> = {
   'concepts.values': 'fields',
   'concepts.lastResult': 'result',
   'concepts.typeId': 'type',
-  'choices.fieldId': 'field',
   'tableViews.layout': 'sortBy',
   'tableViews.defaults': 'newConcepts',
   'documents.blocks': 'blocks',
@@ -109,8 +108,13 @@ it('everything that a tool can change says its version, without which the tool r
     const { metadata } = await ai.ask('fetch', { id: ONE_OF_EACH[table].id });
     if (!('version' in metadata)) without.push(table);
   }
-  // Files and results stay as they are.
-  expect(without.toSorted()).toEqual(['attachments', 'practiceResults']);
+  // Files and results stay as they are, and only the user draws lines.
+  expect(without.toSorted()).toEqual([
+    'attachments',
+    'practiceResults',
+    'relationshipTypes',
+    'relationships',
+  ]);
 });
 
 describe('every property', () => {

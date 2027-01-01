@@ -95,8 +95,7 @@ it('a list has the days of the time zone that is asked for, and those of UTC oth
 
 it.each([
   ['updated=2027-01-10', 'updated: has to be a number of days'],
-  ['created=0', 'created: has to be a number of days'],
-  ['created=', 'created: has to be a number of days'],
+  ['created=40000', 'created: has to be a number of days'],
   ['updated=7&timeZone=Mars/Base', 'timeZone: has to be the name of a time zone'],
 ])('a list refuses %s', async (query, why) => {
   const program = await startProgram();

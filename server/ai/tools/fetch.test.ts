@@ -28,12 +28,13 @@ describe('fetch', () => {
     );
     const block = parts[1]!.id;
 
+    await program.store([drawing('drw_1')]);
     const leads: [string, string][] = [
       [concept, concept],
       [`/concepts/${concept}`, concept],
       [`http://localhost/concepts/${concept}#${block}`, concept],
       [`http://localhost/tech/concepts/${concept}#${block}`, concept],
-      [`/tech/concepts/${concept}?drawing=drw_1`, concept],
+      [`/tech/concepts/${concept}?drawing=drw_1`, 'drw_1'],
       // The website, while this server runs on another address.
       [`https://notes.example/concepts/${concept}?peek=concept%3A${other}`, other],
       [`http://localhost/tech/folders/${folder}?q=cache&peek=concept:${concept}:${block}`, concept],

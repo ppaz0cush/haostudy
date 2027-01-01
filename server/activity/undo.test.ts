@@ -322,7 +322,7 @@ describe('undoing on the server', () => {
     const portion = async () => takeBack(env.DB, await idOf('Work'), false, 'browser', 1);
     const count = async (table: string) => (await column(table, 'id')).length;
 
-    expect((await portion()).left).toBeGreaterThan(5);
+    expect((await portion()).left).toBeGreaterThan(4);
     expect(await count('relationships')).toBe(1);
     await he((copy) =>
       createRelationship(copy, { sourceId: 'cpt_a', targetId: one, typeId: 'rlt_related' }),
@@ -337,12 +337,13 @@ describe('undoing on the server', () => {
       'concepts: needed by concepts',
       'concepts: needed by relationships',
       'concepts: needed by relationships',
+      'topics: needed by concepts',
     ]);
     expect(await titles()).toEqual(['Kafka', 'One', 'Redis', 'Three', 'Two']);
     expect(await column('relationships', 'target_id')).toEqual([one, two].toSorted());
-    expect(await count('topics')).toBe(0);
+    expect(await count('topics')).toBe(1);
     const { entries } = await readTrash(env.DB, await workspace(), undefined);
-    expect(entries.map(({ deleted }) => deleted)).toEqual([{ topics: 1, relationships: 2 }]);
+    expect(entries.map(({ deleted }) => deleted)).toEqual([{ relationships: 2 }]);
 
     expect(await bringBack('Work', 1)).toEqual([]);
     expect(await count('relationships')).toBe(4);

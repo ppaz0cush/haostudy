@@ -22,7 +22,7 @@ INSERT INTO d1_migrations VALUES(7,'0001_initial.sql');
 ${schema}
 INSERT INTO drawings VALUES ('w', 'd', ${quote(JSON.stringify({ text: long }))}, NULL, '[]', ${quote(long)}, 'me', '', '', 3);
 INSERT INTO drawings VALUES ('w', 'e', '{}', NULL, '[]', unistr('BEGIN TRANSACTION;\u000aprintf("one line\\n");\u000d\u000aCOMMIT; -- \\r'), 'me', '', '', 4);
-INSERT INTO workspaces VALUES ('w', 'current', 9007199254740993, '', 1, '', NULL, '', NULL, NULL, NULL, 1);
+INSERT INTO workspaces VALUES ('w', 'kept', 9007199254740993, '', 1, '', NULL, '', NULL, NULL);
 INSERT INTO content_versions VALUES ('w', 'documents', 'c', 1, '', '', '', 150000, '[]', 5, X'${compressed.toString('hex')}');
 INSERT INTO content_versions VALUES ('w', 'documents', 'c', 2, '', '', '', 5, '[]', 5, 'short');
 PRAGMA writable_schema=ON;
@@ -47,9 +47,9 @@ it('makes a backup that Cloudflare can import, with exactly the same data', () =
   const versions = restored.prepare('SELECT record FROM content_versions ORDER BY revision').all();
   expect(compressed.equals(versions[0]!.record as Uint8Array)).toBe(true);
   expect(versions[1]!.record).toBe('short');
-  expect(restored.prepare('SELECT CAST(revision AS TEXT) AS n FROM workspaces').get()!.n).toBe(
-    '9007199254740993',
-  );
+  expect(
+    restored.prepare("SELECT CAST(revision AS TEXT) AS n FROM workspaces WHERE id = 'w'").get()!.n,
+  ).toBe('9007199254740993');
   // Otherwise the next migration could get the number of one that was applied before.
   expect(restored.prepare('SELECT seq FROM sqlite_sequence').get()!.seq).toBe(12);
   expect(

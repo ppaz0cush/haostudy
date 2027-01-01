@@ -3,7 +3,7 @@ import { createPersistedStore, inParts, z } from './persisted-store';
 
 beforeEach(() => localStorage.clear());
 
-const remember = (text: string) => localStorage.setItem('haostudy:test', text);
+const remember = (text: string) => localStorage.setItem('haostudy:tech:test', text);
 const createStore = () =>
   createPersistedStore('test', {
     mode: z.enum(['light', 'dark']).catch('light'),
@@ -52,7 +52,7 @@ it.each([
 it('goes on working when the storage of the browser is full', () => {
   const store = createStore();
   store.setState({ width: 1 });
-  expect(localStorage.getItem('haostudy:test')).toContain('"width":1');
+  expect(localStorage.getItem('haostudy:tech:test')).toContain('"width":1');
 
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {

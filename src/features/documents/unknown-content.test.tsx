@@ -5,6 +5,7 @@ import {
   fitsRule,
   INLINE_KINDS,
   PART_FIELDS,
+  propertiesOf,
   TEXT_STYLES,
   unknownContent,
   type DocBlock,
@@ -103,8 +104,7 @@ describe('what the editor does not know', () => {
 
   it('is everything that the domain does not list', () => {
     const { blockSpecs, styleSpecs, inlineContentSpecs } = schema;
-    // It is only within a diagram, whose parts are no blocks of the editor.
-    const { boxNote: _, ...kinds } = Object.fromEntries(
+    const kinds = Object.fromEntries(
       // For the others, src/app/plugged-in.test.tsx does the same.
       Object.entries(BLOCK_KINDS).filter(([, { isPluggedIn }]) => !isPluggedIn),
     );
@@ -113,14 +113,15 @@ describe('what the editor does not know', () => {
     expect([...INLINE_KINDS].toSorted()).toEqual(Object.keys(inlineContentSpecs).toSorted());
     for (const [kind, { config }] of Object.entries(blockSpecs)) {
       const known = BLOCK_KINDS[kind]!;
+      const properties = propertiesOf(known);
       expect(known.content, kind).toBe(config.content);
       const ownNames = Object.keys(config.propSchema).filter((name) => name !== 'inside');
-      expect(Object.keys(known.props).toSorted(), kind).toEqual(ownNames.toSorted());
+      expect(Object.keys(properties).toSorted(), kind).toEqual(ownNames.toSorted());
       for (const [name, rule] of Object.entries<{ default?: unknown; values?: unknown }>(
         config.propSchema,
       )) {
         if (name === 'inside') continue;
-        const expected = known.props[name]!;
+        const expected = properties[name]!;
         if (rule.values) expect(expected, `${kind}.${name}`).toEqual(rule.values);
         else if (rule.default !== undefined) expect(fitsRule(rule.default, expected)).toBe(true);
       }

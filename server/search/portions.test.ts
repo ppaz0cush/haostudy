@@ -78,7 +78,9 @@ describe('many long texts at once', () => {
   });
 
   it('are not left out quietly by a list either', async () => {
-    const words = conceptQuery.parse({ text: 'giu ve' });
+    const words = conceptQuery.parse({
+      where: JSON.stringify([{ field: 'missed', operator: 'any', value: ['giu ve'] }]),
+    });
     const missed = PARAGRAPH.repeat(100);
     await user.save(Array.from({ length: 12 }, (_, index) => concept(`note${index}`, { missed })));
     const first = await listConcepts(env.DB, words);

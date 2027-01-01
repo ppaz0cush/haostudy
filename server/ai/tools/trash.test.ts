@@ -36,12 +36,21 @@ describe('list_trash', () => {
     const { records } = await trash({ entry: entries[0].entry });
     const byId = new Map(records.map((record: { id: string }) => [record.id, record]));
     expect(byId.get(kafka)).toMatchObject({ was: 'deleted', before: { title: 'Kafka 🐘' } });
-    expect(byId.get(line)).toMatchObject({ before: { kindId: 'rlt_related' } });
+    expect(byId.get(line)).toMatchObject({ before: { typeId: 'rlt_related' } });
   });
 
   it('turns the pages, and says when there is nothing', async () => {
-    expect(await trash()).toEqual({ entries: [], total: 0, next: null });
-    expect(await trash({ withoutOwner: true })).toEqual({ withoutOwner: [], total: 0 });
+    expect(await trash()).toEqual({
+      workspace: 'tech',
+      entries: [],
+      total: 0,
+      next: null,
+    });
+    expect(await trash({ withoutOwner: true })).toEqual({
+      workspace: 'tech',
+      withoutOwner: [],
+      total: 0,
+    });
     await expect(trash({ entry: 'unknown' })).rejects.toThrow();
     const names = Array.from({ length: 30 }, (_, index) => `${index} ${'đ'.repeat(300)}`);
     for (const name of names) {

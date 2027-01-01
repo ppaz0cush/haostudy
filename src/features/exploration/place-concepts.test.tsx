@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { placeConcepts } from './place-concepts';
 
 const concepts = (...ids: string[]) =>
   ids.map((id, index) => ({ id, title: `Concept ${id}`, distance: index === 0 ? 0 : 1 }));
 const star = (center: string, others: readonly string[]) =>
   others.map((target) => ({ source: center, target }));
+
+// There is no canvas here that could measure words.
+vi.mock('@/features/drawings/text-lines', async (load) => ({
+  ...(await load<object>()),
+  measure: (text: string) => text.length * 7,
+}));
 
 describe('placeConcepts', () => {
   const around = ['b', 'c', 'd', 'e', 'f'];

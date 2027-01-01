@@ -68,14 +68,14 @@ async function installation(password: string): Promise<DataFolder> {
   changeByHand(folder, `INSERT INTO credentials VALUES (1, 'salt', 1, ?, '2026')`, password);
   changeByHand(
     folder,
-    `INSERT INTO sessions (id, token_hash, kind, name, created_at, last_used_at, expires_at)
-     VALUES ('ses_1', ?, 'key', 'Agent', '2026', '2026', NULL)`,
+    `INSERT INTO sessions (id, token_hash, kind, name, permission, created_at, last_used_at, expires_at)
+     VALUES ('ses_1', ?, 'key', 'Agent', 'write', '2026', '2026', NULL)`,
     `key of ${password}`,
   );
   changeByHand(folder, `INSERT INTO settings VALUES ('preferences.theme', '"dark"', '2026')`);
   changeByHand(
     folder,
-    `INSERT INTO search_texts VALUES ('w', 'topics', 'top_1', 'prepared', 0, NULL, NULL, ' prepared')`,
+    `INSERT INTO search_texts VALUES ('w', 'topics', 'top_1', 'prepared', NULL, NULL, NULL, ' prepared')`,
   );
   changeByHand(
     folder,
@@ -118,9 +118,9 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
-    // The present data, what was put aside, and Life.
+    // The present data, what was put aside twice, with what the database begins with, and Life.
     expect(manifest.counts).toMatchObject({
-      workspaces: 3,
+      workspaces: 4,
       settings: 1,
       content_versions: 3,
       ai_jobs: 1,

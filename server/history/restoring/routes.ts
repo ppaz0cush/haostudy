@@ -51,7 +51,7 @@ export const restoringRoutes = createRouter()
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
-        body: body(pageChoiceSchema),
+        body: body(pageChoiceSchema.meta({ example: { revision: 412 } })),
       },
       responses: answers(restoredPageSchema, 'The page is as it was'),
     }),

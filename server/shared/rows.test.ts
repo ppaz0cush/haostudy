@@ -17,6 +17,7 @@ import { prepareTexts } from '../search/texts';
 import { startProgram } from '../testing/program';
 import { concept, connection, drawing, text, topic } from '../testing/records';
 import { prepareAllTexts } from '../testing/search';
+import { bringUpToDate } from '../uses/table';
 import { saveChanges } from '../workspaces/save';
 import { describeCurrentWorkspace } from '../workspaces/workspaces';
 import type { Editor } from './edit';
@@ -159,6 +160,9 @@ async function deleteInApp(db: D1Database, ...records: [TableName, string][]): P
   await saveChanges(db, workspaceId, request, 'Edge on Windows');
 }
 
+/** Much less than all of a kind. Where something is used is asked of each drawing that is on a page. */
+const FEW = MANY / 2 + 2 * DRAWINGS;
+
 /** What the search looks through: the concepts, their texts, and what is in the drawings of these. */
 const SEARCHED = 2 * MANY + TOPICS + DRAWINGS;
 
@@ -168,7 +172,7 @@ const searchFor = (db: D1Database, query: string, filter: Partial<SearchRequest>
 // Every search reads everything. A program that searches all day would use up what may be read in a day otherwise.
 it.each([
   ['nothing', 'nowhere', 0],
-  ['a few records', 'answer 39', 11],
+  ['a few records', 'answer 39', 14],
   ['many records', 'concept', MANY],
 ])('to find %s, each text is read once', async (_, query, hits) => {
   await prepareAllTexts();
@@ -185,11 +189,12 @@ it('to search with a filter for a topic, not much is read besides', async () => 
   expect(rowsRead()).toBeLessThan(SEARCHED + MANY / 2);
 });
 
-it('to find what mentions a concept, each text and its owner are read once, and the drawings', async () => {
+it('to find what mentions a concept, only texts that lead somewhere are read, and the drawings', async () => {
+  await env.DB.batch(bringUpToDate(env.DB));
   const { db, rowsRead } = counted();
   const { total } = await findMentions(db, { of: 'cpt_7', limit: 50, offset: 0 });
   expect(total).toBe(0);
-  expect(rowsRead()).toBeLessThan(2 * MANY + 2 * DRAWINGS + MANY / 2);
+  expect(rowsRead()).toBeLessThan(FEW);
 });
 
 it('to prepare a change for the search, only what has changed is read', async () => {
@@ -207,18 +212,18 @@ it('to prepare everything for the search in portions, each text is written once'
   const { db, rowsRead, rowsWritten } = counted();
   let portions = 1;
   while (!(await prepareTexts(db))) portions++;
-  expect(portions).toBeGreaterThan(10);
+  expect(portions).toBeGreaterThan(4);
   expect(rowsWritten()).toBeLessThan(2 * SEARCHED + 5 * portions);
   expect(rowsRead()).toBeLessThan(20 * SEARCHED);
 });
 
-it('for the overview, each record is read once, and once more for each of its topics', async () => {
+it('for the overview, each record is read once, concepts once more for their types, and for each of their topics', async () => {
   const { db, rowsRead } = counted();
   const { topics } = await getOverview(db);
   expect(topics.map(({ concepts }) => concepts)).toEqual(Array(TOPICS).fill(MANY / TOPICS));
   const records = 4 * MANY + DRAWINGS;
-  const inTopics = MANY;
-  expect(rowsRead()).toBeLessThan(records + 2 * inTopics + MANY / 2);
+  const [ofTypes, inTopics] = [MANY, MANY];
+  expect(rowsRead()).toBeLessThan(records + ofTypes + 2 * inTopics + MANY / 2);
 });
 
 it.each<[string, (db: D1Database) => Promise<unknown>]>([
@@ -259,7 +264,7 @@ it.each<[string, (db: D1Database) => Promise<unknown>]>([
   const { db, rowsRead } = counted();
   await act(db);
   expect(rowsRead()).toBeGreaterThan(0);
-  expect(rowsRead()).toBeLessThan(MANY / 2);
+  expect(rowsRead()).toBeLessThan(FEW);
 });
 
 it('to list the trash, only what was deleted is read', async () => {

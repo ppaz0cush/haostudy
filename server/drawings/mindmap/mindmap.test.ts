@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { MentionPage } from '@/contract';
 import { startAi } from '../../testing/ai';
 import { startProgram, type Program } from '../../testing/program';
-import { drawing } from '../../testing/records';
+import { concept, drawing, text } from '../../testing/records';
 import type { ElementsAnswer } from '../schema';
 
 let program: Program;
@@ -37,17 +37,17 @@ describe('a mindmap', () => {
 
   it('is told to an AI as a list, with what a concept is called now', async () => {
     const ai = await startAi();
-    const { text } = await ai.ask('fetch', { id: 'drw_map' });
-    expect(text).toContain('This is a mindmap.');
-    expect(text).toContain(['- Bộ nhớ đệm', `  - Redis 8 🚀 (${redis})`, '    - Sets'].join('\n'));
-    expect(text).toContain('- Sets → Later: then');
+    const { text: told } = await ai.ask('fetch', { id: 'drw_map' });
+    expect(told).toContain('This is a mindmap.');
+    expect(told).toContain(['- Bộ nhớ đệm', `  - Redis 8 🚀 (${redis})`, '    - Sets'].join('\n'));
+    expect(told).toContain('- Sets → Later: then');
   });
 
   it('is found by what it leads to', async () => {
-    const concept = await program.create('/concepts', { title: 'Cache-aside' });
-    await program.ask('POST', `/documents/${concept}/blocks`, {
-      markdown: 'Before\n\n![](drawing:drw_map)',
-    });
+    await program.store([
+      text('doc_cache', 'Before', ['drw_map']),
+      concept('cpt_cache', { title: 'Cache-aside', documentId: 'doc_cache' }),
+    ]);
     const { items } = await program.ask<MentionPage>('GET', `/mentions?of=${redis}`);
     expect(items.map(({ title, blockIds }) => [title, blockIds.length])).toEqual([
       ['Cache-aside', 1],

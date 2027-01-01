@@ -1,14 +1,15 @@
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import {
   createRelationship,
   ensureFallbackRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
 } from '@/domain';
-import { addConcept } from './testing';
-import { transact } from './transactions';
-import { usesOf } from './uses';
+import { openApp, resetBrowser } from './testing-tabs';
+
+beforeEach(resetBrowser);
 
 it('names the lines of a concept with their other end, and says so for one without any', async () => {
+  const { addConcept, transact, usesOf } = await openApp();
   const [redis, cache, alone] = ['Redis', 'Cache', 'Alone'].map((title) => addConcept(title).id);
   const line = transact({ label: 'Connect' }, (tx) => {
     ensureFallbackRelationshipType(tx);

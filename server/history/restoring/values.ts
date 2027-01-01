@@ -133,8 +133,9 @@ function choose(
 
 /** Programs ask for this, never the app. So what only the user changes does not come back this way either. */
 function requireNotHis(table: CollectionName, fields: readonly string[]): void {
-  const because =
-    HIS[table] ?? (table === 'concepts' && fields.flatMap((field) => ONLY_HIS[field] ?? [])[0]);
+  // Somebody may ask for a field called "constructor".
+  const his = table === 'concepts' && fields.find((field) => Object.hasOwn(ONLY_HIS, field));
+  const because = HIS[table] ?? (his && ONLY_HIS[his]);
   if (because) throw new ApiError('refused', because);
 }
 const LINES = 'Only the user makes and changes lines between concepts, in the app';

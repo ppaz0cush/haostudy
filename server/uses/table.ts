@@ -12,9 +12,9 @@ const TO_FORGET = `SELECT p.workspace_id FROM uses_progress p LEFT JOIN workspac
   WHERE w.status IS NULL OR w.status NOT LIKE '%current%'
     OR (w.status = 'current' AND NOT (p.form = ${FORM} AND ${IS_IN_LOG}))`;
 
-/** What was stored since, or everything when nobody has looked yet. */
+/** What was stored since, or everything when nobody has looked yet. In this order, because otherwise all of them would be read each time, only to find that somebody has. */
 const changed = (table: 'documents' | 'drawings') => `
-  SELECT id FROM ${table} WHERE workspace_id = ${CURRENT_WORKSPACE} AND NOT EXISTS (SELECT 1 ${PROGRESS})
+  SELECT t.id FROM (SELECT 1 WHERE NOT EXISTS (SELECT 1 ${PROGRESS})) CROSS JOIN ${table} t WHERE t.workspace_id = ${CURRENT_WORKSPACE}
   UNION ALL
   SELECT DISTINCT record_id FROM changes WHERE workspace_id = ${CURRENT_WORKSPACE}
     AND revision > (SELECT revision ${PROGRESS}) AND table_name = '${table}'`;

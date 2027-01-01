@@ -7,23 +7,25 @@ import { conceptAt, noteLeadsTo } from './links';
  * Questions about `uses`, in the workspace of the request. All of it is only right behind `bringUpToDate` (`table.ts`), in the same batch.
  */
 
-/** The texts that are the page of something that exists. */
-const PAGES = `SELECT c.id AS page_id, u.concept_ids, u.drawing_ids
-  FROM concepts c CROSS JOIN uses u ON u.workspace_id = c.workspace_id AND u.table_name = 'documents' AND u.record_id = c.document_id
-  WHERE c.workspace_id = ${CURRENT_WORKSPACE}`;
+/** The texts that lead to something. Most do not, and have no row, so everything begins here and not with the concepts. */
+const IS_TEXT = `u.workspace_id = ${CURRENT_WORKSPACE} AND u.table_name = 'documents'`;
+/** The concept whose page it is. One of something that is deleted has none. */
+const ITS_PAGE = `concepts c ON c.workspace_id = u.workspace_id AND c.document_id = u.record_id`;
 
 /**
  * Where concepts appear in texts and drawings, as `findPlaces` in the domain says it: `concept_id`, the concept on whose page that is (`page_id`), and `drawing_id`, which is null for
  * a link in the text. A concept that is in a drawing several times has one row for it, and none for its own page.
  */
 export const PLACES = `
-  SELECT used.value AS concept_id, p.page_id, NULL AS drawing_id
-  FROM (${PAGES}) p CROSS JOIN json_each(p.concept_ids) used WHERE used.value <> p.page_id
+  SELECT used.value AS concept_id, c.id AS page_id, NULL AS drawing_id
+  FROM uses u CROSS JOIN json_each(u.concept_ids) used CROSS JOIN ${ITS_PAGE}
+  WHERE ${IS_TEXT} AND used.value <> c.id
   UNION ALL
-  SELECT used.value, p.page_id, d.record_id
-  FROM (${PAGES}) p CROSS JOIN json_each(p.drawing_ids) shown
-  CROSS JOIN uses d ON d.workspace_id = ${CURRENT_WORKSPACE} AND d.table_name = 'drawings' AND d.record_id = shown.value
-  CROSS JOIN json_each(d.concept_ids) used WHERE used.value <> p.page_id`;
+  SELECT used.value, c.id, d.record_id
+  FROM uses u CROSS JOIN json_each(u.drawing_ids) shown
+  CROSS JOIN uses d ON d.workspace_id = u.workspace_id AND d.table_name = 'drawings' AND d.record_id = shown.value
+  CROSS JOIN json_each(d.concept_ids) used CROSS JOIN ${ITS_PAGE}
+  WHERE ${IS_TEXT} AND used.value <> c.id`;
 
 /** “Used in”: `concept_id` and `number`, the places above and the lines, without what `withoutAsked` in the domain leaves out. A concept that is used nowhere has no row. */
 export const USE_COUNTS = `SELECT concept_id, count(*) AS number FROM (
