@@ -7,7 +7,8 @@ What the user can choose, and what belongs to the whole app: how it works, appea
   somebody writes one; for a status, for what a field can hold and for an order of practice, the compiler asks for it. `WordsPicture` places the arrows itself: a new word needs a place in `PLACES`.
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
   computers and part of every backup (`src/data/settings.ts`).
-- `TopicTreeSettings` has the topics as a tree, and `FieldSettings` the types and the fields of the user, in an order that he can change. What they do is in `features/fields`. `ConnectionSettings` has the kinds of line.
+- `TopicTreeSettings` has the topics as a tree, and `FieldSettings` the types and the fields of the user, in an order that he can change. What they do is in `features/fields`. `ConnectionSettings` has the kinds of line,
+  [the same in Tech and Life](../../../docs/decisions/0026-shared-kinds.md), and the page says so. Before one with lines is deleted, it asks the server how many the other workspace has.
 - `DataSettings` shows how much is stored, leads to the trash (`features/history`), and replaces the workspace. `StorageUse` shows how much space is
   left. `BackupSettings` downloads and restores backups. `EarlierData` lists everything that was replaced.
 - `ImportDialog` compares a backup with the current data before it replaces anything, and warns when the same

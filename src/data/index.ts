@@ -75,6 +75,7 @@ export {
   type Settings,
   type TrashEntry,
 } from '@/contract';
+export { countLinesElsewhere } from './line-counts';
 export { takeNumberedNames, useNumberedNames } from './numbered-names';
 export { adoptOwnerless, readOwnerless } from './ownerless';
 export { persistence, useSaveStatus } from './persistence';

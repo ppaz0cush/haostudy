@@ -23,7 +23,7 @@ import { findRecords, readPage, readRecords } from '../records/read';
 import { requireValid } from '../records/validate';
 import { readDelta } from './delta';
 import { importRecords } from './import';
-import { saveChanges } from './save';
+import { alignKinds, saveChanges } from './save';
 import {
   activateWorkspace,
   createWorkspace,
@@ -42,6 +42,16 @@ const record = described<WireRecord>('A record as it is stored');
 const sizeOf = (c: Context<AppEnv>) =>
   Number(c.req.header('Content-Length') ?? Number.POSITIVE_INFINITY);
 
+/** When the app is opened, Tech and Life get the same kinds of line. Nothing may keep it from opening. */
+async function alignWhenOpening(c: Context<AppEnv>): Promise<boolean> {
+  const session = c.get('session');
+  if (session.kind !== 'browser') return false;
+  return alignKinds(c.env.DB, actorOf(session)).catch((error: unknown) => {
+    console.warn(error);
+    return false;
+  });
+}
+
 /** What the app itself uses. Programs are better served by the endpoints for concepts, topics and so on. */
 export const workspaceRoutes = createRouter()
   .openapi(
@@ -56,7 +66,12 @@ export const workspaceRoutes = createRouter()
       ),
     }),
     async (c) => {
-      const workspace = await describeCurrentWorkspace(c.env.DB);
+      const { DB } = c.env;
+      const [found, wasAligned] = await Promise.all([
+        describeCurrentWorkspace(DB),
+        alignWhenOpening(c),
+      ]);
+      const workspace = wasAligned ? await describeCurrentWorkspace(DB) : found;
       if (!workspace) throw new ApiError('not_found', 'There is no data yet');
       return c.json(workspace, 200);
     },

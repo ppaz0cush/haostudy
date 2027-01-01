@@ -64,6 +64,7 @@ still filling is `importing`. Those of Life have `-life` behind it (`STATUS_IN` 
 - **What has to see both** says so with `LIKE '%current%'` or `NOT LIKE '%importing%'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out Life.
 - **Not separate** are settings, sessions, keys, the pages of Render, and the content of files.
 - **Only Tech has practice:** the server refuses results and what belongs to them in Life (`src/domain/spaces.ts`).
+- **The kinds of line** are in both workspaces, and [have to be the same](decisions/0026-shared-kinds.md). `saveChanges` looks after that. Whoever changes `relationship_types` in another way, such as a migration, changes them in both. Where they differ, the next start of the app makes them the same.
 
 ## What has to be true after a change
 

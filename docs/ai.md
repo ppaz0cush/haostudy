@@ -51,7 +51,7 @@ An AI uses both with the same connection. Without more words, it is about Tech. 
 
 - "Put these five insurances into Life, with what they cost in a year."
 
-What is in one is never found in the other. Nothing is practiced in Life.
+What is in one is never found in the other. Only the kinds of line are the same in both, and only you change them. Nothing is practiced in Life.
 
 **Nothing of it is final.** You can undo everything that an AI has done for you, at once, on the page "AI activity". What it deletes is in the trash. Every page keeps its earlier versions. Before an AI can replace a part of a page or a list, it has to read what is there, and if you have changed something since, it has to read it again.
 

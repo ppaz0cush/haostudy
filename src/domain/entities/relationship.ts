@@ -21,6 +21,9 @@ export const FALLBACK_RELATIONSHIP_TYPE_ID = 'rlt_related';
 /** A question asks about a concept. Only Tech has this kind, and only the user makes lines of it. */
 export const ASKS_ABOUT_ID = 'rlt_asks-about';
 
+/** Whether Tech and Life both have this kind, and every change of it is one in both (docs/decisions/0026-shared-kinds.md). */
+export const isSharedKind = (id: Id): boolean => id !== ASKS_ABOUT_ID;
+
 /** A line between two concepts. Every knowledge graph that has both shows it, and none of them owns it. */
 export interface Relationship extends Timestamps {
   id: Id;

@@ -2,6 +2,9 @@ import { BASES, spaceAt, type Space } from '@/domain';
 
 /** The workspace that this page shows. Going to another one loads the page anew, so it never changes. */
 export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
+export const SPACE_NAMES: Readonly<Record<Space, string>> = { tech: 'Tech', life: 'Life' };
+/** The one with which it shares the kinds of line, and nothing else. */
+export const OTHER_SPACE: Space = SPACE === 'tech' ? 'life' : 'tech';
 /** What comes before every path of the browser. */
 export const PAGES_BASE = BASES[SPACE].pages;
 /** What comes before every path of the API. */

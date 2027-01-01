@@ -12,7 +12,7 @@ import type {
   WorkspaceCollections,
   WorkspaceSnapshot,
 } from '@/contract';
-import type { Attachment, Id, IsoDateTime, SearchFilter } from '@/domain';
+import type { Attachment, Id, IsoDateTime, SearchFilter, Space } from '@/domain';
 import type { ActivityGateway } from './activity';
 import type { HistoryGateway } from './history';
 
@@ -186,6 +186,8 @@ export interface DataGateway {
   findParts(places: readonly PlaceToLookAt[]): Promise<(Id | null)[]>;
   /** Which of these texts have something besides drawings. */
   findWritten(documentIds: readonly Id[]): Promise<Id[]>;
+  /** How many lines of this kind each workspace has. Fails soon when there is no connection, because somebody is waiting for it. */
+  countLines(kindId: Id): Promise<Record<Space, number>>;
   /** What is in use, fits the filter and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */
   searchTexts(query: string, limit: number, filter: SearchFilter): Promise<FoundPage>;
   /** What the user has chosen. It does not belong to a workspace. */

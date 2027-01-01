@@ -1,9 +1,16 @@
 import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2 } from 'lucide-react';
-import { selectRelationshipTypes, transact, undoHandle, useEntities } from '@/data';
+import {
+  countLinesElsewhere,
+  selectRelationshipTypes,
+  transact,
+  undoHandle,
+  useEntities,
+} from '@/data';
 import {
   createRelationshipType,
   deleteRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  isSharedKind,
   LINE_STYLES,
   moveBy,
   reorder,
@@ -12,11 +19,12 @@ import {
   type LineStyle,
   type RelationshipType,
 } from '@/domain';
-import { capitalize, plural } from '@/shared/lib/format';
+import { OTHER_SPACE, SPACE, SPACE_NAMES } from '@/shared/config/space';
+import { capitalize } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
-import { openMenu } from '@/shared/ui/overlays';
+import { confirm, openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
@@ -28,14 +36,33 @@ const move = (ids: readonly Id[], id: Id, by: number) =>
     reorder(tx, 'relationshipTypes', moveBy(ids, id, by)),
   );
 
-function remove(type: RelationshipType, usage: number): void {
-  transact({ label: 'Delete kind of line' }, (tx) => deleteRelationshipType(tx, type.id));
+/** Which lines lose it, here and in the other workspace, which the user does not see now. */
+function describeLines(id: Id, here: number, there: number | null): string {
+  if (!isSharedKind(id)) return `Lines of this kind: ${here}.`;
+  const inThis = `Lines of this kind: ${here} in ${SPACE_NAMES[SPACE]}`;
+  const other = SPACE_NAMES[OTHER_SPACE];
+  return there === null
+    ? `${inThis}. How many are in ${other} can only be seen with a connection.`
+    : `${inThis}, ${there} in ${other}.`;
+}
+
+/** Asks only when lines change by it. */
+async function remove({ id, name }: RelationshipType, usage: number): Promise<void> {
+  const elsewhere = await countLinesElsewhere(id);
+  const isUsed = usage > 0 || elsewhere !== 0;
+  if (isUsed) {
+    const isConfirmed = await confirm({
+      title: isSharedKind(id) ? `Delete “${name}” in Tech and Life?` : `Delete “${name}”?`,
+      description: `${describeLines(id, usage, elsewhere)} They become “related to”, and get it back when you take it out of the trash.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!isConfirmed) return;
+  }
+  transact({ label: 'Delete kind of line' }, (tx) => deleteRelationshipType(tx, id));
   toast({
-    title: `Deleted “${type.name}”`,
-    description: [
-      'It is in the trash.',
-      ...(usage > 0 ? [`${plural(usage, 'line')} became “related to” instead.`] : []),
-    ].join(' '),
+    title: `Deleted “${name}”`,
+    description: `It is in the trash.${isUsed ? ' Its lines are “related to” now.' : ''}`,
     action: { label: 'Undo', onClick: undoHandle() },
   });
 }
@@ -57,7 +84,7 @@ export function ConnectionSettings() {
   return (
     <SettingGroup
       title="Kinds of line"
-      description="How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
+      description="The same in Tech and Life. How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
     >
       <div className="grid grid-cols-[2.75rem_1fr_1fr_5rem_1.75rem] items-center gap-x-3">
         <div className="col-span-full grid h-7 grid-cols-subgrid items-center border-b border-line text-xs font-medium text-fg-faint">
@@ -157,7 +184,7 @@ export function ConnectionSettings() {
                       danger: true,
                       disabled: type.id === FALLBACK_RELATIONSHIP_TYPE_ID,
                       hint: type.id === FALLBACK_RELATIONSHIP_TYPE_ID ? 'always needed' : undefined,
-                      onSelect: () => remove(type, count),
+                      onSelect: () => void remove(type, count),
                     },
                   ])
                 }

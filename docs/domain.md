@@ -30,8 +30,8 @@ Folder ──► Folder              Concept ──► one RichDocument ──�
 Which property refers to what is in one table: `src/domain/references.ts`. Preferences are no record; they are stored as `Settings`
 (`src/contract/api.ts`).
 
-**There are two workspaces,** Tech and Life, and all of these rules hold in each of them as if the other one did not exist. Life has no practice, so no results, no type "question" and no concept of it: the server
-refuses them (`src/domain/spaces.ts`). [Render](decisions/0020-render.md) is none: its pages are no records.
+**There are two workspaces,** Tech and Life, and all of these rules hold in each of them as if the other one did not exist, except that they share the kinds of line: whatever happens to one happens in both
+([decision 0026](decisions/0026-shared-kinds.md)). Life has no practice, so no results, no type "question", no concept of it and no kind of line "asks about": the server refuses them (`src/domain/spaces.ts`). [Render](decisions/0020-render.md) is none: its pages are no records.
 
 ## Concepts
 
@@ -116,7 +116,7 @@ Which concepts come and in which order is in `domain/queries/table-practice.ts`.
 | Delete a topic         | Its concepts and the topics below it get the one above                                         |
 | Delete a folder        | Also deletes the folders and table views in it. Concepts stay                                  |
 | Delete a field, choice | Nobody shows the values any more. They are still there when it comes back                      |
-| Delete a kind of line  | Its lines become "related to"                                                                  |
+| Delete a kind of line  | Its lines become "related to", in Tech and in Life. They get it back when it returns           |
 
 **Only used here** (`onlyUsedHere`, for the app and for AIs) means that nothing needs the concept once the page is gone. It stays because of a line, a link or a drawing on a page that stays. It looks deeper: a concept with a
 drawing of its own takes along what is only used there. In doubt it stays.

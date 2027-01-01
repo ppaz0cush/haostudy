@@ -57,12 +57,13 @@ through tools (`ai/`).
 
 ## Tech and Life
 
-The user has two [workspaces](../docs/model.md#workspaces), which know nothing of each other. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/life` off the path and gives the request `inSpace(env, space)`, a database for
+The user has two [workspaces](../docs/model.md#workspaces), which know nothing of each other except the kinds of line. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/life` off the path and gives the request `inSpace(env, space)`, a database for
 which `'current'`, `'kept'` and `'importing'` in a statement mean those of Life. A tool of an AI gets the same when it is asked for Life (`ai/tool.ts`). So write everything as if there was one workspace, and:
 
 - **Use the `env` or `db` that you were given,** and name a status only inside of a statement. `isCurrent` and its neighbors (`workspaces/workspaces.ts`) are for TypeScript, and `tests/build/statuses.test.ts` finds the rest.
 - **What has to see both,** such as the daily tidying, says `LIKE '%current%'` ([statuses](../docs/database.md#workspaces)). What differs between them is a `Record<Space, …>`.
 - **Nothing is practiced in Life.** The domain knows what that means (`isAboutPractice` in `src/domain/spaces.ts`), and `REFUSED` in `workspaces/spaces.ts` says it. `requireSuitable` refuses it wherever something is stored, and says why.
+- **The kinds of line** are [the same in both](../docs/decisions/0026-shared-kinds.md). `saveChanges` does it (`workspaces/shared-kinds.ts`), so nobody else has to think of it.
 - `workspaces/spaces.test.ts` fills both of them and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
 
 ## Render

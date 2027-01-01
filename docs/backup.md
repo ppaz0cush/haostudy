@@ -44,7 +44,7 @@ The password, the browsers that are signed in, the keys of programs, and attempt
 
 **Only one thing is gone?** The trash and "Version history…" in the app bring it back, and nothing that was written since is lost. A backup replaces everything.
 
-**In the app:** Settings, _Data and backup_, _Restore a backup_, once in Tech and once in Life. Each takes what was downloaded there, and its own part of a complete one. What was there before stays under _Earlier data_. _Add page_ in
+**In the app:** Settings, _Data and backup_, _Restore a backup_, once in Tech and once in Life. Each takes what was downloaded there, and its own part of a complete one. What was there before stays under _Earlier data_. The kinds of line are the same in both, so those of the backup that are missing come to the other one as well, and a wording that was changed later stays. _Add page_ in
 Render takes what was downloaded there.
 
 **With the history, on a computer,** for looking at it or for taking something out:

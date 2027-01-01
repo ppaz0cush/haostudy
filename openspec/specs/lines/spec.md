@@ -51,9 +51,31 @@ Deleting a line SHALL delete it in every graph, and Undo SHALL bring it back. De
 
 ### Requirement: Kinds of line
 
-The user SHALL be able to add, rename, color, order and delete kinds in the settings, with words for both directions. Each workspace has its own.
+The user SHALL be able to add, rename, color, order and delete kinds in the settings, with words for both directions. Tech and Life SHALL have the same kinds: every change counts in both in the same step, also when it is undone or brought back. Only "asks about" is for questions, so Life does not have it.
 
 #### Scenario: Delete a kind
 
 - **WHEN** the user deletes a kind that is used
-- **THEN** its lines stay and become "related to", which cannot be deleted
+- **THEN** the app asks before, and says how many lines there are in Tech and how many in Life
+- **AND** the lines of both stay and become "related to", which cannot be deleted
+
+#### Scenario: Bring a kind back
+
+- **WHEN** a deleted kind returns, by undo or from the trash of either workspace
+- **THEN** it is in both again, and the lines of both have it again, except those that were changed since
+
+#### Scenario: A change in the other workspace
+
+- **WHEN** Life is open in another tab while the user adds, renames or moves a kind in Tech
+- **THEN** that tab shows it like every other change from elsewhere
+
+#### Scenario: The lists differ
+
+- **WHEN** the app is opened and the kinds of both workspaces are not the same, for example after a backup of one was restored
+- **THEN** what only one has comes to the other, and of two versions of one kind the one that was changed last counts
+- **AND** the other version is in the history
+
+#### Scenario: His own words
+
+- **WHEN** a kind is renamed or deleted
+- **THEN** the words and the note that he has written on a line stay as they are

@@ -15,7 +15,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceInfo,
 } from '@/contract';
-import { COLLECTION_NAMES, type Attachment, type Id } from '@/domain';
+import { COLLECTION_NAMES, type Attachment, type Id, type Space } from '@/domain';
 import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
@@ -54,6 +54,8 @@ interface SettingsAnswer {
 
 /** Somebody is waiting for it at every letter, so it has to become clear soon that there is no connection. */
 const SEARCH_TIMEOUT = 10_000;
+/** A question appears only after it, and can do without the answer. */
+const COUNT_TIMEOUT = 3000;
 
 const DAY = 24 * 60 * 60_000;
 
@@ -223,6 +225,19 @@ export function createServerGateway(
         `/search?${new URLSearchParams(parameters)}`,
         SEARCH_TIMEOUT,
       );
+    },
+
+    async countLines(kindId) {
+      try {
+        const path = `/line-kinds/${encodeURIComponent(kindId)}`;
+        return (await connection.get<{ lineCounts: Record<Space, number> }>(path, COUNT_TIMEOUT))
+          .lineCounts;
+      } catch (error) {
+        // The server has not heard of it yet, so nobody else can have used it.
+        if (error instanceof RequestError && error.code === 'not_found')
+          return { tech: 0, life: 0 };
+        throw error;
+      }
     },
 
     loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,
