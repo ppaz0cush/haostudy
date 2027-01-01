@@ -1,6 +1,5 @@
 import {
   ExternalLink,
-  Lightbulb,
   MessageSquareText,
   FoldVertical,
   Link2,
@@ -25,10 +24,10 @@ import type { MapEditing } from './editing';
 export interface BranchCommands {
   /** Null when it leads nowhere that exists. */
   open: ((event: { ctrlKey: boolean; metaKey: boolean }) => void) | null;
+  /** To a concept that exists. */
+  isPointing: boolean;
   link: (anchor: PopupAnchor) => void;
   related: ((anchor: PopupAnchor) => void) | null;
-  /** Null for what is a concept, or has no words. */
-  makeConcept: (() => void) | null;
   note: (anchor: PopupAnchor) => void;
 }
 
@@ -41,7 +40,7 @@ export function branchMenu(
   editing: MapEditing,
   id: string,
   anchor: PopupAnchor,
-  { open, link, related, makeConcept, note }: BranchCommands,
+  { open, isPointing, link, related, note }: BranchCommands,
 ): MenuEntry[] {
   const { map } = editing.store.getState();
   const branch = findBranch(map.root, id);
@@ -72,19 +71,16 @@ export function branchMenu(
     },
     { type: 'separator' },
     ...(open ? [{ label: 'Open', icon: ExternalLink, onSelect: () => open(NO_KEYS) }] : []),
-    ...(makeConcept
-      ? [{ label: 'Make it a concept', icon: Lightbulb, onSelect: makeConcept }]
-      : []),
+    {
+      label: isPointing ? 'Point to another concept…' : 'Point to a concept…',
+      icon: Link2,
+      shortcut: '@',
+      onSelect: () => link(anchor),
+    },
     {
       label: branch.note ? 'Edit note' : 'Add a note',
       icon: MessageSquareText,
       onSelect: afterMenu(() => note(anchor)),
-    },
-    {
-      label: branch.link ? 'Point to another concept…' : 'Point to a concept…',
-      icon: Link2,
-      shortcut: '@',
-      onSelect: () => link(anchor),
     },
     ...(branch.link && !branch.isNamed
       ? [{ label: 'Show its title', icon: Type, onSelect: () => editing.showTitle(id) }]

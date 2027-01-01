@@ -20,7 +20,7 @@ export function BranchBar({
   branch,
   target,
   editing,
-  commands: { link, related, makeConcept, note },
+  commands: { link, related, note },
   onDone,
 }: BranchBarProps) {
   return (
@@ -30,13 +30,6 @@ export function BranchBar({
         conceptId={target && target.title !== null ? target.id : null}
         isPointing={branch.link !== undefined}
         hasNote={branch.note !== undefined}
-        onMakeConcept={
-          makeConcept &&
-          (() => {
-            makeConcept();
-            onDone();
-          })
-        }
         onPoint={link}
         onTakeOff={() => {
           editing.unlink(branch.id);

@@ -85,7 +85,7 @@ function makeConceptOf(editor: DocumentEditor, title: string, steps: TextSteps):
     updateSelection: true,
   });
   const words = wordsAt(editor.prosemirrorState.doc, { from, to: from + text.length });
-  if (words) steps.makeConcept(words, '');
+  if (words) steps.makeConcept(words, text, '');
 }
 
 type Linkable = Extract<MentionOption, { type: 'concept' }>;
@@ -140,7 +140,7 @@ function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuPro
               <>
                 <Plus size={14} aria-hidden className="shrink-0 text-fg-muted" />
                 <span className="flex-1 truncate">
-                  Create “<strong className="font-medium">{option.title}</strong>”
+                  New concept “<strong className="font-medium">{option.title}</strong>”
                 </span>
                 {selectedIndex === 0 && index === 1 && items[0]?.type === 'none' && <Kbd>↓</Kbd>}
               </>

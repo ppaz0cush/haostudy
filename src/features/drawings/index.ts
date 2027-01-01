@@ -6,5 +6,6 @@ export { DRAWING_KINDS, loadEngine } from './engines';
 export type { DrawingKind } from './engine';
 export { StepInTextContext } from './step-in-text';
 export { fit as fitWords, suggestSize, TEXT as NODE_TEXT } from './graph/sizes';
+export { openConceptPicker } from './nodes/concept-picker';
 export { lineMenu, showLineNote } from './nodes/lines';
 export { CornerSigns, Signs } from './nodes/Signs';
