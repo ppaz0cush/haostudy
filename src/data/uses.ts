@@ -81,6 +81,18 @@ const usesIn = memoizeLatest(
   }),
 );
 
+/**
+ * Whether a drawing on its page leads to other concepts, as far as this tab knows: then deleting it leaves the question what goes along. Right after something was drawn, or
+ * without a connection, it can be false by mistake.
+ */
+export function drawsConcepts(conceptId: Id): boolean {
+  const state = useEntities.getState();
+  const { pages } = usedConcepts(state, useLeads.getState());
+  return (pages.get(conceptId)?.drawings ?? []).some(({ conceptIds }) =>
+    conceptIds.some((id) => id !== conceptId && state.concepts.has(id)),
+  );
+}
+
 /** The same object until something changes, so it can be used for filters and sorting. */
 export function useUses(): Uses {
   const concepts = useEntities((state) => state.concepts);
@@ -94,9 +106,7 @@ export function useUses(): Uses {
  * Everything that is used, as it is right now. What is used nowhere else is deleted, so everything has to be saved before, and what others have changed has to be here. It fails when
  * that is not possible: a link that nobody knows of could be the reason to keep a concept.
  */
-async function readUsedConcepts(): Promise<
-  UsedConcepts & { concepts: ReadonlyMap<Id, Concept> }
-> {
+async function readUsedConcepts(): Promise<UsedConcepts & { concepts: ReadonlyMap<Id, Concept> }> {
   if (!(await persistence.flush())) {
     throw new Error(
       'This needs a connection, and your latest changes could not be saved: a link in them may lead to one of these concepts.',
@@ -115,11 +125,10 @@ async function readUsedConcepts(): Promise<
 export async function usesOf(conceptIds: readonly Id[]): Promise<ReadonlyMap<Id, readonly Use[]>> {
   const { concepts, places, lines } = await readUsedConcepts();
   const wanted = conceptIds.flatMap((id) => (places.get(id) ?? []).map((place) => ({ id, place })));
-  const lookAt = wanted.map(
-    ({ id, place }): PlaceToLookAt =>
-      place.kind === 'drawing'
-        ? { table: 'drawings', id: place.drawingId, conceptId: id }
-        : { table: 'documents', id: concepts.get(place.conceptId)!.documentId!, conceptId: id },
+  const lookAt = wanted.map(({ id, place }): PlaceToLookAt =>
+    place.kind === 'drawing'
+      ? { table: 'drawings', id: place.drawingId, conceptId: id }
+      : { table: 'documents', id: concepts.get(place.conceptId)!.documentId!, conceptId: id },
   );
   const parts = lookAt.length > 0 ? await getGateway().findParts(lookAt) : [];
   const uses = new Map<Id, Use[]>(conceptIds.map((id) => [id, []]));
