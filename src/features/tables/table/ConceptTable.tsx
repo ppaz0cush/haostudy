@@ -1,6 +1,7 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Concept, Id, TableLayout } from '@/domain';
+import { nameOf } from '@/features/concepts';
 import { changeConcepts, fieldMenu, useFacts, type ConceptFact } from '@/features/fields';
 import { openConcept, PeekLink, usePeek } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -15,7 +16,7 @@ import {
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMoreColumns } from '../ColumnsButton';
 import { setColumns, shownColumns, TITLE } from '../columns';
-import { conceptMenu } from '../concept-menu';
+import { rowMenu } from '../concept-menu';
 import type { LayoutProps } from '../layouts';
 import { NewRow } from './NewRow';
 
@@ -38,8 +39,8 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
   minWidth: 160,
   grow: true,
   hideable: false,
-  text: ({ title }) => title,
   compare: SORTED_ALREADY,
+  // Lists show the first line, and the tooltip all of them.
   render: ({ id, title, documentId }) =>
     id === renamedId ? (
       <InlineEdit
@@ -57,7 +58,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
           title={title}
           className={cn(CELL_TEXT, 'font-medium')}
         >
-          {title}
+          {nameOf({ title })}
         </PeekLink>
         {documentId && (
           <FileText size={12} aria-label="Has a page" className="shrink-0 text-fg-faint" />
@@ -164,7 +165,7 @@ export function ConceptTable({
       selection={selection}
       onSelectionChange={onSelectionChange}
       getMenu={(row, anchor) =>
-        conceptMenu(
+        rowMenu(
           selection.has(row.id) ? concepts.filter(({ id }) => selection.has(id)) : [row],
           { anchor, facts, rename: () => setRenamedId(row.id) },
         )

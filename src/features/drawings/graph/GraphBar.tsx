@@ -6,7 +6,14 @@ import { openMenu } from '@/shared/ui/overlays';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { lineKindMenu } from '../nodes/lines';
 import { existingConcept, wordsOf, type Knowledge, type ShownArrow } from './knowledge';
-import { alignEntry, arrangeEntry, arrowMenu, looksMenu, selectionMenu, type MenuContext } from './menus';
+import {
+  alignEntry,
+  arrangeEntry,
+  arrowMenu,
+  looksMenu,
+  selectionMenu,
+  type MenuContext,
+} from './menus';
 
 /** Below one node that is selected: what it is, and what it can become. */
 export function NodeBar({

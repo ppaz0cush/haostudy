@@ -28,6 +28,7 @@ import {
   type Id,
 } from '@/domain';
 import { IS_PRACTICED } from '@/shared/config/space';
+import type { Live } from '@/shared/lib/live';
 import { choiceEntries } from '@/shared/ui/choices';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
@@ -54,7 +55,7 @@ export interface ConceptFact {
   isEmpty: (concept: Concept) => boolean;
   /** Only the value, without its name. Nothing when there is none. */
   render: (concept: Concept) => ReactNode;
-  /** What the user has written in it, with line breaks. */
+  /** What the user has written in it, with line breaks. Never offer to change it for several concepts: that would replace all their texts by one. */
   text?: (concept: Concept) => string;
   /** Lets him change it, in a popup beside `anchor`. All of the concepts get what he chooses. Missing for what only the app fills in. */
   edit?: (anchor: PopupAnchor, conceptIds: readonly Id[]) => void;
@@ -71,6 +72,19 @@ const conceptsOf = (ids: readonly Id[]): Concept[] => {
 function common<T>(ids: readonly Id[], get: (concept: Concept) => T): T | undefined {
   const [first, ...others] = conceptsOf(ids).map(get);
   return others.every((other) => isSame(other, first)) ? first : undefined;
+}
+
+/** For a popup, in which the value stays the same object until it is another one. */
+function liveOf<T>(read: () => T): Live<T> {
+  let last = read();
+  return {
+    subscribe: (listener) => useEntities.subscribe(listener),
+    get: () => {
+      const next = read();
+      if (!isSame(next, last)) last = next;
+      return last;
+    },
+  };
 }
 
 const useConcepts = (ids: readonly Id[]): Concept[] => {
@@ -192,7 +206,7 @@ const READY_MADE: Readonly<Record<string, ReadyMade>> = {
       openTextEditor(anchor, {
         label: 'Missed',
         placeholder: 'What did you not remember?',
-        value: common(ids, ({ missed }) => missed) ?? '',
+        value: liveOf(() => common(ids, ({ missed }) => missed) ?? ''),
         onChange: (missed) =>
           changeConcepts(ids, 'Write what was missed', { missed }, `missed:${ids.join()}`),
       }),
@@ -237,21 +251,22 @@ const valueIn = (concept: Concept, field: Field): FieldValue | undefined =>
 function editOwn(field: Field, anchor: PopupAnchor, ids: readonly Id[]): void {
   const label = `Set ${onOneLine(field.name)}`;
   const listOf = (concept: Concept) => (valueIn(concept, field) ?? []) as readonly Id[];
+  const inAll = () => shared(conceptsOf(ids).map(listOf));
   const { isMultiple } = field;
-  let before = isMultiple ? shared(conceptsOf(ids).map(listOf)) : [];
   fieldKindOf(field.holds)?.edit(anchor, {
     field,
-    value: isMultiple ? before : common(ids, (concept) => valueIn(concept, field)),
+    value: liveOf<FieldValue | undefined>(
+      isMultiple ? inAll : () => common(ids, (concept) => valueIn(concept, field)),
+    ),
     onChange: (value) => {
       if (!isMultiple) {
-        const mergeKey = field.holds === 'choices' ? undefined : `${field.id}:${ids.join()}`;
+        // A long text is stored while he writes it.
+        const mergeKey = field.holds === 'text' ? `${field.id}:${ids.join()}` : undefined;
         changeConcepts(ids, label, (tx) => void setValue(tx, ids, field.id, value), mergeKey);
         return;
       }
       // What only some of them have stays as it is.
-      const after = (value ?? []) as readonly Id[];
-      const change = changeBetween(before, after);
-      before = [...after];
+      const change = changeBetween(inAll(), (value ?? []) as readonly Id[]);
       changeConcepts(ids, label, (tx) => {
         for (const concept of conceptsOf(ids)) {
           setValue(tx, [concept.id], field.id, applyChange(listOf(concept), change));

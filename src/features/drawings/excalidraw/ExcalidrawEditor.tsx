@@ -316,9 +316,7 @@ function Canvas({
       : undefined;
   })();
   const point = (id: string, conceptId: string | null) =>
-    change([id], (element) =>
-      pointElement(element, conceptId && routes.concept(conceptId)),
-    );
+    change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId)));
   const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
     const element = drawn.get(id);
     if (!element || !pageOf) return;

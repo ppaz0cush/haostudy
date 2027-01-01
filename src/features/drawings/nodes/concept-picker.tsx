@@ -20,7 +20,8 @@ export function openConceptPicker(anchor: PopupAnchor, options: PickerOptions): 
 function ConceptPicker({ words, onChosen, onNew, onDone }: PickerOptions & { onDone: () => void }) {
   const concepts = useEntities((state) => state.concepts);
   const topics = useEntities((state) => state.topics);
-  const isLikely = ({ title }: { title: string }) => words.trim() !== '' && isSameName(title, words);
+  const isLikely = ({ title }: { title: string }) =>
+    words.trim() !== '' && isSameName(title, words);
   const options = [...concepts.values()]
     .toSorted((a, b) => Number(isLikely(b)) - Number(isLikely(a)))
     .map(({ id, title, topicIds }) => {

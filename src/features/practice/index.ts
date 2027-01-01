@@ -3,6 +3,7 @@ import type { ConceptSection } from '@/features/concepts';
 import type { TableAction } from '@/features/tables';
 import { PracticeButton } from './PracticeButton';
 
+export { COMES_AGAIN, ORDER_LABELS } from './labels';
 export { startPractice } from './running-practice';
 
 /** Nothing is practiced in Life. */

@@ -1,6 +1,12 @@
 import { PenTool } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { hasCurrentPreview, retryDrawing, saveDrawing, useDrawing } from '@/data';
+import {
+  getCachedDrawing,
+  hasCurrentPreview,
+  retryDrawing,
+  saveDrawing,
+  useDrawing,
+} from '@/data';
 import {
   arrowsIn,
   changeNote,
@@ -97,8 +103,7 @@ function usePicture(drawing: Drawing, isKnownKind: boolean) {
   const isCurrent = last?.attachmentId === preview?.attachmentId;
   const picture = isCurrent ? last : null;
   const canBeMade = isKnownKind || preview !== null;
-  const isDone =
-    content.scene === null || isBeingEdited || picture?.theme === theme || !canBeMade;
+  const isDone = content.scene === null || isBeingEdited || picture?.theme === theme || !canBeMade;
 
   useEffect(() => {
     if (isDone) return;
@@ -149,11 +154,11 @@ function notesOn({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['o
         ? { readOnly: true }
         : {
             isWriting,
-            onChange: (note) =>
-              saveDrawing(id, changeNote(content, drawnId, note), {
-                basedOn: content,
-                newFiles: [],
-              }),
+            // It is called while he writes, and something else can have changed the drawing since.
+            onChange: (note) => {
+              const now = getCachedDrawing(id)?.content ?? content;
+              saveDrawing(id, changeNote(now, drawnId, note), { basedOn: now, newFiles: [] });
+            },
           }),
     });
   };
@@ -207,7 +212,11 @@ function OpenButton({
 function Empty({ kind }: { kind: DrawingKind | undefined }) {
   const Icon = kind?.icon ?? PenTool;
   const isMindmap = kind?.Picture !== undefined;
-  const name = IS_NEW ? (kind?.label.toLowerCase() ?? 'drawing') : isMindmap ? 'mindmap' : 'drawing';
+  const name = IS_NEW
+    ? (kind?.label.toLowerCase() ?? 'drawing')
+    : isMindmap
+      ? 'mindmap'
+      : 'drawing';
   return (
     <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
       <Icon size={16} aria-hidden /> Empty {name}. Click to {isMindmap ? 'begin' : 'draw'}.

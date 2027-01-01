@@ -447,8 +447,9 @@ function Canvas({
 
   const onResized = (id: string, box: Box) => {
     const node = onCanvas.nodes.find((one) => one.id === id);
-    const place = positionOf({ position: box, ...(node?.parentId && { parentId: node.parentId }) }, (other) =>
-      onCanvas.nodes.find((one) => one.id === other),
+    const place = positionOf(
+      { position: box, ...(node?.parentId && { parentId: node.parentId }) },
+      (other) => onCanvas.nodes.find((one) => one.id === other),
     );
     editing.commit((copy) => {
       const next = { ...place, width: box.width, height: box.height };

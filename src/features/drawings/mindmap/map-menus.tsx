@@ -105,7 +105,13 @@ export function branchMenu(
       ? [{ label: 'Show its title', icon: Type, onSelect: () => editing.showTitle(id) }]
       : []),
     ...(branch.link
-      ? [{ label: IS_NEW ? 'Take off the concept' : 'Remove link', icon: Unlink, onSelect: () => editing.unlink(id) }]
+      ? [
+          {
+            label: IS_NEW ? 'Take off the concept' : 'Remove link',
+            icon: Unlink,
+            onSelect: () => editing.unlink(id),
+          },
+        ]
       : []),
     ...(related
       ? [{ label: 'Add what it is connected with…', icon: Plus, onSelect: () => related(anchor) }]
@@ -176,9 +182,7 @@ export const lineMenu = (
   anchor: PopupAnchor,
   onNote?: () => void,
 ): MenuEntry[] => [
-  ...(onNote
-    ? [{ label: 'Note…', icon: MessageSquareText, onSelect: afterMenu(onNote) }]
-    : []),
+  ...(onNote ? [{ label: 'Note…', icon: MessageSquareText, onSelect: afterMenu(onNote) }] : []),
   { label: 'Words on it…', icon: Pencil, onSelect: () => editLine(editing, id, anchor) },
   { label: 'Turn it around', icon: Spline, onSelect: () => editing.turnLine(id) },
   { type: 'separator' },

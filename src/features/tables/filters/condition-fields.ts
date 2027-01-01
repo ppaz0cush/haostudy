@@ -33,7 +33,10 @@ const OPERATORS: Readonly<Record<TableOperator, string>> = {
 const OF_TEXT: Partial<typeof OPERATORS> = { any: 'contains', none: 'does not contain' };
 const OF_PRESENCE: Partial<typeof OPERATORS> = { empty: 'is missing', filled: 'is there' };
 
-export const operatorName = ({ holds }: TableField, operator: TableOperator): string =>
+export const operatorName = (
+  { holds }: Pick<TableField, 'holds'>,
+  operator: TableOperator,
+): string =>
   (holds === 'text' ? OF_TEXT : holds === null ? OF_PRESENCE : {})[operator] ?? OPERATORS[operator];
 
 export function valueKind({ holds }: TableField, operator: TableOperator): ValueKind {

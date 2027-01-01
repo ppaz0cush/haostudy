@@ -20,4 +20,5 @@ export type { DrawingView as DrawingPosition } from './engine';
 export type { DrawingKind, MapSupport, PasteLinks, TakenShapes } from './engine';
 export { LinkBar } from './LinkBar';
 export { lineMenu, showLineNote } from './nodes/lines';
+export { CornerSigns } from './nodes/Signs';
 export { keepPastedLinks } from './pasted-links';

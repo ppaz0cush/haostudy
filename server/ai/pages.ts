@@ -75,6 +75,11 @@ export const PAGES: Readonly<Record<string, Page>> = {
 
 /** The sections of the settings, by what stands in the address. The same test compares them. */
 export const SETTINGS = {
+  'how-it-works': {
+    title: 'How it works',
+    shows:
+      'In Tech and Life: what everything in the app is called and what it does, in simple words for the user. No tool has it',
+  },
   appearance: { title: 'Appearance', shows: 'How the app looks and behaves. get_settings has it' },
   topics: { title: 'Topics', shows: 'All topics. list_records has them: `kind` topics' },
   fields: { title: 'Fields', shows: 'In Tech and Life: the types of concepts, and the fields that the user has made' },
