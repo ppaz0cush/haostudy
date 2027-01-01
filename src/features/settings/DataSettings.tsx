@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { replaceWorkspace, startingSnapshot, useEntities, type WorkspaceSnapshot } from '@/data';
 import { routes } from '@/navigation';
-import { HAS_BOARDS, HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
+import { HAS_BOARDS, HAS_QUESTIONS, IS_WIKI, LINE_WORDS, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -40,7 +40,7 @@ function StorageSettings() {
         label="Content"
         description={[
           plural(concepts, IS_WIKI ? 'wiki' : 'concept'),
-          ...(IS_WIKI ? [] : [plural(relationships, 'connection')]),
+          ...(IS_WIKI ? [] : [plural(relationships, LINE_WORDS.one)]),
           ...(HAS_QUESTIONS ? [plural(questions, 'question')] : []),
           ...(HAS_BOARDS ? [plural(boards, 'board')] : []),
         ].join(', ')}

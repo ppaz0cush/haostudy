@@ -9,7 +9,8 @@ import { startPractice } from './running-practice';
 
 /** Begins at once, in the order that the table view remembers. The arrow beside it changes that order. */
 export function PracticeButton({ view }: { view: ShownTableView }) {
-  const { name, conceptIds, practiceOrder } = view;
+  const { conceptIds, practiceOrder } = view;
+  const title = useTitle(view);
   const count = useCounts(conceptIds)[practiceOrder];
   if (conceptIds.length === 0) return null;
   return (
@@ -17,7 +18,7 @@ export function PracticeButton({ view }: { view: ShownTableView }) {
       <Button
         icon={GraduationCap}
         disabled={count === 0}
-        onClick={() => startPractice(name, conceptIds, practiceOrder)}
+        onClick={() => startPractice(title, conceptIds, practiceOrder)}
         className="rounded-r-none"
       >
         Practice <span className="font-normal text-fg-muted tabular-nums">{count}</span>
@@ -69,6 +70,13 @@ function OrderChoice({ view, onDone }: { view: ShownTableView; onDone: () => voi
       ))}
     </div>
   );
+}
+
+/** With its folder, because many table views are called “All” or “Questions”. */
+function useTitle({ id, name }: ShownTableView): string {
+  const folderId = useEntities((state) => state.tableViews.get(id ?? '')?.folderId);
+  const folder = useEntities((state) => state.folders.get(folderId ?? '')?.name);
+  return folder && folder !== name ? `${folder}, ${name}` : name;
 }
 
 function useCounts(conceptIds: ShownTableView['conceptIds']) {

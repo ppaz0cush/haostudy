@@ -26,7 +26,7 @@ import {
   type Question,
   type RichDocument,
 } from '@/domain';
-import { IS_WIKI, SPACE } from '@/shared/config/space';
+import { IS_WIKI, LINE_WORDS, SPACE } from '@/shared/config/space';
 import { createRecordingTx, type EntityState } from './entity-store';
 import { toWire } from './server/wire';
 
@@ -115,11 +115,11 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     ...tooLarge,
     describe(
       removed('relationships'),
-      'connection',
+      LINE_WORDS.one,
       'to a concept that does not exist',
       'left out',
     ),
-    describe(retyped, 'connection', 'of a kind that does not exist', 'made “related to”'),
+    describe(retyped, LINE_WORDS.one, 'of a kind that does not exist', 'made “related to”'),
     describe(
       removed('boardNodes'),
       'place on a board',

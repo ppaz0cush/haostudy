@@ -216,6 +216,10 @@ const PRACTICE: Chapter = {
           reminder.
         </li>
         <li>
+          <b>You can look at something else meanwhile.</b> The left side shows how far you are, and
+          a click there goes on.
+        </li>
+        <li>
           <b>After {Math.round(FORGOTTEN_AFTER_DAYS / 30)} months,</b> an old result counts as “not
           practiced”.
         </li>
@@ -675,10 +679,7 @@ export const CHAPTERS: readonly Chapter[] = [
               'read your concepts, their pages and the words in drawings',
               'change anything in a drawing',
             ],
-            [
-              'make, change and delete concepts, pages and topics',
-              'make, change or delete lines',
-            ],
+            ['make, change and delete concepts, pages and topics', 'make, change or delete lines'],
             [
               'write notes on words and blocks of a page',
               'for now: change fields, folders and table views',

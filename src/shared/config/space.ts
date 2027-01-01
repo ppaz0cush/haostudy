@@ -26,6 +26,11 @@ export const CONCEPT_WORDS = IS_WIKI
   ? ({ one: 'wiki', title: 'Wiki' } as const)
   : ({ one: 'concept', title: 'Concept' } as const);
 
+/** What connects two concepts is called a line in Tech and Life. */
+export const LINE_WORDS = IS_NEW
+  ? ({ one: 'line', many: 'lines', title: 'Lines' } as const)
+  : ({ one: 'connection', many: 'connections', title: 'Connections' } as const);
+
 /** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0020-render.md */
 export const RENDER_PATH = '/render';
 /** The places of the app between which the user goes at the top left. */

@@ -9,7 +9,9 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
+import { LINE_WORDS } from '@/shared/config/space';
 import { textIn } from '@/shared/lib/form-text';
+import { capitalize } from '@/shared/lib/format';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
@@ -40,7 +42,7 @@ export function connectionTypeMenu(id: Id, boardId?: Id): MenuEntry[] {
     checked: type.id === current,
     onSelect: () => {
       useLastConnection.setState({ typeId: type.id, outgoing: true });
-      change('Change connection type', id, boardId, (tx) =>
+      change(`Change ${LINE_WORDS.one} type`, id, boardId, (tx) =>
         changeRelationshipType(tx, id, type.id),
       );
     },
@@ -49,9 +51,9 @@ export function connectionTypeMenu(id: Id, boardId?: Id): MenuEntry[] {
 
 export function removeConnection(id: Id, boardId?: Id): void {
   const scope = scopeOf(boardId);
-  transact({ label: 'Delete connection', scope }, (tx) => deleteRelationships(tx, [id]));
+  transact({ label: `Delete ${LINE_WORDS.one}`, scope }, (tx) => deleteRelationships(tx, [id]));
   toast({
-    title: 'Connection deleted',
+    title: `${capitalize(LINE_WORDS.one)} deleted`,
     action: { label: 'Undo', onClick: undoHandle(scope) },
   });
 }
@@ -90,12 +92,12 @@ export function connectionMenu(
       icon: ArrowLeftRight,
       disabled: !relationship.directed,
       onSelect: () =>
-        change('Reverse connection', id, boardId, (tx) => reverseRelationship(tx, id)),
+        change(`Reverse ${LINE_WORDS.one}`, id, boardId, (tx) => reverseRelationship(tx, id)),
     },
     ...extra,
     { type: 'separator' },
     {
-      label: 'Delete connection',
+      label: `Delete ${LINE_WORDS.one}`,
       icon: Trash2,
       danger: true,
       hint: extra.length > 0 ? 'everywhere' : undefined,
@@ -118,7 +120,7 @@ export function editConnectionLabel(id: Id, anchor: PopupAnchor, boardId?: Id): 
       onSubmit={(event) => {
         event.preventDefault();
         const label = textIn(event.currentTarget, 'label');
-        transact({ label: 'Edit connection label', scope: scopeOf(boardId) }, (tx) =>
+        transact({ label: `Edit ${LINE_WORDS.one} label`, scope: scopeOf(boardId) }, (tx) =>
           updateRelationship(tx, id, { label }),
         );
         close();
@@ -126,7 +128,7 @@ export function editConnectionLabel(id: Id, anchor: PopupAnchor, boardId?: Id): 
     >
       <LineInput
         name="label"
-        aria-label="Connection label"
+        aria-label={`${capitalize(LINE_WORDS.one)} label`}
         autoFocus
         defaultValue={relationship.label}
         placeholder={typeName}

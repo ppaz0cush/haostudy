@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useEntities } from '@/data';
 import type { Direction, OwnLabel } from '@/domain';
 import { routes } from '@/navigation';
+import { LINE_WORDS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Segmented, Stepper } from '@/shared/ui/controls';
@@ -12,7 +13,7 @@ import { KindFilter } from './KindFilter';
 import { MAX_DEPTH, type useExplorationUrl } from './use-exploration-url';
 
 const DIRECTIONS: readonly { value: Direction; label: string; title: string }[] = [
-  { value: 'any', label: 'All', title: 'Connections in both directions' },
+  { value: 'any', label: 'All', title: `${LINE_WORDS.title} in both directions` },
   { value: 'outgoing', label: 'Outgoing', title: 'What this concept uses or leads to' },
   { value: 'incoming', label: 'Incoming', title: 'What uses or leads to this concept' },
 ];

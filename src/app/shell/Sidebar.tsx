@@ -2,9 +2,10 @@ import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
 import { TemplateLinks } from '@/features/knowledge';
+import { RunningPracticeLink } from '@/features/practice';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
 import { FolderSection } from '@/features/tables';
-import { IS_NEW, IS_WIKI, SPACE } from '@/shared/config/space';
+import { IS_NEW, IS_PRACTICED, IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -59,6 +60,7 @@ export function Sidebar() {
         ))}
         {SPACE === 'draft' && <DraftActions iconOnly />}
         <div className="mt-auto flex flex-col items-center gap-1">
+          {IS_PRACTICED && <RunningPracticeLink iconOnly />}
           <UpdateNotice iconOnly />
           {/* Each workspace has backups of its own. The app only reminds of those of the main one. */}
           {SPACE === 'main' && <BackupReminder iconOnly />}
@@ -105,6 +107,7 @@ export function Sidebar() {
         {SPACE === 'draft' && <DraftActions />}
         {IS_WIKI && <TemplateLinks />}
       </div>
+      {IS_PRACTICED && <RunningPracticeLink />}
       <UpdateNotice />
       {SPACE === 'main' && <BackupReminder />}
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">

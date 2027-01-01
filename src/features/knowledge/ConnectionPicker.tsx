@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createNewConcept, selectRelationshipTypes, transact, useEntities } from '@/data';
 import { createRelationship, FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Tx } from '@/domain';
+import { LINE_WORDS } from '@/shared/config/space';
 import { openPopover } from '@/shared/ui/overlays';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { ConceptQuickAdd } from './ConceptQuickAdd';
@@ -23,7 +24,7 @@ function ConnectionPicker({ conceptId, scope, alongWith, onConnected }: Connecti
   const [excluded] = useState(() => new Set([conceptId]));
 
   const connect = (getOther: (tx: Tx) => Id) => {
-    transact({ label: 'Add connection', scope }, (tx) => {
+    transact({ label: `Add ${LINE_WORDS.one}`, scope }, (tx) => {
       const other = getOther(tx);
       createRelationship(tx, {
         sourceId: last.outgoing ? conceptId : other,
@@ -38,7 +39,7 @@ function ConnectionPicker({ conceptId, scope, alongWith, onConnected }: Connecti
   return (
     <div className="flex flex-col">
       <select
-        aria-label="Kind of connection"
+        aria-label={`Kind of ${LINE_WORDS.one}`}
         value={`${last.typeId} ${last.outgoing ? 'out' : 'in'}`}
         onChange={(event) => {
           const [typeId = FALLBACK_RELATIONSHIP_TYPE_ID, side] = event.target.value.split(' ');
