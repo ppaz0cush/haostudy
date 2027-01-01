@@ -97,8 +97,7 @@ function usePicture(drawing: Drawing, isKnownKind: boolean) {
   const isCurrent = last?.attachmentId === preview?.attachmentId;
   const picture = isCurrent ? last : null;
   const canBeMade = isKnownKind || preview !== null;
-  const isDone =
-    content.scene === null || isBeingEdited || picture?.theme === theme || !canBeMade;
+  const isDone = content.scene === null || isBeingEdited || picture?.theme === theme || !canBeMade;
 
   useEffect(() => {
     if (isDone) return;
@@ -207,7 +206,11 @@ function OpenButton({
 function Empty({ kind }: { kind: DrawingKind | undefined }) {
   const Icon = kind?.icon ?? PenTool;
   const isMindmap = kind?.Picture !== undefined;
-  const name = IS_NEW ? (kind?.label.toLowerCase() ?? 'drawing') : isMindmap ? 'mindmap' : 'drawing';
+  const name = IS_NEW
+    ? (kind?.label.toLowerCase() ?? 'drawing')
+    : isMindmap
+      ? 'mindmap'
+      : 'drawing';
   return (
     <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
       <Icon size={16} aria-hidden /> Empty {name}. Click to {isMindmap ? 'begin' : 'draw'}.

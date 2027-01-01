@@ -237,10 +237,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
         const sized = style.shape ? copy.nodes.filter(({ id }) => ids.includes(id)) : [];
         const change = () => restyle(copy, ids, style);
         // All of them are changed by the innermost one.
-        sized.reduce(
-          (inner, node) => () => resizing(node, around.wordsOf(node), inner),
-          change,
-        )();
+        sized.reduce((inner, node) => () => resizing(node, around.wordsOf(node), inner), change)();
       });
     },
   };

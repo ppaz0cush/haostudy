@@ -67,14 +67,7 @@ interface Options {
 export type GraphCommands = ReturnType<typeof useGraphCommands>;
 
 /** Everything that can be done on a graph, for menus, keys, buttons and gestures. */
-export function useGraphCommands({
-  editing,
-  pageOf,
-  select,
-  choose,
-  focus,
-  elementOf,
-}: Options) {
+export function useGraphCommands({ editing, pageOf, select, choose, focus, elementOf }: Options) {
   const flow = useReactFlow<GraphCanvasNode, ArrowEdge>();
 
   // Read on demand: commands run in event handlers and must see what is there then.
@@ -171,8 +164,7 @@ export function useGraphCommands({
     storePages(pages);
   };
 
-  const setNote = (id: string, note: string) =>
-    editing.commit((copy) => setNoteOn(copy, id, note));
+  const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note));
 
   /** On a node, an arrow or a line. */
   const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {
@@ -313,7 +305,10 @@ export function useGraphCommands({
             if (into) commands.connect(into.from, existing.id);
             else point('', conceptId);
           } else {
-            point(target(onOneLine(knowledgeNow().concepts.get(conceptId)?.title ?? '')), conceptId);
+            point(
+              target(onOneLine(knowledgeNow().concepts.get(conceptId)?.title ?? '')),
+              conceptId,
+            );
           }
           focus();
         },
@@ -366,7 +361,8 @@ export function useGraphCommands({
       editing.commit((copy) => setHidden(copy, [id], true));
       toast({
         title: 'Line hidden on this graph',
-        description: 'The two concepts are still connected. Show it again in the menu of the canvas.',
+        description:
+          'The two concepts are still connected. Show it again in the menu of the canvas.',
       });
     },
     showHidden(): void {
@@ -434,7 +430,10 @@ export function useGraphCommands({
       const part = commands.copy(ids);
       const boxes = movable(ids);
       if (!part || boxes.length === 0) return;
-      const [x, y] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
+      const [x, y] = [
+        Math.min(...boxes.map((box) => box.x)),
+        Math.min(...boxes.map((box) => box.y)),
+      ];
       const right = Math.max(...boxes.map((box) => box.x + box.width));
       const bottom = Math.max(...boxes.map((box) => box.y + box.height));
       paste(part, { x: (x + right) / 2 + 24, y: (y + bottom) / 2 + 24 });
