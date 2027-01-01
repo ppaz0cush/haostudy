@@ -34,7 +34,7 @@ interface ExampleConcept {
 export type ExampleDrawing = Pick<Drawing, 'id' | 'content'>;
 /** In their order. A table view belongs to the folder before it. */
 export type ExampleFolder = Pick<Folder, 'id' | 'name' | 'parentId'> & {
-  views: Pick<TableView, 'id' | 'name' | 'filter' | 'columns' | 'layout' | 'practiceOrder'>[];
+  views: Pick<TableView, 'id' | 'name' | 'filter' | 'columns' | 'layout' | 'defaults' | 'practiceOrder'>[];
 };
 
 export const TECH_FILES: readonly ExampleFile[] = Object.values(

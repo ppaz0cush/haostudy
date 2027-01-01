@@ -1,20 +1,38 @@
 import type { Concept } from '../entities/concept';
 import type { FieldValue } from '../entities/field';
 import type { Id } from '../entities/common';
-import { ownFieldIn } from '../field-values';
+import type { ConceptDefaults, TableView } from '../entities/table-view';
+import { ownFieldIn, valueOf } from '../field-values';
 import { tableFieldCalled } from './table-fields';
 import { isRuleGroup, type KnownToFilter, type TableFilter, type TableRule } from './table-filter';
 
-/** What a concept has from the beginning that is made in a table view. */
-export type GivenByFilter = Partial<
-  Pick<Concept, 'typeId' | 'topicIds' | 'status' | 'priority' | 'values'>
->;
+/** What a concept gets that is made in a table view: what its filter asks for, else it would not appear there, and for the rest its defaults. Those that were deleted give nothing. */
+export function givenInTable(
+  { filter, defaults }: Pick<TableView, 'filter' | 'defaults'>,
+  known: KnownToFilter,
+): ConceptDefaults {
+  const asked = givenByFilter(filter, known);
+  const { typeId, topicIds = [], values = {}, ...others } = defaults;
+  const topics = topicIds.filter((id) => known.topics.has(id));
+  const own = Object.keys(values).flatMap((id) => {
+    const field = known.fields.get(id);
+    const existing = field && valueOf({ values }, field, known.choices);
+    return existing === undefined ? [] : [[id, existing] as const];
+  });
+  return {
+    ...others,
+    ...(typeId && known.choices.has(typeId) && { typeId }),
+    ...(topics.length > 0 && { topicIds: topics }),
+    ...asked,
+    values: { ...Object.fromEntries(own), ...asked.values },
+  };
+}
 
 /**
  * What a filter asks every concept for, so that a new one appears in the table view in which it is made. Where the filter leaves a choice, such as between two types, nothing is
  * chosen for the user.
  */
-export function givenByFilter(filter: TableFilter, known: KnownToFilter): GivenByFilter {
+export function givenByFilter(filter: TableFilter, known: KnownToFilter): ConceptDefaults {
   const { topicIds, topicMatch, typeIds, statuses, priorities } = filter;
   const asked: Pick<TableRule, 'field' | 'value' | 'operator'>[] = [
     { field: 'topics', operator: topicMatch, value: topicIds },
@@ -24,7 +42,7 @@ export function givenByFilter(filter: TableFilter, known: KnownToFilter): GivenB
     ...(filter.rules ?? []).filter(({ muted }) => !muted),
     ...rulesForAll(filter, known),
   ];
-  const given: { -readonly [K in keyof GivenByFilter]: GivenByFilter[K] } = {};
+  const given: { -readonly [K in keyof ConceptDefaults]: ConceptDefaults[K] } = {};
   const values: Record<Id, FieldValue> = {};
   for (const { field: name, operator, value } of asked) {
     const field = tableFieldCalled(name, known.fields, ownFieldIn(name));

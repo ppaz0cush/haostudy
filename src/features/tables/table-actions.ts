@@ -4,13 +4,12 @@ import { createRegistry } from '@/shared/lib/registry';
 
 /** A table view that is on the screen, for whoever does something with it. */
 export interface ShownTableView {
-  /** Null for one that is a block on a page, which is no record. */
-  id: Id | null;
+  id: Id;
   name: string;
   /** What is in it now: after its filter, in the order in which it is shown, and all of it, not only what was scrolled to. */
   conceptIds: readonly Id[];
   practiceOrder: TablePracticeOrder;
-  /** The table view remembers it: in its record, or in the properties of the block. */
+  /** The table view remembers it. */
   setPracticeOrder: (order: TablePracticeOrder) => void;
 }
 

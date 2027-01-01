@@ -243,6 +243,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     filter: { ...EMPTY_TABLE_FILTER, typeIds: ['cho_1'] },
     columns: ['title', 'field:fld_2'],
     layout: FIRST_LAYOUT,
+    defaults: { priority: 'high', topicIds: ['top_1'], values: { fld_2: 'a book' } },
     practiceOrder: 'weak',
     order: 1,
     ...stamps,
