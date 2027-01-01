@@ -23,6 +23,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
 | Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “Create …” needs ↓ before     |
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
+| Put a list into an order     | `useRowDrag`, in a list with `onReorder` of `OptionPicker`                        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
 | Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
 | Write a longer note          | `QuestionNote`: line breaks, saved while typing, Escape leaves and keeps the text |
@@ -31,11 +32,9 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
 | Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
 | Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
-| Rows as cards in columns     | Nothing to do: every `TableWorkspace` has it, from its groupings and columns      |
-| Filter                       | `ChoiceFilter` or `FilterButton`, always visible: a filter is one click away      |
-| Filter with "and", "or"      | `AdvancedFilter`: one list of conditions with groups, for what the buttons cannot |
-| Filter by days               | `DateFilterButton`: today, the last days, or from one day to another              |
-| Filter by several links      | `LinkFilter`: contains, does not contain, is empty, is not empty                  |
+| Filter                       | `FilterButton`, always visible: a filter is one click away                        |
+| Filter with "and", "or"      | “Advanced” (`ConditionEditor`): conditions with groups, for what the buttons cannot |
+| Filter by days               | `openDates`: today, the last days, or from one day to another                     |
 | A long list in a dialog      | `BoxedList`, with checkboxes when the user can choose                             |
 | Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
 | Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
