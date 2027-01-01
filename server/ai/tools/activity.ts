@@ -49,9 +49,7 @@ export const undoAiJobTool = forEachWorkspace({
   title: 'Undo all of a job',
   description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
 
-A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns.
-
-Two things only the user can do, in the app on the page /ai-activity: undo a job that has recorded practice, and bring back what he has undone himself.`,
+A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns. What he has undone himself (\`undoneBy\` in list_ai_activity is a browser) stays undone, unless he asks for exactly that.`,
   effect: 'changes',
   input: undoInput,
   covers: ['POST /ai-activity/{id}/undo', 'POST /ai-activity/{id}/bring-back'],

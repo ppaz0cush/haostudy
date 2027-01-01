@@ -33,13 +33,13 @@ const LISTED: Record<TableName, ({ kind: ListKind } & Answer) | null> = {
 const CHANGED_AT: Record<TableName, string | null> = {
   concepts: '/concepts',
   topics: '/topics',
-  relationships: null,
-  relationshipTypes: null,
+  relationships: '/lines',
+  relationshipTypes: '/line-kinds',
   fields: '/fields',
   choices: '/fields',
   folders: '/folders',
   tableViews: '/table-views',
-  practiceResults: '/concepts/{id}/results',
+  practiceResults: '/results',
   documents: '/documents/{id}',
   drawings: null,
   attachments: null,
@@ -108,13 +108,8 @@ it('everything that a tool can change says its version, without which the tool r
     const { metadata } = await ai.ask('fetch', { id: ONE_OF_EACH[table].id });
     if (!('version' in metadata)) without.push(table);
   }
-  // Files and results stay as they are, and only the user draws lines.
-  expect(without.toSorted()).toEqual([
-    'attachments',
-    'practiceResults',
-    'relationshipTypes',
-    'relationships',
-  ]);
+  // A file never changes.
+  expect(without).toEqual(['attachments']);
 });
 
 describe('every property', () => {

@@ -13,7 +13,6 @@ import {
   type CollectionName,
   type Id,
 } from '@/domain';
-import { ONLY_HIS } from '../../concepts/schema';
 import { ApiError } from '../../http/errors';
 import { edit, requireExpected, type Editor } from '../../shared/edit';
 import { changeDates } from '../../shared/fields';
@@ -53,7 +52,7 @@ export const restoreValues = (
     const workspace = await findCurrentWorkspace(editor.db);
     const states = workspace ? await readStatesBefore(editor.db, workspace.id, id, revision) : [];
     const table = states[0]?.table ?? 'concepts';
-    requireNotHis(table, fields);
+    if (table === 'practiceResults') throw new ApiError('bad_request', NO_VALUES_OF_RESULTS);
     const present = await readStates(editor.db, [{ table, id }]);
     return {
       since: workspace ?? undefined,
@@ -148,19 +147,9 @@ function choose(
   return chosen;
 }
 
-/** Programs ask for this, never the app. So what only the user changes does not come back this way either. */
-function requireNotHis(table: CollectionName, fields: readonly string[]): void {
-  // Somebody may ask for a field called "constructor".
-  const his = table === 'concepts' && fields.find((field) => Object.hasOwn(ONLY_HIS, field));
-  const because = HIS[table] ?? (his && ONLY_HIS[his]);
-  if (because) throw new ApiError('refused', because);
-}
-const LINES = 'Only the user makes and changes lines between concepts, in the app';
-const HIS: { [K in CollectionName]?: string } = {
-  relationships: LINES,
-  relationshipTypes: LINES,
-  practiceResults: 'Past practice can be read, but only the user can change it',
-};
+/** The last result decides what its concept says, and each begins from the one before. */
+const NO_VALUES_OF_RESULTS =
+  'A result of practice is corrected with its present rating or date, and only the last one of a concept: PATCH /results/{id}';
 
 /** Returns the ids that could not come back. */
 function putBack(

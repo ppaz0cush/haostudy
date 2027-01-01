@@ -1,7 +1,8 @@
 import { itemsAbove, type Id } from '@/domain';
 import { getConcept, listConcepts } from '../../concepts/concepts';
 import { getField } from '../../fields/fields';
-import { getLine, getLineKind, listLines } from '../../lines/lines';
+import { getLineKind } from '../../lines/kinds';
+import { getLine, listLines } from '../../lines/lines';
 import type { LineAnswer } from '../../lines/schema';
 import { listResults } from '../../practice/results';
 import { toResult } from '../../practice/schema';
@@ -10,17 +11,18 @@ import { readNames } from '../../table-views/table-views';
 import { getTopic } from '../../topics/topics';
 import { spaceIn } from '../../workspaces/spaces';
 import { PATHS } from '../addresses';
-import { fieldsOf, listed, paragraphs, textVersionOf, type Reader } from './thing';
+import { listed, paragraphs, textVersionOf, type Reader } from './thing';
 
 /** As one of its two concepts sees it. */
 const seenFrom = (conceptId: Id, line: LineAnswer) => {
-  const { id, reads, source, target, directed, kindId, label, note } = line;
+  const { id, version, reads, source, target, directed, kindId, label, note } = line;
   const isSource = source.id === conceptId;
   return {
     reads,
     direction: directed ? (isSource ? 'outgoing' : 'incoming') : 'both',
     concept: isSource ? target : source,
     id,
+    version,
     kindId,
     ...(label && { label }),
     ...(note && { note }),
@@ -50,7 +52,11 @@ export const readConcept: Reader = async ({ DB: db }, id) => {
       appearsIn: { items: appearsIn, rest: 'list_records with `kind` mentions and `of`' },
       ...(results && {
         results: {
-          items: results.items.map(({ practicedAt, rating }) => ({ practicedAt, rating })),
+          items: results.items.map(({ id: resultId, practicedAt, rating }) => ({
+            id: resultId,
+            practicedAt,
+            rating,
+          })),
           total: results.total,
           rest: 'list_records with `kind` results and `conceptId`',
         },
@@ -132,7 +138,7 @@ export const readLine: Reader = async ({ DB: db }, id) => {
     text: paragraphs(line.reads, line.note),
     // It has no page. Both of its concepts show it.
     path: PATHS.concept(line.source.id),
-    fields: fieldsOf(line),
+    fields: line,
   };
 };
 
@@ -148,7 +154,7 @@ export const readLineKind: Reader = async ({ DB: db }, id) => {
       ? `A line of this kind reads "A ${name} B", and from the other side "B ${inverseName} A".`
       : `A line of this kind reads "A ${name} B", which says the same from both sides.`,
     path: PATHS.lineKind(),
-    fields: fieldsOf(kind),
+    fields: kind,
     lists: {
       lines: {
         items: items.map(({ id: lineId, reads }) => ({ id: lineId, reads })),
@@ -160,7 +166,7 @@ export const readLineKind: Reader = async ({ DB: db }, id) => {
 };
 
 export const readResult: Reader = async ({ DB: db }, id) => {
-  const result = fieldsOf(toResult(await readRecord(db, 'practiceResults', id)));
+  const result = toResult(await readRecord(db, 'practiceResults', id));
   const { value } = await readRecord(db, 'concepts', result.conceptId);
   return {
     title: value.title,

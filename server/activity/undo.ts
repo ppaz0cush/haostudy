@@ -1,6 +1,5 @@
 import { isContentTable, type RecordChange } from '@/contract';
 import { nextPortion, type Id, type NumberedName } from '@/domain';
-import { isUser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
 import { untilSaved } from '../shared/edit';
@@ -50,7 +49,6 @@ export const takeBack = (
 ): Promise<Progress> =>
   untilSaved(async () => {
     const outline = await readOutline(db, jobId, isBringingBack);
-    if (!isUser(actor)) requireAllowed(outline);
     const { open, isRest } = openNotes(outline);
     const [settings, others] = [true, false].map((isSetting) =>
       open.filter(({ table }) => (table === 'settings') === isSetting),
@@ -75,24 +73,6 @@ export const takeBack = (
       numbered,
     };
   }, ATTEMPTS);
-
-/** What only the user can do, although every AI that may write can undo the jobs of all others. */
-function requireAllowed({ isBringingBack, isUndoneByUser, notes }: Outline): void {
-  const refuse = (reason: string) =>
-    new ApiError('forbidden', `${reason} in the app, on the page /ai-activity`);
-  if (isBringingBack) {
-    if (isUndoneByUser)
-      throw refuse('The user has undone this himself. Only he can bring it back:');
-    return;
-  }
-  // Not one that the job has only deleted and restored, together with its concept.
-  const hasPractice = notes.some(
-    ({ table, wasThere, isThere }) => table === 'practiceResults' && isThere && !wasThere,
-  );
-  if (hasPractice) {
-    throw refuse('This job has recorded practice, which only the user can take back:');
-  }
-}
 
 async function takeBackPortion(
   db: D1Database,

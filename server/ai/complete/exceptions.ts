@@ -7,8 +7,9 @@ import type { Route } from '../tool';
  * An AI has to be able to do whatever the user can do in the app, except drawing. So "nobody has made a tool yet" is no reason.
  */
 
-/** Drawings, and the lines between concepts with their kinds. An AI sees all of it. */
-const HE_DRAWS = 'Only the user draws and makes lines (docs/decisions/0017-only-the-user-draws.md)';
+/** An AI sees what is drawn, and brings back earlier versions of it. */
+const TOO_MUCH_TO_DRAW =
+  'Arranging shapes takes more computing than the free plan allows (docs/decisions/0017-only-the-user-draws.md)';
 
 /** Only he may do this, signed in with his password. The server refuses it to everybody else, and the test tries that. */
 export const ONLY_THE_USER: readonly Route[] = [
@@ -54,7 +55,6 @@ export const ONLY_THE_APP: readonly Route[] = [
   'POST /workspaces/{id}/uses/parts',
   'POST /workspaces/{id}/uses/texts',
   'GET /workspaces/{id}/changes',
-  'GET /workspaces/{id}/records/documents/{recordId}/versions/{revision}/drawings',
   'GET /workspaces/{id}/attachments/{attachmentId}/content',
   'PUT /files/{sha256}',
   'GET /backup/schema',
@@ -73,7 +73,8 @@ const partsOfBlocks = [
     'A block contains blocks, which not every AI can be told about. So edit_text takes `blocks` as JSON',
   ]),
 );
-const HIS_DRAWINGS = 'Only the user brings back how something was drawn';
+const WITH_ITS_DRAWINGS =
+  'restore brings back a page with its drawings, or with the id of a drawing only that one';
 const AS_MARKDOWN = 'A new text is Markdown, and edit_text adds what that cannot say';
 
 /** What a route can be asked, and its tool cannot. */
@@ -84,8 +85,8 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'POST /documents/{id}/blocks after': 'edit_text has `blockId` for everything that it does',
   'POST /files sha256': 'Only for more than an AI can send',
   'POST /settings settings': 'change_settings has an input for each of them',
-  'POST /documents/{id}/restore drawings': HIS_DRAWINGS,
-  'POST /documents/{id}/restore drawnAt': HIS_DRAWINGS,
+  'POST /documents/{id}/restore drawings': WITH_ITS_DRAWINGS,
+  'POST /documents/{id}/restore drawnAt': 'restore takes it as `version`',
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
 };
@@ -150,15 +151,14 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   neededBy: STAYED,
   needs: NOT_BACK,
   missing: NOT_BACK,
-  undo: 'restore says it about an earlier text',
-  drawings: HIS_DRAWINGS,
-  drawnAt: HIS_DRAWINGS,
+  undo: 'undo_ai_job takes back what was restored',
+  drawings: 'restore and get_history say it about a page that had some',
+  drawnAt: 'undo_ai_job takes back what was restored',
+  isExact: 'get_history says it about a page that had drawings',
 };
 
 /** The test looks into the code whether this is true. */
 export const FINDS = 'It only finds, compares or prepares something, and changes nothing by itself';
-const HIS_PRACTICE =
-  'What he has practiced in the past stays as it was for everybody else. He corrects it in the app';
 
 /** Which route does what the app does with an operation of src/domain/operations, or why an AI does not need it. */
 export const OPERATIONS: Readonly<Record<string, string>> = {
@@ -172,23 +172,23 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   fitNames: 'Whatever makes, renames or brings back a concept does it by itself',
 
   recordResult: 'POST /concepts/{id}/results',
-  correctResult: HIS_PRACTICE,
-  correctPracticedAt: HIS_PRACTICE,
-  takeBackCorrectedResult: HIS_PRACTICE,
-  takeBackResult: HIS_PRACTICE,
+  correctResult: 'PATCH /results/{id}',
+  correctPracticedAt: 'PATCH /results/{id}',
+  takeBackCorrectedResult: 'POST /ai-activity/{id}/undo',
+  takeBackResult: 'DELETE /results/{id}',
   summarizeResults: 'Every result does it by itself',
   lastResultOf: FINDS,
   isLastResult: FINDS,
   findPracticedProblem: FINDS,
 
-  createRelationship: HE_DRAWS,
-  updateRelationship: HE_DRAWS,
-  changeRelationshipType: HE_DRAWS,
-  reverseRelationship: HE_DRAWS,
-  deleteRelationships: HE_DRAWS,
-  createRelationshipType: HE_DRAWS,
-  updateRelationshipType: HE_DRAWS,
-  deleteRelationshipType: HE_DRAWS,
+  createRelationship: 'POST /lines',
+  updateRelationship: 'PATCH /lines/{id}',
+  changeRelationshipType: 'PATCH /lines/{id}',
+  reverseRelationship: 'PATCH /lines/{id}',
+  deleteRelationships: 'DELETE /lines/{id}',
+  createRelationshipType: 'POST /line-kinds',
+  updateRelationshipType: 'PATCH /line-kinds/{id}',
+  deleteRelationshipType: 'DELETE /line-kinds/{id}',
   ensureFallbackRelationshipType: 'The app does it when it opens, so that there is always a kind',
   isSameConnection: FINDS,
   indexedDuplicateFinder: FINDS,
@@ -233,33 +233,17 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
 
 const BY_ITSELF = 'It follows from something else';
 const NEW_FILE = 'A file never changes. A new one takes its place';
-const ONLY_HE = 'Only the user fills it in';
 const FOR_EVER = 'It never changes';
-
-const drawn = (...fields: string[]) =>
-  Object.fromEntries(fields.map((field) => [field, HE_DRAWS] as const));
 
 /** The fields that an AI is told about, and that nobody can change over the API. */
 export const NOT_CHANGEABLE: Fields = {
-  concepts: {
-    status: ONLY_HE,
-    missed: ONLY_HE,
-    lastResult: BY_ITSELF,
-    practicedAt: BY_ITSELF,
-    practiceCount: BY_ITSELF,
-  },
-  relationships: drawn('sourceId', 'targetId', 'typeId', 'directed', 'label', 'note'),
-  relationshipTypes: drawn('name', 'inverseName', 'directed', 'color', 'line', 'order'),
+  concepts: { lastResult: BY_ITSELF, practicedAt: BY_ITSELF, practiceCount: BY_ITSELF },
   choices: { fieldId: FOR_EVER },
-  practiceResults: {
-    conceptId: 'It is in the address, and never changes',
-    practicedAt: BY_ITSELF,
-    previousRating: BY_ITSELF,
-  },
+  practiceResults: { conceptId: FOR_EVER, previousRating: BY_ITSELF },
   drawings: {
-    content: HE_DRAWS,
+    content: TOO_MUCH_TO_DRAW,
     preview: 'The app makes the picture itself',
-    conflicts: 'Only the user decides which of two versions stays',
+    conflicts: 'Which of two versions is right can only be seen in the app, where both are shown',
   },
   attachments: { name: NEW_FILE, mimeType: NEW_FILE, size: NEW_FILE, sha256: NEW_FILE },
 };

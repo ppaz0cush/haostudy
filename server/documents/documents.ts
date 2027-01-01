@@ -1,7 +1,9 @@
 import {
   blocksToMarkdown,
+  DRAWING_BLOCK,
   isEmptyDocument,
   notesOf,
+  referencedDrawingIds,
   replaceWithMarkdown,
   type DocBlock,
   type Id,
@@ -12,10 +14,10 @@ import { edit, requireExpected, type Editor } from '../shared/edit';
 import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
-import { requireHisUntouched } from './his';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
 import { partsOf, replaceIn, withoutNested } from './parts';
+import { askAbout, loadQuestions } from './questions';
 import type { Addition, DocumentChange, Replacement, SentBlock } from './schema';
 import { textOf, type Text } from './read';
 import { targetOf } from './target';
@@ -25,6 +27,8 @@ interface Result {
   blocks: readonly DocBlock[];
   written: readonly DocBlock[];
   removed: readonly DocBlock[];
+  /** Drawings of which somebody has said that they may go. No other one disappears from a page. */
+  dropped?: readonly Id[];
 }
 
 /** One change of a text. Several can follow each other in one step. */
@@ -72,6 +76,7 @@ export function textEdit(
   const load: Selection[] = [
     ...Object.values(selections),
     ...loadShown(referencesIn(sent), target),
+    ...loadQuestions(sent),
   ];
   return {
     load,
@@ -80,7 +85,10 @@ export function textEdit(
         copy.list(table).map((value) => copy.found(table, value.id));
       const owners: Required<Parameters<typeof textOf>[1]> = {
         documents: everything('documents'),
-        concepts: everything('concepts'),
+        // Others are here because the new text shows them as questions.
+        concepts: everything('concepts').filter(
+          ({ id: conceptId, value }) => conceptId === id || value.documentId === id,
+        ),
       };
       const { documentId, document, blocks: before, owner } = textOf(id, owners);
       if (needsVersion && !editor.expected && !fromAi?.version && !isEmptyDocument(before)) {
@@ -92,17 +100,20 @@ export function textEdit(
       let blocks: readonly DocBlock[] = before;
       const written: DocBlock[] = [];
       const removed: DocBlock[] = [];
+      const dropped = new Set<Id>();
       for (const { change } of changes) {
         const result = change(blocks);
         blocks = result.blocks;
         written.push(...result.written);
         removed.push(...result.removed);
+        for (const drawingId of result.dropped ?? []) dropped.add(drawingId);
       }
       const { blocks: after, linked } = fromAi
         ? linksToOutside(blocks, before)
         : { blocks, linked: [] };
-      if (!isEarlier) requireHisUntouched(before, after);
+      if (!isEarlier) requireDrawingsKept(before, after, dropped);
       writeText(copy, { owner, id: documentId, blocks: after, isEarlier });
+      if (!isEarlier && owner) askAbout(copy, owner.id, before, after);
       return {
         id: documentId,
         version: copy.found('documents', documentId).version,
@@ -157,6 +168,22 @@ function requireNotesKept(before: readonly DocBlock[], after: readonly DocBlock[
   );
 }
 
+/** A drawing can be hours of work, and nobody here sees it. So it only goes when somebody has named it, and not with something around it. */
+function requireDrawingsKept(
+  before: readonly DocBlock[],
+  after: readonly DocBlock[],
+  dropped: ReadonlySet<Id>,
+): void {
+  const kept = new Set([...referencedDrawingIds(after), ...dropped]);
+  const gone = referencedDrawingIds(before).find((id) => !kept.has(id));
+  if (gone === undefined) return;
+  throw new ApiError(
+    'loses_formatting',
+    `Nothing was changed: the drawing "${gone}" would disappear from the page. Keep its block: ![](drawing:${gone}). Only if the user wants it gone: remove this block on its own, or send "discardFormatting": true`,
+    { blockIds: [] },
+  );
+}
+
 /** What is only in one of two texts, compared by their outermost blocks. */
 function differenceOf(
   before: readonly DocBlock[],
@@ -184,15 +211,23 @@ export function textReplacement(
         const existing = blocksById(before);
         const blocks = acceptBlocks(keepsLeftOut ? withLeftOut(sent, existing) : sent, existing);
         if (!discardFormatting) requireNotesKept(before, blocks);
-        return { blocks, ...differenceOf(before, blocks, (block) => JSON.stringify(block)) };
+        return {
+          blocks,
+          ...differenceOf(before, blocks, (block) => JSON.stringify(block)),
+          ...(discardFormatting && { dropped: referencedDrawingIds(before) }),
+        };
       }
       const { blocks, endangered } = replaceWithMarkdown(before, markdown, idPrefix);
       if (!discardFormatting) {
         requireNothingLost(endangered);
         requireNotesKept(before, blocks);
       }
-      // What has stayed is still the same object.
-      return { blocks, ...differenceOf(before, blocks, (block) => block) };
+      return {
+        blocks,
+        // What has stayed is still the same object.
+        ...differenceOf(before, blocks, (block) => block),
+        ...(discardFormatting && { dropped: referencedDrawingIds(before) }),
+      };
     },
   };
 }
@@ -286,7 +321,12 @@ export function blockReplacement(
         return written;
       });
       if (!blocks) throw noSuchBlock(blockId);
-      return { blocks, written, removed };
+      return {
+        blocks,
+        written,
+        removed,
+        ...(discardFormatting && { dropped: referencedDrawingIds(removed) }),
+      };
     },
   };
 }
@@ -307,7 +347,9 @@ export const blockRemoval = (blockId: string): TextChange => ({
       return [];
     });
     if (!blocks) throw noSuchBlock(blockId);
-    return { blocks, written: [], removed };
+    const [only] = removed;
+    const dropped = only?.type === DRAWING_BLOCK ? referencedDrawingIds(removed) : [];
+    return { blocks, written: [], removed, dropped };
   },
 });
 

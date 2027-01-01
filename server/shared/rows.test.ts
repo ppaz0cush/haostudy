@@ -238,7 +238,7 @@ it.each<[string, (db: D1Database) => Promise<unknown>]>([
   ['create a concept', (db) => addConcept(editor(db), { title: 'New' })],
   ['change a concept', (db) => changeConcept(editor(db), 'cpt_8', { title: 'Changed' })],
   ['write a text', (db) => addText(editor(db), 'cpt_9', { markdown: 'Text' })],
-  ['practice a concept', (db) => addResult(editor(db), 'cpt_11', 'good')],
+  ['practice a concept', (db) => addResult(editor(db), 'cpt_11', { rating: 'good' })],
   // With everything that belongs to them, as the app sends it. The database checks all references to them.
   [
     'delete a concept in the app',
