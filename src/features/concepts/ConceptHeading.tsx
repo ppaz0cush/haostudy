@@ -26,7 +26,7 @@ export function ConceptHeading({
             wrap
             required
             onCommit={(title) => conceptActions.update([concept.id], { title }, 'Rename concept')}
-            className={cn('font-semibold', isLarge ? 'text-2xl' : 'text-xl')}
+            className={cn('max-h-none font-semibold', isLarge ? 'text-2xl' : 'text-xl')}
           />
         </div>
         {actions}

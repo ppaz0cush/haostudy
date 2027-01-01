@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { TextOwner } from '@/data';
+import type { Id } from '@/domain';
 
-/** That whose history covers the app at the moment. */
-export const useOpenHistory = create<{ owner: TextOwner | null }>()(() => ({ owner: null }));
+/** The concept whose history covers the app at the moment. */
+export const useOpenHistory = create<{ conceptId: Id | null }>()(() => ({ conceptId: null }));
 
-export const openHistory = (owner: TextOwner): void => useOpenHistory.setState({ owner });
-export const closeHistory = (): void => useOpenHistory.setState({ owner: null });
+export const openHistory = (conceptId: Id): void => useOpenHistory.setState({ conceptId });
+export const closeHistory = (): void => useOpenHistory.setState({ conceptId: null });

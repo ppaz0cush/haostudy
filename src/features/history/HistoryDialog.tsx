@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { textIdOf, useDocument, useEntities, type TextOwner } from '@/data';
+import { textIdOf, useConcept, useDocument } from '@/data';
 import { referencedDrawingIds, type Id } from '@/domain';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/ui/feedback';
@@ -13,9 +13,9 @@ import { TrashLink } from './TrashLink';
 type HistoryTab = 'text' | 'drawings' | 'details';
 
 /** Everything that a concept has been, with a way back to it. */
-export function HistoryDialog({ owner }: { owner: TextOwner }) {
-  const concept = useEntities((state) => state.concepts.get(owner.id));
-  const document = useDocument(textIdOf(owner));
+export function HistoryDialog({ conceptId }: { conceptId: Id }) {
+  const concept = useConcept(conceptId);
+  const document = useDocument(textIdOf(conceptId));
   const [tab, setTab] = useState<HistoryTab>('text');
   const [chosen, setChosen] = useState<Id | null>(null);
 
@@ -52,7 +52,7 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
           />
           {tab === 'text' && (
             <TextHistory
-              owner={owner}
+              conceptId={conceptId}
               onOpenDrawing={(drawingId) => {
                 setChosen(drawingId);
                 setTab('drawings');
