@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { goTo, openConcept, useConnectedRouter } from './open-concept';
@@ -11,11 +12,13 @@ let drawing: ReturnType<typeof usePageDrawing>;
 function Page() {
   useConnectedRouter();
   const { pathname, search, hash } = useLocation();
-  const shown = [usePagePassage(), usePageDrawing()] as const;
-  address = pathname + search + hash;
-  [passage, drawing] = shown;
-  // What the browser would do with the address, which this router keeps for itself.
-  window.history.replaceState(null, '', address);
+  const [shownPassage, shownDrawing] = [usePagePassage(), usePageDrawing()];
+  useLayoutEffect(() => {
+    address = pathname + search + hash;
+    [passage, drawing] = [shownPassage, shownDrawing];
+    // What the browser would do with the address, which this router keeps for itself.
+    window.history.replaceState(null, '', address);
+  });
   return null;
 }
 

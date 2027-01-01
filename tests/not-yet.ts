@@ -32,13 +32,9 @@ export const NOT_YET = {
   unused: {
     openConcept: 'A',
     OpenConceptOptions: 'B',
-    openNote: 'B',
     NoteRequest: 'B',
     BlockProps: 'B',
-    PageBlock: 'B',
     PageBlockProps: 'B',
-    ConceptSection: 'B',
-    NewEntry: 'B',
     ValueProps: 'A',
     FieldKind: 'A',
     fieldKindOf: 'A',
