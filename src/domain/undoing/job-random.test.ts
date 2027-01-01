@@ -84,7 +84,7 @@ function doSomething(
   };
   const kind = () =>
     all('relationshipTypes').filter(({ id }) => id !== FALLBACK_RELATIONSHIP_TYPE_ID);
-  const own = <K extends 'fields' | 'choices'>(collection: K) => {
+  const own = (collection: 'fields' | 'choices') => {
     const records = all(collection).filter(({ id }) => !PERMANENT_IDS.includes(id));
     return records[below(Math.max(records.length, 1))]?.id ?? 'none';
   };
