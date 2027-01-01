@@ -8,7 +8,7 @@ import {
   type State,
 } from '../../shared/neighbours';
 import { withNames } from '../../shared/names';
-import { all, none, type Selection } from '../../shared/selection';
+import { all, belongsTo, none, select, type Selection } from '../../shared/selection';
 import { readEntryRecords } from '../trash';
 
 /** What an entry of the trash can bring back, as the present version of the app knows it. */
@@ -44,6 +44,14 @@ export async function selectForReturn(
     ...selectAll(records.map(placeOf)),
     ...selectNeighbours(states),
     ...selectTrees(records.map(({ collection }) => collection)),
+    // A concept counts all of its results again when one of them returns.
+    select(
+      'practiceResults',
+      belongsTo(
+        records.flatMap((it) => (it.collection === 'practiceResults' ? it.value.conceptId : [])),
+        'practice_results_by_concept',
+      ),
+    ),
     // Whether a value is a list depends on its field.
     all('fields'),
     // Others can have their names by now.

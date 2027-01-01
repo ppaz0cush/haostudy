@@ -2,13 +2,13 @@
 
 ## Purpose
 
-A script or an agent in a terminal can do with a key what the user can do in the app, except [what only he does](../ai-access/spec.md#requirement-what-only-the-user-does) and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
+A script or an agent in a terminal can do with a key what the user can do in the app, except [what only he does](../ai-access/spec.md#requirement-what-only-the-user-does), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read and search everything, and create, change and delete concepts with their pages, topics, fields and choices, folders and table views, SHALL let it record practice, and SHALL apply the same rules as the app. Drawings, lines and their kinds can only be read, and so can the status of a concept and what the user has missed.
+The server SHALL let a program with a key read and search everything, and create, change and delete concepts with their pages, lines and their kinds, topics, fields and choices, folders and table views, and pages of [Render](../render/spec.md), SHALL let it record, correct and take back practice, and SHALL apply the same rules as the app. Drawings can only be read.
 
 #### Scenario: One concept with everything
 
@@ -114,23 +114,13 @@ A program SHALL be able to bring back an entry of the trash, an earlier version 
 
 - **WHEN** a program restores a deleted concept
 - **THEN** its page with its drawings, its lines and its results are back, and the answer names what could not come back and why
+- **AND** a line or a kind of line that was deleted on its own comes back in the same way
 
 #### Scenario: An earlier text
 
-- **WHEN** a program restores an earlier version of a text
-- **THEN** the present one is a version in its history, and the drawings on the page stay as they are
-- **AND** it is refused when other drawings were on the page at that time
+- **WHEN** a program restores an earlier version of a page
+- **THEN** its text and the drawings on it are as they were at that time, and the present ones are versions in the history
 - **AND** an AI has to say which present one it has read, so that nothing is replaced that the user has written since
-
-#### Scenario: A line on its own
-
-- **WHEN** a program wants to restore a line that the user has deleted on its own, or a kind of line
-- **THEN** the server refuses it, because only the user makes lines
-
-#### Scenario: Practice
-
-- **WHEN** a program wants to restore practice alone
-- **THEN** the server refuses it, because practice comes back only together with its concept
 
 #### Scenario: Very much at once
 

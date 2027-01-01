@@ -44,7 +44,7 @@ With a branch selected, Tab SHALL add one below it and Enter one beside it, whos
 
 - **WHEN** the user pastes several lines, with bullets or further to the right
 - **THEN** each becomes a branch, below the one that it belonged to in the list
-- **AND** a branch that was copied can be pasted into another mindmap with its links, and into other programs as a list
+- **AND** a branch that was copied can be pasted into another mindmap with its links, and into other programs as a list. From Tech to Life and back, only its words and notes come along
 
 ### Requirement: Arranged by itself, or by hand
 

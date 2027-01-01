@@ -1,27 +1,28 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import {
-  newRenderPageSchema,
-  openRenderPageSchema,
-  renderPageChangeSchema,
-  type RenderPage,
-  type RenderPages,
-} from '@/contract';
+import type { Context } from 'hono';
+import { openRenderPageSchema } from '@/contract';
 import { requireBrowser } from '../auth/access';
-import { answers, body, createRouter, described } from '../http/router';
+import { changeHeaders, editorOf, jobHeaders } from '../http/changes';
+import { answers, body, createRouter, type AppEnv } from '../http/router';
+import { idParam } from '../http/schemas';
 import { publicAddress } from '../public/address';
 import { findPublic } from '../public/links';
 import { ApiError } from '../http/errors';
 import { addPage, changePage, listPages, removePage } from './pages';
+import { addPageFor, changePageFor, ONLY_HE_PUBLISHES, removePageFor } from './programs';
 import { createTicket } from './passes';
 import { TICKET_IN_ADDRESS } from './private';
+import { newPageSchema, pageChangeSchema, renderPageSchema, renderPagesSchema } from './schema';
 
 const tags = ['Render'];
-const page = described<RenderPage>('The page as it is now');
-const params = z.object({ id: z.string() });
+const params = idParam('page', 'pag_0a1b2c3d4e5f');
 
-/** For the user himself, in the app. He has decided that no AI and no program gets in here. */
+/** What the app does goes straight into the list. What a program does belongs to a job (`programs.ts`). */
+const isProgram = (c: Context<AppEnv>): boolean => c.get('session').kind !== 'browser';
+
 export const renderRoutes = createRouter();
-renderRoutes.use('/render/*', requireBrowser);
+// The address that this answers is for the browser of the user, and for nobody else.
+renderRoutes.use('/render/open', requireBrowser);
 renderRoutes
   .openapi(
     createRoute({
@@ -29,7 +30,8 @@ renderRoutes
       path: '/render/pages',
       tags,
       summary: 'All pages, and the address at which they are',
-      responses: answers(described<RenderPages>('The address and the pages'), 'The newest first'),
+      description: 'They belong to no workspace, and nothing else in HaoStudy knows of them',
+      responses: answers(renderPagesSchema, 'The address and the pages'),
     }),
     async (c) =>
       c.json({ address: publicAddress(c.env, c.req.url), pages: await listPages(c.env.DB) }, 200),
@@ -39,31 +41,44 @@ renderRoutes
       method: 'post',
       path: '/render/pages',
       tags,
-      summary:
-        'Adds a page that only the user can open. Its HTML is stored before, with PUT /files',
-      request: { body: body(newRenderPageSchema) },
-      responses: answers(page, 'The new page'),
+      summary: 'Add a page',
+      description:
+        'Only the user can open it. First store its HTML with PUT /files/{sha256}, where sha256 is the checksum of the file. Choose the `id` yourself, a new one for each page: the same request with the same one makes one page',
+      request: { headers: jobHeaders, body: body(newPageSchema) },
+      responses: answers(renderPageSchema, 'The new page'),
     }),
-    async (c) => c.json(await addPage(c.env.DB, c.req.valid('json')), 200),
+    async (c) => {
+      const draft = c.req.valid('json');
+      if (!isProgram(c)) return c.json(await addPage(c.env.DB, draft), 200);
+      return c.json((await addPageFor(await editorOf(c), draft)).page, 200);
+    },
   )
   .openapi(
     createRoute({
       method: 'patch',
       path: '/render/pages/{id}',
       tags,
-      summary:
-        'Changes the title, the link or the HTML of a page, whether it is archived, and who can open it',
-      request: { params, body: body(renderPageChangeSchema) },
-      responses: answers(page, 'The changed page'),
+      summary: 'Change a page',
+      description:
+        'Only what is sent changes. A program that replaces the HTML sends the `sha256` that it has read as If-Match. Who can open a page, and the link of one that is public, only the user changes, in the app',
+      request: { params, headers: changeHeaders, body: body(pageChangeSchema) },
+      responses: answers(renderPageSchema, 'The page as it is now'),
     }),
-    async (c) =>
-      c.json(await changePage(c.env.DB, c.req.valid('param').id, c.req.valid('json')), 200),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const { isPublic, ...change } = c.req.valid('json');
+      if (!isProgram(c))
+        return c.json(await changePage(c.env.DB, id, { ...change, isPublic }), 200);
+      if (isPublic !== undefined) throw new ApiError('forbidden', ONLY_HE_PUBLISHES);
+      const editor = await editorOf(c, change);
+      return c.json(await changePageFor(editor, id, change, editor.expected?.[0]), 200);
+    },
   )
   .openapi(
     createRoute({
       method: 'post',
       path: '/render/open',
-      tags,
+      tags: ['Synchronization'],
       summary:
         'Where this browser can open a page. The address of a private one has a ticket in it that is valid for a minute and once',
       request: { body: body(openRenderPageSchema) },
@@ -86,12 +101,19 @@ renderRoutes
       method: 'delete',
       path: '/render/pages/{id}',
       tags,
-      summary: 'Deletes a page for good. Nobody can open it any more',
-      request: { params },
-      responses: answers(z.object({ done: z.literal(true) }), 'It is gone'),
+      summary: 'Delete a page',
+      description:
+        'There is no trash for it: in the app, this is final. What a program has deleted comes back when its job is undone, for the user alone',
+      request: { params, headers: jobHeaders },
+      responses: answers(
+        z.object({ done: z.literal(true) }).meta({ example: { done: true } }),
+        'It is gone',
+      ),
     }),
     async (c) => {
-      await removePage(c.env.DB, c.req.valid('param').id);
+      const { id } = c.req.valid('param');
+      if (isProgram(c)) await removePageFor(await editorOf(c), id);
+      else await removePage(c.env.DB, id);
       return c.json({ done: true as const }, 200);
     },
   );

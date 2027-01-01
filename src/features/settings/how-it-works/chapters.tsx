@@ -312,8 +312,8 @@ export const CHAPTERS: readonly Chapter[] = [
           <b>A page in Render is private</b> until you make it public, also in the archive.
         </li>
         <li>
-          <b>Only you, no AI:</b> share, draw, make lines, set the status
-          {IS_PRACTICED && ', write “Missed”'} and delete for good.
+          <b>Only you, no AI:</b> draw, share and delete for good. It changes the rest when you ask
+          it to.
         </li>
       </ul>
     ),

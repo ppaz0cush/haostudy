@@ -69,7 +69,7 @@ export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
 const workspace = z.enum(SPACES).optional().meta({
   description:
-    '"tech" if you leave it out. "life" only when the user speaks of Life, and then with every call: what he keeps for his life, such as finances. Nothing is practiced there, and nothing of one is ever found in the other',
+    '"tech" if you leave it out. "life" only when the user speaks of Life, such as his finances, and then with every call',
 });
 
 /** What a tool calls the thing that it is about, which can be an address. */
@@ -123,7 +123,7 @@ interface ChangeContext extends ToolContext {
 
 const job = z.string().trim().min(3).max(200).meta({
   description:
-    'What the user has asked for, in a few words of his language, such as "Graph about Kafka". He can undo all of it at once, so use exactly the same words in every call for one request, or the `job` from an answer',
+    'What the user has asked for, in a few words of his language, such as "Notes about Kafka". He can undo all of it at once, so use exactly the same words in every call for one request, or the `job` from an answer',
 });
 
 /** A tool that changes something. It needs not care about the job: that is an input of all of them, and part of every answer. */

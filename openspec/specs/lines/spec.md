@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A line says how two concepts relate. It exists once, every knowledge graph that has both concepts shows it, and only the user makes it.
+A line says how two concepts relate. It exists once, and every knowledge graph that has both concepts shows it. An AI makes one [when he asks for it](../ai-access/spec.md#requirement-writing).
 
 ## Requirements
 

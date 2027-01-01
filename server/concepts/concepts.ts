@@ -122,18 +122,23 @@ function contentOf(
     topicIds,
     title,
     otherNames,
+    status,
     priority,
-  }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'otherNames' | 'priority'>,
+    missed,
+  }: Omit<ConceptChange, 'fields' | 'createdAt' | 'updatedAt'>,
 ) {
   requireReferences(copy, 'topics', 'body.topicIds', topicIds);
-  const never =
-    type?.trim().toLowerCase() === 'question' && whyNever(copy.space, 'practiceResults');
-  if (never) throw new ApiError('bad_request', `body.type: ${never}`);
+  const aboutPractice =
+    type?.trim().toLowerCase() === 'question' ? 'type' : missed === undefined ? null : 'missed';
+  const never = aboutPractice && whyNever(copy.space, 'practiceResults');
+  if (never) throw new ApiError('bad_request', `body.${aboutPractice}: ${never}`);
   const topics = { get: (id: Id) => copy.get('topics', id) };
   return {
     ...(title !== undefined && { title }),
     ...(otherNames && { otherNames }),
+    ...(status && { status }),
     ...(priority && { priority }),
+    ...(missed !== undefined && { missed }),
     ...(type !== undefined && {
       typeId: findChoice(namesIn(copy), TYPE_FIELD_ID, type, 'body.type').id,
     }),

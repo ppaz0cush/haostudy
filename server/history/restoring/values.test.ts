@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { RecordHistory } from '@/contract';
 import { startProgram, type Program } from '../../testing/program';
-import { concept, connection, kind, removal, result, topic } from '../../testing/records';
+import { concept, removal, result, topic } from '../../testing/records';
 import type { EarlierValues } from './schema';
 
 let program: Program;
@@ -59,17 +59,6 @@ it('links come back as far as they still lead to something', async () => {
   });
 });
 
-it('a line does not get anything back from a program', async () => {
-  await program.store([kind('rlt_uses'), concept('cpt_a'), concept('cpt_b')]);
-  await program.store([connection('rel_1', 'cpt_a', 'cpt_b')]);
-  await program.store([connection('rel_1', 'cpt_b', 'cpt_a')]);
-  const revision = await last('relationships', 'rel_1');
-  // Only the user changes lines, in the app, which keeps all of this itself.
-  expect(await restore('rel_1', { revision, fields: ['sourceId'] })).toMatchObject({
-    error: { code: 'refused' },
-  });
-});
-
 it('what somebody wrote offline and was overruled has to be asked for', async () => {
   await program.store([concept('cpt_1', { title: 'one' })]);
   const mine = concept('cpt_1', { title: 'Viết trên tàu 🚆' });
@@ -95,7 +84,6 @@ it('refuses what cannot be put back, and says why', async () => {
   for (const field of ['id', 'updatedAt', 'documentId', 'nonsense', 'constructor'])
     expect(await codeOf('cpt_1', { revision, fields: [field] })).toBe('bad_request');
   expect(await codeOf('cpt_1', { revision, fields: [] })).toBe('bad_request');
-  expect(await codeOf('cpt_1', { revision, fields: ['status'] })).toBe('refused');
   expect(await codeOf('cpt_1', { revision: 9_999, fields: ['title'] })).toBe('not_found');
   expect(await codeOf('nothing', { revision, fields: ['title'] })).toBe('not_found');
   const values = { revision, fields: ['title'] };
@@ -103,11 +91,7 @@ it('refuses what cannot be put back, and says why', async () => {
 
   await program.store([result('res_1', 'cpt_1', 'good')]);
   const practice = await last('practiceResults', 'res_1');
-  expect(await codeOf('res_1', { revision: practice, fields: ['rating'] })).toBe('refused');
-  // Only the user sets it.
-  await program.store([concept('cpt_1', { title: 'two', status: 'solid' })]);
-  const rated = await last('concepts', 'cpt_1');
-  expect(await codeOf('cpt_1', { revision: rated, fields: ['status'] })).toBe('refused');
+  expect(await codeOf('res_1', { revision: practice, fields: ['rating'] })).toBe('bad_request');
 
   await program.store([removal('practiceResults', 'res_1'), removal('concepts', 'cpt_1')]);
   expect(await codeOf('cpt_1', values)).toBe('inconsistent');

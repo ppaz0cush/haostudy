@@ -5,7 +5,7 @@ import { LATEST_OF_JOB, NOTES_KEPT_FOR } from '../history/retention';
 import { toPage, type PageRequest } from '../shared/pages';
 import { allOf, CURRENT_WORKSPACE, isOneOf } from '../shared/selection';
 import { nameThings, typeOf, type Ref } from './names';
-import { noSuchJob } from './outline';
+import { noSuchJob, OUTSIDE } from './outline';
 import { RANK, THINGS, type Did } from './things';
 
 /** A job names so many of its things. More are looked at, because what belongs to one of them is not named as well. */
@@ -58,7 +58,7 @@ async function findJobsAbout(db: D1Database, record: Id): Promise<Id[]> {
   const workspaceId = await db.prepare(`SELECT ${CURRENT_WORKSPACE} AS id`).first<Id>('id');
   const { results } = await db
     .prepare(JOBS_ABOUT)
-    .bind(workspaceId, record, JSON.stringify([...TABLE_NAMES, 'settings']))
+    .bind(workspaceId, record, JSON.stringify([...TABLE_NAMES, ...OUTSIDE]))
     .all<{ id: Id }>();
   return results.map(({ id }) => id);
 }

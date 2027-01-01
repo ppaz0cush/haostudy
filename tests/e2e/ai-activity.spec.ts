@@ -210,7 +210,7 @@ test('it says when somebody else was first, and the name stays when the AI is go
   }
 });
 
-test('what another AI undoes comes first and says who it was, and what he undoes stays undone', async ({
+test('what another AI undoes or brings back comes first and says who it was, also after he has undone it himself', async ({
   page,
   server,
 }) => {
@@ -230,7 +230,11 @@ test('what another AI undoes comes first and says who it was, and what he undoes
 
   await press(page, 'Undo all', first);
   await expect(latest).toContainText('Undone just now');
-  await expect(grok('undo_ai_job', { job, bringBack: true })).rejects.toThrow('Only he can');
+  await grok('undo_ai_job', { job, bringBack: true });
+  await comeBack(page);
+  await expect(latest).toContainText('Brought back by Grok 🚀');
+  await press(page, 'Undo all', first);
+  await expect(latest).toContainText('Undone just now');
   await press(page, 'Bring back', first);
   await expect(latest).toContainText('Brought back just now');
 });

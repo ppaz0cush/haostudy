@@ -1,7 +1,6 @@
 import type { ContentTable, PageChoice, WireRecords } from '@/contract';
 import { nowIso, type DocBlock, type Id, type IsoDateTime } from '@/domain';
 import { textEdit } from '../../documents/documents';
-import { requireHisUntouched } from '../../documents/his';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
 import { edit, type Edit, type Editor } from '../../shared/edit';
@@ -14,39 +13,9 @@ import { findDrawingsThen } from '../drawings-then';
 import { readEarlier, readVersions } from '../records';
 import type { RestoredPage } from './schema';
 
-/** Puts an earlier version of a text in place of the present one, which becomes a version itself. For programs and AIs, which never change a drawing. */
-export async function restoreText(
-  editor: Editor,
-  given: Id,
-  { revision, version, drawings }: PageChoice,
-): Promise<RestoredPage> {
-  if (revision === undefined || drawings) {
-    throw new ApiError(
-      'refused',
-      'Only the user puts an earlier version of a drawing back, in the app. Send nothing but the `revision` of a text, and its `version`',
-    );
-  }
-  const { documentId } = await findText(editor.db, given);
-  const { blocks } = await findVersion(editor.db, 'documents', documentId, revision);
-  return edit(editor, textBack(editor, given, blocks, version, requireSameDrawings));
-}
-
-/** The text of a page says which drawings and questions are on it. So an earlier one can only come back when these were the same. */
-function requireSameDrawings(present: readonly DocBlock[], earlier: readonly DocBlock[]): void {
-  try {
-    requireHisUntouched(present, earlier);
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    throw new ApiError(
-      error.code,
-      'Nothing was changed: at that time, other drawings or questions were on this page, and only the user changes which ones are. He can bring this version back himself, with "Version history…" in the menu of the concept. Or read the earlier text, and write what he misses into the present one',
-    );
-  }
-}
-
 /**
- * The same with each drawing of the page as it was at that time, in one step. A drawing that is gone stays away, and one of which that moment is not kept gets the nearest one
- * (`findDrawingsThen`).
+ * Puts an earlier version of a page in place of the present one, which becomes a version itself: its text, and each drawing on it as it was at that time, in one step. A drawing that is
+ * gone stays away, and one of which that moment is not kept gets the nearest one (`findDrawingsThen`).
  */
 export const restorePage = (
   editor: Editor,
@@ -116,16 +85,12 @@ function textBack(
   earlier: string | null,
   /** The present one that the caller has read. */
   seen: string | undefined,
-  requireAllowed?: (present: readonly DocBlock[], earlier: readonly DocBlock[]) => void,
 ): Edit<RestoredPage> {
   const blocks = earlier === null ? null : (JSON.parse(earlier) as DocBlock[]);
   const { load, change } = textEdit(editor, given, [
     {
       isEarlier: true,
-      change: (present) => {
-        if (blocks) requireAllowed?.(present, blocks);
-        return { blocks: blocks ?? present, written: [], removed: [] };
-      },
+      change: (present) => ({ blocks: blocks ?? present, written: [], removed: [] }),
     },
   ]);
   return {

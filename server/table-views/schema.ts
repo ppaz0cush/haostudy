@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import {
   PRIORITIES,
+  STATUSES,
   TABLE_PRACTICE_ORDERS,
   TYPE_FIELD_ID,
   type ConceptDefaults,
@@ -33,14 +34,15 @@ const content = {
   }),
 };
 
-/** What a concept gets that the user makes in it. Without a status, which only he sets. */
+/** What a concept gets that the user makes in it. */
 const newConcepts = {
   newType: z.string().meta({
     description:
-      'The type, by name or id, that a new concept gets that the user makes here. An empty text: none in particular. What the filter asks for comes first, here as in the next three',
+      'The type, by name or id, that a new concept gets that the user makes here. An empty text: none in particular. What the filter asks for comes first, here as in the next four',
   }),
   newTopicIds: idList.meta({ description: 'The topics that a new concept gets here' }),
   newPriority: z.enum(PRIORITIES).meta({ description: 'The priority that it gets' }),
+  newStatus: z.enum(STATUSES).meta({ description: 'The status that it gets' }),
   newFields: valuesField.meta({
     description:
       'The values in fields of the user that it gets, as `fields` of a concept. The list is replaced as a whole',
@@ -65,7 +67,7 @@ export const tableViewSchema = named(
           type: z.string(),
           topicIds: z.array(z.string()),
           priority: z.enum(PRIORITIES),
-          status: z.string().meta({ description: 'Only the user can choose it' }),
+          status: z.enum(STATUSES),
           fields: valuesAnswer,
         })
         .partial()

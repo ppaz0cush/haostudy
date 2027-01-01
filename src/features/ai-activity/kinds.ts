@@ -3,6 +3,7 @@ import {
   FileText,
   Folder,
   Gauge,
+  Globe,
   Hash,
   Lightbulb,
   Paperclip,
@@ -37,6 +38,7 @@ export const KINDS: Record<ActivityType, Kind> = {
   drawing: { icon: PenTool, nouns: ['drawing', 'drawings'] },
   file: { icon: Paperclip, nouns: ['file', 'files'] },
   setting: { icon: Settings, nouns: ['setting', 'settings'] },
+  'page of Render': { icon: Globe, nouns: ['page in Render', 'pages in Render'] },
 };
 
 type Counts = AiJob['created'];

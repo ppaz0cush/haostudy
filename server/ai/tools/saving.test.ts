@@ -65,7 +65,8 @@ describe('concepts', () => {
       [{ id: 'cpt_nobody', title: 'x' }, 'concepts.1: There is no concept "cpt_nobody"'],
       [{ title: 'x', topicIds: ['top_no'] }, 'concepts.1.topicIds: there is no topic "top_no"'],
       [{ topicIds: [] }, 'concepts.1.title'],
-      [{ title: 'x', status: 'solid' }, 'concepts.1.status: Nobody but the user'],
+      [{ title: 'x', status: 'done' }, 'concepts.1.status'],
+      [{ id, missed: 'x' }, 'concepts.1: missed can overwrite'],
       [{ title: ' ' }, 'concepts.1.title'],
       [{ id, markdown: 'x' }, 'concepts.1.markdown: only for a new one'],
       [{ title: 'x', type: 'poem' }, 'concepts.1.type: there is no type "poem"'],
@@ -130,6 +131,22 @@ it('a question is a concept of this type, and its page is the answer', async () 
   });
 });
 
+it('the status and what he has missed are written when he asks for it, in Tech', async () => {
+  const save = (given: object) =>
+    ai.use<{ concepts: Saved[] }>('save_concepts', { concepts: [given] });
+  const [made] = (await save({ title: 'Khoá', status: 'learning', missed: 'ai xoá?' })).concepts;
+  const { id, version } = made!;
+  const answer = await save({ id, version, status: 'solid', missed: 'ai xoá?\nTTL ⏳' });
+  const now = { status: 'solid', missed: 'ai xoá?\nTTL ⏳' };
+  expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject(now);
+  await ai.use('undo_ai_job', { job: answer.job });
+  expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject({ error: {} });
+
+  await program.startLife();
+  const inLife = { workspace: 'life', concepts: [{ title: 'Thuế', missed: 'x' }] };
+  expect((await ai.use('save_concepts', inLife)).error).toContain('concepts.0.missed: Life has no');
+});
+
 it('what structures the concepts is created and changed', async () => {
   const topic = await ai.use<Saved>('save_topic', { name: 'Hệ thống', color: 'teal' });
   const below = await ai.use<Saved>('save_topic', { name: 'Redis', parentId: topic.id });
@@ -145,7 +162,9 @@ it('what structures the concepts is created and changed', async () => {
     topicIds: [topic.id],
     where: [{ field: 'Mức độ', operator: 'any', value: ['khó'] }],
     newFields: [{ field: 'Mức độ', value: ['khó'] }],
+    newStatus: 'editing',
   });
+  expect(view).toMatchObject({ newConcepts: { status: 'editing' } });
   for (const { error } of [topic, below, field, folder, view]) expect(error).toBeUndefined();
   expect(view.url).toBe(`http://localhost/tech/folders/${folder.id}?view=${view.id}`);
 
@@ -168,7 +187,6 @@ it('practice is recorded as it happens now', async () => {
   const id = await program.create('/concepts', { title: 'What is a lock?', type: 'question' });
   const answer = await ai.use('record_practice', { results: [{ conceptId: id, rating: 'no' }] });
   expect(answer).toMatchObject({ recorded: [{ conceptId: id, rating: 'no' }] });
-  expect(JSON.stringify(answer)).not.toContain('"version"');
   const practiced = { result: 'no', practiceCount: 1 };
   expect(await program.ask('GET', `/concepts/${id}`)).toMatchObject(practiced);
   const wrong = await ai.use('record_practice', {

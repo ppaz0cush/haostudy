@@ -123,7 +123,7 @@ Every concept SHALL have topics, a status, a priority, and the dates on which it
 #### Scenario: Status and last result
 
 - **WHEN** the user practices a concept
-- **THEN** its last result changes, and its status does not, because that is about the page and only he sets it
+- **THEN** its last result changes, and its status does not, because that is about the page
 
 #### Scenario: Correcting a date
 

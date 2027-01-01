@@ -61,7 +61,7 @@ export function startPractice(
   const chosen = conceptsForPractice(existing, order).map(({ id }) => id);
   if (chosen.length === 0) return;
   const here = pathOf(window.location.href) ?? routes.start;
-  // A page that is read while practicing can have a table view on it as well.
+  // Another one can be started while practicing, with the search.
   const earlier = here.startsWith(routes.practice) ? usePractice.getState().running?.from : here;
   usePractice.setState({
     running: {

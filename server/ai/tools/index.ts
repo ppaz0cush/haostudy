@@ -12,10 +12,13 @@ import { getOverviewTool } from './overview';
 import { previewDeletionTool } from './preview-deletion';
 import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
+import { deleteRenderPageTool, listRenderPagesTool, saveRenderPageTool } from './render-pages';
 import { restoreTool } from './restore';
 import { saveConceptsTool } from './save-concepts';
 import { saveFieldTool } from './save-field';
 import { saveFolderTool } from './save-folder';
+import { saveLineKindTool } from './save-line-kind';
+import { saveLinesTool } from './save-lines';
 import { saveTableViewTool } from './save-table-view';
 import { saveTopicTool } from './save-topic';
 import { searchTool } from './search';
@@ -36,17 +39,22 @@ export const TOOLS: readonly Tool[] = [
   listTrashTool,
   previewDeletionTool,
   getSettingsTool,
+  listRenderPagesTool,
 
   saveConceptsTool,
   editTextTool,
+  saveLinesTool,
   saveTopicTool,
   saveFieldTool,
+  saveLineKindTool,
   saveFolderTool,
   saveTableViewTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  saveRenderPageTool,
+  deleteRenderPageTool,
   restoreTool,
   listAiActivityTool,
   undoAiJobTool,

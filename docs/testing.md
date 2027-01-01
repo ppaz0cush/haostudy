@@ -177,7 +177,7 @@ in WSL. With his graphics card, drawing, moving and zooming took 1 to 4 ms for a
 ours: in a new browser profile, the first shapes stop once for 0.1 to 0.2 s, while Chrome prepares the graphics card; and without one, the color filter of Excalidraw's dark theme takes half of each
 frame. Chrome does without it when "Use graphics acceleration when available" is off in its settings.
 
-**The server** needs 0.3 to 2 ms of CPU here for a usual request, and up to 4 ms for the largest: 300 concepts of a graph, the most that an AI can send at once (50 new concepts, or 30,000 characters), and
+**The server** needs 0.3 to 2 ms of CPU here for a usual request, and up to 4 ms for the largest: 300 concepts of a graph, the most that an AI can send at once (50 new concepts, 30,000 characters of text, or 200,000 of HTML for Render), and
 each request that takes back what an AI has done. Cloudflare's free plan allows 10 ms, its computers are 3 to 4 times slower, and it tolerates exceptions. Measured on the website with `wrangler tail`, in
 110 requests on 2026-12-26: median 3 ms, nine of ten below 9 ms, the worst 17 ms, and none was stopped.
 
@@ -209,6 +209,5 @@ Tech and Life were built on 2027-01-01 without writing or running tests, because
   - a template with a part that is closed, and the headings of a long page (`notes.spec.ts`)
   - writing in a note: five tests of `NoteHost.test.tsx`
   - restoring a backup in an empty app, and a tab that still offers to begin after another has begun (`start.spec.ts`)
-  - an earlier version of a drawing that an AI brings back is refused; only the user does it, in the history of the page (`ai-organizing.spec.ts`)
   - the performance of a graph: making a concept, opening it, dragging (`tests/perf/interactions.ts`)
 - **Hardly or never tried by hand:** everything at once in two tabs or on two computers, working without a connection and a reload then, Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.

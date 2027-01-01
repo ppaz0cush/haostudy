@@ -24,7 +24,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address. mermaid, a diagram that is written as code, and shown as a label that opens it: code, and name, which can be empty. Only the user adds and removes drawings, and adds questions. Everything with text: textColor and backgroundColor as in its words, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address (/concepts/<id>). A new one also makes the line "asks about" from it to this concept. mermaid, a diagram that is written as code, and shown as a label that opens it: code, and name, which can be empty. Only the user draws, so a drawing block names one that exists and is on no page. Everything with text: textColor and backgroundColor as in its words, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
     }),
     content: textOrTable.optional(),
     get children() {
@@ -153,7 +153,7 @@ export type NewText = z.output<typeof newTextSchema>;
 
 const discardFormatting = z.boolean().optional().meta({
   description:
-    'Only if the user wants it: true replaces text although a note is missing in the new one, or, with `markdown`, although it has formatting that Markdown cannot express. That is lost then',
+    'Only if the user wants it: true replaces text although a note or a drawing is missing in the new one, or, with `markdown`, although it has formatting that Markdown cannot express. That is lost then',
 });
 
 export const replacementSchema = named(

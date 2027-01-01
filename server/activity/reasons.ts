@@ -24,7 +24,7 @@ interface OtherNote {
 const parse = (state: string) => JSON.parse(state) as Record<string, unknown>;
 
 /** Whether all of the fields have now what another job has made of them later. */
-const hasSet =
+export const hasSet =
   (fields: readonly string[], { now, since }: Pick<Present, 'now' | 'since'>) =>
   ({ revision, before, after }: OtherNote): boolean => {
     if (revision <= since || !before || !after || !now || fields.length === 0) return false;

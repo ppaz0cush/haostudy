@@ -1,9 +1,7 @@
-const SEE_AND_SAY =
-  'Tell him so, read what is there (fetch, get_graph), and say what is missing, what does not fit, and';
+import { ONLY_HE_DRAWS } from '../../documents/text';
 
-/** Why no tool draws: docs/decisions/0017-only-the-user-draws.md */
-export const ONLY_THE_USER_DRAWS = `Only the user draws, in the app, because arranging shapes takes more computing than the free plan of this server has. ${SEE_AND_SAY} what he could draw next. If he wants you to make a diagram, offer him one in Mermaid: a \`\`\`mermaid block in the text (edit_text)`;
-const ONLY_THE_USER_CONNECTS = `Only the user makes lines between concepts, in the app. ${SEE_AND_SAY} what he could connect next`;
+/** For whoever wants to draw. */
+const ONLY_THE_USER_DRAWS = `${ONLY_HE_DRAWS} (edit_text). You see what he has drawn (fetch), so you can also say what is missing, what does not fit, and what he could draw next`;
 
 const IS_A_CONCEPT = 'It is a concept now: use save_concepts with the `type`';
 
@@ -13,10 +11,10 @@ const IS_A_CONCEPT = 'It is a concept now: use save_concepts with the `type`';
  */
 export const GONE: Readonly<Record<string, string | undefined>> = {
   create_graph: ONLY_THE_USER_DRAWS,
-  save_connections: ONLY_THE_USER_CONNECTS,
+  save_connections: 'They are called lines now: use save_lines',
   save_drawing: ONLY_THE_USER_DRAWS,
   save_board: `Boards are drawings on the page of a concept now. ${ONLY_THE_USER_DRAWS}`,
-  save_connection_kind: `The kinds of line belong to the lines. ${ONLY_THE_USER_CONNECTS}`,
+  save_connection_kind: 'Use save_line_kind',
   save_questions: `${IS_A_CONCEPT} "question". Its name is the question, and its page is the answer`,
   save_template: `${IS_A_CONCEPT} "template"`,
   save_subpage: 'There are folders instead: use save_folder',

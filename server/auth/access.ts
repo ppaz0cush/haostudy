@@ -124,7 +124,3 @@ const PREFIXES = { browser: '', key: 'key: ', ai: 'AI: ' } as const;
 
 /** Names who makes a change, for the history. */
 export const actorOf = ({ kind, name }: Session): string => PREFIXES[kind] + name;
-
-/** Whether it was the user himself, in a browser. */
-export const isUser = (actor: string): boolean =>
-  !actor.startsWith(PREFIXES.key) && !actor.startsWith(PREFIXES.ai);

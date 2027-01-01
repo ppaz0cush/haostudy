@@ -20,5 +20,5 @@ is stored stays what Excalidraw writes.
 - **No picture after an earlier version was put back.** Only a browser can make one. The old one goes away in the same step, so that nobody ever sees it, and the next tab that
   shows the drawing makes a new one (`src/features/drawings`).
 
-After an update of Excalidraw, draw a shape with words and a connected arrow, and compare what is stored with `scene.ts` and `elements.ts`. The tests have drawings from
+After an update of Excalidraw, draw a shape with words and a connected arrow, and compare what is stored with `src/domain/excalidraw/elements.ts` and `excalidraw/elements.ts`. The tests have drawings from
 `server/testing/scene.ts`, and `tests/e2e/drawings-from-elsewhere.spec.ts` opens them in the real one.
