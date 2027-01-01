@@ -1,5 +1,6 @@
 import type { RestoreResult, TrashEntry } from '@/data';
-import type { CollectionName } from '@/domain';
+import { onOneLine, type CollectionName } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 
 type Counts = Partial<Record<CollectionName, number>>;
@@ -11,10 +12,12 @@ export const NOUNS: Record<CollectionName, [string, string]> = {
   boards: ['board', 'boards'],
   topics: ['topic', 'topics'],
   subpages: ['page', 'pages'],
-  relationshipTypes: ['kind of connection', 'kinds of connection'],
+  relationshipTypes: IS_NEW
+    ? ['kind of line', 'kinds of line']
+    : ['kind of connection', 'kinds of connection'],
   savedViews: ['view', 'views'],
   templates: ['template', 'templates'],
-  relationships: ['connection', 'connections'],
+  relationships: IS_NEW ? ['line', 'lines'] : ['connection', 'connections'],
   boardFrames: ['frame', 'frames'],
   boardNodes: ['place on a board', 'places on boards'],
   questionReviews: ['review', 'reviews'],
@@ -51,7 +54,7 @@ const partsOf = (counts: Counts, tables = TABLES): string[] =>
 
 /** For example “Kafka”, “Redis” and 3 more. */
 export function entryTitle({ items, itemCount }: Pick<TrashEntry, 'items' | 'itemCount'>): string {
-  const names = items.map(({ name }) => `“${name || 'Untitled'}”`);
+  const names = items.map(({ name }) => `“${onOneLine(name) || 'Untitled'}”`);
   const more = itemCount - items.length;
   return sayAll(more > 0 ? [...names, `${more.toLocaleString('en')} more`] : names);
 }
@@ -81,17 +84,25 @@ export function describeEntry(entry: TrashEntry): string {
   }
 
   const isPage = kinds.has('subpages');
-  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes');
+  const isLabel =
+    kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
   // That a connection was hidden on a board is not worth mentioning, unlike the topic or the page of a board.
   const links = partsOf(
     changed,
-    TABLES.filter((table) => table !== 'boards' || isLabel || isPage),
+    TABLES.filter(
+      (table) =>
+        (table !== 'boards' || isLabel || isPage) &&
+        !(table === 'topics' && kinds.has('topics')),
+    ),
   );
+  // They have moved one step up when it was deleted.
+  const below = kinds.has('topics') ? (changed.topics ?? 0) : 0;
   const verb = isLabel ? 'used by' : isPage ? 'for' : 'linked from';
   return capitalize(
     [
       itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),
       ...(belongings.length > 0 ? [`with ${sayAll(belongings)}`] : []),
+      ...(below > 0 ? [`with ${plural(below, 'topic')} below it, which stayed`] : []),
       ...(links.length > 0 ? [`${verb} ${sayAll(links)}`] : []),
     ].join(', '),
   );

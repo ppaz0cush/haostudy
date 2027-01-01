@@ -1,11 +1,12 @@
 import type { Board, Id } from '../entities';
+import { summarizeResults, takeBackCorrectedResult } from '../operations/practice-results';
 import { isLatestReview, takeBackCorrection } from '../operations/questions';
 import { fitRestored } from '../operations/restoring';
 import { idsInUse } from '../queries/integrity';
 import { isSame } from '../same';
 import type { EntityChange, Tx } from '../transaction';
 import { removeCreated } from './created';
-import { NO_DATES, revertedFields } from './fields';
+import { listsIn, NO_DATES, revertedFields } from './fields';
 
 export interface ChangeSet {
   changes: readonly EntityChange[];
@@ -39,12 +40,28 @@ export function takeBackStep(
     const current = tx.get(collection, id);
     if (!after) {
       if (!current) tx.put(collection, before);
+    } else if (collection === 'practiceResults' && before.rating !== after.rating) {
+      takeBackCorrectedResult(tx, before, after);
     } else if (current && !settled.has(id)) {
-      tx.update(collection, id, revertedFields(before, after, current, restoresDates));
+      tx.update(
+        collection,
+        id,
+        revertedFields(before, after, current, restoresDates, listsIn(now)),
+      );
     }
   }
   fitRestored(tx, now, changes);
+  summarizeResults(tx, practicedIn(changes));
 }
+
+/** The concepts whose results are others after this. */
+const practicedIn = (changes: readonly EntityChange[]): Id[] => [
+  ...new Set(
+    changes.flatMap(({ collection, before, after }) =>
+      collection === 'practiceResults' ? (before ?? after)!.conceptId : [],
+    ),
+  ),
+];
 
 /** The questions that lose a review with this step, and are up to date with that. */
 function ratedBy(created: readonly EntityChange[]): Id[] {
@@ -74,7 +91,7 @@ function revertRatings(tx: Tx, changes: readonly EntityChange[]): ReadonlySet<Id
 }
 
 /** Changes without an edit: undoing a later one sets a new date, and the review before it can go. */
-const NOT_EDITED = { ...NO_DATES, previousConfidence: null };
+const NOT_EDITED = { ...NO_DATES, previousConfidence: null, previousRating: null };
 
 /** Whether the user can see a difference. New dates alone are none, unless they were set by hand. */
 export function hasEffect({ changes, restoresDates }: ChangeSet): boolean {

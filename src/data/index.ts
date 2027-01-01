@@ -129,11 +129,20 @@ export {
   useHistory,
   changeText,
   useHistoryEpoch,
+  type Contents,
   type TransactOptions,
   type UndoResult,
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
-export { findOnlyUsedHere, usesOf, useUses, type OnlyUsedHere, type Use, type Uses } from './uses';
+export {
+  currentUses,
+  findOnlyUsedHere,
+  usesOf,
+  useUses,
+  type OnlyUsedHere,
+  type Use,
+  type Uses,
+} from './uses';
 export {
   bringBackWorkspace,
   createWorkspace,

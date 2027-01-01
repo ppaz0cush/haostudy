@@ -15,6 +15,12 @@ const CACHE_LIMIT = 150;
 const LOADING = { status: 'loading' } as const;
 const MISSING = { status: 'missing' } as const;
 
+/** What undo needs, so it has to stay as well. */
+let pinned: ReadonlySet<Id> = new Set();
+export const pinContents = (ids: ReadonlySet<Id>): void => {
+  pinned = ids;
+};
+
 /** Content that is loaded when it is shown, and kept while it is among the recently used. */
 export function createContentCache<K extends ContentTable>(table: K) {
   type Value = StoredRecords[K];
@@ -33,7 +39,10 @@ export function createContentCache<K extends ContentTable>(table: K) {
     for (const [oldId, old] of entries) {
       if (entries.size <= CACHE_LIMIT) break;
       const isNeeded =
-        users.has(oldId) || old.status === 'loading' || persistence.get(table, oldId) !== undefined;
+        users.has(oldId) ||
+        pinned.has(oldId) ||
+        old.status === 'loading' ||
+        persistence.get(table, oldId) !== undefined;
       if (!isNeeded) entries.delete(oldId);
     }
     useEntries.setState({ entries });

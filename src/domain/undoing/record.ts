@@ -1,7 +1,8 @@
+import { gatherValues, spreadValues } from '../field-values';
 import { isSame } from '../same';
 import { textFieldsOf } from '../references';
 import type { CollectionName, Collections } from '../transaction';
-import { isIdList, NO_DATES, revertedFields } from './fields';
+import { NO_DATES, revertedProperties, SUMMARY, type IsList } from './fields';
 
 type AnyRecord = Collections[CollectionName];
 type Fields = Record<string, unknown>;
@@ -13,9 +14,11 @@ const UNSEEN = [
   'reviewCount',
   'lastReviewedAt',
   'previousConfidence',
+  'previousRating',
+  ...SUMMARY,
 ];
 /** They go back together with the reviews that they come from. */
-const RATED = ['confidence', 'reviewCount', 'lastReviewedAt'];
+const RATED = ['confidence', 'reviewCount', 'lastReviewedAt', ...SUMMARY];
 const PLACE = ['x', 'y', 'frameId'];
 const LOOK = [...PLACE, 'width', 'height', 'shape', 'color'];
 
@@ -34,8 +37,9 @@ export function takeBackFields(
   collection: CollectionName,
   { before, after, only }: Change,
   current: AnyRecord,
+  isList: IsList,
 ): { patch: Partial<AnyRecord>; stayed: string[] } {
-  const [old, left, now] = [before, after, current].map((record): Fields => ({ ...record }));
+  const [old, left, now] = [before, after, current].map(spreadValues);
   const isAt = (place: Fields) => PLACE.every((field) => isSame(now![field], place[field]));
   const separate = [...RATED, ...textFieldsOf(collection)];
   const changed = Object.keys({ ...old, ...left }).filter(
@@ -48,7 +52,7 @@ export function takeBackFields(
   const returning = changed.filter((field) => !PLACE.includes(field) || isAt(left!));
   const restoresDates = !only && !isSame(old!.datesSetAt, left!.datesSetAt);
   const target = { ...left, ...Object.fromEntries(returning.map((it) => [it, old![it]])) };
-  const patch: Fields = revertedFields(target as Fields & AnyRecord, after, current, restoresDates);
+  const patch: Fields = revertedProperties(target, left!, now!, restoresDates, isList);
   const isSeen = (field: string) => (restoresDates ? field !== 'datesSetAt' : !(field in NO_DATES));
   const hasEffect = Object.keys(patch).some((it) => isSeen(it) && !isSame(patch[it], now![it]));
   const isChangedSince = (field: string) =>
@@ -56,16 +60,19 @@ export function takeBackFields(
       ? !isAt(left!) && !isAt(old!)
       : !isSame(now![field], left![field]) && !isSame(now![field], old![field]);
   return {
-    patch: hasEffect ? patch : {},
+    patch: hasEffect ? gatherValues(current, patch) : {},
     stayed: changed.filter(
-      (field) => !UNSEEN.includes(field) && !isIdList(old![field]) && isChangedSince(field),
+      (field) =>
+        !UNSEEN.includes(field) &&
+        !isList(field, old![field], left![field], now![field]) &&
+        isChangedSince(field),
     ),
   };
 }
 
 /** The fields in which somebody has worked on a record. How it is arranged on a board can be left out. */
 export function workedOnFields(left: AnyRecord, found: AnyRecord, isArranging = false): string[] {
-  const [had, has] = [left, found].map((record): Fields => ({ ...record }));
+  const [had, has] = [left, found].map(spreadValues);
   const ignored = [...UNSEEN, ...(isArranging ? [...LOOK, 'hiddenRelationshipIds'] : [])];
   return Object.keys({ ...had, ...has }).filter(
     (field) => !ignored.includes(field) && !isSame(had![field], has![field]),

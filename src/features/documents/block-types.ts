@@ -25,7 +25,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK } from '@/domain';
-import { OFFERED_DRAWINGS } from '@/features/drawings';
 import { IS_NEW } from '@/shared/config/space';
 import { CALLOUT_LOOK } from './callout-look';
 
@@ -136,30 +135,17 @@ const DIAGRAM: BlockType = {
   aliases: ['layers', 'boxes', 'levels', 'drawing'],
 };
 
-/** One kind of drawing. Its format says which one a new one is. */
-export const NEW_DRAWING = 'newDrawing';
-
-const DRAWINGS: readonly BlockType[] = IS_NEW
-  ? OFFERED_DRAWINGS.map(({ label, icon, format, aliases }) => ({
-      label,
-      icon,
-      type: NEW_DRAWING,
-      props: { format },
-      aliases: [...aliases, 'drawing'],
-    }))
-  : [
-      DIAGRAM,
-      {
-        label: 'Mindmap',
-        icon: Network,
-        type: MINDMAP,
-        hint: 'Branches and concepts',
-        aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
-      },
-    ];
+const MINDMAP_TYPE: BlockType = {
+  label: 'Mindmap',
+  icon: Network,
+  type: MINDMAP,
+  hint: 'Branches and concepts',
+  aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
+};
 
 const MEDIA: readonly BlockType[] = [
-  ...DRAWINGS,
+  // In Tech and Life, `BlockMenu.tsx` has an entry for each kind of drawing.
+  ...(IS_NEW ? [] : [DIAGRAM, MINDMAP_TYPE]),
   {
     label: 'Image',
     icon: Image,

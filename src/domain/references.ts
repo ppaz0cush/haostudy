@@ -1,4 +1,4 @@
-import type { Id } from './entities';
+import type { Concept, Id } from './entities';
 import type { CollectionName, Collections } from './transaction';
 
 /** What is only loaded when it is shown, and belongs to the record that names it. */
@@ -76,6 +76,14 @@ export const linkFieldsOf = (
 /** Those of them that need what they refer to. That a board hides a connection is no use of it. */
 export const needingFieldsOf = (collection: CollectionName) =>
   linkFieldsOf(collection).filter(([field]) => field !== 'hiddenRelationshipIds');
+
+/** Everything that a record needs, with the fields and choices of its values. They may be missing, but taking back that one was made must not hide what the user has chosen since. */
+export const idsNeededBy = (collection: CollectionName, record: object): Id[] => [
+  ...needingFieldsOf(collection).flatMap(([field]) => idsIn(record, field)),
+  ...Object.entries((record as Partial<Pick<Concept, 'values'>>).values ?? {}).flatMap(
+    ([fieldId, value]) => [fieldId, ...(Array.isArray(value) ? (value as readonly Id[]) : [])],
+  ),
+];
 
 /** The properties of a record that lead to a text of its own, such as the answer to a question. */
 export const textFieldsOf = (collection: CollectionName): string[] =>

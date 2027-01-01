@@ -104,6 +104,7 @@ export type TopicTab = (typeof TOPIC_TABS)[number];
 export type SettingsSection =
   | 'appearance'
   | 'topics'
+  | 'fields'
   | 'templates'
   | 'search'
   | 'relationships'

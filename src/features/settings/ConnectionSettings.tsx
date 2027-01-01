@@ -21,21 +21,26 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
+/** In Tech and Life, what connects two concepts is called a line. */
+const WORDS = IS_NEW
+  ? { one: 'line', kind: 'kind of line', kinds: 'kinds of line' }
+  : { one: 'connection', kind: 'kind of connection', kinds: 'kinds of connection' };
+
 const update = (id: Id, patch: Parameters<typeof updateRelationshipType>[2], label: string) =>
   transact({ label }, (tx) => updateRelationshipType(tx, id, patch));
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
-  transact({ label: 'Reorder connections' }, (tx) =>
+  transact({ label: `Reorder ${WORDS.kinds}` }, (tx) =>
     reorder(tx, 'relationshipTypes', moveBy(ids, id, by)),
   );
 
 function remove(type: RelationshipType, usage: number): void {
-  transact({ label: 'Delete kind of connection' }, (tx) => deleteRelationshipType(tx, type.id));
+  transact({ label: `Delete ${WORDS.kind}` }, (tx) => deleteRelationshipType(tx, type.id));
   toast({
     title: `Deleted “${type.name}”${IS_NEW ? '' : ' in Main and Draft'}`,
     description: [
       'It is in the trash.',
-      ...(usage > 0 ? [`${plural(usage, 'connection')} became “related to” instead.`] : []),
+      ...(usage > 0 ? [`${plural(usage, WORDS.one)} became “related to” instead.`] : []),
     ].join(' '),
     action: { label: 'Undo', onClick: undoHandle() },
   });
@@ -57,7 +62,7 @@ export function ConnectionSettings() {
 
   return (
     <SettingGroup
-      title="Kinds of connection"
+      title={capitalize(WORDS.kinds)}
       description="How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
     >
       {!IS_NEW && (
@@ -120,7 +125,7 @@ export function ConnectionSettings() {
                 label="Wording"
                 value={type.name}
                 required
-                onCommit={(name) => update(type.id, { name }, 'Rename kind of connection')}
+                onCommit={(name) => update(type.id, { name }, `Rename ${WORDS.kind}`)}
                 className="font-medium"
               />
               {type.directed ? (
@@ -129,7 +134,7 @@ export function ConnectionSettings() {
                   value={type.inverseName}
                   required
                   onCommit={(inverseName) =>
-                    update(type.id, { inverseName }, 'Rename kind of connection')
+                    update(type.id, { inverseName }, `Rename ${WORDS.kind}`)
                   }
                 />
               ) : (
@@ -180,8 +185,8 @@ export function ConnectionSettings() {
         icon={Plus}
         className="mt-3"
         onClick={() =>
-          transact({ label: 'Add kind of connection' }, (tx) =>
-            createRelationshipType(tx, { name: 'new connection' }),
+          transact({ label: `Add ${WORDS.kind}` }, (tx) =>
+            createRelationshipType(tx, { name: `new ${WORDS.one}` }),
           )
         }
       >

@@ -50,7 +50,10 @@ const foundSchema = named(
     title: z.string().meta({ description: 'The title, or the name of a topic or board' }),
     description: z
       .string()
-      .meta({ description: 'The short description, or the note of a question' }),
+      .meta({
+        description:
+          'The short description, or the note of a question. In Tech and Life, what the user did not remember',
+      }),
     archivedAt: z.string().nullable(),
     foundIn: z.enum(['title', 'description', 'text', 'drawing']).meta({
       description:
@@ -64,6 +67,12 @@ const foundSchema = named(
       description:
         'The block of the text that the excerpt is from, or that shows the drawing. `/concepts/<id>#<blockId>` in the app leads there',
     }),
+    noteOn: z.string().nullable().meta({
+      description: 'The words that the note is on, if the excerpt is from a note in the text',
+    }),
+    drawing: z.object({ id: z.string(), format: z.string() }).nullable().meta({
+      description: 'The drawing that the excerpt is from: a graph, a mindmap or one of Excalidraw',
+    }),
   }),
   {
     type: 'concept',
@@ -74,6 +83,8 @@ const foundSchema = named(
     foundIn: 'text',
     excerpt: '…so that the invalidation of the cache happens after the transaction…',
     blockId: 'b_4f1c',
+    noteOn: null,
+    drawing: null,
   },
 );
 export const foundPageSchema = foundPageOf(foundSchema);

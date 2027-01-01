@@ -6,7 +6,7 @@ import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/r
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { use } from 'react';
-import { createDrawing, selectTemplates, useEntities } from '@/data';
+import { createDrawing, useEntities } from '@/data';
 import {
   createDiagramBlock,
   DIAGRAM_BLOCK,
@@ -14,8 +14,8 @@ import {
   DRAWING_BLOCK,
   freeName,
   readDiagram,
+  type DrawingContent,
   type Id,
-  type Template,
 } from '@/domain';
 import {
   createEmptyDrawing,
@@ -23,39 +23,49 @@ import {
   OFFERED_DRAWINGS,
   openDrawing,
 } from '@/features/drawings';
+import { IS_NEW } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { toast } from '@/shared/ui/toast';
-import {
-  BLOCK_GROUPS,
-  EMOJI,
-  findBlockTypes,
-  MINDMAP,
-  NEW_DRAWING,
-  type BlockType,
-} from './block-types';
+import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 import { openDiagram, TextPlaceContext } from './open-diagram';
 import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
+import { selectStartingTexts, type StartingText } from './starting-texts';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
   group?: string;
-  template?: Template;
+  template?: StartingText;
 }
 
 /** What other features bring. */
 const pluggedTypes = (): BlockType[] =>
   PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
 
+/** In Tech and Life, each kind of drawing has an entry of its own, and there are no diagrams any more. */
+const DRAWN: readonly BlockType[] = IS_NEW
+  ? OFFERED_DRAWINGS.map(({ format, label, icon, aliases }) => ({
+      type: `${DRAWING_BLOCK}:${format}`,
+      label,
+      icon,
+      aliases: ['drawing', ...aliases],
+    }))
+  : [];
+
 /** All of them, in groups. */
 const allGroups = (templates: readonly Entry[]) =>
   BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).map(({ name, types }) => ({
     name,
-    types: name === 'Blocks' ? [...types, ...pluggedTypes()] : types,
+    types:
+      name === 'Blocks'
+        ? [...types, ...pluggedTypes()]
+        : name === 'Media'
+          ? [...DRAWN, ...types]
+          : types,
   }));
 
 /** It begins with one empty layer. */
@@ -84,7 +94,13 @@ export function BlockMenu({
     onInserted();
     openDiagram(place, readDiagram({ ...diagram, id }));
   };
-  const templates = useEntities(selectTemplates).map((template) => ({
+  const addDrawing = (empty: DrawingContent) => {
+    const drawingId = createDrawing(empty);
+    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
+    onInserted();
+    openDrawing(drawingId, place?.ownerId);
+  };
+  const templates = useEntities(selectStartingTexts).map((template) => ({
     label: template.name,
     icon: LayoutTemplate,
     type: 'template',
@@ -97,13 +113,19 @@ export function BlockMenu({
       shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr) && !isAfterMethod(tr)}
       getItems={async (query) =>
         query
-          ? findBlockTypes(query, [...pluggedTypes(), ...templates])
+          ? findBlockTypes(query, [...DRAWN, ...pluggedTypes(), ...templates])
           : allGroups(templates).flatMap(({ name, types }) =>
               types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry, addDiagram, place?.ownerId ?? null)}
+      onItemClick={(entry) => {
+        const kind = OFFERED_DRAWINGS.find(
+          ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
+        );
+        if (kind) addDrawing(kind.empty);
+        else insert(editor, entry, addDiagram, place?.ownerId ?? null);
+      }}
     />
   );
 }
@@ -134,12 +156,6 @@ function insert(
     const drawingId = createMindmap();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
-  } else if (type === NEW_DRAWING) {
-    const kind = OFFERED_DRAWINGS.find(({ format }) => format === props?.format);
-    if (!kind) return;
-    const drawingId = createDrawing(kind.empty);
-    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
-    openDrawing(drawingId, pageOf);
   } else if (type === DIAGRAM_BLOCK) {
     onDiagram();
   } else {
@@ -155,8 +171,10 @@ async function insertPlugged(
   try {
     const props = begin ? await begin(pageOf) : {};
     // The user may have left the page meanwhile.
-    if (!props || !editor.domElement) return;
-    insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+    if (!editor.domElement) return;
+    if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+    // What has asked for something had the keyboard.
+    editor.focus();
   } catch (error) {
     toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }

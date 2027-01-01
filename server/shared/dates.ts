@@ -68,7 +68,7 @@ const DAY = 86_400_000;
 const LAST_MOMENT = Date.parse('9999-12-31T23:59:59.999Z');
 
 /** In Sweden, a date is written as here: "2027-01-31". */
-const dayAt = (moment: number, timeZone: string) =>
+export const dayAt = (moment: number, timeZone: string) =>
   new Date(moment).toLocaleDateString('sv', { timeZone });
 
 /** How much later the clocks there are than those of UTC. */

@@ -23,6 +23,7 @@ import { transact, useEntities } from '@/data';
 import {
   conceptOfLink,
   isSame,
+  makeConcept,
   linkedItem,
   noteOfElement,
   withNote,
@@ -46,7 +47,7 @@ import type {
 import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
-import { makeConcept, storePages } from '../nodes/make-concept';
+import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';

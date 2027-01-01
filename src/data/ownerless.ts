@@ -17,7 +17,7 @@ export async function readOwnerless(): Promise<OwnerlessList> {
 
 /**
  * Gives a text or drawing an owner again: the one it was written for if that has no other text by now, and otherwise
- * a new concept. Returns the owner, or the question of an attempt.
+ * a new concept. Returns the owner, or the question of an attempt, or the concept of a result.
  */
 export async function adoptOwnerless({
   table,
@@ -30,7 +30,9 @@ export async function adoptOwnerless({
   if (table === 'documents') {
     const owner = transact({ label: 'Restore text' }, (tx) => adoptText(tx, id));
     if (owner.collection === 'concepts') return { collection: 'concepts', id: owner.id };
-    const { attempts } = useEntities.getState();
+    const { attempts, practiceResults } = useEntities.getState();
+    const result = practiceResults.get(owner.id);
+    if (result) return { collection: 'concepts', id: result.conceptId };
     return { collection: 'questions', id: attempts.get(owner.id)?.questionId ?? owner.id };
   }
   const documentId = createDocumentWith(id);

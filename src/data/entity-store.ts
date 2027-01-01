@@ -31,6 +31,9 @@ export function replaceEntities(collections: WorkspaceCollections): void {
   );
 }
 
+/** What topics were in that were deleted since the app was opened, here or elsewhere (`Tx.parentOfDeleted`). */
+const parentsOfDeleted = new Map<Id, Id | null>();
+
 /** Publishes changes in one update, so components never see a half-applied operation. */
 export function applyEntityChanges(
   changes: readonly Pick<EntityChange, 'collection' | 'id' | 'after'>[],
@@ -39,6 +42,8 @@ export function applyEntityChanges(
   const next: Partial<Record<CollectionName, Map<Id, unknown>>> = {};
   for (const { collection, id, after } of changes) {
     const entities = (next[collection] ??= new Map<Id, unknown>(state[collection]));
+    const topic = after || collection !== 'topics' ? undefined : state.topics.get(id);
+    if (topic) parentsOfDeleted.set(id, topic.parentId);
     if (after) entities.set(id, after);
     else entities.delete(id);
   }
@@ -88,6 +93,8 @@ export function createRecordingTx(state: EntityState = useEntities.getState()): 
     remove: (collection, id) => {
       written(collection).set(id, undefined);
     },
+    parentOfDeleted: (topicId) =>
+      state.topics.get(topicId)?.parentId ?? parentsOfDeleted.get(topicId),
     changes: () =>
       [...writes].flatMap(([collection, entities]) =>
         [...entities].flatMap(([id, after]) => {

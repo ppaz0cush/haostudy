@@ -65,16 +65,32 @@ export function correctResult(tx: Tx, id: Id, rating: Rating): boolean {
   return true;
 }
 
+/** Changes what the next result began from, because this one changes. */
+function passOn(tx: Tx, { id, conceptId, rating }: PracticeResult, instead: Rating | null): void {
+  const results = resultsOf(tx, conceptId);
+  const next = results[results.findIndex((other) => other.id === id) + 1];
+  if (!next || next.id === id || next.previousRating !== rating) return;
+  // No new date, because nobody has changed that one: a deletion elsewhere must not give way to this.
+  tx.update('practiceResults', next.id, { previousRating: instead });
+}
+
+/** Undoes that a result was corrected, unless it was changed again since. Its concept has to be counted again then. */
+export function takeBackCorrectedResult(
+  tx: Tx,
+  original: PracticeResult,
+  corrected: PracticeResult,
+): void {
+  const result = tx.get('practiceResults', corrected.id);
+  if (result?.rating !== corrected.rating) return;
+  passOn(tx, result, original.rating);
+  tx.update('practiceResults', result.id, { rating: original.rating, updatedAt: nowIso() });
+}
+
 /** Takes a result back, as if it had never been. The one after it then began from what was before both. */
 export function takeBackResult(tx: Tx, id: Id): void {
   const result = tx.get('practiceResults', id);
   if (!result) return;
-  const results = resultsOf(tx, result.conceptId);
-  const next = results[results.findIndex((other) => other.id === id) + 1];
-  if (next && next.id !== id && next.previousRating === result.rating) {
-    // No new date, because nobody has changed that one: a deletion elsewhere must not give way to this.
-    tx.update('practiceResults', next.id, { previousRating: result.previousRating });
-  }
+  passOn(tx, result, result.previousRating);
   tx.remove('practiceResults', id);
   summarizeResults(tx, [result.conceptId]);
 }

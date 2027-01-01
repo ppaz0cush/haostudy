@@ -28,6 +28,7 @@ import {
   changeMap,
   findBranch,
   linkedItem,
+  makeConcept,
   wordsOnMindmap,
   writeMindmap,
   type Branch,
@@ -44,7 +45,7 @@ import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
 import { showLineNote } from '../nodes/lines';
-import { makeConcept, storePages } from '../nodes/make-concept';
+import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';

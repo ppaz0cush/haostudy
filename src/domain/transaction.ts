@@ -85,4 +85,6 @@ export interface Tx {
   put<K extends CollectionName>(collection: K, entity: Collections[K]): void;
   update<K extends CollectionName>(collection: K, id: Id, patch: Partial<Collections[K]>): void;
   remove(collection: CollectionName, id: Id): void;
+  /** What a topic was in that does not exist any more, as far as that is known. What was filed under it belongs there then. */
+  parentOfDeleted?: (topicId: Id) => Id | null | undefined;
 }

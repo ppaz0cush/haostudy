@@ -15,7 +15,7 @@ import {
 import { showConceptsWith } from '@/features/knowledge';
 import { PLACES } from '@/features/subpages';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
-import { IS_NEW, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
@@ -54,7 +54,7 @@ function useOpening() {
 /** Whatever has a title or a name. */
 type Titled = Parameters<ReturnType<typeof matchSearch>>[1];
 
-interface TitleSearch {
+export interface TitleSearch {
   query: string;
   filter: SearchFilter;
   /** What is on the boards that the filter asks for. */
@@ -67,7 +67,7 @@ interface Found {
   total: number;
 }
 
-interface TitleResults {
+export interface TitleResults {
   results: Result[];
   /** How many things the filter leaves, as long as no words are typed. Null when nothing is filtered. */
   total: number | null;
@@ -157,8 +157,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     find(
       'topic',
       TOPIC_WORDS.title,
-      // In Tech and Life, a topic has no page.
-      IS_NEW ? [] : topics,
+      topics,
       4,
       ({ name }) => name,
       ({ id, name, color }) => ({
