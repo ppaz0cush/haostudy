@@ -41,10 +41,12 @@ export async function createTicket(
         `DELETE FROM render_passes WHERE expires_at < ?1 OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = session_id)`,
       )
       .bind(nowIso()),
-    // What an AI has deleted can be taken back for a while, with everything that he has ticked there. After a year, nobody can do that any more.
+    // What an AI has deleted can be taken back with everything that he has ticked there, as long as its job has a note about the page.
     db
       .prepare(
-        `DELETE FROM render_memory WHERE updated_at < ?1 AND NOT EXISTS (SELECT 1 FROM render_pages p WHERE p.id = page_id)`,
+        `DELETE FROM render_memory WHERE updated_at < ?1 AND NOT EXISTS (SELECT 1 FROM render_pages p WHERE p.id = page_id)
+         AND NOT EXISTS (SELECT 1 FROM workspaces w CROSS JOIN ai_changes n
+           WHERE n.workspace_id = w.id AND n.table_name = 'renderPages' AND n.record_id = page_id)`,
       )
       .bind(inFuture(-365 * DAY)),
     db
