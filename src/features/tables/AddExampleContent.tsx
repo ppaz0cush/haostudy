@@ -1,5 +1,5 @@
 import { BookOpen } from 'lucide-react';
-import { replaceWorkspace, useEntities } from '@/data';
+import { checkOrFail, replaceWorkspace, useEntities } from '@/data';
 import { SPACE } from '@/shared/config/space';
 import { reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -24,7 +24,8 @@ async function add(): Promise<void> {
   showProgress({ label: LABEL, value: 0 });
   try {
     const { generateExample } = await import('@/mock-data/example/generate-example');
-    // Another tab may have written something since this one was looked at.
+    // Another tab or computer may have written something since this one was looked at.
+    await checkOrFail();
     if (useEntities.getState().concepts.size > 0) throw new Error('There are concepts by now.');
     await replaceWorkspace(generateExample(SPACE), {
       source: 'example',

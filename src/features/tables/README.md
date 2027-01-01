@@ -1,6 +1,6 @@
 # tables
 
-Folders, table views and everything in them: what Tech and Life open with ([design](../../../docs/redesign/design.md#features)).
+Folders, table views and everything in them: what Tech and Life open with ([what the user wants](../../../docs/model.md#folders-and-table-views)).
 
 - **Folders:** `FolderSection` is the tree in the sidebar, `FolderPage` the page of one, `StartPage` leads to the last one. Changes and the menu are in `folder-actions.tsx`. What this browser remembers (the last folder,
   its last table view, what is folded) is in `folder-memory.ts`.
