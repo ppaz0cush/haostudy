@@ -56,6 +56,8 @@ function ValueInput({
         max={type === 'date' ? '9999-12-31' : undefined}
         aria-label={label}
         autoFocus
+        // Whoever types at once writes another one.
+        onFocus={({ currentTarget }) => currentTarget.select()}
         value={draft.text}
         onChange={({ target }) => {
           setDraft({ text: target.value, isHalfWritten: target.validity.badInput });

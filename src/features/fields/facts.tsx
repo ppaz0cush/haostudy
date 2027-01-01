@@ -118,9 +118,9 @@ function TypeOf({ ids, onDone }: { ids: readonly Id[]; onDone: () => void }) {
 
 /** In how many drawings, links and lines it appears. As long as the server has not answered, only lines are known. */
 function UsedIn({ id }: { id: Id }) {
-  const { countOf } = useUses();
+  const { countOf, isComplete } = useUses();
   const count = countOf(id);
-  return count > 0 ? count : <span className="text-fg-faint">–</span>;
+  return count > 0 ? count : <span className="text-fg-faint">{isComplete ? '–' : '…'}</span>;
 }
 
 const currentResult = (concept: Concept) => resultOf(concept, forgottenSince(Date.now()));
