@@ -1,6 +1,6 @@
-import type { Edge, Node } from '@xyflow/react';
+import type { Node } from '@xyflow/react';
 import type { ColorName, Graph, Id, NodeShape } from '@/domain';
-import type { FrameNode } from '@/features/graph-canvas';
+import type { ArrowEdge, FrameNode } from '@/features/graph-canvas';
 import { arrowsOn, existingConcept, wordsOf, type Knowledge } from './knowledge';
 import { asDrawn } from './sizes';
 
@@ -19,19 +19,6 @@ export type ThingData = {
 export type ThingNode = Node<ThingData, 'thing'>;
 export type GraphCanvasNode = ThingNode | FrameNode;
 export const isThing = (node: Pick<Node, 'type'>): node is ThingNode => node.type === 'thing';
-
-export type ArrowData = {
-  words: string;
-  color: ColorName;
-  isDrawn: boolean;
-  isDirected: boolean;
-  note: string;
-  bend: number;
-  /** It stands out with its words, because one of its ends is selected. */
-  isActive: boolean;
-  showsWords: boolean;
-};
-export type ArrowEdge = Edge<ArrowData, 'arrow'>;
 
 interface Situation {
   writingId: string | null;

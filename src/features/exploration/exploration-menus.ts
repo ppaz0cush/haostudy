@@ -1,33 +1,17 @@
-import {
-  CircleHelp,
-  Compass,
-  CopyPlus,
-  EyeOff,
-  Lightbulb,
-  Maximize,
-  Network,
-  PanelRight,
-  RotateCcw,
-  Spline,
-  Workflow,
-} from 'lucide-react';
-import { selectNodesByConcept, selectQuestionsByConcept, useEntities } from '@/data';
+import { Compass, EyeOff, Maximize, Network, PanelRight, RotateCcw, Spline } from 'lucide-react';
+import { useEntities } from '@/data';
 import type { Id } from '@/domain';
-import { openInNewTab, routes } from '@/navigation';
-import { HAS_QUESTIONS, LINE_WORDS } from '@/shared/config/space';
+import { conceptMenu } from '@/features/concepts';
 import { SHORTCUTS } from '@/shared/shortcuts';
-import type { MenuEntry } from '@/shared/ui/menu-types';
+import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 export interface ExplorationCommands {
   open: (conceptId: Id) => void;
-  openQuestions: (conceptId: Id) => void;
   exploreFrom: (conceptId: Id) => void;
   expand: (conceptId: Id) => void;
   collapse: (conceptId: Id) => void;
   hide: (conceptIds: readonly Id[]) => void;
-  connect: (conceptId: Id) => void;
-  addToBoard: (conceptId: Id) => void;
-  showBoard: (boardId: Id, conceptId: Id) => void;
+  drawLine: (conceptId: Id) => void;
   reset: () => void;
   fit: () => void;
 }
@@ -40,39 +24,36 @@ interface NodeState {
   hiddenCount: number;
 }
 
-export function conceptNodeMenu(
+/** What is done with a concept in this picture, and below it what is done with it everywhere. */
+export function exploredMenu(
   { conceptId, isCenter, isExpanded, hiddenCount }: NodeState,
   commands: ExplorationCommands,
+  anchor: PopupAnchor,
 ): MenuEntry[] {
-  const state = useEntities.getState();
-  const questions = selectQuestionsByConcept(state).get(conceptId)?.length ?? 0;
-  const boards = (selectNodesByConcept(state).get(conceptId) ?? []).flatMap(
-    (node) => state.boards.get(node.boardId) ?? [],
-  );
+  const concept = useEntities.getState().concepts.get(conceptId);
+  if (!concept) return [];
   return [
     {
-      label: 'Open knowledge',
+      label: 'Open its page',
       icon: PanelRight,
-      shortcut: SHORTCUTS.tableOpen.keys,
+      shortcut: SHORTCUTS.graphOpen.keys,
       onSelect: () => commands.open(conceptId),
     },
-    openInNewTab(routes.concept(conceptId)),
-    { type: 'separator' },
     {
       label: 'Explore from here',
       icon: Compass,
-      shortcut: SHORTCUTS.boardExplore.keys,
+      shortcut: SHORTCUTS.explore.keys,
       disabled: isCenter,
       onSelect: () => commands.exploreFrom(conceptId),
     },
     isExpanded
       ? {
-          label: `Collapse ${LINE_WORDS.many}`,
+          label: 'Collapse lines',
           icon: Network,
           onSelect: () => commands.collapse(conceptId),
         }
       : {
-          label: `Expand ${LINE_WORDS.many}`,
+          label: 'Expand lines',
           icon: Network,
           hint: hiddenCount > 0 ? `${hiddenCount} more` : 'none hidden',
           disabled: hiddenCount === 0,
@@ -81,70 +62,26 @@ export function conceptNodeMenu(
     {
       label: 'Hide',
       icon: EyeOff,
-      shortcut: SHORTCUTS.boardRemove.keys,
+      shortcut: SHORTCUTS.exploreHide.keys,
       disabled: isCenter,
       onSelect: () => commands.hide([conceptId]),
     },
-    { type: 'separator' },
     {
-      label: 'Connect to…',
+      label: 'Draw a line to…',
       icon: Spline,
-      shortcut: SHORTCUTS.boardConnect.keys,
-      onSelect: () => commands.connect(conceptId),
+      shortcut: SHORTCUTS.exploreLine.keys,
+      onSelect: () => commands.drawLine(conceptId),
     },
-    ...(boards.length > 0
-      ? [
-          {
-            type: 'submenu' as const,
-            label: 'Show on board',
-            icon: Workflow,
-            items: boards.map((board) => ({
-              label: board.name,
-              onSelect: () => commands.showBoard(board.id, conceptId),
-            })),
-          },
-        ]
-      : []),
-    { label: 'Add to board…', icon: CopyPlus, onSelect: () => commands.addToBoard(conceptId) },
-    ...(HAS_QUESTIONS
-      ? [
-          {
-            label: 'Related questions',
-            icon: CircleHelp,
-            hint: String(questions),
-            disabled: questions === 0,
-            onSelect: () => commands.openQuestions(conceptId),
-          },
-        ]
-      : []),
+    { type: 'separator' },
+    ...conceptMenu(concept, { anchor }),
   ];
 }
-
-export const questionNodeMenu = (
-  questionId: Id,
-  commands: Pick<ExplorationCommands, 'open' | 'connect'>,
-): MenuEntry[] => [
-  {
-    label: 'Open question',
-    icon: PanelRight,
-    shortcut: SHORTCUTS.tableOpen.keys,
-    onSelect: () => commands.open(questionId),
-  },
-  openInNewTab(routes.question(questionId)),
-  { type: 'separator' },
-  {
-    label: 'Related knowledge…',
-    icon: Lightbulb,
-    shortcut: SHORTCUTS.boardConnect.keys,
-    onSelect: () => commands.connect(questionId),
-  },
-];
 
 export const canvasMenu = (commands: ExplorationCommands): MenuEntry[] => [
   {
     label: 'Fit to screen',
     icon: Maximize,
-    shortcut: SHORTCUTS.boardFit.keys,
+    shortcut: SHORTCUTS.graphFit.keys,
     onSelect: commands.fit,
   },
   { label: 'Start over', icon: RotateCcw, onSelect: commands.reset },

@@ -18,7 +18,9 @@ function boundsOf(boxes: readonly Box[]): Box {
   };
 }
 
-const paneRect = () => document.querySelector('.react-flow')?.getBoundingClientRect();
+/** The last one is in front: a drawing can be open over an exploration. */
+const paneInFront = () => [...document.querySelectorAll('.react-flow')].at(-1);
+const paneRect = () => paneInFront()?.getBoundingClientRect();
 
 /** Shows all boxes at once. Unlike `fitView`, it works before React Flow has drawn them. */
 export function fitBoxes(flow: Flow, boxes: readonly Box[]): void {
@@ -61,4 +63,16 @@ export function revealBoxes(flow: Flow, boxes: readonly Box[]): void {
   } else {
     void flow.fitBounds(bounds, { padding: 0.12, duration: FIT_VIEW.duration });
   }
+}
+
+/** What opens beside the canvas may have to be loaded first. */
+const UNTIL_LAID_OUT = 1_500;
+
+/** For what was just opened beside the canvas: its page takes some of the room, and must not cover what it is about. */
+export function keepVisible(flow: Flow, box: Box): void {
+  const pane = paneInFront();
+  if (!pane) return;
+  const observer = new ResizeObserver(() => revealBoxes(flow, [box]));
+  observer.observe(pane);
+  setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
 }

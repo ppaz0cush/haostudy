@@ -1,10 +1,9 @@
 import type { Box, NodeShape } from '@/domain';
-import { edgeGeometry } from '@/shared/lib/edge-geometry';
+import { DRAWN_DASHES, edgeGeometry } from '@/shared/lib/edge-geometry';
 import { PAGE_COLORS, type Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
 import { Signs } from '../nodes/Signs';
 import { FONT, measure } from '../text-lines';
-import { DASHES } from './ArrowView';
 import { arrowsOn, existingConcept, useKnowledge, wordsOf, type Knowledge } from './knowledge';
 import { readGraph } from '@/domain';
 import { asDrawn, TEXT } from './sizes';
@@ -106,7 +105,7 @@ export function GraphSvg({
               d={path}
               fill="none"
               strokeWidth={1.4}
-              strokeDasharray={arrow.isDrawn ? DASHES : undefined}
+              strokeDasharray={arrow.isDrawn ? DRAWN_DASHES : undefined}
               style={{ stroke: tone.line }}
             />
             {arrow.isDirected && (

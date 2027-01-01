@@ -1,13 +1,13 @@
 import { useEntities } from '@/data';
 import type { Id } from '@/domain';
-import type { ConceptNode } from '@/features/graph-canvas';
 import { cn } from '@/shared/lib/cn';
 import { Dot } from '@/shared/ui/Tag';
+import type { ExploredNode } from './ExploredConcept';
 
 const MAX_TOPICS = 7;
 
 interface TopicLegendProps {
-  nodes: readonly ConceptNode[];
+  nodes: readonly ExploredNode[];
   value: Id | null;
   onChange: (topicId: Id | null) => void;
 }
