@@ -3,8 +3,6 @@ export const UI = {
   sidebar: { width: 232, min: 180, max: 380 },
   peekPanel: { width: 560, min: 380, max: 1100 },
   table: { rowHeight: { compact: 30, comfortable: 38 }, headerHeight: 30, overscan: 12 },
-  /** On a board. The height applies until a card has been seen. */
-  cards: { estimatedHeight: 84, gap: 6, overscan: 4 },
   picker: { maxOptions: 80 },
   toastDuration: 6000,
   /** Pause in typing after which an edited document is handed to the persistence queue. */

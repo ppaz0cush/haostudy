@@ -15,7 +15,7 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-/** Menus are plain data, so tables, boards and buttons all share one renderer. */
+/** Menus are plain data, so tables, canvases and buttons all share one renderer. */
 export type MenuEntry =
   | MenuItem
   | { type: 'submenu'; label: string; icon?: LucideIcon; items: readonly MenuEntry[] }

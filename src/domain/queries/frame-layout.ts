@@ -38,7 +38,7 @@ export interface Arrangement {
  *
  * 1. lay out every part of `inside`
  * 2. lay out what `outside` makes of the results
- * 3. `arranged` puts both together. The top left corner of the board stays where it was.
+ * 3. `arranged` puts both together. The top left corner of the drawing stays where it was.
  */
 export function planArrangement<L extends Link>(
   nodes: readonly Member[],

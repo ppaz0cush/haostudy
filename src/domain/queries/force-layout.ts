@@ -255,7 +255,7 @@ function separate(bodies: readonly Body[]): boolean {
 
 /** How far apart the places are that are tried for a box, in squeezed units. */
 const SEARCH_STEP = 12;
-/** Far more than the boxes of any board take up. Without room until there, a box stays where it is. */
+/** Far more than the boxes of any drawing take up. Without room until there, a box stays where it is. */
 const MAX_RINGS = 200;
 
 /**

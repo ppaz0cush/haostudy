@@ -44,7 +44,9 @@ const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
 /** Files that are not on the server yet, or were not when their tab was closed. */
 export async function findUnsavedFiles({ databases }: Computer): Promise<UnsavedFile[]> {
   // Opening it would create it, without what the app expects in it.
-  const exists = (await databases.databases()).some(({ name }) => name === 'haostudy-unsaved-files');
+  const exists = (await databases.databases()).some(
+    ({ name }) => name === 'haostudy-unsaved-files',
+  );
   if (!exists) return [];
   const database = await answerOf(databases.open('haostudy-unsaved-files'));
   try {

@@ -34,7 +34,7 @@ interface OverlayState {
 
 /**
  * One menu, one popover, one confirmation and one progress dialog exist for the whole app and are opened on demand.
- * OverlayHost renders them. This keeps large tables and boards light and opening instant.
+ * OverlayHost renders them. This keeps large tables and canvases light and opening instant.
  */
 export const useOverlays = create<OverlayState>()(() => ({
   menu: null,

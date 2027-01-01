@@ -1,12 +1,10 @@
 import type { Id } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 
-/** The kinds of content that other records refer to by their id, and how these begin. In Tech and Life, a concept that was a question, a board or a template has kept its id. */
+/** The kinds of content that other records refer to by their id, and how these begin. */
 const PREFIXES = {
   document: 'doc',
   drawing: 'drw',
   file: 'att',
-  concept: IS_NEW ? 'cpt|qst|brd|tpl' : 'cpt',
 };
 
 /**

@@ -88,14 +88,12 @@ export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
 export { checkNow } from './sync';
 export {
-  APP_SCOPE,
   historyTurns,
   redo,
   takeTurn,
   transact,
   undo,
   undoHandle,
-  useHistory,
   changeText,
   useHistoryEpoch,
   type Contents,

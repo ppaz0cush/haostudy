@@ -62,7 +62,7 @@ export function ResizeHandle({
       onPointerCancel={finish}
       onDoubleClick={() => resizeTo(defaultWidth)}
       onKeyDown={(event) => {
-        // The page may use the arrow keys, too, for example to move concepts on a board.
+        // The page may use the arrow keys, too, for example to move nodes.
         if (event.key.startsWith('Arrow')) event.preventDefault();
         const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
         if (step) resizeTo(clamp(width + step * direction));
