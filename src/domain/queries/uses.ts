@@ -150,7 +150,8 @@ export function onlyUsedHere(
     const found = walk((id) => going.has(id));
     const reasons = (id: Id): UsePlace[] => [
       ...(places.get(id) ?? []).filter(
-        ({ conceptId }) => !starts.has(conceptId) && !(going.has(conceptId) && found.has(conceptId)),
+        ({ conceptId }) =>
+          !starts.has(conceptId) && !(going.has(conceptId) && found.has(conceptId)),
       ),
       ...linesOfConcept(lines, id).filter(
         ({ conceptId }) => !starts.has(conceptId) && !found.has(conceptId),
@@ -173,4 +174,3 @@ export function onlyUsedHere(
     going = next;
   }
 }
-

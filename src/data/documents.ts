@@ -47,7 +47,6 @@ export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocB
   };
   cache.put(id, document);
   persistence.enqueue([
-    // Undefined, and not false: what was typed since is put together with this, and must not take the mark away.
     {
       table: 'documents',
       id,

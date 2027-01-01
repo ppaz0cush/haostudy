@@ -196,7 +196,11 @@ export function DataTableHeader<T>({
     >
       <div
         role="columnheader"
-        className={cn(PINNED, ABOVE_BORDERS, 'left-0 flex w-9 shrink-0 items-center justify-center')}
+        className={cn(
+          PINNED,
+          ABOVE_BORDERS,
+          'left-0 flex w-9 shrink-0 items-center justify-center',
+        )}
       >
         <Checkbox
           label="Select all rows"

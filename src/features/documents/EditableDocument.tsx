@@ -8,7 +8,7 @@ import type { BlockActions } from './BlockHandle';
 import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
-import { TextPlaceContext } from './open-diagram';
+import { TextPlaceContext } from './text-place';
 import type SafeEditor from './SafeEditor';
 import { useShownPassage } from './show-passage';
 import type { StartingText } from './starting-texts';
@@ -65,8 +65,6 @@ interface EditableDocumentProps {
   blockActions?: BlockActions;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
-  /** Shows a diagram beside the text. Without it, it opens on top of the page. */
-  onOpenDiagram?: (blockId: Id) => void;
 }
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
@@ -101,7 +99,6 @@ function OpenDocument({
   isReadOnly,
   blockActions,
   passage,
-  onOpenDiagram,
   takeTyped,
 }: EditableDocumentProps & { takeTyped: () => string }) {
   const entry = useDocument(documentId);
@@ -114,11 +111,8 @@ function OpenDocument({
   const { Editor, hasFailed, retry } = useEditor();
   const [text, setText] = useState<HTMLDivElement | null>(null);
 
-  const place = useMemo(
-    () => ({ ownerId, documentId, open: onOpenDiagram, onEdited }),
-    [ownerId, documentId, onOpenDiagram, onEdited],
-  );
-  useShownPassage(text, passage, stored, place);
+  const place = useMemo(() => ({ ownerId, documentId, onEdited }), [ownerId, documentId, onEdited]);
+  useShownPassage(text, passage, stored);
   const store = (blocks: DocBlock[], basedOn: readonly DocBlock[]): Id => {
     if (documentId) {
       saveDocument(documentId, blocks, basedOn);
@@ -189,31 +183,5 @@ function OpenDocument({
         )}
       </div>
     </TextPlaceContext>
-  );
-}
-
-interface EditablePartProps {
-  /** The concept, question or template that the text belongs to. */
-  ownerId: Id;
-  blocks: readonly DocBlock[];
-  /** `basedOn` is what the change was made to. Others may have written something since. */
-  onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
-  isReadOnly: boolean;
-  placeholder: string;
-}
-
-/** A part of a stored text with an editor of its own, such as a note in a diagram. */
-export function EditablePart({ blocks, ...props }: EditablePartProps) {
-  const { Editor, hasFailed, retry } = useEditor();
-  if (Editor) return <Editor stored={blocks} takeTyped={() => ''} isLast {...props} />;
-  return (
-    <>
-      {hasFailed && (
-        <Button onClick={retry} className="mb-2">
-          Load the editor again
-        </Button>
-      )}
-      <DocumentReader blocks={blocks} className={hasFailed ? undefined : 'doc-pending'} />
-    </>
   );
 }

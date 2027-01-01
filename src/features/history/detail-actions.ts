@@ -78,7 +78,8 @@ function putBackOwn(
   fieldId: Id,
   value: FieldValue | undefined,
 ): { isDone: boolean; missing: number } {
-  if (!Array.isArray(value)) return { isDone: setValue(tx, [conceptId], fieldId, value), missing: 0 };
+  if (!Array.isArray(value))
+    return { isDone: setValue(tx, [conceptId], fieldId, value), missing: 0 };
   const existing = value.filter((choice: Id) => tx.get('choices', choice));
   const missing = value.length - existing.length;
   if (missing > 0 && existing.length === 0) return { isDone: false, missing };

@@ -1,6 +1,5 @@
 import { copyText } from '@/data';
 import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
 import { openAroundCursor } from './cursor';
@@ -39,9 +38,7 @@ export async function insertTemplate(
     if (isEmptyDocument(blocks)) {
       toast({
         title: `“${name}” is empty`,
-        description: IS_NEW
-          ? 'Open it and write what new pages begin with.'
-          : 'Write in it under Settings, Templates.',
+        description: 'Open it and write what new pages begin with.',
       });
       return false;
     }
@@ -72,7 +69,10 @@ async function renewPlugged(
     list.flatMap((block) => [block, ...inOrder(block.children)]);
   const renewed: { block: DocBlock; beginning: Beginning }[] = [];
   for (const block of inOrder(blocks)) {
-    const beginning = await PAGE_BLOCKS.find(block.type)?.renew?.(block.props as BlockProps, pageOf);
+    const beginning = await PAGE_BLOCKS.find(block.type)?.renew?.(
+      block.props as BlockProps,
+      pageOf,
+    );
     if (beginning) renewed.push({ block, beginning });
   }
   if (renewed.length === 0) return;

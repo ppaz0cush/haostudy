@@ -142,8 +142,7 @@ export function DataTable<T extends { id: string }>({
   };
 
   /** Without an active row, the keys go on between the rows where the last one was. */
-  const place = () =>
-    activeRow ? activeIndex : placeOf(activeId, rowsWithActive.current, rows);
+  const place = () => (activeRow ? activeIndex : placeOf(activeId, rowsWithActive.current, rows));
   const placeBelow = () => (activeRow ? activeIndex + 1 : place());
 
   const focusRow = (index: number) => {

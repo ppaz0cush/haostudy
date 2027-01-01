@@ -32,7 +32,8 @@ export function splitPath(path: string): { space: Space | null; inside: string }
 
 /** The workspaces until January 2027, and which one has taken the place of each. Their addresses are in bookmarks. */
 const FORMER: Readonly<Record<string, Space>> = { main: 'tech', wiki: 'tech', draft: 'life' };
-export const formerSpaceAt = (path: string): Space | undefined => FORMER[path.split(/[/?#]/)[1] ?? ''];
+export const formerSpaceAt = (path: string): Space | undefined =>
+  FORMER[path.split(/[/?#]/)[1] ?? ''];
 
 /** Which workspace a path of this website belongs to. */
 export const spaceAt = (path: string): Space =>

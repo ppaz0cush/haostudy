@@ -103,8 +103,15 @@ function takeBackNotes(
     if (!apart) continue;
     settled.set(block.id, apart);
     const own = new Set(allOf([original]).flatMap(notesOf));
-    const written = allOf([changed]).flatMap(notesOf).filter((note) => !own.has(note));
-    if (allOf([apart]).flatMap(notesOf).some((note) => written.includes(note))) stayed.push(block.id);
+    const written = allOf([changed])
+      .flatMap(notesOf)
+      .filter((note) => !own.has(note));
+    if (
+      allOf([apart])
+        .flatMap(notesOf)
+        .some((note) => written.includes(note))
+    )
+      stayed.push(block.id);
   }
   return { settled, stayed };
 }

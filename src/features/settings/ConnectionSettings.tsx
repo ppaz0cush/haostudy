@@ -170,8 +170,8 @@ export function ConnectionSettings() {
         icon={Plus}
         className="mt-3"
         onClick={() =>
-          transact({ label: `Add ${WORDS.kind}` }, (tx) =>
-            createRelationshipType(tx, { name: `new ${WORDS.one}` }),
+          transact({ label: 'Add kind of line' }, (tx) =>
+            createRelationshipType(tx, { name: 'new line' }),
           )
         }
       >

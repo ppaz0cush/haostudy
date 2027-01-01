@@ -51,7 +51,9 @@ export function BackupSettings() {
     <SettingGroup title="Backup" description={ABOUT[SPACE]}>
       <SettingRow
         label="Download a backup"
-        description={at ? `The last backup is from ${formatDateTime(at)}` : 'There is no backup yet.'}
+        description={
+          at ? `The last backup is from ${formatDateTime(at)}` : 'There is no backup yet.'
+        }
       >
         <Button
           icon={Download}

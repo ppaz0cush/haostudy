@@ -3,8 +3,6 @@ import type { ComponentType, Ref } from 'react';
 import type { DrawingContent, Id, JsonValue, Space } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
-export type PasteLinks = (links: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
-
 /** What an engine hands over when something was drawn. */
 export interface DrawingDraft {
   formatVersion: number;
@@ -101,8 +99,6 @@ export interface OnPageProps {
   /** Shapes from another drawing. They are added as soon as one can draw. */
   arriving?: TakenShapes | null | undefined;
   onArrived?: (() => void) | undefined;
-  /** Says what becomes of the links of pasted shapes. Null takes one away. */
-  onPasteLinks?: PasteLinks | undefined;
   /** Null when nothing is selected, or something is happening to it. */
   onSelect: (selection: DrawnSelection | null) => void;
   /** What the user calls the place that a link leads to; null for an address outside of the app. */

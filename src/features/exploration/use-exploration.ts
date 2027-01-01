@@ -58,7 +58,7 @@ export function useExploration({
       direction,
       typeIds,
       labels: chosenLabels,
-      isVisible: (id) => concepts.get(id)?.archivedAt === null,
+      isVisible: (id) => concepts.has(id),
     }),
     [direction, typeIds, chosenLabels, concepts],
   );

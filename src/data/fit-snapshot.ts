@@ -79,12 +79,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   ).length;
   const repairs = [
     ...tooLarge,
-    describe(
-      removed('relationships'),
-      'line',
-      'to a concept that does not exist',
-      'left out',
-    ),
+    describe(removed('relationships'), 'line', 'to a concept that does not exist', 'left out'),
     describe(retyped, 'line', 'of a kind that does not exist', 'made “related to”'),
     describe(removed('choices'), 'choice', 'of a field that does not exist', 'left out'),
     describe(removed('tableViews'), 'table view', 'in a folder that does not exist', 'left out'),

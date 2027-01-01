@@ -5,14 +5,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, DataURL } from '@excalidraw/excalidraw/types';
-import {
-  storedLink,
-  wordsOnScene,
-  type DrawingContent,
-  type JsonValue,
-  type SceneElement,
-} from '@/domain';
-import { SPACE } from '@/shared/config/space';
+import { wordsOnScene, type DrawingContent, type JsonValue, type SceneElement } from '@/domain';
 import { toDataUrl } from '@/shared/lib/data-url';
 import type { DrawingDraft, ReadFile } from '../engine';
 import { asStored } from './concept-links';
@@ -46,12 +39,7 @@ const write = (elements: readonly ExcalidrawElement[], appState: Partial<AppStat
   JSON.parse(serializeAsJSON(elements, appState, {}, 'local')) as StoredScene;
 
 const copyElements = createCopies((elements: readonly ExcalidrawElement[]) =>
-  elements.length === 0
-    ? []
-    : write(elements, {}).elements.map((stored) => {
-        const element = asStored(stored);
-        return element.link ? { ...element, link: storedLink(element.link, SPACE) } : element;
-      }),
+  elements.length === 0 ? [] : write(elements, {}).elements.map(asStored),
 );
 
 export function toDraft(

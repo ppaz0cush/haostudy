@@ -79,7 +79,8 @@ function keepNotes(
   { doc: before }: EditorState,
   { doc, tr }: EditorState,
 ): Transaction | null {
-  const isTyped = (one: Transaction) => one.docChanged && !isOutside(one) && !one.getMeta('history$');
+  const isTyped = (one: Transaction) =>
+    one.docChanged && !isOutside(one) && !one.getMeta('history$');
   if (!transactions.every((one) => !one.docChanged || isTyped(one)) || before === doc) return null;
   const [had, has] = [findContents(before), findContents(doc)];
   const textOf = (from: Node, position: number | undefined) =>
@@ -420,15 +421,22 @@ function targetOf(
   const words = element.closest(WORDS);
   if (!words || !editor.domElement?.contains(words)) return null;
   const $position = editor.prosemirrorState.doc.resolve(editor.prosemirrorView.posAtDOM(words, 0));
-  const noted = notesIn($position).find(({ from, to }) => from <= $position.pos && to > $position.pos);
+  const noted = notesIn($position).find(
+    ({ from, to }) => from <= $position.pos && to > $position.pos,
+  );
   const block = blockAround($position);
   return (
-    noted && block && { blockId: block.blockId, words: noted, note: noted.note, element: words }
-  ) ?? null;
+    (noted &&
+      block && { blockId: block.blockId, words: noted, note: noted.note, element: words }) ??
+    null
+  );
 }
 
 /** Where the words are now. What came from elsewhere can have replaced them by the same words. */
-function placeOf(doc: Node, { blockId, words, last }: OpenedNote): { from: number; to: number } | null {
+function placeOf(
+  doc: Node,
+  { blockId, words, last }: OpenedNote,
+): { from: number; to: number } | null {
   if (!words) return null;
   const { from, to, text } = words;
   const isThere = from < to && (last === '' || holds(doc, from, to, last));

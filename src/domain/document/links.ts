@@ -23,9 +23,7 @@ export const conceptOfLink = (href: string): Id | null => CONCEPT.exec(href)?.[1
  * words is none.
  */
 export const linksInDrawing = (json: string): Id[] => [
-  ...new Set(
-    [...json.matchAll(LINK_IN_JSON)].flatMap(([, href]) => conceptOfLink(href!) ?? []),
-  ),
+  ...new Set([...json.matchAll(LINK_IN_JSON)].flatMap(([, href]) => conceptOfLink(href!) ?? [])),
 ];
 
 /** Where the links in a block itself lead to, without those of the blocks inside of it. */

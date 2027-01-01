@@ -4,8 +4,6 @@ import {
   type Delta,
   type FoundPage,
   type Leads,
-  type Mention,
-  type MentionPage,
   type Position,
   type RecordChange,
   type RefusedRecord,
@@ -192,23 +190,6 @@ export function createServerGateway(
     },
     history: createHistoryGateway(connection, () => currentId),
     activity: createActivityGateway(connection),
-
-    async findMentions(id) {
-      const mentions: Mention[] = [];
-      for (let offset: number | null = 0; offset !== null;) {
-        const query = new URLSearchParams({ of: id, limit: '200', offset: String(offset) });
-        try {
-          const page: MentionPage = await connection.get<MentionPage>(`/mentions?${query}`);
-          mentions.push(...page.items);
-          offset = page.next;
-        } catch (error) {
-          // It was created a moment ago and could not be saved, or somebody else has deleted it.
-          if (error instanceof RequestError && error.code === 'not_found') return [];
-          throw error;
-        }
-      }
-      return mentions;
-    },
 
     readLeads(since) {
       const query = since

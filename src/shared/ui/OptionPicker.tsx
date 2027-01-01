@@ -169,7 +169,9 @@ export function OptionPicker({
               >
                 {option ? (
                   <>
-                    {isTree && <span style={{ width: (option.level ?? 0) * 14 }} className="-mr-2" />}
+                    {isTree && (
+                      <span style={{ width: (option.level ?? 0) * 14 }} className="-mr-2" />
+                    )}
                     {option.tone && <Dot tone={option.tone} />}
                     <span title={option.label} className="flex-1 truncate">
                       {option.label}

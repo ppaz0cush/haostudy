@@ -16,9 +16,7 @@ const PARAM = 'peek';
 
 const parsePeek = (value: string | null): PeekTarget | null => {
   const [type, id, ...block] = value?.split(':') ?? [];
-  return id && type === 'concept'
-    ? { type, id, blockId: block.join(':') || undefined }
-    : null;
+  return id && type === 'concept' ? { type, id, blockId: block.join(':') || undefined } : null;
 };
 const formatPeek = ({ type, id, blockId }: PeekTarget): string =>
   [type, id, ...(blockId ? [blockId] : [])].join(':');

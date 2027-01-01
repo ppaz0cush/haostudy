@@ -115,7 +115,10 @@ export function takeBackCorrectedResult(
     passOn(tx, result, original.rating);
     tx.update('practiceResults', result.id, { rating: original.rating, updatedAt: nowIso() });
   }
-  if (original.practicedAt !== corrected.practicedAt && result.practicedAt === corrected.practicedAt) {
+  if (
+    original.practicedAt !== corrected.practicedAt &&
+    result.practicedAt === corrected.practicedAt
+  ) {
     tx.update('practiceResults', result.id, {
       practicedAt: original.practicedAt,
       updatedAt: nowIso(),
