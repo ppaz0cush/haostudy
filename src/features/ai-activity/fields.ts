@@ -166,6 +166,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     filter: 'Filter',
     columns: 'Columns',
     layout: 'Columns and sorting',
+    defaults: 'What new concepts get',
     practiceOrder: 'Order of practice',
     order: 'Order',
   } satisfies LabelsOf<TableView>,
@@ -241,7 +242,7 @@ export const areTexts = (fields: readonly string[]): boolean =>
   fields.length > 0 && fields.every((name) => TEXTS.includes(name));
 
 /** Their values are numbers of the canvas, or too much to be read here. */
-const WITHOUT_VALUE = new Set(['x', 'y', 'width', 'height', 'order', 'layout', 'filter']);
+const WITHOUT_VALUE = new Set(['x', 'y', 'width', 'height', 'order', 'layout', 'filter', 'defaults']);
 /** One of a few words, which are written in small letters. Everything else is shown as it was written. */
 const CHOSEN = new Set(['status', 'priority', 'color', 'shape', 'line', 'scope', 'directed']);
 

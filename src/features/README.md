@@ -23,7 +23,6 @@ and what it can rely on.
 | ---------------------------------- | -------------------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
 | a kind of drawing                  | `DrawingKind` in `drawings/engine.ts`              | `DRAWING_KINDS` in `drawings/engines.ts`      | `loadEngine` there; `OFFERED_DRAWINGS` for menus   |
 | a block of a page                  | `PageBlock` in `documents/page-blocks.ts`          | `PAGE_BLOCKS` in `src/app/plugged-in.ts`      | `documents/PluggedBlock.tsx`, and “/” for its name |
-| a way to show a table view         | `LayoutKind` in `tables/layouts.ts`                | `LAYOUTS` there                               | `layoutOf` there                                   |
 | an action on a table view          | `TableAction` in `tables/table-actions.ts`         | `TABLE_ACTIONS` in `src/app/plugged-in.ts`    | `tables/TableViewActions.tsx`                       |
 | an entry of “+ New”                | `NewEntry` in `concepts/new-entries.ts`            | `NEW_ENTRIES` in `src/app/plugged-in.ts`      | `tables/NewButton.tsx`                             |
 | a section on the page of a concept | `ConceptSection` in `concepts/concept-sections.ts` | `CONCEPT_SECTIONS` in `src/app/plugged-in.ts` | `concepts/ConceptSections.tsx`                     |

@@ -1,5 +1,4 @@
 import { Plus, Settings2 } from 'lucide-react';
-import { nameOfField } from '@/domain';
 import { openNewField, useFacts, type ConceptFact } from '@/features/fields';
 import { useLive } from '@/shared/lib/live';
 import { setPreferences, usePreferences } from '@/shared/preferences';
@@ -7,7 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { Segmented, Switch } from '@/shared/ui/controls';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu, openPopover } from '@/shared/ui/overlays';
-import { hideColumn, showColumn, shownColumns, shownInOf } from './columns';
+import { hideColumn, showColumn, shownColumns } from './columns';
 import type { OpenTableView } from './open-view';
 
 /** Which columns a table view shows, and how high its rows are. */
@@ -68,12 +67,6 @@ function Columns({ view }: { view: OpenTableView }) {
   );
 }
 
-const askForField = (view: OpenTableView, anchor: PopupAnchor) =>
-  openNewField(anchor, {
-    shownIn: shownInOf(view),
-    onCreated: ({ id }) => view.id ?? showColumn(view, nameOfField(id)),
-  });
-
 /** “+” behind the last column: a new field, or one that is not shown. */
 export function openMoreColumns(
   view: OpenTableView,
@@ -83,7 +76,7 @@ export function openMoreColumns(
   const shown = shownColumns(view);
   const hidden = facts.filter(({ name }) => !shown.includes(name));
   const entries: MenuEntry[] = [
-    { label: 'New field…', icon: Plus, onSelect: () => askForField(view, anchor) },
+    { label: 'New field…', icon: Plus, onSelect: () => openNewField(anchor, { shownIn: view.id }) },
   ];
   if (hidden.length > 0) entries.push({ type: 'separator' }, { type: 'label', label: 'Show' });
   for (const { name, label, icon } of hidden) {

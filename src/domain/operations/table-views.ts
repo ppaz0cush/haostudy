@@ -7,7 +7,7 @@ import { lastPlace, reorder } from './ordering';
 
 /** What can be changed of one. `moveTableView` puts it into another folder. */
 export type TableViewPatch = Partial<
-  Pick<TableView, 'name' | 'filter' | 'columns' | 'layout' | 'practiceOrder' | 'order'>
+  Pick<TableView, 'name' | 'filter' | 'columns' | 'layout' | 'defaults' | 'practiceOrder' | 'order'>
 >;
 
 /** Those of a folder, in the order of their tabs. */
@@ -27,6 +27,7 @@ export function createTableView(
     filter: EMPTY_TABLE_FILTER,
     columns: FIRST_COLUMNS,
     layout: FIRST_LAYOUT,
+    defaults: {},
     practiceOrder: 'random',
     order: lastPlace(tableViewsIn(tx.list('tableViews'), folderId)),
     ...draft,
@@ -44,8 +45,9 @@ export function createTableView(
 export function duplicateTableView(tx: Tx, id: Id, name: string): TableView | null {
   const original = tx.get('tableViews', id);
   if (!original) return null;
-  const { folderId, filter, columns, layout, practiceOrder } = original;
-  const copy = createTableView(tx, { folderId, name, filter, columns, layout, practiceOrder });
+  const { folderId, filter, columns, layout, defaults, practiceOrder } = original;
+  const same = { folderId, filter, columns, layout, defaults, practiceOrder };
+  const copy = createTableView(tx, { ...same, name });
   if (!copy) return null;
   const others = tableViewsIn(tx.list('tableViews'), folderId).filter((it) => it.id !== copy.id);
   const ids = others.map((view) => view.id);
