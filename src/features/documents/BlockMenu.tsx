@@ -173,8 +173,8 @@ async function insertPlugged(
     // The user may have left the page meanwhile.
     if (!editor.domElement) return;
     if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
-    // What has asked for something had the keyboard.
-    editor.focus();
+    // A popup that has asked for something gives the keyboard back to what had it before the text.
+    setTimeout(() => editor.domElement && editor.focus());
   } catch (error) {
     toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }

@@ -1,4 +1,10 @@
-import { Lightbulb, BookText, LayoutTemplate, MessageCircleQuestion, type LucideIcon } from 'lucide-react';
+import {
+  BookText,
+  LayoutTemplate,
+  Lightbulb,
+  MessageCircleQuestion,
+  type LucideIcon,
+} from 'lucide-react';
 import { createDocument, createDrawing, createNewConcept, transact } from '@/data';
 import {
   documentIdFor,
@@ -15,9 +21,16 @@ import {
 import { OFFERED_DRAWINGS, type DrawingKind } from '@/features/drawings';
 import { setEditing } from '@/features/reading';
 import { openConcept } from '@/navigation';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { askForName } from './ask-for-name';
 import { noteJustCreated } from './just-created';
 import type { NewConceptGiven, NewEntry } from './new-entries';
+
+/** The code of the page comes while he types the name, so that he can go on writing right after Enter. */
+function askForNewName(anchor: PopupAnchor, label: string): Promise<string | null> {
+  import('./pages').catch(console.warn);
+  return askForName(anchor, `Name of the new ${label.toLowerCase()}`);
+}
 
 interface EntryOfType {
   typeId: Id;
@@ -32,7 +45,7 @@ const entryOfType = ({ typeId, label, ...rest }: EntryOfType): NewEntry => ({
   id: typeId,
   label,
   async start(anchor, given) {
-    const title = await askForName(anchor, `Name of the new ${label.toLowerCase()}`);
+    const title = await askForNewName(anchor, label);
     if (!title) return;
     const { id } = transact({ label: `Create ${label.toLowerCase()}` }, (tx) =>
       createNewConcept(tx, { ...given, title, typeId }),
@@ -48,7 +61,7 @@ const entryOfDrawing = (kind: DrawingKind): NewEntry => ({
   label: kind.label,
   icon: kind.icon,
   async start(anchor, given) {
-    const title = await askForName(anchor, `Name of the new ${kind.label.toLowerCase()}`);
+    const title = await askForNewName(anchor, kind.label);
     if (!title) return;
     const [id, drawingId] = createWithDrawing(title, kind, given);
     setEditing(true);
