@@ -18,7 +18,10 @@ export const searchQuery = z.strictObject({
       example: 'cache invalidation',
     }),
   types: listOf(z.enum(FOUND_TYPES), 'What to look for'),
-  topicIds: listOf(z.string(), 'Only what is about these topics or those below them, and these topics themselves'),
+  topicIds: listOf(
+    z.string(),
+    'Only what is about these topics or those below them, and these topics themselves',
+  ),
   titles: z.enum(['yes', 'no', 'only']).default('yes').meta({
     description:
       '"only" finds what has all of the words in its title. "no" leaves that out, for somebody who knows the titles already',

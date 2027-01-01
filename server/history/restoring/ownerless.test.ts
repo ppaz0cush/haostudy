@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import { startProgram, type Program } from '../../testing/program';
-import { concept, drawing, question, text } from '../../testing/records';
+import { concept, drawing, text } from '../../testing/records';
 
 let program: Program;
 beforeEach(async () => {
@@ -12,15 +12,19 @@ const restore = (id: string) => program.ask('POST', `/ownerless/${id}/restore`);
 
 it('a text goes back to what it was written for, or gets a concept', async () => {
   await program.store([
-    text('doc_qst_1', 'Câu trả lời 🙂'),
-    question('qst_1', { title: 'Vì sao?' }),
+    text('doc_cpt_why', 'Câu trả lời 🙂'),
+    concept('cpt_why', { title: 'Vì sao?' }),
     text('doc_cpt_1', 'Older'),
     text('doc_new', 'Newer'),
     concept('cpt_1', { documentId: 'doc_new' }),
   ]);
-  expect(await restore('doc_qst_1')).toEqual({ type: 'question', id: 'qst_1', title: 'Vì sao?' });
-  expect(await program.ask('GET', '/documents/qst_1')).toMatchObject({
-    id: 'doc_qst_1',
+  expect(await restore('doc_cpt_why')).toEqual({
+    type: 'concept',
+    id: 'cpt_why',
+    title: 'Vì sao?',
+  });
+  expect(await program.ask('GET', '/documents/cpt_why')).toMatchObject({
+    id: 'doc_cpt_why',
     markdown: 'Câu trả lời 🙂\n',
   });
 
@@ -43,7 +47,7 @@ it('a drawing gets a concept that shows it', async () => {
   expect(await restore('drw_1')).toMatchObject({ error: { code: 'not_found' } });
 });
 
-it('leaves alone what belongs to somebody, is practice, or is being saved just now', async () => {
+it('leaves alone what belongs to somebody, or is being saved just now', async () => {
   await program.store([
     text('doc_1', 'words'),
     concept('cpt_1', { documentId: 'doc_1' }),

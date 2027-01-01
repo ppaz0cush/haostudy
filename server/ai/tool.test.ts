@@ -21,7 +21,7 @@ it('whatever changes something belongs to a job, without that the tool has to th
     inputSchema: { required: ['name', 'job'], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false },
   });
-  const context = { env, session, origin: 'http://localhost', space: 'main' } as const;
+  const context = { env, session, origin: 'http://localhost', space: 'tech' } as const;
   const input = { name: 'Kafka', job: 'Rename a topic' };
   expect(await rename.run(context, input)).toEqual({
     input: { name: 'Kafka' },

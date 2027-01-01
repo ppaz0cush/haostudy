@@ -64,7 +64,11 @@ const ALL = { limit: 1_000, offset: 0 };
 export async function getOverview(db: D1Database): Promise<Overview> {
   const isPracticed = spaceIn(db) !== 'life';
   const [[counted, types, inTopics], topics, fields, folders, kinds] = await Promise.all([
-    db.batch([db.prepare(COUNTS), db.prepare(TYPES), db.prepare(TOPICS).bind(forgottenSince(Date.now()))]),
+    db.batch([
+      db.prepare(COUNTS),
+      db.prepare(TYPES),
+      db.prepare(TOPICS).bind(forgottenSince(Date.now())),
+    ]),
     listTopics(db, ALL),
     listFields(db, ALL),
     listFolders(db, ALL),

@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { updateRelationship } from '@/domain';
 import { startAi } from '../../testing/ai';
-import { changeAs } from '../../testing/jobs';
 import { startProgram, type Program } from '../../testing/program';
 import { concept, connection, drawing, kind, removal, text } from '../../testing/records';
 
@@ -16,7 +14,7 @@ beforeEach(async () => {
   await program.store([
     kind('rlt_uses'),
     text('doc_kafka', 'Phân vùng 🙂'),
-    concept('cpt_kafka', { title: 'Hàng đợi', documentId: 'doc_kafka', description: 'cũ' }),
+    concept('cpt_kafka', { title: 'Hàng đợi', documentId: 'doc_kafka' }),
     concept('cpt_redis'),
     connection('rel_1', 'cpt_kafka', 'cpt_redis'),
   ]);
@@ -33,7 +31,7 @@ describe('from the trash', () => {
     const [{ entry }] = (await inTrash()) as [Item];
     const answer = await ai.ask('restore', { job, entry });
     expect(answer).toMatchObject({
-      restored: { concept: 1, connection: 1 },
+      restored: { concept: 1, line: 1 },
       changed: {},
       stays: [],
       unlinked: [],
@@ -44,7 +42,7 @@ describe('from the trash', () => {
     await undo(answer.job);
     await expect(ai.ask('fetch', { id: 'cpt_kafka' })).rejects.toThrow('cpt_kafka');
     const [again] = await inTrash();
-    expect(again).toMatchObject({ deleted: { concept: 1, connection: 1 } });
+    expect(again).toMatchObject({ deleted: { concept: 1, line: 1 } });
     await ai.ask('restore', { job, entry: again!['entry'] });
     expect((await ai.ask('fetch', { id: 'cpt_kafka' })).text).toContain('Phân vùng 🙂');
   });
@@ -58,7 +56,7 @@ describe('from the trash', () => {
     );
     await ai.ask('restore', { job, entry: last });
     expect(await ai.ask('restore', { job, entry: first })).toMatchObject({
-      restored: { connection: 1 },
+      restored: { line: 1 },
     });
   });
 });
@@ -82,7 +80,7 @@ describe('an earlier version', () => {
     expect(answer).toMatchObject({
       id: 'doc_kafka',
       title: 'Hàng đợi',
-      url: 'http://localhost/main/concepts/cpt_kafka',
+      url: 'http://localhost/tech/concepts/cpt_kafka',
     });
     const read = async () => (await ai.ask('fetch', { id: 'cpt_kafka' })).text as string;
     expect(await read()).not.toContain('x < 1;');
@@ -90,53 +88,50 @@ describe('an earlier version', () => {
     expect(await read()).toContain('x < 1;');
   });
 
-  it('of a drawing comes back, and undoing takes that back', async () => {
+  it('of a drawing is only for the user', async () => {
     const [old, now] = ['{"elements":[1]}', '{"elements":[2]}'];
     await program.store([drawing('drw_1', old), text('doc_kafka', 'words', ['drw_1'])]);
     await program.store([drawing('drw_1', now, '2026-05-01T00:00:00.000Z')]);
     const { versions } = await ai.ask('get_history', { id: 'drw_1' });
     const { revision } = versions.earlier[0];
     const { version } = versions.current;
-    expect(version).toBe((await ai.ask('fetch', { id: 'drw_1' })).metadata.version);
-    const answer = await ai.ask('restore', { job, id: 'drw_1', revision, version });
-    const read = () => program.ask('GET', '/drawings/drw_1/content');
-    expect(await read()).toEqual({ elements: [1] });
-    await undo(answer.job);
-    expect(await read()).toEqual({ elements: [2] });
+    await expect(ai.ask('restore', { job, id: 'drw_1', revision, version })).rejects.toThrow(
+      'Only the user draws',
+    );
+    expect(await program.ask('GET', '/drawings/drw_1/content')).toEqual({ elements: [2] });
   });
 });
 
 describe('earlier values', () => {
   it('have the names that get_history uses, and undoing takes them back', async () => {
-    await program.store([kind('rlt_other')]);
-    await changeAs(null, (copy) =>
-      updateRelationship(copy, 'rel_1', { typeId: 'rlt_other', label: 'mới' }),
-    );
-    const { changes, version } = await ai.ask('get_history', { id: 'rel_1' });
+    await program.ask('PATCH', '/concepts/cpt_kafka', { title: 'Mới', priority: 'high' });
+    const { changes, version } = await ai.ask('get_history', { id: 'cpt_kafka' });
     const { revision, before } = changes[0];
-    expect(before).toMatchObject({ kindId: 'rlt_uses', label: '' });
-    const earlier = { id: 'rel_1', revision, version, fields: ['kindId'] };
-    const answer = await ai.ask('restore', { job, ...earlier });
-    expect(answer).toMatchObject({ type: 'connection', id: 'rel_1', missing: [] });
-    const read = () => program.ask('GET', '/connections/rel_1');
-    expect(await read()).toMatchObject({ kindId: 'rlt_uses', label: 'mới' });
+    expect(before).toMatchObject({ title: 'Hàng đợi', priority: 'medium' });
+    const earlier = { id: 'cpt_kafka', revision, version };
+    const answer = await ai.ask('restore', { job, ...earlier, fields: ['title'] });
+    expect(answer).toMatchObject({ type: 'concept', id: 'cpt_kafka', missing: [] });
+    const read = () => program.ask('GET', '/concepts/cpt_kafka');
+    expect(await read()).toMatchObject({ title: 'Hàng đợi', priority: 'high' });
     await undo(answer.job);
-    expect(await read()).toMatchObject({ kindId: 'rlt_other', label: 'mới' });
+    expect(await read()).toMatchObject({ title: 'Mới', priority: 'high' });
+  });
+
+  it('of the status do not come back, because only the user sets it', async () => {
+    await program.store([concept('cpt_redis', { status: 'solid' })]);
+    const { changes, version } = await ai.ask('get_history', { id: 'cpt_redis' });
+    const { revision } = changes[0];
+    const earlier = { id: 'cpt_redis', revision, version, fields: ['status'] };
+    await expect(ai.ask('restore', { job, ...earlier })).rejects.toThrow('Nobody but the user');
   });
 });
 
 it('nothing is restored over what the user has written since the AI has looked', async () => {
-  const change = { title: 'Hàng đợi 2', description: 'mới' };
+  const change = { title: 'Hàng đợi 2', priority: 'low' };
   await program.ask('PATCH', '/concepts/cpt_kafka', change);
-  await program.store([text('doc_kafka', 'Lần hai'), drawing('drw_1', '{"elements":[1]}')]);
-  await program.store([
-    text('doc_kafka', 'Lần ba', ['drw_1']),
-    drawing('drw_1', '{"elements":[2]}', '2026-05-01T00:00:00.000Z'),
-  ]);
-  const [ofConcept, ofDrawing] = [
-    await ai.ask('get_history', { id: 'cpt_kafka' }),
-    await ai.ask('get_history', { id: 'drw_1' }),
-  ];
+  await program.store([text('doc_kafka', 'Lần hai')]);
+  await program.store([text('doc_kafka', 'Lần ba')]);
+  const ofConcept = await ai.ask('get_history', { id: 'cpt_kafka' });
   const { changes, versions } = ofConcept;
   const wanted = [
     { id: 'cpt_kafka', revision: versions.earlier[0].revision, version: versions.current.version },
@@ -144,20 +139,12 @@ it('nothing is restored over what the user has written since the AI has looked',
       id: 'cpt_kafka',
       revision: changes[0].revision,
       version: ofConcept.version,
-      fields: ['description'],
-    },
-    {
-      id: 'drw_1',
-      revision: ofDrawing.versions.earlier[0].revision,
-      version: ofDrawing.versions.current.version,
+      fields: ['priority'],
     },
   ];
-  await program.ask('PATCH', '/concepts/cpt_kafka', { description: 'Của tôi, vừa viết 🙂' });
-  await program.store([
-    text('doc_kafka', 'Lần ba, và một đoạn mới', ['drw_1']),
-    drawing('drw_1', '{"elements":[3]}', '2026-05-02T00:00:00.000Z'),
-  ]);
-  const read = () => Promise.all(['cpt_kafka', 'drw_1'].map((id) => ai.ask('fetch', { id })));
+  await program.ask('PATCH', '/concepts/cpt_kafka', { title: 'Của tôi, vừa viết 🙂' });
+  await program.store([text('doc_kafka', 'Lần ba, và một đoạn mới')]);
+  const read = () => ai.ask('fetch', { id: 'cpt_kafka' });
   const before = await read();
   for (const { version, ...input } of wanted) {
     await expect(ai.ask('restore', { job, ...input, version })).rejects.toThrow('changed since');
