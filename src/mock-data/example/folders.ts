@@ -85,15 +85,7 @@ export const TECH_FOLDERS: readonly ExampleFolder[] = [
     views: [
       view('everything', 'Everything', {}, { columns: [...FIRST_COLUMNS, nameOfField(KIND)] }),
       view('recent', 'Recently changed', {}, layout({ sorting: [{ id: 'updated', desc: true }] })),
-      view(
-        'by-status',
-        'By status',
-        {},
-        {
-          columns: ['title', 'type', 'topics', 'priority'],
-          ...layout({ display: 'cards', groupBy: 'status' }),
-        },
-      ),
+      view('by-status', 'By status', {}, layout({ sorting: [{ id: 'status', desc: false }] })),
     ],
   },
   {
