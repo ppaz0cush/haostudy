@@ -1,12 +1,25 @@
 import { Fragment, type ReactNode } from 'react';
-import type { DocBlock, DocInline, DocText } from '@/domain';
+import { groupByNote, type DocBlock, type DocInline, type DocText } from '@/domain';
 import { colors } from './block-look';
+import { NotedText } from './ReaderNotes';
 import { hrefOf, useFollowLink } from '@/navigation';
 
 /** The text of a block with its links and formatting. */
 export function InlineContent({ content }: { content: DocBlock['content'] }) {
-  const follow = useFollowLink();
   if (!Array.isArray(content)) return null;
+  return groupByNote(content).map(({ note, content: words }, index) =>
+    note ? (
+      <NotedText key={index} note={note}>
+        <Words content={words} isNoted />
+      </NotedText>
+    ) : (
+      <Words key={index} content={words} />
+    ),
+  );
+}
+
+function Words({ content, isNoted }: { content: readonly DocInline[]; isNoted?: boolean }) {
+  const follow = useFollowLink();
   return content.map((item, index) => {
     switch (item.type) {
       case 'text':
@@ -21,7 +34,7 @@ export function InlineContent({ content }: { content: DocBlock['content'] }) {
               follow(item.href, event);
             }}
           >
-            <InlineContent content={item.content} />
+            {isNoted ? <Words content={item.content} isNoted /> : <InlineContent content={item.content} />}
           </a>
         );
       default:

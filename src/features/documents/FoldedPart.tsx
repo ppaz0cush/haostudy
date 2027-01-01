@@ -14,12 +14,15 @@ export const ShowsEverything = createContext(false);
 export function FoldedPart({
   id,
   title,
+  aside,
   className,
   style,
   children,
 }: {
   id: Id;
   title: ReactNode;
+  /** Stays when the rest is closed. */
+  aside?: ReactNode;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -42,6 +45,7 @@ export function FoldedPart({
       <summary>
         <ChevronRight size={18} aria-hidden />
         {title}
+        {aside}
       </summary>
       <div>{children}</div>
     </details>

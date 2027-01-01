@@ -13,7 +13,7 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { nameOf } from '../concept-actions';
+import { nameOf } from '../concept-name';
 
 /** The kind used last; the next line usually is of the same one. */
 const useLastLine = createPersistedStore('last-line-on-page', {

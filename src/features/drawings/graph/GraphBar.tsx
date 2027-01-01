@@ -1,11 +1,11 @@
-import { ArrowUpRight, Ellipsis, EyeOff, Link2, MessageSquareText, Trash2, Unlink } from 'lucide-react';
+import { Ellipsis, EyeOff, MessageSquareText, Trash2 } from 'lucide-react';
 import { onOneLine, type GraphNode } from '@/domain';
-import { openConcept } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
+import { ConceptButtons } from '../nodes/ConceptButtons';
 import { lineKindMenu } from '../nodes/lines';
-import { existingConcept, type Knowledge, type ShownArrow } from './knowledge';
+import { existingConcept, wordsOf, type Knowledge, type ShownArrow } from './knowledge';
 import { alignEntry, arrangeEntry, arrowMenu, looksMenu, selectionMenu, type MenuContext } from './menus';
 
 /** Below one node that is selected: what it is, and what it can become. */
@@ -21,56 +21,18 @@ export function NodeBar({
   onMore: (anchor: Element) => void;
 }) {
   const { commands } = context;
-  const { id, note } = node;
-  const conceptId = existingConcept(node, knowledge);
-  const title = knowledge.concepts.get(conceptId ?? '')?.title;
+  const { id } = node;
   return (
     <>
-      {conceptId ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={ArrowUpRight}
-          className="min-w-0 shrink"
-          onClick={() => openConcept(conceptId)}
-        >
-          <span className="max-w-56 truncate">
-            {node.isNamed || title === undefined ? 'Open' : onOneLine(title)}
-          </span>
-        </Button>
-      ) : (
-        commands.canMakeConcepts && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!node.text.trim()}
-            onClick={() => commands.makeConcepts([id])}
-          >
-            Make it a concept
-          </Button>
-        )
-      )}
-      <IconButton
-        size="sm"
-        icon={Link2}
-        label={conceptId ? 'Point to another concept' : 'Point to a concept'}
-        shortcut="@"
-        onClick={({ currentTarget }) => commands.choosePointer(id, currentTarget)}
-      />
-      {node.link && (
-        <IconButton
-          size="sm"
-          icon={Unlink}
-          label="Take off the concept"
-          onClick={() => commands.takeOff(id)}
-        />
-      )}
-      <IconButton
-        size="sm"
-        icon={MessageSquareText}
-        label={note ? 'Edit note' : 'Add a note'}
-        shortcut="m"
-        onClick={({ currentTarget }) => commands.showNote(id, currentTarget, true)}
+      <ConceptButtons
+        words={wordsOf(node, knowledge)}
+        conceptId={existingConcept(node, knowledge)}
+        isPointing={node.link !== undefined}
+        hasNote={node.note !== undefined}
+        onMakeConcept={commands.canMakeConcepts ? () => commands.makeConcepts([id]) : null}
+        onPoint={(anchor) => commands.choosePointer(id, anchor)}
+        onTakeOff={() => commands.takeOff(id)}
+        onNote={(anchor) => commands.showNote(id, anchor, true)}
       />
       <LooksButtons ids={[id]} context={context} />
       <MoreButton onOpen={onMore} />

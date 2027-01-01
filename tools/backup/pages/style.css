@@ -183,6 +183,14 @@ video {
   background: #fff;
 }
 figcaption,
+.noted {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.note-text {
+  color: var(--faint);
+  font-size: 0.9em;
+}
 .note {
   color: var(--faint);
   font-size: 0.88em;

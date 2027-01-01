@@ -17,13 +17,15 @@ import {
   type Point,
 } from '@/domain';
 import { createUndo, NO_STEPS, turnOf, type GeneralHistory, type Steps } from '../steps';
-import { resizing, suggestSize } from './sizes';
+import { resizing, suggestSize, type Staying } from './sizes';
 
 interface Writing {
   id: string;
   text: string;
   /** It was added for that, and is gone again when nothing is written. */
   isNew: boolean;
+  /** It grows away from where its arrow comes from. */
+  staying: Staying;
 }
 
 interface EditingState extends Steps<Graph> {
@@ -51,14 +53,14 @@ function withWriting(
   wordsOf: Surroundings['wordsOf'],
 ): Graph {
   if (!writing) return graph;
-  const { id, text, isNew } = writing;
+  const { id, text, isNew, staying } = writing;
   const words = text.trim();
   return changeGraph(graph, (copy) => {
     const node = findNode(copy, id);
     if (!node) return;
     if (!words && isNew) removeFrom(copy, [id]);
     else if (words && (words !== node.text || node.isNamed)) {
-      resizing(node, wordsOf(node), () => setNodeText(node, words));
+      resizing(node, wordsOf(node), () => setNodeText(node, words), staying);
     }
   });
 }
@@ -117,7 +119,14 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
   };
 
   /** Something new to write on at once, and an arrow to it. Returns its id. */
-  function add(center: Point, { from, shape }: { from?: string | undefined; shape: NodeShape }) {
+  function add(
+    center: Point,
+    {
+      from,
+      shape,
+      staying = 'middle',
+    }: { from?: string | undefined; shape: NodeShape; staying?: Staying | undefined },
+  ) {
     finish();
     const node = createNode('', center, { shape, size: suggestSize('', shape) });
     const { future, changedAt } = get();
@@ -126,7 +135,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
       addNode(copy, node);
       if (from) addArrow(copy, { from, to: node.id });
     });
-    open({ id: node.id, text: '', isNew: true });
+    open({ id: node.id, text: '', isNew: true, staying });
     return node.id;
   }
 
@@ -180,7 +189,9 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
     write(id: string, text?: string): void {
       finish();
       const node = findNode(get().graph, id);
-      if (node) open({ id, text: text ?? around.wordsOf(node), isNew: false });
+      if (node) {
+        open({ id, text: text ?? around.wordsOf(node), isNew: false, staying: 'middle' });
+      }
     },
     change(text: string): void {
       const { writing, graph } = get();
@@ -244,6 +255,7 @@ export const shownGraph = (
   writing
     ? changeGraph(graph, (copy) => {
         const node = findNode(copy, writing.id);
-        if (node) resizing(node, wordsOf(node), () => setNodeText(node, writing.text));
+        if (!node) return;
+        resizing(node, wordsOf(node), () => setNodeText(node, writing.text), writing.staying);
       })
     : graph;

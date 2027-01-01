@@ -1,0 +1,225 @@
+topics:
+  java: { name: Java, color: amber }
+  jvm: { name: JVM, color: orange, in: java }
+  garbage-collection: { name: Garbage collection, color: orange, in: jvm }
+  concurrency: { name: Concurrency, color: purple, in: java }
+  virtual-threads: { name: Virtual threads, color: purple, in: concurrency }
+  collections: { name: Collections, color: pink, in: java }
+
+concepts:
+  java-memory:
+    name: Java memory
+    type: wiki
+    topics: [jvm]
+    status: learning
+    priority: high
+    kind: theory
+    minutes: 15
+    page: |
+      Where a Java program keeps its data, and who cleans it up. The map shows the parts, the text below explains the ones that interviewers ask about.
+
+      ![The parts of memory](drawing:drw_java-memory)
+
+      ## Two places
+
+      - **Stack:** each thread has one. It holds the local variables and the calls that are running. It is empty again when the method ends.
+      - **Heap:** all threads share it. Every object lives here until nothing points to it any more.
+
+      ## Who cleans up
+
+      The [garbage collector](/concepts/cpt_garbage-collector) looks for objects that nobody can reach. {==Most objects die young==}{>>This is called the **weak generational hypothesis**. It is why the heap has a young and an old part.<<}, so it looks at the new ones often, and at the old ones rarely.
+
+      ## When it is not enough
+
+      | Error | What is full |
+      | --- | --- |
+      | `OutOfMemoryError: Java heap space` | The heap |
+      | `OutOfMemoryError: Metaspace` | The room for classes |
+      | `StackOverflowError` | The stack of one thread |
+  garbage-collector:
+    name: Garbage collector
+    topics: [garbage-collection]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 5
+    practiced: [60 no, 41 partly, 12 good]
+    page: |
+      It frees the memory of objects that the program cannot reach any more. It starts at the **roots**, such as local variables and static fields, and follows every reference. What it did not find is garbage.
+
+      ## Which one
+
+      | Collector | Good for |
+      | --- | --- |
+      | Serial | Small programs with one core |
+      | Parallel | Batch jobs: most work per second, longer pauses |
+      | G1 | The default on servers. Short pauses on large heaps |
+      | ZGC | Very short pauses, below a millisecond, for some more CPU |
+
+      > A pause that is too long is often not a problem of the collector. The program makes too many objects, or keeps them too long. {>>Measure first: `-Xlog:gc` shows every pause.<<}
+  heap-and-stack:
+    name: Heap and stack
+    topics: [jvm]
+    status: solid
+    priority: medium
+    kind: theory
+    minutes: 3
+    practiced: [130 good]
+    page: |
+      The stack belongs to one thread and holds its calls. The heap belongs to all threads and holds the objects.
+
+      ```java
+      void pay() {
+        int cents = 500;              // on the stack
+        Order order = new Order();    // the reference on the stack, the object on the heap
+      }
+      ```
+
+      A local variable needs no lock, because no other thread can see it. An object on the heap may need one.
+  hash-map:
+    name: HashMap
+    topics: [collections]
+    status: learning
+    priority: high
+    kind: theory
+    minutes: 5
+    practiced: [22 partly, 9 partly]
+    missed: A full bucket becomes a tree after 8 entries
+    page: |
+      It finds a value by its key in about the same time, however many there are.
+
+      1. `hashCode()` of the key gives a number.
+      2. The number says in which **bucket** to look.
+      3. `equals()` finds the right key in this bucket.
+
+      When it is {==three quarters full==}{>>The *load factor*, 0.75. A higher one saves memory and makes more collisions.<<}, it doubles its buckets and moves all entries. A bucket with many entries becomes a tree, so that even bad hash codes stay usable.
+
+      It is not safe for several threads. `ConcurrentHashMap` is.
+  thread-pool:
+    name: Thread pool
+    topics: [concurrency]
+    status: editing
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    page: |
+      A fixed number of threads that take work from a queue. Starting a thread is slow and takes about 1 MB, so a server uses the same ones again.
+
+      - Too few: work waits although the CPU has nothing to do.
+      - Too many: they take memory, and the CPU changes between them all the time.
+
+      For work that only computes, about one thread for each core. For work that waits for a database, more.
+  virtual-thread:
+    name: Virtual thread
+    topics: [virtual-threads]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 5
+    practiced: [5 partly]
+    missed: They do not make one request faster
+    page: |
+      A thread that costs almost nothing, since Java 21. Thousands of them share a few real threads. When one waits, for example for a database, the real thread does something else.
+
+      So the simple style comes back: one thread for each request, with code that reads from top to bottom.
+
+      They help when the program **waits** a lot. They do not help when it **computes** a lot, because the number of cores stays the same.
+  volatile:
+    name: volatile
+    topics: [concurrency]
+    status: new
+    priority: low
+    kind: theory
+    page: |
+      Every thread sees the newest value.
+
+  q-heap-stack:
+    name: What is the difference between the heap and the stack?
+    type: question
+    topics: [jvm]
+    status: solid
+    priority: medium
+    kind: theory
+    minutes: 3
+    asks: [heap-and-stack]
+    practiced: [33 partly, 15 good, 2 good]
+    page: |
+      The **stack** belongs to one thread. It holds its method calls and local variables, and it is cleaned up when a method returns.
+
+      The **heap** is shared by all threads. It holds all objects, and the garbage collector cleans it up.
+
+      So a local `int` needs no lock. An object that several threads can reach does.
+  q-hash-map-equals:
+    name: Why must equals and hashCode fit together?
+    type: question
+    topics: [collections]
+    status: learning
+    priority: high
+    kind: theory
+    minutes: 3
+    asks: [hash-map]
+    practiced: [19 no, 3 no]
+    missed: Equal objects need the same hash code, not the other way round
+    page: |
+      A `HashMap` first looks for the bucket with `hashCode`, and then for the key with `equals`.
+
+      - Two equal keys with different hash codes are in different buckets. So the map does not find the value, although it is there.
+      - Two different keys with the same hash code are fine. They share a bucket, and `equals` tells them apart.
+
+      The rule: **equal objects must have the same hash code.** Also, never change a key that is in a map. {>>A `record` does both right by itself.<<}
+  q-virtual-threads:
+    name: When do virtual threads help, and when do they not?
+    type: question
+    topics: [virtual-threads]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 5
+    asks: [virtual-thread, thread-pool]
+    practiced: [1 partly]
+    page: |
+      They help when many requests **wait** at the same time, for a database or another service. Each one has a thread of its own, and waiting costs nearly nothing.
+
+      They do not help when the work is **computing**. Eight cores stay eight cores.
+
+      Two things to know:
+
+      - Do not put them in a pool. Make a new one for each task.
+      - They take away the natural limit that a pool had. If the database allows 20 connections, you need a limit for that yourself, such as a `Semaphore`.
+  q-memory-leak:
+    name: 'How do you find a memory leak in production?'
+    type: question
+    topics: [garbage-collection]
+    status: learning
+    priority: medium
+    kind: realworld
+    minutes: 10
+    asks: [garbage-collector, java-memory]
+    page: |
+      1. **Is it a leak?** Look at the heap after each full collection. If that line goes up for days, it is one.
+      2. **Take a heap dump:** `jcmd <pid> GC.heap_dump /tmp/heap.hprof`. The program stands still while it writes, so take the server out of the load balancer first.
+      3. **Open it** in Eclipse MAT and look at the *dominator tree*: which few objects keep the most memory?
+      4. **Follow the path to the root.** It shows who still points to them.
+
+      Usual reasons: a static map that only grows, a cache without a limit, a `ThreadLocal` in a pool that nobody removes, listeners that stay registered.
+  q-volatile:
+    name: What does volatile promise, and what does it not?
+    type: question
+    topics: [concurrency]
+    status: learning
+    priority: low
+    kind: theory
+    minutes: 3
+    asks: [volatile]
+    practiced: [200 good]
+    page: |
+      It promises that every thread **sees the newest value**, and that what was written before it can be seen as well.
+
+      It does not make several steps one. `count++` reads, adds and writes, so two threads can still lose a count. Use `AtomicInteger` or a lock for that.
+
+lines: |
+  garbage-collector > part-of > java-memory
+  heap-and-stack > part-of > java-memory
+  garbage-collector > related > heap-and-stack | cleans up
+  virtual-thread > alternative-to > thread-pool
+  hash-map > related > heap-and-stack | lives on the heap

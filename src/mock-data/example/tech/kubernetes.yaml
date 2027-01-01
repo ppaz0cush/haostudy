@@ -1,0 +1,317 @@
+topics:
+  kubernetes: { name: Kubernetes, color: indigo }
+  workloads: { name: Workloads, color: blue, in: kubernetes }
+  deployment: { name: Deployment, color: blue, in: workloads }
+  stateful: { name: Stateful, color: purple, in: workloads }
+  k8s-networking: { name: Networking, color: teal, in: kubernetes }
+  control-plane: { name: Control plane, color: orange, in: kubernetes }
+
+concepts:
+  how-kubernetes-works:
+    name: How Kubernetes works
+    type: wiki
+    topics: [kubernetes]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 20
+    practiced: [27 partly, 9 good]
+    page: |
+      You say what you want, and Kubernetes makes it true and keeps it true. That is the whole idea. Everything else is somebody who watches one part of it.
+
+      ![How Kubernetes works](drawing:drw_how-kubernetes-works)
+
+      ## From `kubectl apply` to a running container
+
+      1. The **API server** checks the Deployment and stores it in **etcd**.
+      2. A **controller** sees a Deployment without Pods, and creates them. They have no node yet.
+      3. The **scheduler** sees Pods without a node, and chooses one for each.
+      4. The **kubelet** on this node sees a new Pod for it, and starts the containers.
+
+      {==Nobody calls the next one.==}{>>Each part only talks to the API server. So any of them can crash, and goes on later where it stopped.<<} Each one watches the API server, and does its part.
+
+      ## What to say in an interview
+
+      > It is a *control loop*: compare what should be with what is, do one thing about the difference, and begin again.
+  pod:
+    name: Pod
+    topics: [workloads]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 3
+    practiced: [52 partly, 18 good]
+    page: |
+      The smallest thing that Kubernetes runs: one container, or a few that have to be together. They share an address and can share files.
+
+      A Pod is never repaired or moved. When it is gone, a new one with a new name and a new address takes its place. {==So never use the address of a Pod.==}{>>That is what a *Service* is for.<<}
+  deployment-concept:
+    name: Deployment
+    topics: [deployment]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 5
+    practiced: [31 partly, 13 good]
+    page: |
+      Says how many Pods of one kind there should be, and how to get from an old version to a new one. For programs that keep nothing themselves.
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      spec:
+        replicas: 3
+        strategy:
+          rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+      ```
+
+      ## A new version
+
+      ![A rolling update](drawing:drw_rolling-update)
+
+      It makes a second [ReplicaSet](/concepts/cpt_replica-set) and moves the Pods over one by one. The old one stays with zero Pods, so going back is quick: `kubectl rollout undo`.
+  replica-set:
+    name: ReplicaSet
+    topics: [deployment]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 3
+    page: |
+      Keeps a number of equal Pods alive. Nobody makes one by hand: a Deployment makes one for each version.
+  statefulset:
+    name: StatefulSet
+    topics: [stateful]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 5
+    practiced: [98 good]
+    page: |
+      Like a Deployment, for programs that keep data. Each Pod has
+
+      - a name that stays: `db-0`, `db-1`
+      - a disk of its own, which waits for it when it is gone
+      - its turn: they start and stop one after the other
+  k8s-service:
+    name: Service
+    topics: [k8s-networking]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 3
+    practiced: [23 good]
+    page: |
+      One address that stays, in front of Pods that come and go. It finds them by their **labels**, and only sends to those that are ready.
+
+      | Type | Who can reach it |
+      | --- | --- |
+      | ClusterIP | Only the cluster. The default |
+      | NodePort | Everybody who can reach a node, at a high port |
+      | LoadBalancer | The internet, through a load balancer of the cloud |
+  probes:
+    name: Liveness and readiness
+    topics: [workloads]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 5
+    practiced: [12 no]
+    missed: The database must not be part of the liveness probe
+    page: |
+      Two questions that the kubelet asks a container again and again:
+
+      - **Readiness:** can you take requests? If not, the Service sends it none. It is not restarted.
+      - **Liveness:** are you still alive? If not, it is restarted.
+
+      {==Never ask the database in the liveness probe.==}{>>If the database is slow for a minute, **all** Pods are restarted at once. That makes it worse.<<}
+  api-server:
+    name: API server
+    topics: [control-plane]
+    status: learning
+    priority: medium
+    kind: theory
+    page: |
+      The door to the cluster. Everybody talks to it, and only it talks to etcd. It checks who somebody is and whether the request is allowed and complete.
+  etcd:
+    name: etcd
+    topics: [control-plane]
+    status: learning
+    priority: medium
+    kind: theory
+    page: |
+      A small database with everything that the cluster should be and is. It runs on three or five machines that agree by *Raft*, so it goes on when one of three is gone.
+
+      Without a backup of it, the cluster cannot be brought back.
+  scheduler:
+    name: Scheduler
+    topics: [control-plane]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 3
+    practiced: [4 good]
+    page: |
+      Chooses a node for each new Pod. First it leaves out the nodes that do not fit, for example because of too little memory. Then it gives the others points, and takes the best.
+
+      It looks at what the Pods have **requested**, not at what they really use.
+  controller:
+    name: Controller
+    topics: [control-plane]
+    status: editing
+    priority: medium
+    kind: theory
+    page: |
+      A loop that compares what should be with what is, and does something about the difference. There is one for each kind of thing.
+  kubelet:
+    name: Kubelet
+    topics: [control-plane, workloads]
+    status: new
+    priority: low
+    kind: theory
+    page: |
+      Runs on every node, and starts and watches the containers there.
+
+  q-pod-restarts:
+    name: Why does a Pod restart?
+    type: question
+    topics: [workloads]
+    status: solid
+    priority: high
+    kind: realworld
+    minutes: 5
+    asks: [pod, probes]
+    practiced: [35 no, 20 no, 2 no]
+    missed: Forgot the liveness probe
+    page: |
+      Strictly, its **container** is restarted, and the Pod stays. Reasons:
+
+      - The program ended or crashed.
+      - It used more memory than its limit: `OOMKilled`.
+      - Its liveness probe failed.
+
+      ```sh
+      kubectl describe pod web-7d9      # the last state, and why
+      kubectl logs web-7d9 --previous   # what it said before
+      ```
+
+      After each crash, Kubernetes waits longer before it tries again, up to five minutes: `CrashLoopBackOff`.
+  q-deployment-statefulset:
+    name: What is the difference between a Deployment and a StatefulSet?
+    type: question
+    topics: [deployment, stateful]
+    status: solid
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    asks: [deployment-concept, statefulset]
+    page: |
+      To a **Deployment**, all Pods are the same. They get random names, start at the same time, and it does not matter which one goes. For web servers.
+
+      A **StatefulSet** gives each Pod a name that stays and a disk of its own, and starts them one after the other. For a database, or for Kafka.
+
+      If you can, let somebody else run the database, and use only Deployments.
+  q-service-finds-pods:
+    name: How does a Service find its Pods?
+    type: question
+    topics: [k8s-networking]
+    status: solid
+    priority: medium
+    kind: theory
+    minutes: 3
+    asks: [k8s-service, pod]
+    practiced: [16 good, 2 good]
+    page: |
+      By their labels. The Service has a **selector**, such as `app: web`. Kubernetes keeps a list of all ready Pods with this label, in an *EndpointSlice*.
+
+      `kube-proxy` on each node turns this list into rules of the network. So a packet to the address of the Service goes straight to one of the Pods.
+
+      If nobody answers, look at the list first: `kubectl get endpointslices`. If it is empty, the labels are wrong, or no Pod is ready.
+  q-readiness:
+    name: What does a readiness probe do?
+    type: question
+    topics: [workloads, k8s-networking]
+    status: learning
+    priority: high
+    kind: theory
+    minutes: 3
+    asks: [probes, k8s-service]
+    practiced: [28 partly, 4 partly]
+    missed: It does not restart the Pod
+    page: |
+      It says whether a Pod can take requests. While it fails, the Service sends nothing to this Pod. **It does not restart it:** that is what the liveness probe does.
+
+      It is also what makes an update safe: the old Pod only goes when the new one is ready.
+  q-zero-downtime:
+    name: How do you bring out a new version without any failed request?
+    type: question
+    topics: [deployment]
+    status: learning
+    priority: high
+    kind: realworld
+    minutes: 10
+    asks: [deployment-concept, probes]
+    practiced: [22 partly]
+    missed: preStop sleep
+    page: |
+      1. `maxUnavailable: 0`, so there are never fewer Pods than needed.
+      2. A **readiness probe** that is honest: only yes when the program can really work.
+      3. **Stop cleanly.** On `SIGTERM`, finish the requests that are running.
+      4. **Wait a few seconds before stopping** (`preStop`), because the other nodes learn a moment later that this Pod is going.
+      5. The database has to fit to the old and the new version at the same time. So add a column first, and take the old one away a version later.
+  q-requests-limits:
+    name: What is the difference between a request and a limit?
+    type: question
+    topics: [workloads]
+    status: learning
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    asks: [scheduler, pod]
+    page: |
+      The **request** is what the Pod is promised. The scheduler only looks at this.
+
+      The **limit** is what it can take at most:
+
+      - More memory than the limit: the container is killed.
+      - More CPU than the limit: it only gets slower.
+
+      For memory, the same value for both is a good beginning. For CPU, many teams set no limit at all.
+  q-service-types:
+    name: |
+      Explain the three types of a Service:
+      1. ClusterIP
+      2. NodePort
+      3. LoadBalancer
+    type: question
+    topics: [k8s-networking]
+    status: learning
+    priority: low
+    kind: theory
+    minutes: 5
+    asks: [k8s-service]
+    page: |
+      Each one contains the one before it.
+
+      1. **ClusterIP:** an address inside of the cluster. For programs that talk to each other.
+      2. **NodePort:** the same port on every node, between 30000 and 32767. For tests.
+      3. **LoadBalancer:** a load balancer of the cloud that leads to these ports. Each one costs money, so there is usually one with an *Ingress* behind it for all.
+
+lines: |
+  api-server > uses > etcd
+  scheduler > uses > api-server | watches
+  controller > uses > api-server | watches
+  kubelet > uses > api-server | watches
+  controller > related > deployment-concept | looks after
+  deployment-concept > uses > replica-set
+  replica-set > related > pod | keeps alive
+  kubelet > related > pod | starts
+  scheduler > related > pod | chooses a node for
+  k8s-service > depends-on > pod
+  statefulset > alternative-to > deployment-concept
+  probes > part-of > pod
+line-notes:
+  api-server--etcd: |
+    **Only** the API server may talk to etcd. Everybody else asks the API server.
+  k8s-service--pod: |
+    It finds them by their *labels*, never by their names.

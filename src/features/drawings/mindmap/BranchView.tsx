@@ -3,6 +3,7 @@ import { createContext, use, useEffectEvent, useLayoutEffect, useRef } from 'rea
 import { useStore } from 'zustand';
 import { cn } from '@/shared/lib/cn';
 import type { MapEditing } from './editing';
+import { CornerSigns } from '../nodes/Signs';
 import { fontOf, type BranchNode } from './nodes';
 
 interface BranchActions {
@@ -10,6 +11,8 @@ interface BranchActions {
   toggleFold: (id: string) => void;
   /** Something new leads to a concept or question from the beginning. */
   onRefer: (() => void) | null;
+  onNote: (id: string, anchor: Element, isWriting: boolean) => void;
+  onOpened: (id: string) => void;
   /** The keys are for the map again. */
   onWritten: () => void;
 }
@@ -17,7 +20,7 @@ export const BranchActionsContext = createContext<BranchActions | null>(null);
 
 export function BranchView({ id, data }: NodeProps<BranchNode>) {
   const { lines, depth, side, tone, isUntitled, mark, hint, below, isFolded } = data;
-  const { toggleFold } = use(BranchActionsContext)!;
+  const { toggleFold, onNote, onOpened } = use(BranchActionsContext)!;
   return (
     <div
       data-tone={tone}
@@ -33,6 +36,13 @@ export function BranchView({ id, data }: NodeProps<BranchNode>) {
       {mark && <i data-tone={mark} className="map-mark" />}
       <span className={cn('whitespace-pre', isUntitled && 'opacity-60')}>{lines.join('\n')}</span>
       {data.isWriting && <Words id={id} isLinked={mark !== null} />}
+      <CornerSigns
+        name={lines.join(' ')}
+        note={data.note}
+        conceptId={data.conceptId}
+        onNote={(anchor, isWriting) => onNote(id, anchor, isWriting)}
+        onOpened={() => onOpened(id)}
+      />
       {depth > 0 && below > 0 && !data.isWriting && (
         <button
           type="button"

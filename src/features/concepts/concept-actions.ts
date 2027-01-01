@@ -1,11 +1,9 @@
 import { CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
-import { copyText, transact, undoHandle, useEntities } from '@/data';
+import { copyText, transact, useEntities } from '@/data';
 import {
   choicesOf,
   createConcept,
-  deleteConcepts,
   documentIdFor,
-  firstLine,
   isEmptyDocument,
   onOneLine,
   TYPE_FIELD_ID,
@@ -16,12 +14,11 @@ import {
 } from '@/domain';
 import { openHistory } from '@/features/history';
 import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
-import { plural, reasonOf } from '@/shared/lib/format';
+import { reasonOf } from '@/shared/lib/format';
 import type { MenuEntry, MenuItem } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
-
-/** The name as lists and messages have it. */
-export const nameOf = ({ title }: Pick<Concept, 'title'>): string => firstLine(title) || 'Untitled';
+import { nameOf } from './concept-name';
+import { removeConcepts } from './deleting/remove-concepts';
 
 /** What is done with concepts from the interface, with its wording and undo. */
 export const conceptActions = {
@@ -47,18 +44,6 @@ export const conceptActions = {
       return copy;
     });
     return id;
-  },
-
-  remove(ids: readonly Id[]): void {
-    const [only] = ids.length === 1 ? ids : [];
-    const concept = only && useEntities.getState().concepts.get(only);
-    const what = concept ? `“${nameOf(concept)}”` : plural(ids.length, 'concept');
-    transact({ label: `Delete ${what}` }, (tx) => deleteConcepts(tx, ids));
-    toast({
-      title: `Deleted ${what}`,
-      description: `${ids.length === 1 ? 'It is' : 'They are'} in the trash, with the page and the lines.`,
-      action: { label: 'Undo', onClick: undoHandle() },
-    });
   },
 };
 
@@ -126,10 +111,7 @@ export const conceptMenu = (
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      onSelect: () => {
-        conceptActions.remove([id]);
-        onDeleted?.();
-      },
+      onSelect: () => removeConcepts([id], onDeleted),
     },
   ];
 };

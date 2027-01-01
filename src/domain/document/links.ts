@@ -1,7 +1,8 @@
 import type { Id } from '../entities/common';
 import type { DocBlock, DocInline } from '../entities/document';
 import { SPACES, splitPath, type Space } from '../spaces';
-import { cellContent, inlineContent, isTable } from './plain-text';
+import { readNote } from '../notes/note';
+import { cellContent, inlineContent, isTable, notesOf } from './plain-text';
 
 /** A concept or question that a text links to. */
 export interface LinkedItem {
@@ -53,10 +54,18 @@ const hrefsOf = (block: DocBlock): string[] => {
   return content.flatMap((item) => ('href' in item ? [item.href] : []));
 };
 
-/** All links of a text to concepts and questions, in their order, with the block that each of them is in. */
+/** Where the links in the notes of a block lead to. */
+const hrefsInNotes = (block: DocBlock): string[] =>
+  notesOf(block).flatMap((note) =>
+    readNote(note).flatMap(({ content }) =>
+      content.flatMap((item) => ('href' in item ? [item.href] : [])),
+    ),
+  );
+
+/** All links of a text to concepts and questions, in their order, with the block that each of them is in. Those in notes follow the others of their block. */
 export const linksIn = (blocks: readonly DocBlock[]): (LinkedItem & { blockId: Id })[] =>
   blocks.flatMap((block) => [
-    ...hrefsOf(block)
+    ...[...hrefsOf(block), ...hrefsInNotes(block)]
       .flatMap((href) => linkedItem(href) ?? [])
       .map((item) => ({ ...item, blockId: block.id })),
     ...linksIn(block.children),

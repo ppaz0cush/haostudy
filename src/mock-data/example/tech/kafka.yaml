@@ -1,0 +1,199 @@
+topics:
+  kafka: { name: Kafka, color: gray }
+  producers: { name: Producers, color: orange, in: kafka }
+  consumers: { name: Consumers, color: green, in: kafka }
+  consumer-groups: { name: Consumer groups, color: green, in: consumers }
+  brokers: { name: Brokers, color: red, in: kafka }
+
+concepts:
+  kafka-partition:
+    name: Partition
+    topics: [brokers]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 5
+    practiced: [45 partly, 16 good]
+    page: |
+      A topic in Kafka is split into partitions. Each one is a list to which messages are only added at the end.
+
+      - **Order** is only kept inside of one partition.
+      - **The key** of a message decides where it goes. The same key always goes to the same partition, {==as long as their number stays the same==}{>>After adding partitions, old and new messages of one user can be in two different ones.<<}.
+      - **Their number** is the limit for how many consumers of one group can work at the same time.
+  consumer-group:
+    name: Consumer group
+    topics: [consumer-groups]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 3
+    practiced: [120 good]
+    page: |
+      Several consumers that share the work. Each partition is read by exactly one of them, and one consumer can read several partitions.
+
+      Two groups know nothing of each other. Each one gets every message, so the mail service and the statistics can both read the orders.
+
+      With more consumers than partitions, some have nothing to do.
+  kafka-offset:
+    name: Offset
+    topics: [consumers]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 3
+    practiced: [10 partly]
+    page: |
+      The number of a message in its partition. A group stores up to which one it has read, and goes on there after a crash.
+
+      **When** it stores that decides what a crash does:
+
+      - Before the work: a message can be lost.
+      - After the work: a message can be done twice.
+  kafka-replication:
+    name: In-sync replicas
+    topics: [brokers]
+    status: editing
+    priority: medium
+    kind: trade-off
+    page: |
+      Each partition has a leader and copies on other brokers. Those that are not behind are *in sync*.
+
+      With `acks=all` and `min.insync.replicas=2`, a message counts as written only when two brokers have it. So one broker can fail, and nothing is lost.
+  idempotent-producer:
+    name: Idempotent producer
+    topics: [producers]
+    status: new
+    priority: low
+    kind: theory
+    page: |
+      Kafka gives each message of a producer a number, so that a second attempt is not written twice.
+  kafka-on-k8s:
+    name: Kafka on Kubernetes
+    topics: [brokers, stateful]
+    status: editing
+    priority: low
+    kind: realworld
+    minutes: 10
+    page: |
+      Every broker needs a name that stays the same, and a disk that belongs to it. So it runs as a [StatefulSet](/concepts/cpt_statefulset), usually with an operator such as Strimzi.
+
+      What still has to be decided: how long a broker gets to stop, and that two brokers never run on the same node.
+
+  q-partition-order:
+    name: Why does Kafka keep the order only inside of a partition?
+    type: question
+    topics: [brokers]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 3
+    asks: [kafka-partition]
+    practiced: [29 partly, 9 good]
+    page: |
+      Each partition is a list of its own, on a broker of its own. Two partitions are written at the same time, so nobody knows which message was first.
+
+      If the order matters for one user, use his id as the **key**. Then all his messages are in the same partition.
+
+      An order over everything needs a topic with one partition. That is slow, because only one consumer can read it.
+  q-slow-consumer:
+    name: What happens when a consumer is too slow?
+    type: question
+    topics: [consumer-groups]
+    status: learning
+    priority: high
+    kind: realworld
+    minutes: 5
+    asks: [consumer-group, kafka-offset]
+    practiced: [17 no]
+    missed: max.poll.interval.ms
+    page: |
+      Messages arrive faster than it reads them, so its **lag** grows. Nothing is lost at first, because Kafka keeps them. But after the retention time it deletes them, whether they were read or not.
+
+      It can get worse: if one round of work takes longer than `max.poll.interval.ms`, Kafka thinks that the consumer is dead and gives its partitions to another one. That one gets the same slow messages.
+
+      1. Find out what is slow. Often it is one call to a database for each message. Do many at once.
+      2. Add consumers, up to the number of partitions.
+      3. Take fewer messages at a time (`max.poll.records`).
+  q-lost-or-twice:
+    name: |
+      When is a message in Kafka
+      - lost?
+      - handled twice?
+    type: question
+    topics: [consumers, producers]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 10
+    asks: [kafka-offset, kafka-replication, idempotent-producer]
+    practiced: [40 no, 24 no, 5 partly]
+    missed: acks=1 and the leader dies
+    page: |
+      ## Lost
+
+      - The producer does not wait for the copies (`acks=1`), and the leader dies.
+      - The consumer stores the offset first, and crashes while it works.
+
+      ## Twice
+
+      - The consumer does the work, and crashes before it stores the offset.
+      - The producer tries again because the answer got lost, and is not idempotent.
+
+      The usual choice: {==rather twice than lost==}{>>In Kafka’s words: *at least once*.<<}, and make the work safe to repeat, for example with a unique key in the database.
+  q-partition-count:
+    name: How many partitions should a topic have?
+    type: question
+    topics: [brokers]
+    status: editing
+    priority: low
+    kind: trade-off
+    minutes: 5
+    asks: [kafka-partition]
+    page: |
+      At least as many as the consumers that you will need when there is the most to do. Measure what one consumer can handle per second, and divide.
+
+      Take some more than today needs, because adding them later changes where the keys go. But not thousands: each one costs memory and files, and makes it slower when a broker fails.
+  q-rebalance:
+    name: What is a rebalance, and why can it hurt?
+    type: question
+    topics: [consumer-groups]
+    status: learning
+    priority: medium
+    kind: realworld
+    minutes: 5
+    asks: [consumer-group]
+    practiced: [150 partly]
+    page: |
+      When a consumer joins or leaves the group, the partitions are given out anew. In the old way, **all** consumers stop until that is done.
+
+      It hurts when it happens again and again: at every deployment, or because a slow consumer is thought to be dead.
+
+      - `CooperativeStickyAssignor` only moves the partitions that have to move.
+      - `group.instance.id` lets a consumer come back after a restart without a rebalance.
+  q-kafka-fast:
+    name: Why is Kafka fast, although it writes everything to disk?
+    type: question
+    topics: [brokers]
+    status: learning
+    priority: low
+    kind: theory
+    minutes: 3
+    asks: [kafka-partition]
+    practiced: [7 good]
+    page: |
+      - It only adds at the end, and a disk is fast when it does not have to jump.
+      - It writes to the memory of the operating system first, which brings it to disk later. The copies on other brokers are the protection.
+      - Producers and consumers send many messages at once.
+      - It hands the bytes from the file to the network without looking into them (*zero copy*). That stops working with TLS.
+
+lines: |
+  kafka-partition > enables > consumer-group | is what they share
+  kafka-offset > part-of > consumer-group
+  kafka-replication > related > kafka-partition | keeps copies of
+  idempotent-producer > related > idempotency-key | is the same idea as
+  kafka-on-k8s > uses > statefulset
+  kafka-partition > related > db-sharding | is the same idea as
+line-notes:
+  kafka-partition--consumer-group: |
+    - 6 partitions and 3 consumers: each one reads 2
+    - 6 partitions and 8 consumers: **2 do nothing**
