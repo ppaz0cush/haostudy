@@ -30,6 +30,7 @@ The API refuses these to every program, and says why:
   Mermaid: a `mermaid` code block in a text.
 - **The status of a concept,** and **what he has missed** when he practiced.
 - The block of a question on a page, because it makes a line as well. A concept of the type `question` you can make.
+- Sharing a concept with others, and knowing which ones are shared.
 - Changing practice from the past, deleting for good, replacing all data, the password, keys, and [Render](decisions/0020-render.md).
 
 ## A key

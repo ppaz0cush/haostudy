@@ -15,7 +15,7 @@ of the address bar gives it a window of its own.
 - _+ New, Knowledge graph_ begins with a drawing: double-click for a node, `Tab` for the next one, and "Point to a concept" (`C`) when it is worth it: one that exists, or a new one.
 - _Practice_ is a button on every table view: answer in your mind, look at the page, rate yourself.
 - **Life**, in the menu at the top left, is a second workspace for everything else. It shares nothing with **Tech**.
-- **Render**, also there, has pages of HTML, for example from an AI. Drop files there, and everybody who has their link can open them without a password.
+- **Render**, also there, has pages of HTML, for example from an AI. Drop files there. Only you can open them, until you make one public: then everybody who has its link can, without a password.
 
 ## AI assistants
 

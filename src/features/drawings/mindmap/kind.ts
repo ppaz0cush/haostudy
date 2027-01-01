@@ -1,7 +1,7 @@
 import { Network } from 'lucide-react';
 import { beginMindmap, MINDMAP_FORMAT } from '@/domain';
 import type { DrawingKind } from '../engine';
-import { LiveMapPicture } from './MapPicture';
+import { LiveMapPicture } from './LiveMapPicture';
 
 export const mindmap: DrawingKind = {
   format: MINDMAP_FORMAT,

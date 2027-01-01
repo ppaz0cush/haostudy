@@ -197,3 +197,23 @@ export async function loseText({ db }: TestServer, id: string): Promise<string> 
   ]);
   return textId;
 }
+
+/** A concept with nothing but a name and a page, as it is stored. Its text has the id `doc_<id>`. */
+export const conceptWith = (id: string, title: string, more: object = {}) => ({
+  id,
+  title,
+  otherNames: [],
+  topicIds: [],
+  status: 'editing',
+  priority: 'medium',
+  missed: '',
+  lastResult: null,
+  practicedAt: null,
+  practiceCount: 0,
+  values: {},
+  datesSetAt: null,
+  typeId: null,
+  documentId: `doc_${id}`,
+  ...DATES,
+  ...more,
+});

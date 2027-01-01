@@ -10,6 +10,7 @@ import { ConceptMenuButton } from './ConceptMenuButton';
 import { ConceptSections } from './ConceptSections';
 import { ConceptText, noteDocument, noteEdited } from './ConceptText';
 import { NoConcept } from './NoConcept';
+import { SharedButton } from './sharing';
 
 /** `/concepts/<id>`, also with a passage (`#<block>`). A drawing of it on the full screen (`?drawing=<id>`) is shown by the shell. */
 export function ConceptPage() {
@@ -36,6 +37,7 @@ export function ConceptPage() {
           title={back}
           actions={
             <>
+              <SharedButton concept={concept} />
               {choices}
               <ConceptMenuButton concept={concept} isPage onDeleted={() => goTo(routes.start)} />
             </>

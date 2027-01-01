@@ -6,6 +6,7 @@ import { ConceptMenuButton } from './ConceptMenuButton';
 import { ConceptSections } from './ConceptSections';
 import { ConceptText } from './ConceptText';
 import { NoConcept } from './NoConcept';
+import { SharedButton } from './sharing';
 
 /** A concept in the side panel, which the shell shows for `?peek=concept:<id>`. */
 export function ConceptPanel({
@@ -22,7 +23,12 @@ export function ConceptPanel({
     <div className="px-5 pb-16">
       <ConceptHeading
         concept={concept}
-        actions={<ConceptMenuButton concept={concept} onDeleted={close} />}
+        actions={
+          <>
+            <SharedButton concept={concept} />
+            <ConceptMenuButton concept={concept} onDeleted={close} />
+          </>
+        }
       />
       <div className="mt-4">
         <ConceptText key={concept.id} concept={concept} passage={passage} />

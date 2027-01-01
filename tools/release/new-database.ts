@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { withDatabase } from './database.ts';
-import type { Production } from './production.ts';
+import type { ExactRow, Production } from './production.ts';
 import { requireTables } from './same-tables.ts';
 import { isDatabaseId, loadSettings, readDatabaseId } from './settings.ts';
 import { tell, tellFailure } from './tell.ts';
@@ -8,7 +8,7 @@ import { readMigrationFiles, type MigrationFile } from './try-migrations.ts';
 
 /**
  * Prepares a new, empty database for the website: applies the migrations of this folder to it, and takes over the password and the
- * pages of Render from the database that is in use. Nothing else, and it changes nothing in the one in use. It can be
+ * pages of Render from the database that is in use, with which of them are public. Nothing else, and it changes nothing in the one in use. It can be
  * stopped and run again at any time, and says again whether both are the same. When to do that: docs/deployment.md, "A new database".
  *
  *   node tools/release/new-database.ts <id of the new database>
@@ -33,13 +33,39 @@ const WITHOUT_HTML = 'sha256 NOT IN (SELECT sha256 FROM files)';
 
 export interface Preparation {
   /** The database that is in use. It is only read. */
-  from: Pick<Production, 'readRows'>;
+  from: Pick<Production, 'readRows' | 'readSchema'>;
   to: Pick<
     Production,
     'appliedMigrations' | 'readSchema' | 'applyMigrations' | 'readRows' | 'addRows'
   >;
   migrations: readonly MigrationFile[];
   tell: (text: string) => void;
+}
+
+const ABOUT_PAGES = "kind = 'render'";
+
+/**
+ * What everybody can open stays so, and what is private stays private. Before there was a list of that (`0004_public_links.sql`), every page was public. Concepts that are shared are not in
+ * the new database, so they are left out.
+ */
+async function readPublicPages(from: Preparation['from']): Promise<ExactRow[]> {
+  const isThere = 'sha256 IN (SELECT sha256 FROM files)';
+  if ((await from.readSchema()).some(({ name }) => name === 'public_links')) {
+    return from.readRows(
+      'public_links',
+      `${ABOUT_PAGES} AND target_id IN (SELECT id FROM render_pages WHERE ${isThere})`,
+    );
+  }
+  const pages = await from.readRows('render_pages', isThere);
+  return pages
+    .map(({ id, link, created_at: since }) => ({
+      link: link!,
+      kind: "'render'",
+      target_id: id!,
+      workspace_id: 'NULL',
+      since: since!,
+    }))
+    .toSorted((a, b) => (a.link < b.link ? -1 : 1));
 }
 
 export async function prepareDatabase({ from, to, migrations, tell: say }: Preparation) {
@@ -64,6 +90,14 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
     }
     say(`${what}: ${rows.length}, the same in both.`);
   }
+  const links = await readPublicPages(from);
+  await to.addRows('public_links', links);
+  if (!isDeepStrictEqual(await to.readRows('public_links', ABOUT_PAGES), links)) {
+    throw new Error(
+      'Which pages of Render are public is not the same in both databases. Probably something was changed after the first attempt. Delete the new database, create another one, and begin again.',
+    );
+  }
+  say(`Pages of Render that are public: ${links.length}, the same in both.`);
   const broken = await from.readRows('render_pages', WITHOUT_HTML);
   if (broken.length > 0) {
     say(

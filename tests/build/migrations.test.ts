@@ -27,6 +27,8 @@ const CHECKSUMS = {
   '0001_tech_and_life.sql': 'ce73bdeefbb9ece33857ecc97c6f8a4e591c92fd1eb903a42f67ac1f4cf4d144',
   '0002_letters_of_names.sql': 'd8e309f3a7704505132ebebfdc1a6d396157e99d697c93df1340e3089e6c75b7',
   '0003_other_names.sql': '743ef3aedaf119a4f2ce1d37464af834b2325d3343164668040ab878176ea49f',
+  '0004_public_links.sql': '9271575a12cb1ae7888601917c69bc686e4aff0276d5e44576d55826cb7c08ab',
+  '0005_private_pages.sql': '00e32e504265e01cba35cd929bd560265f474afb4494df50a156f6738e5534c7',
 };
 
 interface Column {

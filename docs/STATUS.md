@@ -10,7 +10,7 @@ with his old notes, until he says that the new one is to be published.** What wa
 Everything in `openspec/specs`. Two workspaces, **Tech** under `/tech` and **Life** under `/life`, separate except for the kinds of line, and alike, except that only Tech is practiced: folders with table views, concepts with a page, topics as a tree, fields of his own, knowledge graphs, mindmaps and free drawings on the page of a concept,
 notes on words and nodes, lines between concepts, search, history and trash, several tabs and computers, backups. In "How it works" in the settings, he looks up what he has forgotten.
 
-**Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected with the password. It sees everything, changes what he asks for except drawings, lines and the
+**Render** has pages of HTML at an address of their own ([decision 0020](decisions/0020-render.md)). They are private until he makes them public ([0028](decisions/0028-private-pages.md)); it is no workspace, and no AI gets in. He can also show the page of a single concept to others ([0027](decisions/0027-sharing.md)). Every AI that speaks the open standard MCP can be connected with the password. It sees everything, changes what he asks for except drawings, lines and the
 status, and each job can be undone ([ai.md](ai.md)). Programs use everything with a key ([api.md](api.md)). `npm start` shows a version of the app on this computer with a folder of data ([maintenance.md](maintenance.md)).
 
 ## Now

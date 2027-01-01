@@ -3,10 +3,10 @@
 How HaoStudy gets to the internet, on Cloudflare's free plan, and how to go back. Cloudflare runs the app and its server, keeps the database (D1)
 and the files (R2). GitHub checks every version, and publishes what comes to `main`. What was needed for that once: [deployment-setup.md](deployment-setup.md).
 
-| Address                                    | For whom                   | What it is                                                                                                                                 |
-| ------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `https://haostudy.<name>.workers.dev`      | You, with your password    | The app, with Render at `/render`, and what AIs and programs use                                                                           |
-| `https://render.<name>.workers.dev/<link>` | Everybody who has the link | One page of [Render](decisions/0020-render.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
+| Address                                    | For whom                                     | What it is                                                                                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://haostudy.<name>.workers.dev`      | You, with your password                      | The app, with Render at `/render`, and what AIs and programs use                                                                                                                                                 |
+| `https://render.<name>.workers.dev/<link>` | Everybody who has the link of what is public | One page of [Render](decisions/0020-render.md), or the page of a concept that is [shared](decisions/0027-sharing.md), and nothing else. A small Worker of its own (`server/render/door`) that asks the first one |
 
 **Where it is.** The address and the numbers of the account and the database are in `~/.config/haostudy/website.env` on the computer of the user, and
 not here, because this repository is public. Wrangler, Cloudflare's tool, is signed in there for all projects of the user.
@@ -37,7 +37,7 @@ the expected version, is it protected, does it refuse strangers? Last comes the 
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
 longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
 
-Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. When only the last one fails, HaoStudy works, links to pages of Render may not, and nobody has to go back. Nothing goes
+Every step starts only when the one before has worked. When one fails, the message says what is true now and how to go back. When only the last one fails, HaoStudy works, links to what is public may not, and nobody has to go back. Nothing goes
 back by itself, because only you know whether something was written since.
 
 The app can stay open. While Cloudflare copies the database, saving waits for a moment. When something is saved during the copy, it is not exact and is made
@@ -61,7 +61,7 @@ _Rollback_. This takes seconds, and the last 100 versions are there. Every migra
 **Every version keeps the database that it was published with.** A version from before [a new database](#a-new-database) opens the old one: it shows the old data and nothing that was written since, and when
 that database was deleted, it does not work at all. A release that fails says so when that is the case.
 
-**Links to pages of Render** do not work with a version from before there was Render, and work again when the newer one is back.
+**What is public** ([decision 0027](decisions/0027-sharing.md)) is known to every version since January 2027. Concepts that are shared do not open with one from before, and everything works again when the newer one is back.
 
 It does not end the connections of AIs. Versions from before 2026-12-28 refuse them and do not show them, and they work again when the newer one is back. Whoever goes
 back because he does not trust an AI disconnects it first, in _Settings, AI access_.
@@ -202,15 +202,15 @@ reads and writes there is far from what one person needs, and nothing limits it,
 The daily limits and the storage count for all projects of the account together. At a daily limit the app stops until 00:00 UTC. Restoring a backup that needs more than a day goes on when you restore the same file again the
 next day; your present data stays in use until it is complete. A full database saves nothing new until something is deleted.
 
-| Free at Cloudflare                   | HaoStudy                                                                                                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours. One each time that somebody opens a page of Render |
-| 100,000 rows written a day           | An ordinary change writes 3 to 17, with its history ([below](#rows-that-a-change-writes)): a long day of writing, about 5,000. Restoring invented content of 13,000 rows needs about 27,000     |
-| 5 million rows read a day            | With the same content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept of it once: about 300,000                                   |
-| 500 MB for the database              | The same content needs 6 MB                                                                                                                                                                     |
-| 10 GB for files and backups          | A backup of it needs 0.7 MB                                                                                                                                                                     |
-| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                                                       |
-| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                                                        |
+| Free at Cloudflare                   | HaoStudy                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours. One each time that somebody opens a page of Render. Somebody who reads a shared concept needs one, and one more for each drawing and picture on it; the program of the page costs none |
+| 100,000 rows written a day           | An ordinary change writes 3 to 17, with its history ([below](#rows-that-a-change-writes)): a long day of writing, about 5,000. Restoring invented content of 13,000 rows needs about 27,000                                                                                                                                         |
+| 5 million rows read a day            | With the same content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept of it once: about 300,000. Somebody who reads a shared concept: about 20, and 200 for a graph with 15 nodes                                                                                     |
+| 500 MB for the database              | The same content needs 6 MB                                                                                                                                                                                                                                                                                                         |
+| 10 GB for files and backups          | A backup of it needs 0.7 MB                                                                                                                                                                                                                                                                                                         |
+| 10 ms of computing per request       | Usual requests need 3 ms there, a few up to 17, and none was stopped ([measured](testing.md#performance))                                                                                                                                                                                                                           |
+| 64 MB for the server program         | 0.4 MB, started in 0.03 s of 1 s allowed                                                                                                                                                                                                                                                                                            |
 
 ### Rows that a change writes
 

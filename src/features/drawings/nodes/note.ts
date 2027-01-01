@@ -1,5 +1,5 @@
 import { onOneLine } from '@/domain';
-import { openNote, type NoteRequest } from '@/features/notes';
+import { openNote, type NoteRequest } from '@/features/notes/reader';
 
 let closeLast = () => {};
 

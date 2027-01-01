@@ -5,6 +5,7 @@ import {
   Download,
   Ellipsis,
   Globe,
+  GlobeLock,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -34,7 +35,15 @@ import { toast } from '@/shared/ui/toast';
 import { addFiles, replaceWith } from './add-pages';
 import { AddPageDialog } from './AddPageDialog';
 import { LinkDialog } from './LinkDialog';
-import { attempt, copyLink, deletePages, openPage, pageMenu, setArchived } from './page-actions';
+import {
+  attempt,
+  copyLink,
+  deletePages,
+  openPage,
+  pageMenu,
+  setArchived,
+  setPublic,
+} from './page-actions';
 import { pageColumns } from './page-columns';
 import { isWholePage } from './read-pages';
 import { SameLinkDialog } from './SameLinkDialog';
@@ -58,6 +67,8 @@ function onTabChange(listener: () => void): () => void {
   return () => window.removeEventListener('hashchange', listener);
 }
 
+type Access = 'all' | 'public' | 'private';
+
 interface PageListProps {
   pages: readonly RenderPage[];
   /** Leads to the other places of the app. */
@@ -68,6 +79,7 @@ interface PageListProps {
 export function PageList({ pages, switcher }: PageListProps) {
   const tab = useSyncExternalStore(onTabChange, tabInAddress);
   const [query, setQuery] = useState('');
+  const [access, setAccess] = useState<Access>('all');
   const [selection, setSelection] = useState(NONE);
   const [layout, setLayout] = useState(NEWEST_FIRST);
   /** The columns in an order that was chosen here, without those that were hidden. */
@@ -83,10 +95,12 @@ export function PageList({ pages, switcher }: PageListProps) {
 
   const words = queryWords(query);
   const isSearching = words.length > 0;
-  const rows = pages.filter((page) =>
-    isSearching
-      ? containsWords(`${page.title} ${page.link}`, words)
-      : page.isArchived === (tab === 'archived'),
+  const rows = pages.filter(
+    (page) =>
+      (access === 'all' || page.isPublic === (access === 'public')) &&
+      (isSearching
+        ? containsWords(`${page.title} ${page.link}`, words)
+        : page.isArchived === (tab === 'archived')),
   );
   const selected = rows.filter(({ id }) => selection.has(id));
   const archived = pages.filter(({ isArchived }) => isArchived).length;
@@ -108,6 +122,7 @@ export function PageList({ pages, switcher }: PageListProps) {
     const added = await addFiles(files);
     if (!added.some((page) => !page.isArchived)) return;
     setQuery('');
+    setAccess('all');
     showTab('active');
   };
   const chooseNew = async () => add(await chooseFiles('.html,.htm,.zip', true));
@@ -177,6 +192,16 @@ export function PageList({ pages, switcher }: PageListProps) {
           <Button size="sm" icon={Copy} onClick={() => void copyLink(selected)}>
             {selected.length === 1 ? 'Copy link' : 'Copy links'}
           </Button>
+          {selected.some(({ isPublic }) => !isPublic) && (
+            <Button size="sm" icon={Globe} onClick={() => void setPublic(selected, true)}>
+              Make public
+            </Button>
+          )}
+          {selected.some(({ isPublic }) => isPublic) && (
+            <Button size="sm" icon={GlobeLock} onClick={() => void setPublic(selected, false)}>
+              Make private
+            </Button>
+          )}
           {selected.some(({ isArchived }) => !isArchived) && (
             <Button size="sm" icon={Archive} onClick={() => void setArchived(selected, true)}>
               Archive
@@ -218,6 +243,16 @@ export function PageList({ pages, switcher }: PageListProps) {
               setQuery('');
               showTab(next);
             }}
+          />
+          <Segmented
+            label="Who can open them"
+            value={access}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'public', label: 'Public' },
+              { value: 'private', label: 'Private' },
+            ]}
+            onValueChange={setAccess}
           />
           <SearchInput
             ref={search}
@@ -268,18 +303,20 @@ export function PageList({ pages, switcher }: PageListProps) {
               title={`No page matches “${query.trim()}”`}
               className="py-20"
             />
+          ) : access !== 'all' ? (
+            <EmptyState icon={Globe} title={`No ${access} pages here`} className="py-20" />
           ) : tab === 'archived' ? (
             <EmptyState
               icon={Archive}
               title="Nothing is archived"
-              description="Archiving only tidies this list. Everybody who has the link can still open the page."
+              description="Archiving only tidies this list. Whoever can open a page still can."
               className="py-20"
             />
           ) : (
             <EmptyState
               icon={Globe}
               title={pages.length === 0 ? 'No pages yet' : 'No active pages'}
-              description="Drop .html files here, or press Ctrl+V with the HTML copied. Everybody who has its link can open a page, without a password."
+              description="Drop .html files here, or press Ctrl+V with the HTML copied. Only you can open a page, until you make it public."
               action={addButton}
               className="py-20"
             />
@@ -298,7 +335,7 @@ export function PageList({ pages, switcher }: PageListProps) {
       {isAbove && (
         <div className="pointer-events-none fixed inset-2 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent-soft">
           <span className="rounded-md bg-raised px-4 py-2 text-lg font-semibold shadow-popup">
-            Drop to make it public
+            Drop to add
           </span>
         </div>
       )}

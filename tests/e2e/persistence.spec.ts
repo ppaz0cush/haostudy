@@ -204,7 +204,7 @@ test.describe('the copy in this browser', () => {
     await expect(page.getByText('Cache, renamed elsewhere').first()).toBeVisible();
     await expect
       .poll(() => new Set(loaded))
-      .toEqual(new Set(['workspace', 'changes', 'settings', 'doc_cpt_cache', 'uses']));
+      .toEqual(new Set(['workspace', 'changes', 'settings', 'sharing', 'doc_cpt_cache', 'uses']));
   });
 
   test.describe('after the session has ended', () => {

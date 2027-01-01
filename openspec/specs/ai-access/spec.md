@@ -215,7 +215,7 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 ### Requirement: What only the user does
 
-An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make lines between concepts, set the status of a concept, or write what he has missed. This SHALL hold for programs with a key as well.
+An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make lines between concepts, set the status of a concept, write what he has missed, or [show a concept to others](../sharing/spec.md). This SHALL hold for programs with a key as well.
 
 #### Scenario: Looking at a drawing
 

@@ -14,7 +14,7 @@ export function SameLinkDialog() {
       open
       onOpenChange={() => answer('leave-out')}
       title={isOne ? 'There is a page with this link' : `${taken.length} links are taken`}
-      description={`Replace ${isOne ? 'it' : 'them'}, and everybody who has ${isOne ? 'the link' : 'a link'} sees the new HTML. What is there now is gone for good.`}
+      description={`Replace ${isOne ? 'it' : 'them'}, and ${isOne ? 'its link shows' : 'their links show'} the new HTML. What is there now is gone for good.`}
       footer={
         <>
           <Button onClick={() => answer('leave-out')}>

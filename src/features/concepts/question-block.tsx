@@ -15,6 +15,7 @@ import {
 import { cursorAnchor, definePageBlock, type PageBlockProps } from '@/features/documents';
 import { PeekLink, routes } from '@/navigation';
 import { askForConcept } from './ask-for-name';
+import { QuestionFrame } from './QuestionFrame';
 
 interface QuestionProps {
   /** The address of the question, so whoever looks for links in a text finds it. */
@@ -83,19 +84,12 @@ function QuestionBlock({ props: { href } }: PageBlockProps<QuestionProps>) {
   const id = conceptOfLink(href);
   const question = useConcept(id);
   return (
-    <div className="my-0.5 flex items-start gap-2 rounded-md border border-line px-3 py-2">
-      <MessageCircleQuestion size={16} aria-hidden className="mt-0.5 shrink-0 text-fg-faint" />
+    <QuestionFrame>
       {question ? (
-        <PeekLink
-          item={{ type: 'concept', id: question.id }}
-          // Not like a link in the text.
-          className="min-w-0 flex-1 whitespace-pre-line text-fg! no-underline! hover:underline!"
-        >
-          {question.title}
-        </PeekLink>
+        <PeekLink item={{ type: 'concept', id: question.id }}>{question.title}</PeekLink>
       ) : (
         <span className="text-fg-faint">This question was deleted</span>
       )}
-    </div>
+    </QuestionFrame>
   );
 }
