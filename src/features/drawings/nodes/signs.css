@@ -6,3 +6,8 @@
 .drawing-sign:hover circle:first-of-type {
   stroke: var(--accent) !important;
 }
+/* On a page, a click anywhere else opens the drawing, whose button lies below its picture. The text around it has rules of its own about what can be clicked. */
+.drawing-picture,
+.drawing-picture :not(.drawing-sign, .drawing-sign *) {
+  pointer-events: none !important;
+}

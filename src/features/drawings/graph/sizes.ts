@@ -60,17 +60,26 @@ export const asDrawn = (node: GraphNode, text = node.text): GraphNode & Fitted =
   return { ...node, text, lines, height: Math.max(node.height, height) };
 };
 
+/** Which part of a node stays where it is when it gets another size. */
+export type Staying = 'middle' | 'left' | 'right' | 'top' | 'bottom';
+
 /**
- * Changes what decides about the size. A node that had the size that belongs to its words gets the one that belongs to the new ones, around the same middle. One that the user
- * has made larger or smaller keeps his.
+ * Changes what decides about the size. A node that had the size that belongs to its words gets the one that belongs to the new ones. One that the user has made larger or
+ * smaller keeps his.
  */
-export function resizing(node: GraphNode, before: string, change: () => void): void {
+export function resizing(
+  node: GraphNode,
+  before: string,
+  change: () => void,
+  staying: Staying = 'middle',
+): void {
   const old = suggestSize(before, node.shape);
   const isHis = node.width !== old.width || node.height !== old.height;
   change();
   if (isHis) return;
   const { width, height } = suggestSize(node.text, node.shape);
-  node.x = Math.round(node.x + (node.width - width) / 2);
-  node.y = Math.round(node.y + (node.height - height) / 2);
+  const [right, down] = [node.width - width, node.height - height];
+  node.x = Math.round(node.x + right * (staying === 'left' ? 0 : staying === 'right' ? 1 : 0.5));
+  node.y = Math.round(node.y + down * (staying === 'top' ? 0 : staying === 'bottom' ? 1 : 0.5));
   Object.assign(node, { width, height });
 }

@@ -53,10 +53,17 @@ export function ThingView({ id, data, selected, isConnectable, width }: NodeProp
         onNote={(anchor, isOpenedToWrite) => onNote(id, anchor, isOpenedToWrite)}
         onOpened={() => onOpened(id)}
       />
-      {isConnectable && !isWriting && (
+      {isConnectable && (
         <>
           {SIDES.map((side) => (
-            <Handle key={side} id={side} type="source" position={side} className="concept-handle" />
+            <Handle
+              key={side}
+              id={side}
+              type="source"
+              position={side}
+              // Never left out: the canvas measures them once, and draws no arrow to a node without any.
+              className={cn('concept-handle', isWriting && 'invisible')}
+            />
           ))}
           {/* While an arrow is drawn, all of it can be the end. */}
           <Handle

@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { retryDrawing, useDrawing } from '@/data';
 import { MINDMAP_FORMAT, type Id } from '@/domain';
@@ -137,12 +144,29 @@ function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
   );
 }
 
+/** What takes the keys of a drawing. */
+const CANVAS = '[role="application"], .excalidraw-container';
+
 /** In Tech and Life: the page of a concept can be open beside it, and everything there works as it does beside a page. */
 function InFront({ id, notice, beside, loadMapSupport }: HostProps & { id: Id }) {
   const [attempt, setAttempt] = useState(0);
   const peek = usePeek();
   const [restoreCursor] = useState(() => rememberCursor(id));
   useEffect(() => restoreCursor, [restoreCursor]);
+  const frame = useRef<HTMLDivElement>(null);
+
+  // What had the focus can disappear, like a note or the bar of something that was taken away. The keys are for the canvas then.
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      const canvas = frame.current?.querySelector<HTMLElement>(CANVAS);
+      if (event.target !== document.body || !canvas) return;
+      canvas.focus({ preventScroll: true });
+      event.stopImmediatePropagation();
+      if (!canvas.dispatchEvent(new KeyboardEvent('keydown', event))) event.preventDefault();
+    };
+    window.addEventListener('keydown', press, true);
+    return () => window.removeEventListener('keydown', press, true);
+  }, []);
 
   /** Escape closes what is open beside it first. Who is writing, and a menu, a note or a picker in front of it, get it before. */
   const onKeyDownCapture = (event: KeyboardEvent) => {
@@ -152,11 +176,12 @@ function InFront({ id, notice, beside, loadMapSupport }: HostProps & { id: Id })
     event.preventDefault();
     event.stopPropagation();
     peek.close();
-    event.currentTarget.querySelector<HTMLElement>('[role="application"]')?.focus();
+    event.currentTarget.querySelector<HTMLElement>(CANVAS)?.focus({ preventScroll: true });
   };
   return (
     <InFrontContext value={true}>
       <div
+        ref={frame}
         role="dialog"
         aria-modal
         aria-label="Drawing"

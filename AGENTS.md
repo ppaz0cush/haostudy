@@ -36,6 +36,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 - Every backup that was ever made still opens with everything in it, and the website can go back to the version from before without losing anything
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
+- The page "How it works" in the settings says what is true now, in simple words. He looks there when he has forgotten something, so a change that it does not know is not finished.
 - `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands and what comes next.
 - The first line of the commit and the title of the pull request say what changes for him: `feat(boards): …`, `fix(search): …`.
 
@@ -71,6 +72,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Where are we, what is next?                         | [status](docs/STATUS.md), [backlog](docs/BACKLOG.md)                                                                                       |
 | What do others work on, what was left unfinished?   | `gh pr list --author @me`, where a draft is unfinished, and `git worktree list`                                                            |
+| What is the new model, what is still open in it?    | [the model](docs/redesign/model.md), [the design](docs/redesign/design.md), [what is open](docs/redesign/open.md)                          |
 | How do I get it to run in a fresh copy?             | [README](README.md#development)                                                                                                            |
 | What does the app do?                               | `openspec/specs`, one folder for each capability                                                                                           |
 | What is expected of a new property, action or page? | [UX](docs/ux.md#what-everything-new-has), [database](docs/database.md#what-has-to-be-true-after-a-change), the `README.md` of the feature  |

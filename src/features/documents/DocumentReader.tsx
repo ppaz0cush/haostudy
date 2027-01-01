@@ -11,6 +11,7 @@ import {
   isTable,
   readDiagram,
   type DocBlock,
+  type Id,
 } from '@/domain';
 import { DiagramFigure } from './DiagramBlock';
 import { DrawingView } from '@/features/drawings';
@@ -21,6 +22,7 @@ import { CodeView } from './CodeView';
 import { FileView } from './FileView';
 import { FoldedPart, ShowsEverything } from './FoldedPart';
 import { InlineContent } from './InlineContent';
+import { TextPlaceContext } from './open-diagram';
 import { PAGE_BLOCKS } from './page-blocks';
 import { PluggedBlock } from './PluggedBlock';
 import { BlockNotes } from './ReaderNotes';
@@ -214,13 +216,13 @@ function BlockContent({ block }: { block: DocBlock }) {
     case 'file':
       return <FileView block={block} />;
     case DRAWING_BLOCK: {
-      const caption = String(props.caption ?? '');
+      const { drawingId, caption = '', width } = props;
       return (
         <figure className="doc-drawing">
-          <DrawingView
-            id={String(props.drawingId ?? '')}
-            caption={caption}
-            width={typeof props.width === 'number' ? props.width : undefined}
+          <ReadDrawing
+            id={String(drawingId ?? '')}
+            caption={String(caption)}
+            width={typeof width === 'number' ? width : undefined}
           />
           {caption && <figcaption>{caption}</figcaption>}
         </figure>
@@ -238,4 +240,10 @@ function BlockContent({ block }: { block: DocBlock }) {
         </div>
       );
   }
+}
+
+/** An earlier version of a page belongs to nobody, so nothing of it can be changed. */
+function ReadDrawing(props: { id: Id; caption: string; width: number | undefined }) {
+  const pageOf = use(TextPlaceContext)?.ownerId;
+  return <DrawingView {...props} pageOf={pageOf} isReadOnly={!pageOf} />;
 }

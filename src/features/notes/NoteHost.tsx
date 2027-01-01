@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useFollowLink } from '@/navigation';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
-import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
+import { isEditable, keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
 import { NoteText } from './NoteText';
@@ -82,6 +82,7 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
     isTaken.current = true;
     handOver.cancel();
     closeNote(key);
+    giveFocusBack(note, opener);
     note.onMakeConcept?.(text.current);
   };
 
@@ -113,6 +114,15 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
       created.destroy();
     };
   }, [hasView, readOnly, value, label]);
+
+  // A click on something that cannot have the focus, such as a canvas, would leave it nowhere, and the keys of a drawing would do nothing. Who clicks beside a text wants to leave it.
+  const comeBack = useEffectEvent(() => {
+    if (!isWriting || isEditable(opener)) return;
+    setTimeout(() => {
+      if (document.activeElement === document.body) giveFocusBack(note, opener);
+    });
+  });
+  useEffect(() => () => comeBack(), []);
 
   // A click has put the cursor where it belongs.
   const hasClicked = useRef(false);

@@ -334,6 +334,17 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
       });
       set({ selectedId: branch.id, chosenId: null });
     },
+    /** A branch with these words, wherever something new was just about to be written. */
+    addNamed(where: NonNullable<Writing['added']>, text: string): void {
+      const branch = createBranch(text);
+      commit((copy) => {
+        if ('at' in where) return putLoose(copy, branch, where.at);
+        if (where.as === 'child') addChild(copy, where.to, branch);
+        else addSibling(copy, where.to, branch);
+        place(copy, branch.id);
+      });
+      set({ selectedId: branch.id, chosenId: null });
+    },
     /** Below the selected one, or in the middle of what is visible when there is none. */
     paste(branches: readonly Branch[], point: { x: number; y: number }): void {
       const { selectedId } = get();
