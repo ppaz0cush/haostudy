@@ -5,7 +5,7 @@ import { parse as parseYaml } from 'yaml';
 /** The app's own names for its folders. `tsconfig.app.json` has the same. */
 export const ALIAS = { '@': fileURLToPath(new URL('../src', import.meta.url)) };
 
-/** Demo content is authored as YAML and shipped as plain JSON, so no parser reaches the browser. */
+/** The example content is authored as YAML and shipped as plain JSON, so no parser reaches the browser. */
 export function yamlPlugin(): Plugin {
   return {
     name: 'haostudy:yaml',

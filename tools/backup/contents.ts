@@ -66,9 +66,15 @@ export async function spacesIn(contents: Contents): Promise<readonly Space[]> {
   const inFolders = SPACES.filter((space) => contents.has(dataPathOf(space)));
   if (inFolders.length > 0) return inFolders;
   const { app } = parseOrEmpty((await readText(contents, DATA_PATH)) ?? '');
-  // Whoever reads it says what is wrong with any other.
-  return [SPACES.find((space) => BACKUP_APPS[space] === app) ?? SPACES[0]];
+  const space = SPACES.find((one) => BACKUP_APPS[one] === app);
+  if (space) return [space];
+  throw new Refusal(
+    String(app).startsWith('haostudy') ? TOO_OLD : `${DATA_PATH} is no backup of HaoStudy.`,
+  );
 }
+
+export const TOO_OLD =
+  'This backup is from before Tech and Life, and cannot be opened any more. Its texts can still be read: unpack it and open index.html, if it has one.';
 
 export function parseOrEmpty(text: string): Readonly<Record<string, unknown>> {
   try {
