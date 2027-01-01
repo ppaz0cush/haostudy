@@ -289,8 +289,8 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     movable,
     canMakeConcepts: pageOf !== null,
     addBeside(id: string): void {
-      const place = placeBeside(id);
-      if (place) reveal([add(place.center, id, place.staying)]);
+      const free = placeBeside(id);
+      if (free) reveal([add(free.center, id, free.staying)]);
     },
     /** Near this place, where it covers nothing. */
     addNear(wanted: Point): void {
@@ -434,8 +434,11 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           nodeIds.length > 0
             ? addFrameAround(copy, nodeIds, look)
             : addFrame(copy, {
-                ...{ ...look, width, height },
-                ...{ x: center.x - width / 2, y: center.y - height / 2 },
+                ...look,
+                width,
+                height,
+                x: center.x - width / 2,
+                y: center.y - height / 2,
               });
         ({ id } = frame);
       });

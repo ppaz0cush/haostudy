@@ -274,15 +274,15 @@ function Canvas({
       };
     });
   };
-  const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {
+  const showNote = (id: string, anchor: Element | DOMRect, startsWriting: boolean) => {
     const now = editing.store.getState().map;
     const branch = findBranch(now.root, id);
     const line = now.lines.find((one) => one.id === id);
-    if (!branch && !line) return showLineNote(id, anchor, isWriting);
+    if (!branch && !line) return showLineNote(id, anchor, startsWriting);
     const isText = branch && pageOf && branch.text.trim() && !targetOf(branch, knowledge)?.title;
     showNoteOn((branch ?? line)!.text || 'this', {
       anchor,
-      isWriting,
+      isWriting: startsWriting,
       value: (branch ?? line)!.note,
       onChange: (note) => editing.setNote(id, note),
       ...(isText && { onMakeConcept: (note) => makeItConcept(id, { note }) }),
@@ -305,7 +305,7 @@ function Canvas({
   const commandsFor = (branch: Branch): BranchCommands => {
     const { link } = branch;
     const related = relatedTo(branch, map, knowledge);
-    const isConcept = targetOf(branch, knowledge)?.title != null;
+    const isConcept = typeof targetOf(branch, knowledge)?.title === 'string';
     return {
       makeConcept:
         pageOf && !isConcept && branch.text.trim() ? () => makeItConcept(branch.id) : null,

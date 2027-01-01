@@ -78,8 +78,12 @@ export const tellLine = (
 ): string => {
   const kind = kindOf(typeId)?.name ?? 'related to';
   return tellArrow({
-    ...{ from: nameOf(from), to: nameOf(to), sign: directed ? '→' : '—' },
-    ...{ words: label || kind, note, more: label ? [`of the kind "${kind}"`] : [] },
+    from: nameOf(from),
+    to: nameOf(to),
+    sign: directed ? '→' : '—',
+    words: label || kind,
+    note,
+    more: label ? [`of the kind "${kind}"`] : [],
   });
 };
 

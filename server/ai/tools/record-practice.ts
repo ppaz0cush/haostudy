@@ -35,7 +35,12 @@ It counts as practiced now, and decides what comes again when: no tomorrow, part
     );
     return edit(editor, {
       load,
-      change: (copy) => ({ recorded: change(copy).map(({ version: _, ...result }) => result) }),
+      change: (copy) => ({
+        recorded: change(copy).map((saved) => {
+          const { version: _, ...result } = saved;
+          return result;
+        }),
+      }),
     });
   },
 });

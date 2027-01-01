@@ -5,15 +5,15 @@ export const PATHS = {
   concept: (id: Id) => `/concepts/${id}`,
   /** One of the drawings on its page, in full. */
   drawing: (conceptId: Id, id: Id) =>
-    `/concepts/${conceptId}?${new URLSearchParams({ drawing: id })}`,
+    `/concepts/${conceptId}?${String(new URLSearchParams({ drawing: id }))}`,
   folder: (id: Id) => `/folders/${id}`,
   /** A tab of its folder. */
   tableView: ({ folderId, id }: { folderId: Id; id: Id }) =>
-    `/folders/${folderId}?${new URLSearchParams({ view: id })}`,
+    `/folders/${folderId}?${String(new URLSearchParams({ view: id }))}`,
   /** These have no page of their own, only a place in a list of the settings. */
-  topic: (_: Id) => '/settings/topics',
-  field: (_: Id) => '/settings/fields',
-  lineKind: (_: Id) => '/settings/relationships',
+  topic: () => '/settings/topics',
+  field: () => '/settings/fields',
+  lineKind: () => '/settings/relationships',
   trash: '/trash',
   /** The file itself. It has no page. */
   file: (id: Id) => `/api/v1/files/${id}/content`,

@@ -39,7 +39,7 @@ With \`choices\` you add choices, or change those whose \`id\` you send; all oth
       load,
       change: (copy) => {
         const { createdAt: _, updatedAt: __, ...saved } = change(copy);
-        return { ...saved, url: urlOf({ origin, space }, PATHS.field(saved.id)) };
+        return { ...saved, url: urlOf({ origin, space }, PATHS.field()) };
       },
     });
   },

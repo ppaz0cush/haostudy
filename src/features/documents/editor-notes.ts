@@ -273,7 +273,7 @@ interface Options {
 let nextId = 0;
 
 /** Opens the notes of one editor. All changes go through the editor, so that Ctrl+Z takes them back together with the text. */
-export function createNotes(editor: DocumentEditor, options: () => Options) {
+export function createNotes(editor: DocumentEditor, options: Options) {
   let close = () => {};
   const view = (): EditorView => editor.prosemirrorView;
 
@@ -342,7 +342,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
   const write = (id: number, value: string) => {
     const note = key.getState(editor.prosemirrorState)?.opened.get(id);
     if (note) editor.transact((tr) => writeNoteIn(tr, id, note, value));
-    options().save();
+    options.save();
   };
 
   /** The words lead to their concept, which has the note now. */
@@ -361,10 +361,10 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
       tr.setSelection(TextSelection.create(tr.doc, beside));
     });
     // The words are looked for in the text as it is stored.
-    options().save();
+    options.save();
     const words = wordsAt(doc, place);
     if (!words) return;
-    options().makeConcept(words, value);
+    options.makeConcept(words, value);
     toast({
       title: `Made a concept of “${onOneLine(words.words.text).slice(0, 60)}”`,
       action: { label: 'Undo', onClick: undoHandle() },

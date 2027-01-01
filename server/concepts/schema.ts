@@ -244,13 +244,13 @@ export const toConcept = (
   { version, value }: Found<'concepts'>,
   known: Omit<KnownToPrograms, 'topics'>,
 ): ConceptAnswer => {
-  const type = known.choices.get(value.typeId ?? '');
+  const itsType = known.choices.get(value.typeId ?? '');
   return {
     id: value.id,
     version,
     title: value.title,
-    type: type ? nameOfChoice(known, type) : null,
-    typeId: type?.id ?? null,
+    type: itsType ? nameOfChoice(known, itsType) : null,
+    typeId: itsType?.id ?? null,
     topicIds: [...value.topicIds],
     status: value.status,
     priority: value.priority,

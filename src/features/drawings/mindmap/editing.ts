@@ -292,12 +292,12 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
         if (branch) setLink(branch, link, title);
       });
     },
-    /** Changes the knowledge and the map in one step. `change` says what the map becomes. */
-    both(change: () => (copy: Mindmap) => void): void {
+    /** Changes the knowledge and the map in one step. What `work` returns says what the map becomes. */
+    both(work: () => (copy: Mindmap) => void): void {
       finish();
       let edit: (copy: Mindmap) => void = () => {};
       const along = turnOf(around.history, () => {
-        edit = change();
+        edit = work();
       });
       onChange(step(edit, along));
     },

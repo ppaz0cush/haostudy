@@ -13,12 +13,15 @@ const field = (name = 'Note on Redis') => screen.getByRole('textbox', { name });
 
 it('says what was written when it closes, and only if it is different', async () => {
   const onChange = vi.fn();
-  act(() => openNote({ anchor, value: 'Fast', label: 'Note on Redis', onChange }));
+  act(() => void openNote({ anchor, value: 'Fast', label: 'Note on Redis', onChange }));
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(onChange).not.toHaveBeenCalled();
 
-  act(() => openNote({ anchor, value: 'Fast', label: 'Note on Redis', isWriting: true, onChange }));
+  act(
+    () =>
+      void openNote({ anchor, value: 'Fast', label: 'Note on Redis', isWriting: true, onChange }),
+  );
   await userEvent.type(field(), ' và nhỏ 🎯');
   fireEvent.pointerDown(document.body);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -27,28 +30,30 @@ it('says what was written when it closes, and only if it is different', async ()
 
 it('loses nothing when another one takes its place', async () => {
   const onChange = vi.fn();
-  act(() => openNote({ anchor, value: '', label: 'Note on Redis', isWriting: true, onChange }));
+  act(
+    () => void openNote({ anchor, value: '', label: 'Note on Redis', isWriting: true, onChange }),
+  );
   await userEvent.type(field(), 'In memory');
-  act(() => openNote({ anchor, value: 'Other', label: 'Note on Kafka', isWriting: true }));
+  act(() => void openNote({ anchor, value: 'Other', label: 'Note on Kafka', isWriting: true }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith('In memory');
   expect(field('Note on Kafka')).toHaveValue('Other');
 });
 
 it('stays while somebody writes in it, whatever the mouse touches on its way', async () => {
   const label = 'Note on Redis';
-  act(() => openNote({ anchor, value: 'Fast', label }));
+  act(() => void openNote({ anchor, value: 'Fast', label }));
   await userEvent.type(field(), '!');
-  act(() => openNote({ anchor, value: 'Fast', label }));
-  act(() => openNote({ anchor, value: 'Other', label: 'Note on Kafka' }));
+  act(() => void openNote({ anchor, value: 'Fast', label }));
+  act(() => void openNote({ anchor, value: 'Other', label: 'Note on Kafka' }));
   expect(field()).toHaveValue('Fast!');
   // Whoever asks for another one wants to write there.
-  act(() => openNote({ anchor, value: '', label: 'Note on Kafka', isWriting: true }));
+  act(() => void openNote({ anchor, value: '', label: 'Note on Kafka', isWriting: true }));
   expect(field('Note on Kafka')).toHaveFocus();
 });
 
 it('closes when the mouse has left it and a shape that is no element', () => {
   vi.useFakeTimers();
-  act(() => openNote({ anchor: new DOMRect(10, 10, 80, 40), value: 'Fast', label: 'Note' }));
+  act(() => void openNote({ anchor: new DOMRect(10, 10, 80, 40), value: 'Fast', label: 'Note' }));
   const moveTo = (clientX: number, clientY: number) => {
     fireEvent.pointerMove(document.body, { clientX, clientY });
     act(() => void vi.advanceTimersByTime(1000));
@@ -63,7 +68,7 @@ it('closes when the mouse has left it and a shape that is no element', () => {
 it('hands itself over when it becomes a concept, and is not stored as a note any more', async () => {
   const [onChange, onMakeConcept] = [vi.fn(), vi.fn()];
   const label = 'Note on Redis';
-  act(() => openNote({ anchor, value: 'Fast', label, onChange, onMakeConcept }));
+  act(() => void openNote({ anchor, value: 'Fast', label, onChange, onMakeConcept }));
   await userEvent.type(field(), '!');
   await userEvent.click(screen.getByRole('button', { name: 'Make it a concept' }));
   expect(onMakeConcept).toHaveBeenCalledExactlyOnceWith('Fast!');
@@ -73,7 +78,7 @@ it('hands itself over when it becomes a concept, and is not stored as a note any
 
 it('can only be read in an earlier version', () => {
   const given = { anchor, value: 'Fast', label: 'Note on Redis', readOnly: true };
-  act(() => openNote({ ...given, onMakeConcept: () => {} }));
+  act(() => void openNote({ ...given, onMakeConcept: () => {} }));
   expect(field()).toHaveAttribute('readonly');
   expect(screen.queryByRole('button')).toBeNull();
 });

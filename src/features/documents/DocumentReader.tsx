@@ -32,18 +32,18 @@ export function DocumentReader({
   blocks,
   className,
   showsEverything = false,
-  drawingAsItWas,
+  renderDrawing,
 }: {
   blocks: readonly DocBlock[];
   className?: string;
   /** Opens what is folded, for places where a text is looked through. */
   showsEverything?: boolean;
   /** For an earlier version: a drawing that has looked different then. */
-  drawingAsItWas?: DrawingAsItWas;
+  renderDrawing?: DrawingAsItWas;
 }) {
   return (
     <ShowsEverything value={showsEverything}>
-      <AsItWasContext value={drawingAsItWas}>
+      <AsItWasContext value={renderDrawing}>
         <div className={cn('doc', className)}>
           <Blocks blocks={blocks} />
         </div>

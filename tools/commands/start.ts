@@ -58,9 +58,14 @@ const OPTIONS = { root: REPOSITORY, mode: 'desktop' };
 async function build(app: string): Promise<void> {
   tell('Building the app …');
   const unfinished = `${app}.part`;
-  const build = { outDir: unfinished, emptyOutDir: true };
   // Both parts, the app and the server. Vite's simpler build() makes only the first.
-  await (await createBuilder({ ...OPTIONS, build, logLevel: 'error' })).buildApp();
+  await (
+    await createBuilder({
+      ...OPTIONS,
+      build: { outDir: unfinished, emptyOutDir: true },
+      logLevel: 'error',
+    })
+  ).buildApp();
   rmSync(app, { recursive: true, force: true });
   renameSync(unfinished, app);
 }
