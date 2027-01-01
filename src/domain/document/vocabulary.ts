@@ -43,6 +43,15 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   boxNote: { content: 'inline', props: { key: 'text' } },
 };
 
+/** What every block can have, whatever it is. A table says this only of its own properties, and not of its cells. */
+const ON_EVERY_BLOCK = { note: 'text' } as const satisfies BlockKind['props'];
+
+/** The properties that a kind of block can have. */
+export const propertiesOf = (kind: BlockKind): BlockKind['props'] => ({
+  ...kind.props,
+  ...ON_EVERY_BLOCK,
+});
+
 /** Whether the user can close it, so that only its first line is left. */
 export const isFoldable = ({ type, props }: Pick<DocBlock, 'type' | 'props'>): boolean =>
   type === 'toggleListItem' || (type === 'heading' && props.isToggleable === true);
@@ -68,6 +77,7 @@ export const TEXT_STYLES = {
   code: 'boolean',
   textColor: 'text',
   backgroundColor: 'text',
+  note: 'text',
 } as const satisfies Record<string, PropertyRule>;
 
 export const fitsRule = (value: unknown, rule: PropertyRule): boolean => {

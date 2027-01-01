@@ -305,6 +305,24 @@ const MIGRATIONS: readonly Migration[] = [
     description: 'A board can be a mindmap',
     tables: { boards: (board: object) => ({ isMindmap: false, ...board }) },
   },
+  {
+    version: 21,
+    // What these begin with is not here but in STARTING_RECORDS, because the workspaces from before never have it.
+    description: 'Tech and Life, with types, fields, folders, table views and results of practice',
+    tables: {
+      concepts: (concept: object) => ({
+        typeId: null,
+        missed: '',
+        lastResult: null,
+        practicedAt: null,
+        practiceCount: 0,
+        values: {},
+        ...concept,
+      }),
+      topics: (topic: object) => ({ parentId: null, ...topic }),
+      relationships: (relationship: object) => ({ note: '', ...relationship }),
+    },
+  },
 ];
 
 const INITIAL_SCHEMA_VERSION = 1;

@@ -1,5 +1,5 @@
 import type { ContentTable, WireRecords } from '@/contract';
-import { adoptText, DRAWING_BLOCK, type Id } from '@/domain';
+import { adoptText, DRAWING_BLOCK, IDEA_TYPE_ID, type Id } from '@/domain';
 import { newConcept } from '../../concepts/concepts';
 import { ApiError } from '../../http/errors';
 import { edit, type Editor } from '../../shared/edit';
@@ -30,6 +30,8 @@ export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
               withIds('concepts', [owner]),
               withIds('questions', [owner]),
               withIds('attempts', [owner]),
+              withIds('practiceResults', [owner]),
+              withIds('choices', [IDEA_TYPE_ID]),
             ],
       change: (copy) => {
         if (!table) {
@@ -43,10 +45,10 @@ export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
           return { type: NAMES.concepts, id: concept.id, title: concept.title };
         }
         const adopted = adoptText(copy, id);
-        if (adopted.collection === 'attempts') {
+        if (adopted.collection === 'attempts' || adopted.collection === 'practiceResults') {
           throw new ApiError(
             'forbidden',
-            'This is what the user has written while he practiced a question. Only he can bring it back, in the app on the page "Trash"',
+            'This is what the user has written while he practiced. Only he can bring it back, in the app on the page "Trash"',
           );
         }
         const { title } = copy.get(adopted.collection, adopted.id) as WireRecords['concepts'];

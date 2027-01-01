@@ -1,7 +1,8 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { DIAGRAM_BLOCK } from './diagrams';
-import { inlineContent, inlineToText, linesOf } from './plain-text';
+import { inlineToText } from './inline-text';
+import { inlineContent, textLinesOf } from './plain-text';
 
 export interface OutlineEntry {
   blockId: Id;
@@ -22,7 +23,7 @@ export function documentOutline(blocks: readonly DocBlock[]): OutlineEntry[] {
   let length = 0;
   const visit = (block: DocBlock) => {
     if (block.type === DIAGRAM_BLOCK) return;
-    for (const line of linesOf(block)) length += line.length;
+    for (const line of textLinesOf(block)) length += line.length;
     if (block.type === 'heading') {
       const text = inlineToText(inlineContent(block)).replace(/\s+/g, ' ').trim();
       if (text) headings.push({ blockId: block.id, text, level: Number(block.props.level ?? 1) });

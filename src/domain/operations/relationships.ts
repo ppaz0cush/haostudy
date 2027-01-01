@@ -16,6 +16,7 @@ export interface RelationshipDraft {
   typeId?: Id;
   directed?: boolean;
   label?: string;
+  note?: string;
 }
 
 function resolveType(tx: Tx, typeId: Id | undefined): RelationshipType | undefined {
@@ -77,8 +78,12 @@ function changeOrMerge(
   const relationship = tx.get('relationships', id);
   if (!relationship) return id;
   const duplicate = findDuplicate({ ...relationship, ...patch }, id);
-  if (duplicate) deleteRelationships(tx, [id]);
-  else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
+  if (duplicate) {
+    // What the user has noted stays visible, if the other one has nothing of its own.
+    const { note } = relationship;
+    if (note && !duplicate.note) tx.update('relationships', duplicate.id, { note });
+    deleteRelationships(tx, [id]);
+  } else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return duplicate?.id ?? id;
 }
 
@@ -97,6 +102,7 @@ export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationsh
     typeId: type?.id ?? FALLBACK_RELATIONSHIP_TYPE_ID,
     directed: draft.directed ?? type?.directed ?? false,
     label: draft.label?.trim() ?? '',
+    note: draft.note ?? '',
     createdAt: now,
     updatedAt: now,
   };
@@ -115,7 +121,8 @@ export function updateRelationship(
   id: Id,
   patch: Partial<Omit<Relationship, 'id' | 'createdAt' | 'updatedAt'>>,
 ): Id {
-  if (Object.keys(patch).some((field) => field !== 'label')) return changeOrMerge(tx, id, patch);
+  const isOnlyText = Object.keys(patch).every((field) => field === 'label' || field === 'note');
+  if (!isOnlyText) return changeOrMerge(tx, id, patch);
   tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return id;
 }

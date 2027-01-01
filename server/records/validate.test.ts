@@ -12,6 +12,7 @@ const topic = (id: string, patch: object = {}): RecordChange => ({
     name: id,
     description: '',
     color: 'red',
+    parentId: null,
     fundamentalConceptIds: [],
     order: 0,
     createdAt: T,

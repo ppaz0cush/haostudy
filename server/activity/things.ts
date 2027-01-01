@@ -12,14 +12,19 @@ const RANKS: Record<Ref['table'], number> = {
   savedViews: 1,
   templates: 1,
   relationshipTypes: 1,
+  fields: 1,
+  folders: 1,
+  tableViews: 1,
   settings: 2,
   documents: 3,
   drawings: 3,
   relationships: 4,
   attempts: 4,
   boardFrames: 4,
+  choices: 4,
   boardNodes: 5,
   questionReviews: 5,
+  practiceResults: 5,
   attachments: 5,
 };
 export const RANK = `CASE t."table" ${Object.entries(RANKS)
@@ -31,6 +36,10 @@ export const FOLLOWING = [
   'reviewCount',
   'lastReviewedAt',
   'previousConfidence',
+  'practiceCount',
+  'practicedAt',
+  'lastResult',
+  'previousRating',
   ...COLLECTION_NAMES.flatMap(textFieldsOf),
 ];
 const own = (record: string) =>

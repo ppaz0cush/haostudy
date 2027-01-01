@@ -10,6 +10,7 @@ export const OWNERS: Partial<Record<CollectionName, Leading['type']>> = {
   questions: 'answer',
   attempts: 'attempt',
   templates: 'template',
+  practiceResults: 'attempt',
 };
 
 /** How the id of a concept can begin. In Tech and Life, one that was a question, a board or a template has kept its id. */

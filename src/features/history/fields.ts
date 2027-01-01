@@ -17,9 +17,16 @@ type NotListed =
   | 'answerDocumentId'
   | 'difficulty'
   | 'lastReviewedAt'
+  | 'lastResult'
+  | 'practicedAt'
+  | 'practiceCount'
   | 'reviewCount'
   | 'updatedAt'
-  | 'datesSetAt';
+  | 'datesSetAt'
+  // Package G shows the history of what only Tech and Life have (docs/redesign/design.md).
+  | 'typeId'
+  | 'missed'
+  | 'values';
 
 /** The fields that a user can lose something in, in the order in which they are listed. */
 export const FIELD_LABELS = {
