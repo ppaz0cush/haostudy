@@ -2,12 +2,10 @@ import { z } from '@hono/zod-openapi';
 import { conceptChange, newConcept } from '../../concepts/concepts';
 import { conceptChangeSchema, newConceptSchema, REFUSED_FIELDS } from '../../concepts/schema';
 import { edit } from '../../shared/edit';
-import { withTitles } from '../../shared/same-title';
 import { placed, together } from '../../shared/steps';
 import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import {
-  aboutTitles,
   firstText,
   MOST_AT_ONCE,
   MOST_CHARACTERS,
@@ -49,7 +47,6 @@ To change the page of a concept that exists, use edit_text. Only the user sets t
     requireShortEnough(concepts.flatMap((it) => [it.title, it.markdown]));
     requireOnce('concepts', concepts);
     const notes: string[] = [];
-    const titles = concepts.flatMap(({ title = [] }) => title);
     const { load, change } = together(
       concepts.map((given, index) =>
         placed(`concepts.${index}`, () =>
@@ -69,7 +66,7 @@ To change the page of a concept that exists, use edit_text. Only the user sets t
       ),
     );
     return edit(editor, {
-      load: [...load, withTitles('concepts', titles)],
+      load,
       change(copy) {
         const saved = change(copy).map(({ id, version, title, type }, index) => ({
           id,
@@ -79,7 +76,7 @@ To change the page of a concept that exists, use edit_text. Only the user sets t
           isNew: concepts[index]?.id === undefined,
           url: urlOf({ origin, space }, PATHS.concept(id)),
         }));
-        return withNotes({ concepts: saved }, [...notes, ...aboutTitles(copy, 'concepts', titles)]);
+        return withNotes({ concepts: saved }, notes);
       },
     });
   },

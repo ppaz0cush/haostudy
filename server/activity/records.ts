@@ -5,6 +5,7 @@ import {
   takeBackJob,
   type CollectionName,
   type JobNote,
+  type NumberedName,
   type RecordRef,
 } from '@/domain';
 import { WorkingCopy } from '../shared/working-copy';
@@ -31,7 +32,7 @@ export async function takeBackRecords(
   db: D1Database,
   outline: Outline,
   { things, left, workedOn, texts }: Part,
-): Promise<TakenBack & { unclear: Thing[] }> {
+): Promise<TakenBack & { unclear: Thing[]; numbered: NumberedName[] }> {
   const { workspace, notes, step } = outline;
   const loaded = await loadRecords(db, outline, things);
   const [tx, now] = [0, 1].map(() => new WorkingCopy(workspace, loaded.found)) as [
@@ -102,6 +103,7 @@ export async function takeBackRecords(
     changes: changes.map((change) => (change.value === null ? { ...change, step } : change)),
     stays: remainders,
     clues,
+    numbered: tx.numbered,
     unclear: unclear.map((ref) => created.get(ref)!),
   };
 }

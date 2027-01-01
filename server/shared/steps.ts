@@ -1,6 +1,7 @@
 import type { TableName, WireRecords } from '@/contract';
 import type { Id } from '@/domain';
 import { ApiError } from '../http/errors';
+import { withNames } from './names';
 import { requireRecord } from './references';
 import { withIds, type Selection } from './selection';
 import type { WorkingCopy } from './working-copy';
@@ -72,6 +73,7 @@ export function within<T>(place: string, act: () => T): T {
 /** Fifty concepts in the same topic need it once, and one question to the database is faster than fifty. */
 function withoutRepetition(selections: readonly Selection[]): Selection[] {
   const ids = new Map<TableName, Set<Id>>();
+  const names: string[] = [];
   const others = new Map<string, Selection>();
   for (const selection of selections) {
     const { table, condition, rest } = selection;
@@ -79,7 +81,12 @@ function withoutRepetition(selections: readonly Selection[]): Selection[] {
       const known = ids.get(table) ?? new Set();
       ids.set(table, known);
       for (const id of selection.ids) known.add(id);
-    } else others.set(JSON.stringify([table, condition, rest]), selection);
+    } else if (selection.names && table === 'concepts') names.push(...selection.names);
+    else others.set(JSON.stringify([table, condition, rest]), selection);
   }
-  return [...[...ids].map(([table, known]) => withIds(table, [...known])), ...others.values()];
+  return [
+    ...[...ids].map(([table, known]) => withIds(table, [...known])),
+    ...(names.length > 0 ? [withNames('concepts', names)] : []),
+    ...others.values(),
+  ];
 }

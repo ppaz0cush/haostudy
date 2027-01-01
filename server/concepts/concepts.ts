@@ -18,6 +18,7 @@ import { ENDS, toLine } from '../lines/schema';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
+import { requireFreeName, withNames } from '../shared/names';
 import { listPage, type Page } from '../shared/pages';
 import { read, readRecord } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
@@ -145,8 +146,9 @@ const answerFrom = (copy: WorkingCopy, id: Id): ConceptAnswer =>
 export function newConcept({ document, fields, ...draft }: NewConcept): Step<ConceptAnswer> {
   const text = firstText(document);
   return {
-    load: [none('concepts'), ...NAMED, ...text.load],
+    load: [withNames('concepts', [draft.title]), ...NAMED, ...text.load],
     change: (copy) => {
+      requireFreeName(copy, draft.title);
       const { id } = createConcept(copy, { ...contentOf(copy, draft), title: draft.title });
       writeValues(copy, id, fields);
       text.write(copy, 'concepts', id);
@@ -164,8 +166,9 @@ export const conceptChange = (
 ): RecordStep<'concepts', ConceptAnswer> => ({
   table: 'concepts',
   id,
-  load: NAMED,
+  load: [...NAMED, ...(content.title === undefined ? [] : [withNames('concepts', [content.title])])],
   change: (copy, concept) => {
+    if (content.title !== undefined) requireFreeName(copy, content.title, { own: concept });
     const patch = differing(concept, contentOf(copy, content));
     if (patch) updateConcepts(copy, [id], patch);
     writeValues(copy, id, fields);

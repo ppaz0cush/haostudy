@@ -95,12 +95,13 @@ Only bring back what the user wants back. To take back what you have just done y
 
 /** Counts say enough about what is back, but everything that is not has to be named. */
 async function restoreEntry(editor: Editor, entry: Id): Promise<object> {
-  const { restored, changed, stays, unlinked } = await restoreFromTrash(editor, entry);
+  const { restored, changed, stays, unlinked, renamed } = await restoreFromTrash(editor, entry);
   return {
     restored: countTypes(restored),
     changed: countTypes(changed),
     stays: fitting(stays, ROOM_FOR_LIST),
     unlinked: fitting(unlinked, ROOM_FOR_LIST),
+    renamed: fitting(renamed, ROOM_FOR_LIST),
   };
 }
 

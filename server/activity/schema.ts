@@ -10,6 +10,7 @@ import {
   type UndoProgress,
 } from '@/contract';
 import { named, pageOf } from '../http/schemas';
+import { renamedSchema } from '../shared/names';
 
 /** With `nullable`, the document would say that a schema with a name is always allowed to be null. */
 const orNull = <T extends z.ZodType>(schema: T) => z.union([schema, z.null()]);
@@ -181,7 +182,8 @@ export const undoProgressSchema: z.ZodType<UndoProgress> = named(
       description: 'What this request has left as it is, and why: the first hundred',
     }),
     stayCount: z.int(),
+    renamed: renamedSchema,
     job: jobSchema,
   }),
-  { left: 0, changed: 14, stays: [], stayCount: 0, job: { ...example, state: 'undone' } },
+  { left: 0, changed: 14, stays: [], stayCount: 0, renamed: [], job: { ...example, state: 'undone' } },
 );

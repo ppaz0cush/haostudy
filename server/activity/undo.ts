@@ -1,5 +1,5 @@
 import { isContentTable, type RecordChange } from '@/contract';
-import { nextPortion, type Id } from '@/domain';
+import { nextPortion, type Id, type NumberedName } from '@/domain';
 import { isUser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
@@ -33,6 +33,8 @@ export interface Progress {
   left: number;
   changed: number;
   stays: Map<Note, Remainder>;
+  /** Concepts that came back with a number behind their names. */
+  numbered: NumberedName[];
 }
 
 /**
@@ -57,8 +59,8 @@ export const takeBack = (
       settings.length > 0
         ? await takeBackSettings(db, outline, settings, actor, others.length === 0)
         : { changed: 0, stays: new Map<Note, Remainder>() };
-    if (others.length === 0) return { ...chosen, left: 0 };
-    const { left, changed, stays } = await takeBackPortion(
+    if (others.length === 0) return { ...chosen, left: 0, numbered: [] };
+    const { left, changed, stays, numbered } = await takeBackPortion(
       db,
       outline,
       others,
@@ -70,6 +72,7 @@ export const takeBack = (
       left,
       changed: chosen.changed + changed,
       stays: new Map([...chosen.stays, ...stays]),
+      numbered,
     };
   }, ATTEMPTS);
 
@@ -127,7 +130,7 @@ async function takeBackPortion(
   for (const note of done) marks.set(note, stays.get(note) ?? null);
   const step = { marks, actor, hasChanged: changes.length > 0, isLast };
   await save(db, outline, changes, actor, rememberProgress(db, outline, step));
-  return { left: later.size, changed: changes.length, stays };
+  return { left: later.size, changed: changes.length, stays, numbered: others.numbered };
 }
 
 /** As one change like any other, so open tabs get it and the history knows about it. */

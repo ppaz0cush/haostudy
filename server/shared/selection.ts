@@ -120,6 +120,8 @@ export interface Selection<K extends TableName = TableName> {
   also?: Readonly<Record<string, string>>;
   /** When the condition is nothing but these ids, so that several selections can become one. */
   ids?: readonly Id[];
+  /** The same for names (`withNames`). */
+  names?: readonly string[];
 }
 
 export const select = <K extends TableName>(

@@ -96,23 +96,21 @@ describe('concepts', () => {
   });
 });
 
-it('says that something with the same title exists already, and creates it all the same', async () => {
+it('refuses a name that another concept has, also twice in one call, and only tells it of topics', async () => {
   const lock = await program.create('/concepts', { title: 'Ổ khoá' });
-  await program.create('/concepts', { title: 'Ổ khoa' });
-  interface Answer {
-    concepts: Saved[];
-    notes?: string[];
-  }
-  const save = (...titles: string[]) =>
-    ai.use<Answer>('save_concepts', { concepts: titles.map((title) => ({ title })) });
-  const { concepts, notes } = await save('ổ  KHOÁ', 'Cache 🎉', 'cache 🎉', 'Other');
-  expect(concepts).toHaveLength(4);
-  expect(notes).toEqual([
-    expect.stringMatching(/There are 2 with the title "ổ {2}KHOÁ" now/),
-    expect.stringContaining(`${concepts[1]!.id}, ${concepts[2]!.id}`),
-  ]);
-  expect(notes![0]).toContain(lock);
-  expect((await save('New')).notes).toBeUndefined();
+  const refused = async (...concepts: object[]) =>
+    (await ai.use<{ error: string }>('save_concepts', { concepts })).error;
+  expect(await refused({ title: 'Other' }, { title: 'ổ  KHOÁ' })).toContain(
+    `concepts.1.title: "Ổ khoá" exists already, "${lock}"`,
+  );
+  expect(await refused({ title: 'Cache 🎉' }, { title: 'cache 🎉' })).toContain(
+    'concepts.1.title: "Cache 🎉" is there twice',
+  );
+  const { concepts } = await ai.use<{ concepts: Saved[] }>('save_concepts', {
+    concepts: [{ title: 'Ổ khoa' }, { title: 'Cache 🎉' }],
+  });
+  expect(concepts).toHaveLength(2);
+  expect(await refused({ id: concepts[0]!.id, title: 'ổ khoá' })).toContain(lock);
 
   const topicId = await program.create('/topics', { name: 'Java' });
   const topic = await ai.use<{ notes?: string[] }>('save_topic', { name: 'JAVA', color: 'teal' });

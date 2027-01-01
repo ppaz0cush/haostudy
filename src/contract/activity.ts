@@ -1,4 +1,4 @@
-import type { Id, IsoDateTime } from '@/domain';
+import type { Id, IsoDateTime, NumberedName } from '@/domain';
 
 /** Everything that an AI can have changed, as programs call it. */
 export const ACTIVITY_TYPES = [
@@ -130,5 +130,7 @@ export interface UndoProgress {
   /** What this request has left as it is, and why: the first of `stayCount`. */
   stays: (ActivityThing & { stays: ActivityStay })[];
   stayCount: number;
+  /** Concepts whose name another one has by now, so they got a number behind it. */
+  renamed: NumberedName[];
   job: AiJob;
 }
