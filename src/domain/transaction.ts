@@ -60,4 +60,13 @@ export interface Tx {
   remove(collection: CollectionName, id: Id): void;
   /** What a topic was in that does not exist any more, as far as that is known. What was filed under it belongs there then. */
   parentOfDeleted?: (topicId: Id) => Id | null | undefined;
+  /** Hears that a concept could not be called as it was wanted, because another one is, and what it is called instead. */
+  noteNumbered?: (name: NumberedName) => void;
+}
+
+/** A concept that has a number behind its name, because nobody could be asked for another one. */
+export interface NumberedName {
+  id: Id;
+  wanted: string;
+  title: string;
 }

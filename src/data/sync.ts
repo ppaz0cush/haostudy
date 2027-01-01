@@ -2,10 +2,13 @@ import {
   COLLECTION_NAMES,
   idsIn,
   isSame,
+  isSameName,
+  numberNames,
   repairReferences,
   summarizeResults,
   textFieldsOf,
   type CollectionName,
+  type Concept,
   type EntityChange,
   type Id,
   type PracticeResult,
@@ -30,7 +33,9 @@ import { noteContact } from './leads';
 import { noteReceived, noteSaved } from './mentions';
 import { recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
+import { tellNumbered } from './numbered-names';
 import { publish } from './publish';
+import { renameInHistory } from './transactions';
 import { keyOf } from './record-key';
 
 /**
@@ -268,12 +273,27 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   );
   const tx = createRecordingTx();
   repairReferences(tx, refs);
+  numberNames(tx, findNamedHere(refs));
   summarizeResults(tx, [...findPracticed(refs)]);
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   for (const [cause, group] of Map.groupBy(changes, ({ before }) => findCause(before))) {
     publish(group, cause);
   }
+  renameInHistory(tx.numbered);
+  tellNumbered(tx.numbered);
 }
+
+/**
+ * Concepts that have got their name here, and nobody else knows it yet. Another computer may have given the same one in the meantime. What is stored never gives way: whoever saves knows everything
+ * that is, so all computers arrive at the same names.
+ */
+const findNamedHere = (refs: readonly { collection: CollectionName; id: Id }[]): Id[] =>
+  refs.flatMap(({ collection, id }) => {
+    const unsaved = collection === 'concepts' ? persistence.get('concepts', id) : undefined;
+    if (!unsaved?.value) return [];
+    const [before, now] = [unsaved.base, unsaved.value] as [Concept | undefined, Concept];
+    return before && isSameName(before.title, now.title) ? [] : [id];
+  });
 
 /** The deletion that waits here and takes away what the record needs. Both have to return from the trash together. */
 const findCause = (record: object | undefined): string | undefined =>

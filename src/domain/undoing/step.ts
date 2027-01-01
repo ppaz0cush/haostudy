@@ -16,6 +16,8 @@ export interface ChangeSet {
    * deletion leaves values, links and nodes as they are.
    */
   bringsBack?: boolean;
+  /** Nobody else has ever seen these changes, so what comes back has its name as before, and somebody else gives way. */
+  keepsNames?: boolean;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface ChangeSet {
 export function takeBackStep(
   tx: Tx,
   now: Pick<Tx, 'get'>,
-  { changes, restoresDates = false, bringsBack = false }: ChangeSet,
+  { changes, restoresDates = false, bringsBack = false, keepsNames = false }: ChangeSet,
 ): void {
   if (isWorkedOnSince(tx, changes, bringsBack)) return;
   const created = changes.filter(({ before }) => !before);
@@ -53,7 +55,7 @@ export function takeBackStep(
       );
     }
   }
-  fitRestored(tx, now, changes);
+  fitRestored(tx, now, changes, { keepsNames });
   summarizeResults(tx, practicedIn(changes));
 }
 

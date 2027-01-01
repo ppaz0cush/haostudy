@@ -11,6 +11,7 @@ import {
   type DrawingContent,
   type EntityChange,
   type Id,
+  type NumberedName,
   type RichDocument,
   type Tx,
 } from '@/domain';
@@ -19,6 +20,7 @@ import { getCachedDocument, loadDocument, saveDocument } from './documents';
 import { getCachedDrawing, saveDrawing } from './drawings';
 import { createRecordingTx, useEntities } from './entity-store';
 import { presentLeads } from './leads';
+import { tellNumbered } from './numbered-names';
 import { publish } from './publish';
 import { revert } from './revert';
 
@@ -104,6 +106,33 @@ function setHistory(patch: Partial<History>) {
   pinContents(new Set(entries.flatMap(({ contents }) => contents.flatMap(idsOfContent))));
 }
 
+/**
+ * Another computer has taken a name, so a concept that was made or renamed here got a number. The steps know it by that name from now on. Otherwise it would look as if somebody had worked on it
+ * since, and they could not be taken back.
+ */
+export function renameInHistory(numbered: readonly NumberedName[]): void {
+  const names = new Map(numbered.map((name) => [name.id, name]));
+  const renamed = <T extends EntityChange['before']>(record: T): T => {
+    const name = record && names.get(record.id);
+    return name && 'title' in record && record.title === name.wanted
+      ? { ...record, title: name.title }
+      : record;
+  };
+  const inEntry = (entry: HistoryEntry): HistoryEntry => ({
+    ...entry,
+    changes: entry.changes.map(
+      (change) =>
+        ({
+          ...change,
+          before: renamed(change.before),
+          after: renamed(change.after),
+        }) as EntityChange,
+    ),
+  });
+  const { undo, redo } = useHistoryStore.getState();
+  if (names.size > 0) setHistory({ undo: undo.map(inEntry), redo: redo.map(inEntry) });
+}
+
 export interface TransactOptions {
   /** Names the action in undo messages, for example "Delete concept". */
   label: string;
@@ -179,6 +208,7 @@ export function transact<T>(
   // First what the records refer to.
   contents.forEach(apply);
   publish(changes);
+  tellNumbered(tx.numbered);
   if (!undoable) return result;
 
   const { undo: done } = useHistoryStore.getState();
