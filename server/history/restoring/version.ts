@@ -1,6 +1,7 @@
 import type { ContentTable, PageChoice, WireRecords } from '@/contract';
 import { nowIso, type DocBlock, type Id, type IsoDateTime } from '@/domain';
 import { textEdit } from '../../documents/documents';
+import { requireHisUntouched } from '../../documents/his';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
 import { edit, type Edit, type Editor } from '../../shared/edit';
@@ -27,7 +28,20 @@ export async function restoreText(
   }
   const { documentId } = await findText(editor.db, given);
   const { blocks } = await findVersion(editor.db, 'documents', documentId, revision);
-  return edit(editor, textBack(editor, given, blocks, version));
+  return edit(editor, textBack(editor, given, blocks, version, requireSameDrawings));
+}
+
+/** The text of a page says which drawings and questions are on it. So an earlier one can only come back when these were the same. */
+function requireSameDrawings(present: readonly DocBlock[], earlier: readonly DocBlock[]): void {
+  try {
+    requireHisUntouched(present, earlier);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    throw new ApiError(
+      error.code,
+      'Nothing was changed: at that time, other drawings or questions were on this page, and only the user changes which ones are. He can bring this version back himself, with "Version history…" in the menu of the concept. Or read the earlier text, and write what he misses into the present one',
+    );
+  }
 }
 
 /**
@@ -102,12 +116,16 @@ function textBack(
   earlier: string | null,
   /** The present one that the caller has read. */
   seen: string | undefined,
+  requireAllowed?: (present: readonly DocBlock[], earlier: readonly DocBlock[]) => void,
 ): Edit<RestoredPage> {
   const blocks = earlier === null ? null : (JSON.parse(earlier) as DocBlock[]);
   const { load, change } = textEdit(editor, given, [
     {
       isEarlier: true,
-      change: (present) => ({ blocks: blocks ?? present, written: [], removed: [] }),
+      change: (present) => {
+        if (blocks) requireAllowed?.(present, blocks);
+        return { blocks: blocks ?? present, written: [], removed: [] };
+      },
     },
   ]);
   return {

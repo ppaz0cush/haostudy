@@ -119,11 +119,13 @@ export function changeOne<K extends TableName, C extends z.ZodType, T extends { 
 
 /** Lists in which each item says itself what it changes, so nothing is lost that is not in them. */
 const ADDED: ReadonlySet<string> = new Set(['choices']);
+/** A list that is sent as JSON. */
+const IS_LIST: ReadonlySet<string> = new Set(['advanced']);
 
 /** The user may have added a topic since the AI has read it. A new name or priority replaces nothing that he would miss. */
 function requireNothingReplaced(given: object): void {
   const replaced = Object.entries(given).flatMap(([name, value]) =>
-    Array.isArray(value) && !ADDED.has(name) ? [name] : [],
+    (Array.isArray(value) && !ADDED.has(name)) || IS_LIST.has(name) ? [name] : [],
   );
   if (replaced.length === 0) return;
   throw new ApiError(

@@ -114,7 +114,13 @@ A program SHALL be able to bring back an entry of the trash, an earlier version 
 
 - **WHEN** a program restores an earlier version of a text
 - **THEN** the present one is a version in its history, and the drawings on the page stay as they are
+- **AND** it is refused when other drawings were on the page at that time
 - **AND** an AI has to say which present one it has read, so that nothing is replaced that the user has written since
+
+#### Scenario: A line on its own
+
+- **WHEN** a program wants to restore a line that the user has deleted on its own, or a kind of line
+- **THEN** the server refuses it, because only the user makes lines
 
 #### Scenario: Practice
 

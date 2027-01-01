@@ -22,12 +22,23 @@ export const restoreFromTrash = (editor: Editor, step: Id): Promise<RestoredEntr
     const { db } = editor;
     const workspace = await findCurrentWorkspace(db);
     const records = workspace ? await readRecords(db, workspace.id, step) : [];
+    const withConcept = workspace ? await hadConcept(db, workspace.id, step) : false;
     return {
       since: workspace ?? undefined,
       load: await selectForReturn(db, records),
-      change: (copy) => bringBack(copy, records, step),
+      change: (copy) => bringBack(copy, records, step, withConcept),
     };
   });
+
+/** Whether a concept was deleted in this step, also one that is back by now. */
+const hadConcept = async (db: D1Database, workspaceId: string, step: Id): Promise<boolean> =>
+  (await db
+    .prepare(
+      `SELECT 1 FROM changes INDEXED BY changes_by_step
+       WHERE workspace_id = ?1 AND step_id = ?2 AND table_name = 'concepts' AND kind = 'delete' LIMIT 1`,
+    )
+    .bind(workspaceId, step)
+    .first()) !== null;
 
 async function readRecords(
   db: D1Database,
@@ -44,15 +55,30 @@ async function readRecords(
   return records;
 }
 
-function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: Id): RestoredEntry {
+/** Only programs ask for this, and the app never does. So what only the user does is left to him: bringing back a line that he has deleted on its own, a kind of line, or practice. */
+function bringBack(
+  copy: WorkingCopy,
+  records: readonly TrashedEntity[],
+  step: Id,
+  withConcept: boolean,
+): RestoredEntry {
   const practiced = new Set(
     records.flatMap((it) => (it.collection === 'concepts' && it.kind === 'delete' ? it.id : [])),
   );
-  const isAlone = (it: TrashedEntity) =>
+  const isLine = ({ collection }: TrashedEntity) =>
+    !withConcept && (collection === 'relationships' || collection === 'relationshipTypes');
+  const isPractice = (it: TrashedEntity) =>
     it.collection === 'practiceResults' && !practiced.has(it.value.conceptId);
-  const [alone, wanted] = [records.filter(isAlone), records.filter((it) => !isAlone(it))];
-  const practice = alone.filter(({ kind }) => kind === 'delete');
+  const wanted = records.filter((it) => !isLine(it) && !isPractice(it));
+  const deleted = records.filter(({ kind }) => kind === 'delete');
+  const [lines, practice] = [deleted.filter(isLine), deleted.filter(isPractice)];
   if (!wanted.some(({ kind }) => kind === 'delete')) {
+    if (lines.length > 0) {
+      throw new ApiError(
+        'refused',
+        'These are only lines between concepts, or what lines can say. Only the user makes them, because he learns by it, so only he brings them back: in the app, on the page "Trash"',
+      );
+    }
     if (practice.length > 0) {
       throw new ApiError(
         'forbidden',
@@ -79,6 +105,7 @@ function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: I
         needs: needs.map(describe),
       })),
       ...outcome.replaced.map((it) => ({ ...describe(it), because: 'exists' as const })),
+      ...lines.map((it) => ({ ...describe(it), because: 'lines' as const })),
       ...practice.map((it) => ({ ...describe(it), because: 'practice' as const })),
     ],
     unlinked: outcome.unlinked.map((it) => ({ ...describe(it), missing: it.missing })),

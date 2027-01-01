@@ -42,6 +42,11 @@ export interface KnownToPrograms extends KnownNames {
   isPracticed: boolean;
 }
 
+/** The same with the concepts that somebody has named (`conceptsIn`), as far as they exist. */
+export interface KnownToFilters extends KnownToPrograms {
+  concepts: ReadonlySet<Id>;
+}
+
 const texts = z.array(z.string()).max(200);
 
 const rule = z
@@ -141,18 +146,52 @@ function toDates(given: string, place: string): DateFilter {
   return dateFilterFrom(given.trim()) ?? refuse(place, FORM_OF_DATES);
 }
 
-const topicsFrom = (ids: readonly string[], { topics }: KnownToPrograms, place: string): Id[] => {
-  const missing = ids.find((id) => !topics.has(id));
+const topicsFrom = (
+  ids: readonly string[],
+  { topics }: KnownToPrograms,
+  place: string,
+  before: readonly Id[] = [],
+): Id[] => {
+  const missing = ids.find((id) => !topics.has(id) && !before.includes(id));
   if (missing === undefined) return [...ids];
   return refuse(place, `there is no topic "${missing}". GET /topics lists all`);
 };
 
-/** What is given replaces that part of the filter, and everything else stays as it was `before`. */
+/** The concepts that conditions name. Whoever turns these into a filter has to look which of them exist. */
+export function conceptsIn({ where = [], advanced }: GivenFilter): Id[] {
+  const { success, data } = conditions.safeParse(advanced && jsonIn(advanced));
+  const nested = success
+    ? data.rules.flatMap((part) => ('rules' in part ? part.rules : [part]))
+    : [];
+  return [...where, ...nested].flatMap(({ field, value = [] }) =>
+    field.trim() === 'connectedTo' ? value : [],
+  );
+}
+
+/** Undefined when it is none. */
+function jsonIn(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+const sameAs = ({ field, operator, value = [], muted = false }: GivenRule): string =>
+  JSON.stringify([field, operator, value, muted]);
+
+/**
+ * What is given replaces that part of the filter, and everything else stays as it was `before`. So whoever changes one condition sends all of them back, also those about something
+ * that was deleted, or that is not finished. Such a one is taken over as it was.
+ */
 export function toTableFilter(
   given: GivenFilter,
-  known: KnownToPrograms,
+  known: KnownToFilters,
   before: TableFilter = EMPTY_TABLE_FILTER,
 ): TableFilter {
+  const say = sayIn(known);
+  const kept = new Map(rulesOf(before).map((it) => [sameAs(say(it)), it]));
+  const toRule = (it: GivenRule) => kept.get(sameAs(it)) ?? newRule(it, known);
   const { topicIds, type, status, priority, result, updated, created, practiced } = given;
   if (!known.isPracticed && (result?.length || practiced)) {
     refuse(result?.length ? 'result' : 'practiced', NOT_PRACTICED);
@@ -160,10 +199,12 @@ export function toTableFilter(
   const filter: TableFilter = {
     ...before,
     ...(given.text !== undefined && { text: given.text }),
-    ...(topicIds && { topicIds: topicsFrom(topicIds, known, 'topicIds') }),
+    ...(topicIds && { topicIds: topicsFrom(topicIds, known, 'topicIds', before.topicIds) }),
     ...(given.topicMatch && { topicMatch: given.topicMatch }),
     ...(type && {
-      typeIds: type.map((one) => findChoice(known, TYPE_FIELD_ID, one, 'body.type').id),
+      typeIds: type.map((one) =>
+        before.typeIds.includes(one) ? one : findChoice(known, TYPE_FIELD_ID, one, 'body.type').id,
+      ),
     }),
     ...(status && { statuses: status }),
     ...(priority && { priorities: priority }),
@@ -172,11 +213,9 @@ export function toTableFilter(
     ...(created !== undefined && { created: toDates(created, 'created') }),
     ...(practiced !== undefined && { practiced: toDates(practiced, 'practiced') }),
     ...(given.where && {
-      rules: given.where.map((one, index) =>
-        within(`body.where.${index}`, () => toRule(one, known)),
-      ),
+      rules: given.where.map((one, index) => within(`body.where.${index}`, () => toRule(one))),
     }),
-    ...(given.advanced !== undefined && { advanced: toConditions(given.advanced, known) }),
+    ...(given.advanced !== undefined && { advanced: toConditions(given.advanced, toRule) }),
   };
   // The database takes a limited number of values with one request.
   if (rulesOf(filter).length > MOST_CONDITIONS) {
@@ -190,14 +229,10 @@ export function toTableFilter(
 
 const NOT_PRACTICED = 'nothing is practiced in Life, so no concept there has this';
 
-function toConditions(text: string, known: KnownToPrograms): TableConditions {
+function toConditions(text: string, toRule: (given: GivenRule) => TableRule): TableConditions {
   if (text.trim() === '') return NO_TABLE_CONDITIONS;
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return refuse('advanced', 'has to be JSON');
-  }
+  const json = jsonIn(text);
+  if (json === undefined) return refuse('advanced', 'has to be JSON');
   const { success, data, error } = conditions.safeParse(json);
   if (!success) return refuse('advanced', describeIssues(error));
   return {
@@ -208,11 +243,9 @@ function toConditions(text: string, known: KnownToPrograms): TableConditions {
           ? {
               combinator: part.combinator,
               negated: part.negated ?? false,
-              rules: part.rules.map((one, at) =>
-                within(`body.rules.${at}`, () => toRule(one, known)),
-              ),
+              rules: part.rules.map((one, at) => within(`body.rules.${at}`, () => toRule(one))),
             }
-          : toRule(part, known),
+          : toRule(part),
       ),
     ),
   };
@@ -243,9 +276,9 @@ const VALUES: Readonly<Record<string, readonly string[]>> = {
   result: RESULTS,
 };
 
-function toRule(
+function newRule(
   { field: named, operator, value = [], muted = false }: GivenRule,
-  known: KnownToPrograms,
+  known: KnownToFilters,
 ): TableRule {
   const field = findField(named, known);
   const { name, own, operators } = field;
@@ -287,13 +320,19 @@ function toRule(
   }
 }
 
-function toValues({ name, own, holds }: TableField, value: string[], known: KnownToPrograms) {
+function toValues({ name, own, holds }: TableField, value: string[], known: KnownToFilters) {
   if (holds === 'text') return [value.join(' ')];
   if (own) return value.map((one) => findChoice(known, own.id, one, 'body.value').id);
   if (name === 'type') {
     return value.map((one) => findChoice(known, TYPE_FIELD_ID, one, 'body.value').id);
   }
   if (name === 'topics') return topicsFrom(value, known, 'value');
+  if (name === 'connectedTo') {
+    const missing = value.find((id) => !known.concepts.has(id));
+    return missing === undefined
+      ? value
+      : refuse('value', `there is no concept "${missing}". GET /search finds their ids`);
+  }
   const allowed = VALUES[name];
   const wrong = allowed && value.find((one) => !allowed.includes(one));
   return wrong === undefined
@@ -301,47 +340,49 @@ function toValues({ name, own, holds }: TableField, value: string[], known: Know
     : refuse('value', `"${wrong}" is none of ${allowed!.join(', ')}`);
 }
 
-/** The other way round: the filters of `filterFields` that say the same. Only those that are set, and nothing about what was deleted. */
+/** A condition as programs see it. What was deleted has its id instead of its name. */
+function sayIn(known: KnownToPrograms): (rule: TableRule) => GivenRule {
+  const fields = tableFields(known.fields.values(), known.isPracticed);
+  return ({ field: name, operator, value, muted }) => {
+    const field = fields.find((one) => one.name === name);
+    const isChoice = field && (field.own ?? name === 'type') && field.holds === 'choices';
+    const said = isChoice ? choiceNames(known, value) : value.map(String);
+    return {
+      field: publicName(name),
+      operator,
+      ...(said.length > 0 && { value: said }),
+      ...(muted && { muted }),
+    };
+  };
+}
+
+const choiceNames = (known: KnownToPrograms, ids: readonly (string | number)[]): string[] =>
+  ids.map((id) => {
+    const choice = known.choices.get(String(id));
+    return choice ? nameOfChoice(known, choice) : String(id);
+  });
+
+/** The other way round: the filters of `filterFields` that say the same. Only those that are set. */
 export function fromTableFilter(filter: TableFilter, known: KnownToPrograms): GivenFilter {
   const { topicMatch, rules = [], advanced } = filter;
-  const fields = tableFields(known.fields.values(), known.isPracticed);
-  const choiceNames = (ids: readonly (string | number)[]): string[] =>
-    ids.flatMap((id) => {
-      const choice = known.choices.get(String(id));
-      return choice ? [nameOfChoice(known, choice)] : [];
-    });
-  const say = ({ field: name, operator, value, muted }: TableRule): GivenRule[] => {
-    const field = fields.find((one) => one.name === name);
-    if (!field) return [];
-    const isChoice = (field.own ?? field.name === 'type') && field.holds === 'choices';
-    const said = isChoice ? choiceNames(value) : value.map(String);
-    return [
-      {
-        field: publicName(name),
-        operator,
-        ...(said.length > 0 && { value: said }),
-        ...(muted && { muted }),
-      },
-    ];
-  };
-  const parts = advanced.rules.flatMap((part): (GivenRule | z.output<typeof group>)[] => {
+  const say = sayIn(known);
+  const parts = advanced.rules.map((part): GivenRule | z.output<typeof group> => {
     if (!isRuleGroup(part)) return say(part);
-    const inside = part.rules.flatMap(say);
     const { combinator, negated } = part;
-    return inside.length > 0 ? [{ combinator, ...(negated && { negated }), rules: inside }] : [];
+    return { combinator, ...(negated && { negated }), rules: part.rules.map(say) };
   });
   const said: GivenFilter = {
     text: filter.text,
-    topicIds: filter.topicIds.filter((id) => known.topics.has(id)),
+    topicIds: [...filter.topicIds],
     topicMatch: topicMatch === 'any' ? undefined : topicMatch,
-    type: choiceNames(filter.typeIds),
+    type: choiceNames(known, filter.typeIds),
     status: [...filter.statuses],
     priority: [...filter.priorities],
     result: [...filter.results],
     updated: textOfDates(filter.updated),
     created: textOfDates(filter.created),
     practiced: textOfDates(filter.practiced),
-    where: rules.flatMap(say),
+    where: rules.map(say),
     advanced:
       parts.length > 0
         ? JSON.stringify({ combinator: advanced.combinator, rules: parts })
