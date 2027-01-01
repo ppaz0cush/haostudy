@@ -335,9 +335,9 @@ describe('content that would not work in the app is refused', () => {
       /There is no file "att_nope"/,
     ],
     [
-      'a drawing, which only the user puts there',
+      'a drawing that does not exist',
       [{ type: 'drawing', props: { drawingId: 'drw_nope' } }],
-      /only the user puts a drawing on a page/,
+      /Nobody but the user can draw/,
     ],
   ])('%s', async (_, sent, message) => {
     const answer = await change('POST', '/blocks', { blocks: sent });

@@ -15,6 +15,7 @@ export const ACTIVITY_TYPES = [
   'drawing',
   'file',
   'setting',
+  'page of Render',
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 

@@ -109,6 +109,10 @@ it('no tool that takes a text is forgotten here', async () => {
     ({ annotations, inputSchema }) =>
       !annotations?.readOnlyHint && JSON.stringify(inputSchema).includes('Markdown'),
   );
-  // A new one needs `textFrom` or `textEdit`, and a line in the tests above.
-  expect(taking.map(({ name }) => name).toSorted()).toEqual(['edit_text', 'save_concepts']);
+  // A new one needs `textFrom` or `textEdit`, and a line in the tests above. A line only has a note, which shows no images.
+  expect(taking.map(({ name }) => name).toSorted()).toEqual([
+    'edit_text',
+    'save_concepts',
+    'save_lines',
+  ]);
 });

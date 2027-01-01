@@ -29,7 +29,7 @@ export const drawingSchema = named(
     })
     .meta({
       description:
-        'A knowledge graph, a mindmap or a free drawing on the page of a concept. It is part of that page only, and only the user changes it',
+        'A knowledge graph, a mindmap or a free drawing on the page of a concept. It is part of that page only. Programs cannot draw, because arranging shapes takes too much computing',
     }),
   {
     id: 'drw_01',

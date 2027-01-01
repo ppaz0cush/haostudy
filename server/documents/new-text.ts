@@ -1,7 +1,7 @@
 import type { Id, TextCollection } from '@/domain';
 import { none, type Selection } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
-import { requireHisUntouched } from './his';
+import { askAbout, loadQuestions } from './questions';
 import type { NewText } from './schema';
 import { loadShown, referencesIn, toBlocks, writeText } from './text';
 
@@ -14,9 +14,11 @@ interface FirstText {
 export function firstText(content: NewText | undefined): FirstText {
   if (!content) return { load: [], write: () => {} };
   const blocks = toBlocks(content);
-  requireHisUntouched([], blocks);
   return {
-    load: [none('documents'), ...loadShown(referencesIn(blocks))],
-    write: (copy, table, id) => writeText(copy, { owner: { table, id }, blocks }),
+    load: [none('documents'), ...loadShown(referencesIn(blocks)), ...loadQuestions(blocks)],
+    write: (copy, table, id) => {
+      writeText(copy, { owner: { table, id }, blocks });
+      askAbout(copy, id, [], blocks);
+    },
   };
 }

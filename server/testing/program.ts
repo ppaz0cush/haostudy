@@ -37,7 +37,7 @@ function startingRecords(space: Space): RecordChange[] {
   ];
 }
 
-/** What a program can do in one of the workspaces, and what only the user does there. */
+/** What a program can do in one of the workspaces, and what the user does there in the app. */
 async function programIn(space: Space, workspaceId: Id, client: Client) {
   const db = inSpace(env, space).DB;
   /** Saves records like the app does, for what a program cannot create. */
@@ -66,7 +66,7 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
       return answer.id;
     },
     store,
-    /** Only the user makes lines, in the app. Says the id of the new one. */
+    /** The user makes a line, in the app. Says its id. */
     connect: (sourceId: Id, targetId: Id, typeId: Id = RELATED_TO): Promise<Id> =>
       changeAs(null, (copy) => createRelationship(copy, { sourceId, targetId, typeId })!.id, db),
   };

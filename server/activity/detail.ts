@@ -1,10 +1,10 @@
-import { isContentTable, migrateRecord, type ActivityChange, type AiJobChanges } from '@/contract';
+import { migrateRecord, type ActivityChange, type AiJobChanges } from '@/contract';
 import type { Id } from '@/domain';
 import { toPage, type PageRequest } from '../shared/pages';
 import { differencesIn, inWords, refsIn } from './differences';
 import { readJob } from './list';
-import { nameThings, type Ref } from './names';
-import type { Remainder } from './outline';
+import { isContent, nameThings, type Ref } from './names';
+import { isOutside, type Remainder } from './outline';
 import { explainStays, mergeStays, refsOf } from './stays';
 import { RANK, THINGS, type Did } from './things';
 
@@ -76,8 +76,6 @@ export async function readJobChanges(
   return { job, ...toPage(items, total, offset) };
 }
 
-const isContent = ({ table }: Ref): boolean => table !== 'settings' && isContentTable(table);
-
 /** Of a text or drawing, the notes have the numbers of its versions. */
 const versionsOf = (ref: Ref, notes: readonly StoredNote[]): ActivityChange['versions'] =>
   isContent(ref)
@@ -86,10 +84,12 @@ const versionsOf = (ref: Ref, notes: readonly StoredNote[]): ActivityChange['ver
 
 function differencesOf({ table }: Ref, notes: readonly StoredNote[]) {
   if (table === 'documents' || table === 'drawings' || table === 'attachments') return [];
-  if (table === 'settings') {
+  if (isOutside(table)) {
+    const fieldsOf = (state: unknown) =>
+      table === 'settings' ? { value: state } : { ...(state as object | null) };
     return differencesIn(
       null,
-      notes.map(({ before, after }) => ({ before: { value: before }, after: { value: after } })),
+      notes.map(({ before, after }) => ({ before: fieldsOf(before), after: fieldsOf(after) })),
     );
   }
   const records = notes.flatMap(({ before, after, version }) =>

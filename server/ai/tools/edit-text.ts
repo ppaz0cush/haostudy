@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { isEmptyDocument, type DocBlock } from '@/domain';
+import { conceptOfLink, isEmptyDocument, type DocBlock } from '@/domain';
 import {
   blockRemoval,
   blockReplacement,
@@ -9,6 +9,7 @@ import {
   type TextChange,
 } from '../../documents/documents';
 import { comparedBlocks } from '../../documents/parts';
+import { questionBlock } from '../../documents/questions';
 import {
   COLOR_NAMES,
   newTextSchema,
@@ -16,9 +17,11 @@ import {
   type NewText,
 } from '../../documents/schema';
 import { ApiError } from '../../http/errors';
+import { findAllPublic } from '../../public/links';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
 import { PATHS, urlOf } from '../addresses';
+import { READ_BY_OTHERS } from '../things/knowledge';
 import { defineChange } from '../tool';
 import { aboutLinks, MOST_CHARACTERS, requireShortEnough, withNotes } from './saving';
 
@@ -41,6 +44,10 @@ const textChange = z.strictObject({
     .meta({
       description: `Instead of \`markdown\`, only for what Markdown cannot express: a list of blocks as JSON, in the form that read_text gives with format "blocks". A block with the id of an existing one takes its place and keeps what you leave out, such as its colors or \`children\`; "default" takes a color away, and [] what is nested. \`textColor\` and \`backgroundColor\`, in the \`styles\` of words and the \`props\` of blocks and table cells, are ${COLOR_NAMES}`,
     }),
+  question: z.string().optional().meta({
+    description:
+      'Instead of `markdown`: the id of a concept that is shown here as a question about this page. That also makes the line "asks about" from it to this concept. Only in Tech',
+  }),
   discardFormatting: replacementSchema.shape.discardFormatting,
 });
 type Given = z.output<typeof textChange>;
@@ -56,9 +63,9 @@ Change as little as possible: replace the one paragraph and not the whole text. 
 
 A note is a small text that he sees when he hovers: {==words==}{>>note<<} on some words, {>>note<<} at the end of a block on all of it. To add one, replace the block with the same text and the note in it. Keep the notes that are there.
 
-When he wants something drawn, offer Mermaid, because drawings are his: a code block with \`\`\`mermaid and perhaps a name (\`\`\`mermaid Key rotation). He opens it with a click.
+You cannot draw. Offer Mermaid instead: a code block with \`\`\`mermaid and perhaps a name (\`\`\`mermaid Key rotation). He opens it with a click.
 
-Some texts have formatting that Markdown cannot express, such as colors. A change that would destroy it is refused and says what to do. Drawings only the user adds and takes away, and a question only he puts on a page as a block: keep these blocks where they are. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. To link to a concept, write [words](/concepts/<id>). The changes are made one after the other, and each sees the result of the ones before. The user can take everything back.`,
+Some texts have formatting that Markdown cannot express, such as colors. A change that would destroy it is refused and says what to do. A drawing is a block as well: "remove" it only when he asks for exactly that. To put a question on a page, make the concept first, then send its id as \`question\`. An image has to be stored with upload_file first; one from another website becomes a link. To link to a concept, write [words](/concepts/<id>). The changes are made one after the other, and each sees the result of the ones before. The user can take everything back.`,
   effect: 'changes',
   input: z.strictObject({
     id: z.string().meta({ description: 'Of the concept, or of the text itself' }),
@@ -78,7 +85,7 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
     'PUT /documents/{id}/blocks/{blockId}',
     'DELETE /documents/{id}/blocks/{blockId}',
   ],
-  run({ editor, origin, space }, { id, version: seen, changes }) {
+  async run({ editor, origin, space }, { id, version: seen, changes }) {
     requireShortEnough(changes.flatMap(({ markdown, blocks }) => [markdown, blocks]));
     const { load, change } = textEdit(
       editor,
@@ -90,12 +97,14 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
       }),
       { version: seen },
     );
-    return edit(editor, {
+    let pageOf: string | undefined;
+    const answer = await edit(editor, {
       load,
       change: (copy) => {
         const { id: documentId, version, owner, before, after, linked } = change(copy);
+        pageOf = owner?.id;
         const { written, removed } = comparedBlocks(before, after);
-        const answer = {
+        const saved = {
           id: documentId,
           // As in `saveOne`: only for who knows what was there.
           version: seen !== undefined || isEmptyDocument(before) ? version : undefined,
@@ -104,9 +113,11 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
           written: name(written),
           removed: name(removed),
         };
-        return withNotes(answer, aboutLinks(linked));
+        return withNotes(saved, aboutLinks(linked));
       },
     });
+    const isPublic = pageOf && (await findAllPublic(editor.db, [pageOf])).size > 0;
+    return isPublic ? { ...answer, isPublic: READ_BY_OTHERS } : answer;
   },
 });
 
@@ -138,10 +149,18 @@ function needed(blockId: string | undefined): string {
 }
 
 /** Blocks contain blocks, which not every AI can be told about. So they come as text. */
-function contentOf({ markdown, blocks }: Pick<Given, 'markdown' | 'blocks'>): NewText {
+function contentOf({
+  markdown,
+  blocks,
+  question,
+}: Pick<Given, 'markdown' | 'blocks' | 'question'>): NewText {
+  if (question !== undefined && (markdown !== undefined || blocks !== undefined)) {
+    throw new ApiError('bad_request', 'body.question: takes the place of `markdown` and `blocks`');
+  }
   const { success, data, error } = newTextSchema.safeParse({
     ...(markdown !== undefined && { markdown }),
     ...(blocks !== undefined && { blocks: fromJson(blocks) }),
+    ...(question !== undefined && { blocks: [questionBlock(conceptOfLink(question) ?? question)] }),
   });
   if (success) return data;
   const [issue] = error.issues;

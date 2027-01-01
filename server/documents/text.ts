@@ -3,6 +3,7 @@ import {
   createId,
   documentIdFor,
   documentToPlainText,
+  DRAWING_BLOCK,
   markdownToBlocks,
   nowIso,
   updateConcepts,
@@ -34,7 +35,7 @@ export function referencesIn(blocks: readonly SentBlock[]): References {
   const visit = ({ type, props, children = [] }: SentBlock) => {
     const fileId = attachmentIdFromUrl(String(props?.url ?? ''));
     if (fileId) all.fileIds.push(fileId);
-    if (type === 'drawing' && props?.drawingId) all.drawingIds.push(String(props.drawingId));
+    if (type === DRAWING_BLOCK) all.drawingIds.push(String(props?.['drawingId'] ?? ''));
     children.forEach(visit);
   };
   blocks.forEach(visit);
@@ -114,13 +115,20 @@ function requireShown(copy: WorkingCopy, now: References, before: References): v
       `There is no file "${fileId}". POST /files stores one and says its id`,
     );
   }
-  const drawingId = now.drawingIds.find(
-    (id) => !before.drawingIds.includes(id) && !copy.get('drawings', id),
-  );
-  if (drawingId) {
+  const count = (ids: readonly Id[], id: Id) => ids.filter((one) => one === id).length;
+  const drawingId = now.drawingIds.find((id) => {
+    const earlier = count(before.drawingIds, id);
+    const isNew = earlier === 0 && !copy.get('drawings', id);
+    return isNew || count(now.drawingIds, id) > Math.max(1, earlier);
+  });
+  if (drawingId !== undefined) {
     throw new ApiError(
       'inconsistent',
-      `The drawing "${drawingId}" does not exist, or another document shows it already. A drawing belongs to one document`,
+      `There is no drawing "${drawingId}" that could be put there: it does not exist, or is on a page already, and each is only on one. ${ONLY_HE_DRAWS}`,
     );
   }
 }
+
+/** Why no program draws: docs/decisions/0017-only-the-user-draws.md */
+export const ONLY_HE_DRAWS =
+  'Nobody but the user can draw, in the app, because arranging shapes takes more computing than the free plan of this server has. When he wants something drawn, offer him a diagram in Mermaid: a ```mermaid block in the text';

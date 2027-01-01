@@ -1,26 +1,33 @@
-import type { Id, Space } from '@/domain';
+import { createRelationship, deleteRelationships, updateRelationship, type Id } from '@/domain';
+import { ApiError } from '../http/errors';
+import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
+import { edit, editRecord, type Editor } from '../shared/edit';
 import { hasOneOf } from '../shared/fields';
-import { listPage, type Page, type PageRequest } from '../shared/pages';
-import { read, readRecord } from '../shared/read';
-import { notFound } from '../shared/references';
+import { listPage, type Page } from '../shared/pages';
+import { read } from '../shared/read';
+import { notFound, requireReferences } from '../shared/references';
 import {
   all,
   allOf,
   belongsTo,
+  CURRENT_WORKSPACE,
   type Condition,
   isOneOf,
+  select,
+  type Selection,
   type Subquery,
   withIds,
 } from '../shared/selection';
-import { spaceOf, type WorkspaceRow } from '../workspaces/workspaces';
+import type { RecordStep, Step } from '../shared/steps';
+import { differing, type WorkingCopy } from '../shared/working-copy';
+import { findKind } from './names';
 import {
   ENDS,
   toLine,
-  toLineKind,
   type LineAnswer,
+  type LineChange,
   type LineFilter,
-  type LineKindAnswer,
-  type LineKindDetail,
+  type NewLine,
 } from './schema';
 
 /** Lines that begin or end at one of these concepts. */
@@ -59,33 +66,98 @@ export async function getLine(db: D1Database, id: Id): Promise<LineAnswer> {
   );
 }
 
-export const listLineKinds = (db: D1Database, page: PageRequest): Promise<Page<LineKindAnswer>> =>
-  listPage(db, {
-    ...page,
-    table: 'relationshipTypes',
-    order: 't.sort_order, t.id',
-    convert: toLineKind,
-  });
-
-export async function getLineKind(db: D1Database, id: Id): Promise<LineKindDetail> {
-  const [kind, lineCounts] = await Promise.all([
-    readRecord(db, 'relationshipTypes', id),
-    countLines(db, id),
-  ]);
-  return { ...toLineKind(kind), lineCounts };
+function answerFrom(copy: WorkingCopy, id: Id): LineAnswer {
+  const found = copy.found('relationships', id);
+  const titleOf = (conceptId: Id) => copy.get('concepts', conceptId)?.title ?? '';
+  const also = { source: titleOf(found.value.sourceId), target: titleOf(found.value.targetId) };
+  return toLine({ ...found, also }, copy.list('relationshipTypes'));
 }
 
-const LINES_IN_EACH = `
-  SELECT w.status, (SELECT count(*) FROM relationships r WHERE r.workspace_id = w.id AND r.type_id = ?1) AS number
-  FROM workspaces w WHERE w.status LIKE '%current%'`;
+/** Everything that `newLine` looks at, for any number of lines between these concepts. */
+export const loadToConnect = (conceptIds: readonly Id[]): Selection[] => [
+  withIds('concepts', conceptIds),
+  all('relationshipTypes'),
+  select('relationships', isBetween(conceptIds)),
+];
 
-/** In both workspaces, because both have the same kinds. */
-async function countLines(db: D1Database, kindId: Id): Promise<Record<Space, number>> {
-  const { results } = await db
-    .prepare(LINES_IN_EACH)
-    .bind(kindId)
-    .all<Pick<WorkspaceRow, 'status'> & { number: number }>();
-  const counts = { tech: 0, life: 0 };
-  for (const row of results) counts[spaceOf(row)] = row.number;
-  return counts;
-}
+/**
+ * When there is a line already that says the same, that is the answer. It gets the words and the note if it has none, as in the app, and what stands there is never replaced.
+ */
+export const newLine = ({
+  sourceId,
+  targetId,
+  kindId,
+  directed,
+  label = '',
+  note = '',
+}: NewLine): Step<LineAnswer> => ({
+  load: loadToConnect([sourceId, targetId]),
+  change: (copy) => {
+    if (sourceId === targetId) {
+      throw new ApiError('bad_request', 'body.targetId: a concept has no line to itself');
+    }
+    requireReferences(copy, 'concepts', 'body.sourceId', [sourceId]);
+    requireReferences(copy, 'concepts', 'body.targetId', [targetId]);
+    const line = createRelationship(copy, {
+      sourceId,
+      targetId,
+      label,
+      note,
+      ...(kindId !== undefined && { typeId: findKind(copy, kindId, 'body.kindId').id }),
+      ...(directed !== undefined && { directed }),
+    });
+    if (!line) throw new Error('Both concepts exist, so there has to be a line');
+    const missing = differing(line, { label: line.label || label, note: line.note || note });
+    if (missing) updateRelationship(copy, line.id, missing);
+    return answerFrom(copy, line.id);
+  },
+});
+
+export const addLine = (editor: Editor, draft: NewLine): Promise<LineAnswer> =>
+  edit(editor, newLine(draft));
+
+const endsOf = (id: Id): Subquery => {
+  const line = `FROM relationships r WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND r.id = ?`;
+  return {
+    select: `SELECT r.source_id ${line} UNION SELECT r.target_id ${line}`,
+    values: [id, id],
+  };
+};
+
+/** When another line says the same afterwards, the two become one, and that is the answer. */
+export const lineChange = (
+  id: Id,
+  { kindId, directed, label, note, reverse }: LineChange,
+): RecordStep<'relationships', LineAnswer> => ({
+  table: 'relationships',
+  id,
+  load: [
+    select('relationships', isBetween(endsOf(id))),
+    all('relationshipTypes'),
+    select('concepts', isOneOf('t.id', endsOf(id))),
+  ],
+  change: (copy, line) => {
+    const kind = kindId === undefined ? undefined : findKind(copy, kindId, 'body.kindId');
+    const isOtherKind = kind !== undefined && kind.id !== line.typeId;
+    const patch = differing(line, {
+      label,
+      note,
+      typeId: kind?.id,
+      // As in the app, another kind brings its direction along.
+      directed: directed ?? (isOtherKind ? kind.directed : undefined),
+      ...(reverse && { sourceId: line.targetId, targetId: line.sourceId }),
+    });
+    return answerFrom(copy, patch ? updateRelationship(copy, id, patch) : id);
+  },
+});
+
+export const changeLine = (editor: Editor, id: Id, change: LineChange): Promise<LineAnswer> =>
+  editRecord(editor, lineChange(id, change));
+
+export const removalOfLines = (ids: readonly Id[]): Removal => ({
+  load: [],
+  change: (copy) => deleteRelationships(copy, ids),
+});
+
+export const removeLine = (editor: Editor, id: Id): Promise<Deletion> =>
+  removeRecord(editor, 'relationships', id, removalOfLines([id]));

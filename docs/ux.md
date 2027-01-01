@@ -100,4 +100,4 @@ document of a new concept, below a pasted image, below the first heading of a te
 
 Plain English in sentence case. Say what happens to the user's knowledge, not what the system does: "Practice
 12", not "Start session"; "could not be saved", not "Error 500". "Line" is the word for a
-relationship. "Solid" is a status that only the user sets; about recall, say "last result".
+relationship. "Solid" is a status, about how good a page is; about recall, say "last result".

@@ -21,7 +21,7 @@ export const resultSchema = named(
     })
     .meta({
       description:
-        'One time that the user has practiced a concept. All of them stay, and the concept has the last one as `lastResult`',
+        'One time that the user has practiced a concept. The last one counts: the concept says it as `result`',
     }),
   {
     id: 'res_01',
@@ -37,9 +37,36 @@ export const resultPageSchema = pageOf(resultSchema);
 
 export const resultQuery = z.strictObject(pageQuery);
 
-export const newResultSchema = named('NewPracticeResult', z.strictObject({ rating }), {
-  rating: 'partly',
-});
+const practicedAt = z.iso.datetime({ offset: true });
+
+export const newResultSchema = named(
+  'NewPracticeResult',
+  z.strictObject({
+    rating,
+    practicedAt: practicedAt.optional().meta({
+      description:
+        'Only if he has practiced it earlier than now. It has to be later than his last result',
+    }),
+  }),
+  { rating: 'partly' },
+);
+export type NewResult = z.output<typeof newResultSchema>;
+
+export const resultChangeSchema = named(
+  'PracticeResultChange',
+  z
+    .strictObject({
+      rating,
+      practicedAt: practicedAt.meta({
+        description:
+          'When he has really practiced it: later than the result before, and not in the future',
+      }),
+    })
+    .partial()
+    .meta({ description: 'Only what is sent changes' }),
+  { rating: 'good' },
+);
+export type ResultChange = z.output<typeof resultChangeSchema>;
 
 export const toResult = ({ version, value }: Found<'practiceResults'>): ResultAnswer =>
   ({

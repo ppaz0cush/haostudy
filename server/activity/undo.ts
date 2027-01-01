@@ -1,6 +1,5 @@
 import { isContentTable, type RecordChange } from '@/contract';
 import { nextPortion, type Id, type NumberedName } from '@/domain';
-import { isUser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { requireValid } from '../records/validate';
 import { untilSaved } from '../shared/edit';
@@ -9,7 +8,9 @@ import { isRefusedByGuard, positionOf } from '../workspaces/workspaces';
 import { findWorkedOn, takeBackContents } from './contents';
 import { noteBatch } from './notes';
 import {
+  isOutside,
   openNotes,
+  OUTSIDE,
   readOutline,
   thingsToTakeBack,
   undoingOf,
@@ -21,10 +22,14 @@ import {
 import { rememberProgress, type Marks } from './progress';
 import { nameOtherJobs } from './reasons';
 import { takeBackRecords } from './records';
+import { takeBackPages } from './pages';
 import { takeBackSettings } from './settings';
 
 /** How much one request takes back, roughly in characters, so that the computing time of the free plan is enough. */
 const PORTION = 150_000;
+/** What belongs to no workspace comes first, each kind in a step of its own. */
+const TAKE_BACK = { settings: takeBackSettings, renderPages: takeBackPages };
+
 /** Each one needs all of the computing time again. */
 const ATTEMPTS = 4;
 
@@ -50,16 +55,18 @@ export const takeBack = (
 ): Promise<Progress> =>
   untilSaved(async () => {
     const outline = await readOutline(db, jobId, isBringingBack);
-    if (!isUser(actor)) requireAllowed(outline);
     const { open, isRest } = openNotes(outline);
-    const [settings, others] = [true, false].map((isSetting) =>
-      open.filter(({ table }) => (table === 'settings') === isSetting),
-    ) as [Note[], Note[]];
-    const chosen =
-      settings.length > 0
-        ? await takeBackSettings(db, outline, settings, actor, others.length === 0)
-        : { changed: 0, stays: new Map<Note, Remainder>() };
-    if (others.length === 0) return { ...chosen, left: 0, numbered: [] };
+    const others = open.filter(({ table }) => !isOutside(table));
+    const outside = { changed: 0, stays: new Map<Note, Remainder>() };
+    const tables = OUTSIDE.filter((name) => open.some(({ table }) => table === name));
+    for (const name of tables) {
+      const notes = open.filter(({ table }) => table === name);
+      const isLast = others.length === 0 && name === tables.at(-1);
+      const { changed, stays } = await TAKE_BACK[name](db, outline, notes, actor, isLast);
+      outside.changed += changed;
+      for (const [note, stay] of stays) outside.stays.set(note, stay);
+    }
+    if (others.length === 0) return { ...outside, left: 0, numbered: [] };
     const { left, changed, stays, numbered } = await takeBackPortion(
       db,
       outline,
@@ -70,29 +77,11 @@ export const takeBack = (
     );
     return {
       left,
-      changed: chosen.changed + changed,
-      stays: new Map([...chosen.stays, ...stays]),
+      changed: outside.changed + changed,
+      stays: new Map([...outside.stays, ...stays]),
       numbered,
     };
   }, ATTEMPTS);
-
-/** What only the user can do, although every AI that may write can undo the jobs of all others. */
-function requireAllowed({ isBringingBack, isUndoneByUser, notes }: Outline): void {
-  const refuse = (reason: string) =>
-    new ApiError('forbidden', `${reason} in the app, on the page /ai-activity`);
-  if (isBringingBack) {
-    if (isUndoneByUser)
-      throw refuse('The user has undone this himself. Only he can bring it back:');
-    return;
-  }
-  // Not one that the job has only deleted and restored, together with its concept.
-  const hasPractice = notes.some(
-    ({ table, wasThere, isThere }) => table === 'practiceResults' && isThere && !wasThere,
-  );
-  if (hasPractice) {
-    throw refuse('This job has recorded practice, which only the user can take back:');
-  }
-}
 
 async function takeBackPortion(
   db: D1Database,

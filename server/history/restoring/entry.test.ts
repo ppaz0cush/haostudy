@@ -35,9 +35,6 @@ const remove = async (path: string) => {
   const answer = await program.ask('DELETE', path);
   if (answer.error) throw new Error(answer.error.message);
 };
-/** The user takes away a line. */
-const removeConnection = (id: string) =>
-  program.store([removal('relationships', id, crypto.randomUUID())]);
 const list = () => program.ask<TrashPage>('GET', `/workspaces/${program.workspaceId}/trash`);
 /** The entries, the first deletion first. */
 const entries = async () => (await list()).entries.map(({ step }) => step).toReversed();
@@ -73,17 +70,6 @@ describe('an entry of the trash', () => {
       text: 'Phân vùng 🙂 <b>\n```',
     });
     expect((await list()).total).toBe(0);
-  });
-
-  it('that is only a line comes back for nobody but the user', async () => {
-    await writeAll();
-    await removeConnection('rel_1');
-    await remove('/concepts/cpt_kafka');
-    const [lineStep, conceptStep] = await entries();
-    await restore(conceptStep!);
-    expect(await restore(lineStep!)).toMatchObject({
-      error: { code: 'refused', message: expect.stringContaining('Only the user') },
-    });
   });
 
   it('that needs another one says so, and gets the rest when it is restored again', async () => {
@@ -163,22 +149,6 @@ describe('an entry of the trash', () => {
     const [again] = await entries();
     expect(again).not.toBe(step);
     expect(await restore(again!)).toMatchObject({ restored: { length: 3 } });
-  });
-});
-
-it('practice comes back together with its concept, and never alone', async () => {
-  await writeAll();
-  await program.store([removal('practiceResults', 'res_1', 's')]);
-  expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
-
-  await program.store([result('res_2', 'cpt_redis'), concept('cpt_other')]);
-  await program.store([
-    removal('practiceResults', 'res_2', 't'),
-    removal('concepts', 'cpt_other', 't'),
-  ]);
-  expect(await restore('t')).toMatchObject({
-    restored: [{ type: 'concept', id: 'cpt_other' }],
-    stays: [{ type: 'result', id: 'res_2', because: 'practice' }],
   });
 });
 

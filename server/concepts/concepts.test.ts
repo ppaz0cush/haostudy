@@ -64,18 +64,6 @@ it('is deleted with its lines and results, and its text stays for the trash', as
   });
 });
 
-it('says why a program cannot set the status, or what he has missed', async () => {
-  const id = await program.create('/concepts', { title: 'Mine' });
-  for (const [field, value] of [
-    ['status', 'solid'],
-    ['missed', 'Everything'],
-  ] as const) {
-    const { error } = await program.ask('PATCH', `/concepts/${id}`, { [field]: value });
-    expect(error?.message).toContain(`body.${field}: `);
-    expect(error?.message).toMatch(/only the user|Nobody but the user/i);
-  }
-});
-
 it('has fields, which a program names as the user does', async () => {
   await program.create('/fields', {
     name: 'Level',

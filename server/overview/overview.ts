@@ -1,7 +1,7 @@
 import { forgottenSince, TYPE_FIELD_ID, type Id, type ResultFilterValue } from '@/domain';
 import { listFields } from '../fields/fields';
 import { listFolders } from '../folders/folders';
-import { listLineKinds } from '../lines/lines';
+import { listLineKinds } from '../lines/kinds';
 import { CURRENT_WORKSPACE } from '../shared/selection';
 import { RESULT } from '../shared/table-filter';
 import { listTopics } from '../topics/topics';
@@ -20,15 +20,15 @@ const MEANING = {
   field:
     'Everything else about a concept, shown as a column. Ready-made: type, topics, status, priority, and in Tech result, practiced and missed. The user can make more, which hold choices, a text, a number or a day',
   status:
-    'How good the page of a concept is, as the user sees it: new (almost empty), editing (not enough yet), learning (enough to practice), solid (perfect). Only he sets it',
+    'How good the page of a concept is, as the user sees it: new (almost empty), editing (not enough yet), learning (enough to practice), solid (perfect). It changes only when he says so',
   priority: 'How important it is to him: high, medium or low',
   folder:
     'An item on the left side of the app, which can be in another one. It contains table views, and no concepts',
   tableView:
     'A list of concepts with its own filter, columns and sorting: a tab in a folder. It contains none, so deleting it deletes none',
-  line: 'How two concepts relate, such as "Redis uses hash slots". It reads from both sides: "Hash slots are used by Redis". What it says is its kind, or its label. Only the user makes lines',
+  line: 'How two concepts relate, such as "Redis uses hash slots". It reads from both sides: "Hash slots are used by Redis". What it says is its kind, or its label. It can have a note',
   drawing:
-    'A knowledge graph, a mindmap or a free drawing (Excalidraw) on the page of a concept. Its nodes are text, or lead to a concept. A graph shows the lines between its concepts by itself. Only the user draws',
+    'A knowledge graph, a mindmap or a free drawing (Excalidraw) on the page of a concept. Its nodes are text, or lead to a concept. A graph shows the lines between its concepts by itself. Programs and AIs see all of it, and cannot draw',
   note: 'A small text on words or a block of a page, or on something in a drawing, which he sees when he hovers over it. In Markdown: {==words==}{>>note<<}, and {>>note<<} at the end of a block',
   link: 'A text can link to a concept: [Redis](/concepts/<id>). That is no line',
   result:

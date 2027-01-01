@@ -117,7 +117,7 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 
 ### Requirement: Changing and deleting
 
-The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. Nothing SHALL bring back HTML that was replaced or a page that was deleted, so the app SHALL ask before both.
+The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. In the app, nothing SHALL bring back HTML that was replaced or a page that was deleted, so it SHALL ask before both.
 
 #### Scenario: Another link
 
@@ -141,7 +141,7 @@ The user SHALL be able to download one page as its HTML, and all of them in one 
 
 ### Requirement: Apart from the notes
 
-Render SHALL be the third tab at the top left, beside Tech and Life, also with G and V and with Ctrl+K. Nothing in it SHALL appear in the search, history, trash, AI activity or backups from the settings of a workspace. No AI and no program SHALL be able to list, add, change or delete pages.
+Render SHALL be the third tab at the top left, beside Tech and Life, also with G and V and with Ctrl+K. Nothing in it SHALL appear in the search, history, trash or backups from the settings of a workspace. What an AI or a program has done with pages SHALL stand in the AI activity of Tech, because Render has none of its own.
 
 #### Scenario: There and back
 
@@ -150,8 +150,15 @@ Render SHALL be the third tab at the top left, beside Tech and Life, also with G
 
 #### Scenario: An AI or a program with a key
 
-- **WHEN** it asks for the pages, or wants to add one
-- **THEN** the server refuses it
+- **WHEN** the user asks it to read, add, rename, archive, replace or delete a page
+- **THEN** it can, and a new page is private
+- **AND** making a page public or private, and the link of a public page, are refused, whatever else is changed with it
+- **AND** HTML is only replaced when it has read what is there
+
+#### Scenario: Taking back what an AI did
+
+- **WHEN** the user chooses "Undo all" for a job that has replaced HTML or deleted a page
+- **THEN** both are there again, private when the page was deleted, without what he had ticked on it
 
 ### Requirement: A page cannot reach the notes
 

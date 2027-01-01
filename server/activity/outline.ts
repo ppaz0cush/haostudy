@@ -4,6 +4,7 @@ import { TEXT_FIELDS } from '../history/deleted';
 import { CONTENT_SIZE } from '../history/versions';
 import { ApiError } from '../http/errors';
 import { DEFINITIONS } from '../records/definitions';
+import { PAGE_STATE } from '../render/state';
 import { CURRENT_WORKSPACE } from '../shared/selection';
 import type { WorkspaceRow } from '../workspaces/workspaces';
 
@@ -21,21 +22,28 @@ export interface Remainder {
   job?: Id;
 }
 
+/** What belongs to no workspace: it has no history, and each change of it is a step of its own. */
+export const OUTSIDE = ['settings', 'renderPages'] as const;
+export type NotedTable = TableName | (typeof OUTSIDE)[number];
+export const isOutside = (table: NotedTable): table is (typeof OUTSIDE)[number] =>
+  (OUTSIDE as readonly string[]).includes(table);
+const IS_OUTSIDE = `(${OUTSIDE.map((table) => `'${table}'`).join(', ')})`;
+
 /** What a job has done to a record until somebody else has changed it, without the record itself. */
 export interface Note {
-  table: TableName | 'settings';
+  table: NotedTable;
   id: Id;
   /** The first batch, and the last one. */
   first: number;
   revision: number;
   wasThere: 0 | 1;
   isThere: 0 | 1;
-  /** Of a text or drawing the batch that wrote this version, and of a setting its value. */
+  /** Of a text or drawing the batch that wrote this version, of a setting its value, and of a page of Render its state (`PageState`). */
   before: string | null;
   after: string | null;
   undone: 0 | 1 | 2;
   stayed: Remainder | null;
-  /** The batch that wrote it as it is now, or the value of the setting; null when it does not exist. */
+  /** The batch that wrote it as it is now, the value of the setting, or the state of the page; null when it does not exist. */
   now: number | string | null;
   size: number;
   /** Of a result of practice: the concept that was practiced. */
@@ -50,7 +58,6 @@ const isComplete = (row: Row | Note): row is Note => !row.stayed;
 export interface Outline {
   workspace: WorkspaceRow;
   jobId: Id;
-  isUndoneByUser: boolean;
   /** Whether the notes are about what undoing the job has done. */
   isBringingBack: boolean;
   /** Latest first, without those about `ownTexts` that nobody has saved since. */
@@ -89,9 +96,10 @@ const isNewText = `(n.table_name = 'documents' AND n.before IS NULL AND n.stayed
 const OUTLINE = `
   SELECT n.table_name AS "table", n.record_id AS id, n.first_revision AS first, n.revision, n.undone, n.stayed,
     n.before IS NOT NULL AS wasThere, n.after IS NOT NULL AS isThere,
-    iif(n.table_name IN ('documents', 'drawings', 'settings'), n.before, NULL) AS before,
-    iif(n.table_name IN ('documents', 'drawings', 'settings'), n.after, NULL) AS after,
+    iif(n.table_name IN ('documents', 'drawings', 'settings', 'renderPages'), n.before, NULL) AS before,
+    iif(n.table_name IN ('documents', 'drawings', 'settings', 'renderPages'), n.after, NULL) AS after,
     CASE n.table_name WHEN 'settings' THEN (SELECT value FROM settings WHERE name = n.record_id)
+      WHEN 'renderPages' THEN (SELECT ${PAGE_STATE} FROM render_pages p WHERE p.id = n.record_id)
       ${present(TABLE_NAMES, () => 't.revision')} END AS now,
     CASE n.table_name ${present(CONTENT, (table) => CONTENT_SIZE[table])}
       ELSE coalesce(length(n.before), 0) + coalesce(length(n.after), 0) END AS size,
@@ -114,9 +122,7 @@ export async function readOutline(
   const [current, jobs, noted, texts, steps] = (await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
     db
-      .prepare(
-        `SELECT undone_by_user FROM ai_jobs WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?1`,
-      )
+      .prepare(`SELECT 1 FROM ai_jobs WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?1`)
       .bind(jobId),
     ...[OUTLINE, NEW_TEXTS].map((statement) =>
       db.prepare(statement).bind(isBringingBack ? undoingOf(jobId) : jobId),
@@ -124,12 +130,12 @@ export async function readOutline(
     db
       .prepare(
         `SELECT min(first_revision) AS first FROM ai_changes
-         WHERE workspace_id = ${CURRENT_WORKSPACE} AND job_id = ?1 AND table_name <> 'settings'`,
+         WHERE workspace_id = ${CURRENT_WORKSPACE} AND job_id = ?1 AND table_name NOT IN ${IS_OUTSIDE}`,
       )
       .bind(undoingOf(jobId)),
   ])) as unknown as [
     D1Result<WorkspaceRow>,
-    D1Result<{ undone_by_user: 0 | 1 }>,
+    D1Result,
     D1Result<Row>,
     D1Result<{ texts: string }>,
     D1Result<{ first: number | null }>,
@@ -145,7 +151,6 @@ export async function readOutline(
   return {
     workspace,
     jobId,
-    isUndoneByUser: job.undone_by_user === 1,
     isBringingBack,
     notes: [...notes, ...newTexts.filter(({ id }) => !ownTexts.has(id))],
     ownTexts,
@@ -196,7 +201,7 @@ export function thingsToTakeBack({ notes, ownTexts }: Outline, open: readonly No
   const done = Map.groupBy(notes.filter(isDone), ({ id }) => id);
   return groupNotes(open).flatMap((history): Thing[] => {
     const { table, id, now, isThere, conceptId, documentId } = history[0]!;
-    if (table === 'settings' || table === 'attachments') return [];
+    if (isOutside(table) || table === 'attachments') return [];
     const isGone = now === null;
     const thing = { table, id, conceptId, documentId, now: now as number | null };
     if (isContentTable(table)) {

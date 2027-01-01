@@ -36,10 +36,10 @@ async function ai<T = { id: string }>(
 const write = (id: string, markdown: string, job?: string) =>
   ai('POST', `/documents/${id}/blocks`, { markdown }, job);
 
-/** The user does something, or an AI for him that can do more than the routes offer. */
+/** The user does something in the app, or an AI for him with the same operations. */
 const change = <T>(job: string | null, action: (copy: WorkingCopy) => T): Promise<T> =>
   changeAs(job === null ? null : { session: program.session, job }, action);
-/** An AI cannot make lines. Restoring from the trash can bring them back for it, so undoing knows them. */
+/** With the kind that every workspace has. */
 const connect = (sourceId: Id, targetId: Id, job = 'Work') =>
   change(job, (copy) => createRelationship(copy, { sourceId, targetId, typeId: 'rlt_related' })!);
 const he = <T>(action: (copy: WorkingCopy) => T) => change(null, action);

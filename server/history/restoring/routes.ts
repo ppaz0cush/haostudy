@@ -1,6 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { pageChoiceSchema } from '@/contract';
-import { isUser } from '../../auth/access';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../../http/changes';
 import { answers, body, createRouter } from '../../http/router';
 import { idParam } from '../../http/schemas';
@@ -14,7 +13,7 @@ import {
   restoredValuesSchema,
 } from './schema';
 import { restoreValues } from './values';
-import { restorePage, restoreText } from './version';
+import { restorePage } from './version';
 
 const tags = ['Restoring'];
 
@@ -47,7 +46,7 @@ export const restoringRoutes = createRouter()
       tags,
       summary: 'Go back to an earlier version of a page',
       description:
-        'It takes the place of the present one, which becomes a version itself. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. For the user, in the app, the drawings of the page become what they were at that time as well. A program only gets the text back, because only the user changes drawings',
+        'Its text, and the drawings on it as they were at that time. All of it takes the place of what is there now, which becomes a version itself. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept',
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
@@ -58,8 +57,10 @@ export const restoringRoutes = createRouter()
     async (c) => {
       const choice = c.req.valid('json');
       const editor = await editorOf(c, choice);
-      const restore = isUser(editor.actor) ? restorePage : restoreText;
-      return c.json(withVersion(c, await restore(editor, c.req.valid('param').id, choice)), 200);
+      return c.json(
+        withVersion(c, await restorePage(editor, c.req.valid('param').id, choice)),
+        200,
+      );
     },
   )
   .openapi(
@@ -69,7 +70,7 @@ export const restoringRoutes = createRouter()
       tags,
       summary: 'Give fields the values that they had before a change',
       description:
-        'Of anything but a text, a drawing, a file, practice, a line, and the status of a concept, which only the user changes. `GET /workspaces/{id}/records/{table}/{recordId}/history` has the revisions and the names of the fields. What was deleted has to come back from the trash first',
+        'Of anything but a text, a drawing, a file and a result of practice. `GET /workspaces/{id}/records/{table}/{recordId}/history` has the revisions and the names of the fields. What was deleted has to come back from the trash first',
       request: {
         params: idParam('record', 'cpt_cache_aside'),
         headers: changeHeaders,

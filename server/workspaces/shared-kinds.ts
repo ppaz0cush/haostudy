@@ -11,16 +11,9 @@ import {
   type Space,
 } from '@/domain';
 import { readTrashed, selectForReturn } from '../history/restoring/records';
+import { linesBeside } from '../lines/beside';
 import { SQL } from '../records/statements';
-import {
-  CURRENT_WORKSPACE,
-  isOneOf,
-  parseRows,
-  prepareSelection,
-  select,
-  withIds,
-  type Selection,
-} from '../shared/selection';
+import { parseRows, prepareSelection, withIds, type Selection } from '../shared/selection';
 import { WorkingCopy } from '../shared/working-copy';
 import { databaseOf, otherSpace, spaceIn } from './spaces';
 import { isCurrent, spaceOf, type WorkspaceRow } from './workspaces';
@@ -122,17 +115,6 @@ async function planKinds(
     // One entry of the trash, as where the kind was deleted.
     const kindBefore = copy.before.get('relationships', change.id)?.typeId;
     return { ...change, step: removals.get(kindBefore ?? '')?.step };
-  });
-}
-
-/** All lines between concepts that a line of these kinds joins, because two of them can say the same once they are "related to". */
-function linesBeside(kindIds: readonly Id[]): Selection {
-  const isOfKind = isOneOf('r.type_id', kindIds);
-  const pairs = `FROM relationships r WHERE r.workspace_id = ${CURRENT_WORKSPACE} AND ${isOfKind.sql}`;
-  return select('relationships', {
-    sql: `(t.source_id, t.target_id) IN (SELECT r.source_id, r.target_id ${pairs}
-          UNION SELECT r.target_id, r.source_id ${pairs})`,
-    values: [...isOfKind.values, ...isOfKind.values],
   });
 }
 

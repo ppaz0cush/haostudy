@@ -9,6 +9,11 @@ const CODE =
 const SECTION = `## How it works\n\n${paragraph.repeat(4)}It is **fast**, but \`stale\`.\n\n- one\n- two\n  - inner\n\n${CODE}\n\n`;
 const textOf = (characters: number) =>
   SECTION.repeat(characters / SECTION.length + 1).slice(0, characters);
+/** As many characters as one call takes, with what JSON has to escape. */
+const pageOf = (run: number) => {
+  const row = `<li class="done" data-id="${run}">\n  <b>Bước ${run}</b>: đọc “cache” trước 🎯\n</li>\n`;
+  return `${row.repeat(200_000 / row.length).slice(0, 199_000)}<!-- more -->`;
+};
 const numbers = (count: number) => Array.from({ length: count }, (_, index) => index);
 
 /** What AIs ask for and write, mostly the largest that a tool gives or takes at once. */
@@ -39,6 +44,21 @@ export function aiActions(
             title: `Concept ${index} of ${run}`,
             markdown: textOf(490),
           })),
+        }),
+    ],
+    [
+      'AI, at most: a new page in Render',
+      (run) =>
+        call('save_render_page', { job: 'Measure', title: `Page ${run}`, html: pageOf(run) }),
+    ],
+    [
+      'AI, at most: a passage of a page in Render',
+      (run) =>
+        call('save_render_page', {
+          job: 'Measure',
+          id: `page-${run}`,
+          find: '<!-- more -->',
+          html: pageOf(run),
         }),
     ],
     [
