@@ -40,10 +40,8 @@ export const describeCounts = (counts: Readonly<Record<string, number>>): string
   (
     [
       ['concepts', 'concept'],
-      ['questions', 'question'],
-      ['documents', 'document'],
+      ['documents', 'text'],
       ['drawings', 'drawing'],
-      ['boards', 'board'],
       ['files', 'file'],
       ['content_versions', 'earlier version'],
     ] as const

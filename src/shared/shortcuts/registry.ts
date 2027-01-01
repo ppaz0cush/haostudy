@@ -57,6 +57,8 @@ export const SHORTCUTS = {
   tableStatus: { keys: 's', label: 'Set status', group: 'Tables' },
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
+  tableType: { keys: 'y', label: 'Set type', group: 'Tables' },
+  tableFields: { keys: 'f', label: 'Change one of my fields', group: 'Tables' },
 
   // What the canvases themselves do with a key (`press` in `GraphEditor.tsx` and `MindmapEditor.tsx`). These are for the help, without what every program has.
   graphAdd: { keys: 'n', label: 'New node', group: 'Knowledge graph' },

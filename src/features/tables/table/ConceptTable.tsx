@@ -21,9 +21,10 @@ import {
   type TableLayout,
 } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
+import { openMenu } from '@/shared/ui/overlays';
 import { openMoreColumns } from '../ColumnsButton';
 import { setColumns, shownColumns, TITLE } from '../columns';
-import { rowMenu } from '../concept-menu';
+import { factEntries, rowMenu } from '../concept-menu';
 import { liveDefaults, type OpenTableView } from '../open-view';
 import { NewRow } from './NewRow';
 
@@ -37,6 +38,7 @@ const KEYS: Readonly<Record<string, string>> = {
   [SHORTCUTS.tableStatus.keys]: 'status',
   [SHORTCUTS.tablePriority.keys]: 'priority',
   [SHORTCUTS.tableTopics.keys]: 'topics',
+  [SHORTCUTS.tableType.keys]: 'type',
 };
 
 const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColumn<Concept> => ({
@@ -197,6 +199,12 @@ export function ConceptTable({
         if (key === SHORTCUTS.tableRename.keys) {
           event.preventDefault();
           setRenamedId(id);
+        }
+        if (key === SHORTCUTS.tableFields.keys) {
+          const own = facts.filter((fact) => fact.own);
+          if (own.length === 0) return;
+          event.preventDefault();
+          openMenu(cell(TITLE), factEntries(own, [id], cell(TITLE)));
         }
         const fact = facts.find(({ name }) => name === KEYS[key]);
         if (!fact?.edit) return;

@@ -21,6 +21,7 @@ ${shown.map((item) => `  ${item}`).join('\n')}${rest > 0 ? `\n  … and ${rest} 
 }
 
 const SHOWN_ROWS = 20;
+const WITHOUT_FILES = 'The files were not compared, because one of them is only a database.';
 
 const list = (title: string, items: readonly string[]): string[] =>
   items.length === 0
@@ -39,7 +40,8 @@ export function describeComparison(result: Comparison): string {
   const total = tables.reduce((sum, { before }) => sum + before, 0);
   if (isSame) {
     return [
-      `The same: ${plural(total, 'row')} in ${plural(tables.length, 'table')} and ${plural(files.checked, 'file')}.`,
+      `The same: ${plural(total, 'row')} in ${plural(tables.length, 'table')}${files ? ` and ${plural(files.checked, 'file')}` : ''}.`,
+      ...(files ? [] : [WITHOUT_FILES]),
       ...list('New in this version', [...newTables, ...newColumns]),
     ].join('\n');
   }
@@ -71,7 +73,8 @@ export function describeComparison(result: Comparison): string {
         changed.map(({ row, columns }) => `${row}: ${columns.join(', ')}`),
       ),
     ]),
-    ...list('Missing files', files.missing),
-    ...list('Damaged files', files.damaged),
+    ...list('Missing files', files?.missing ?? []),
+    ...list('Damaged files', files?.damaged ?? []),
+    ...(files ? [] : [WITHOUT_FILES]),
   ].join('\n\n');
 }

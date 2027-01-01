@@ -1,6 +1,6 @@
-import { Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useEntities } from '@/data';
-import { choicesOf, PERMANENT_IDS, TYPE_FIELD_ID, type Id } from '@/domain';
+import { choicesOf, moveBy, PERMANENT_IDS, TYPE_FIELD_ID, type Id } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { OptionEditor } from '@/shared/ui/OptionEditor';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
@@ -39,6 +39,7 @@ export function ChoicePicker({
       multiple={isMultiple}
       onChange={onChange}
       onDone={onDone}
+      onReorder={(ids) => fieldActions.reorderChoices(fieldId, ids)}
       onCreate={(name) => {
         const choice = fieldActions.createChoice(fieldId, name);
         if (choice) onChange(isMultiple ? [...value, choice.id] : [choice.id]);
@@ -79,8 +80,13 @@ function ChoiceEditor({
   onDone: () => void;
   backLabel: string;
 }) {
-  const choice = useEntities((state) => state.choices.get(choiceId));
+  const all = useEntities((state) => state.choices);
+  const choice = all.get(choiceId);
   if (!choice) return null;
+  const ids = choicesOf(all.values(), choice.fieldId).map(({ id }) => id);
+  const at = ids.indexOf(choiceId);
+  const move = (by: number) =>
+    fieldActions.reorderChoices(choice.fieldId, moveBy(ids, choiceId, by));
   return (
     <OptionEditor
       label="Name"
@@ -93,6 +99,26 @@ function ChoiceEditor({
         value={choice.color}
         onChange={(color) => fieldActions.updateChoice(choice, { color })}
       />
+      <div className="flex border-t border-line p-1">
+        <Button
+          variant="ghost"
+          icon={ArrowUp}
+          disabled={at === 0}
+          onClick={() => move(-1)}
+          className="flex-1 justify-start px-2"
+        >
+          Move up
+        </Button>
+        <Button
+          variant="ghost"
+          icon={ArrowDown}
+          disabled={at === ids.length - 1}
+          onClick={() => move(1)}
+          className="flex-1 justify-start px-2"
+        >
+          Move down
+        </Button>
+      </div>
       <div className="border-t border-line p-1">
         {PERMANENT_IDS.includes(choiceId) ? (
           <p className="px-2 py-1 text-xs text-fg-faint">

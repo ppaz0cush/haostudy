@@ -21,11 +21,11 @@ it('reads what a release has stored, without a warning', async () => {
   await withSource(folder.path, async (stored) => {
     writeDump(stored.db, file);
     writeFileSync(file, makeImportable(readFileSync(file, 'utf8')).statements.join('\n'));
-    await withSource(
-      file,
-      async (copy) =>
-        expect(await compare(stored, copy, 'everything')).toMatchObject({ isSame: true }),
-      { installation: folder },
+    await withSource(file, async (copy) =>
+      expect(await compare(stored, copy, 'everything')).toMatchObject({
+        isSame: true,
+        files: null,
+      }),
     );
   });
   expect(heard()).toBe('');

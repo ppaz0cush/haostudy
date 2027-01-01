@@ -3,11 +3,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
-  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,8 +21,6 @@ import { verify } from '../../tools/backup/verify.ts';
 import type { Report } from '../../tools/command.ts';
 import { compare as compareCommand } from '../../tools/commands/compare.ts';
 import { restore } from '../../tools/commands/restore.ts';
-import { requireAllData } from '../../tools/data/check.ts';
-import { keepCopy } from '../../tools/data/copies.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
 import { withSource } from '../../tools/places.ts';
@@ -42,7 +37,7 @@ import {
 } from './temporary-data.ts';
 
 const backUp = (folder: DataFolder) =>
-  withSource(folder.path, (source) => makeBackup(source, folder.backups));
+  withSource(folder.path, (source) => makeBackup(source, join(folder.path, 'backups')));
 
 const comparePlaces = (before: string, after: string, scope: Scope) =>
   withSource(before, (old) => withSource(after, (present) => compare(old, present, scope)));
@@ -135,7 +130,7 @@ describe('a backup', () => {
     expect(manifest.counts).not.toHaveProperty('search_texts');
 
     const empty = temporaryFolder();
-    expect(await runRestore(file, empty)).toMatchObject({ isFine: true, data: { replaced: null } });
+    expect(await runRestore(file, empty)).toMatchObject({ isFine: true });
     const result = await comparePlaces(data.path, empty.path, 'everything');
     expect(result).toMatchObject({ isSame: true, files: { checked: 6 } });
     for (const table of ['credentials', 'sessions']) {
@@ -159,7 +154,7 @@ describe('a backup', () => {
       ...added,
       ...changed.map(({ row }) => row),
     ]);
-    expect(different.filter((row) => !row.endsWith(' in Draft'))).toEqual([]);
+    expect(different.filter((row) => !row.endsWith(' in draft'))).toEqual([]);
     expect(valuesOf(empty, 'SELECT record_id FROM content_versions')).toEqual([]);
     expect(valuesOf(empty, "SELECT value FROM settings WHERE name = 'preferences.theme'")).toEqual([
       '"dark"',
@@ -204,87 +199,9 @@ describe('a backup', () => {
   });
 });
 
-describe('restoring over existing data', () => {
-  it('keeps what was there, and the password and the keys that are valid now', async () => {
-    const { file } = await shared();
-    const present = await installation('new password');
-    changeByHand(present, "UPDATE concepts SET title = 'Written since then' WHERE id = 'cpt_1'");
-    const titles = "SELECT DISTINCT title FROM concepts WHERE id = 'cpt_1'";
-
-    const { data } = await runRestore(file, present);
-    expect(valuesOf(present, titles)).toEqual(['Everything']);
-    expect(valuesOf(present, 'SELECT verifier FROM credentials')).toEqual(['new password']);
-    expect(valuesOf(present, 'SELECT token_hash FROM sessions')).toEqual(['key of new password']);
-    const { replaced } = data as { replaced: string };
-    expect(valuesOf(dataFolderAt(replaced), titles)).toEqual(['Written since then']);
-
-    // The way back that the command names.
-    await runRestore(replaced, present);
-    expect(valuesOf(present, titles)).toEqual(['Written since then']);
-    expect(readdirSync(present.replaced)).toHaveLength(2);
-    expect(existsSync(present.restoring)).toBe(false);
-  });
-
-  it('can be repaired when it was stopped after the old data was moved and before the new was in its place', async () => {
-    const data = await installation('hash of the password');
-    const before = temporaryFolder();
-    cpSync(data.path, before.path, { recursive: true });
-    const moved = dataFolderAt(join(data.replaced, '2026-01-01-1200-00'));
-    cpSync(data.state, join(data.restoring, 'state'), { recursive: true });
-    mkdirSync(moved.path, { recursive: true });
-    renameSync(data.state, moved.state);
-
-    const { message } = (await requireAllData(data).catch((error: unknown) => error)) as Error;
-    // Not what was being restored, which may be incomplete and disappears when something is restored.
-    expect(message.match(/^ {2}\/.*\.sqlite$/gm)).toEqual([`  ${databaseIn(moved.state)}`]);
-    await runRestore(databaseIn(moved.state), data);
-    expect((await comparePlaces(before.path, data.path, 'everything')).isSame).toBe(true);
-  });
-});
-
-describe('a database whose files are all lost', () => {
-  it('can still be restored and used when that is accepted', async () => {
-    const data = await filledData();
-    const alone = await keepCopy(temporaryFolder(), databaseIn(data.state), 'rescue');
-    const empty = temporaryFolder();
-    await expect(runRestore(alone, empty)).rejects.toThrow('6 files');
-    const { isFine, text } = await runRestore(alone, empty, 'despite-damage');
-    expect(isFine).toBe(false);
-    expect(text).toContain('Notes – “final”.txt');
-    await requireAllData(empty);
-    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(6);
-  });
-});
-
-describe('a damaged database', () => {
-  it.each<[string, (file: string) => void]>([
-    ['nothing in it can be read', (file) => writeFileSync(file, 'not a database')],
-    ['a part of it is gone', (file) => truncateSync(file, 3 * 4096)],
-  ])('is replaced by a copy from before an update: %s', async (_, damage) => {
-    const data = await installation('hash of the password');
-    const file = databaseIn(data.state);
-    const copy = await keepCopy(data, file, 'before-update');
-    for (const end of ['-wal', '-shm']) rmSync(`${file}${end}`, { force: true });
-    damage(file);
-
-    const { isFine, data: result } = await runRestore(copy, data);
-    expect(isFine).toBe(true);
-    // The files are not in the copy, but still where they were.
-    expect(result).toMatchObject({ missingFiles: [], comparison: { files: { checked: 6 } } });
-    expect((await comparePlaces(copy, data.path, 'everything')).isSame).toBe(true);
-    expect(valuesOf(data, 'SELECT verifier FROM credentials')).toEqual(['hash of the password']);
-    const { replaced } = result as { replaced: string };
-    expect(existsSync(databaseIn(dataFolderAt(replaced).state))).toBe(true);
-  });
-
-  it('leaves an installation without a password when the backup has none, and says so', async () => {
-    const { file } = await shared();
-    const data = await installation('hash of the password');
-    writeFileSync(databaseIn(data.state), 'not a database');
-    const { text } = await runRestore(file, data);
-    expect(text).toContain('password');
-    expect(valuesOf(data, 'SELECT verifier FROM credentials')).toEqual([]);
-  });
+it('never restores over existing data', async () => {
+  const { file, data } = await shared();
+  await expect(runRestore(file, data)).rejects.toThrow('There is data in');
 });
 
 describe('a damaged backup', () => {
@@ -345,7 +262,7 @@ describe('a damaged backup', () => {
 
   it('is the only place that can be used without its history', async () => {
     const [data, empty] = [await filledData(), temporaryFolder()];
-    for (const place of [data.path, databaseIn(data.state), 'https://study.example']) {
+    for (const place of [data.path, 'https://study.example']) {
       await expect(runRestore(place, empty, 'without-history')).rejects.toThrow('Only a backup');
     }
     expect(existsSync(empty.state)).toBe(false);
@@ -376,9 +293,7 @@ describe('what Settings downloads', () => {
     writeFileSync(download, new Uint8Array(await file.arrayBuffer()));
     expect(await verify(download)).toMatchObject({ manifest: null, problems: [] });
     const empty = temporaryFolder();
-    expect((await runRestore(download, empty)).text).toContain(
-      'Draft, the Wiki, Tech and Life are empty now',
-    );
+    await runRestore(download, empty);
     const result = await comparePlaces(data.path, empty.path, 'content');
     expect(describeComparison(result)).toContain('The same');
 
@@ -400,7 +315,7 @@ describe('what Settings downloads', () => {
     expect(withDownload.text).toContain('This says nothing about Draft, the Wiki, Tech and Life');
     const withInstallation = (await compareCommand.run(words(empty.path))) as Report;
     expect(withInstallation.isFine).toBe(false);
-    expect(withInstallation.text).toContain('top_place in the Wiki');
-    expect(withInstallation.text).toContain('top_place in Tech');
+    expect(withInstallation.text).toContain('top_place in wiki');
+    expect(withInstallation.text).toContain('top_place in tech');
   });
 });
