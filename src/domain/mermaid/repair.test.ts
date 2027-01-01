@@ -74,6 +74,7 @@ const WORKS: Readonly<Record<string, string>> = {
     G -. maybe (x) .-> H["say #quot;hi#quot; (now)"]:::hot
     classDef hot fill:#f00,color:#fff
     click A "https://example.com/a(b)"`,
+  'a very long line without words, without freezing': `sequenceDiagram\n${' '.repeat(5000)}\n    A->>B: hi`,
   'a kind that nobody here knows': 'somethingNew\n    A[x (y)] —> end',
 };
 

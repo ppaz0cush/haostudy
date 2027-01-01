@@ -44,6 +44,10 @@ describe('what was pasted', () => {
     ['text around a fence', `Before\n\`\`\`mermaid\n${CODE}\n\`\`\``],
     ['other code', '```ts\nconst a = 1;\n```'],
     ['an empty fence', '```mermaid\n\n```'],
+    [
+      'many fences that never close, without freezing',
+      Array.from({ length: 9000 }, (_, index) => `${'`'.repeat(3 + (index % 50))}x a`).join('\n'),
+    ],
   ])('stays text: %s', (_, text) => {
     expect(pastedMermaid(text)).toBeNull();
   });

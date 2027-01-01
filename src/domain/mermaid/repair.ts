@@ -180,7 +180,9 @@ const HEADS = String.raw`(?:<<)?--?>>?`;
 /** They can also be in the name of a participant, such as “kube-xray”, so they only count where there is no other arrow. */
 const OTHER_ARROWS = String.raw`--?(?:x|\)|[|/\\]+)`;
 const messageWith = (arrow: string) =>
-  new RegExp(String.raw`^(\s*)([^:]+?)(\s*(?:${arrow}))(\s*[+-]?)(\s*)([^:]+?)(\s*)(?=:|$)`);
+  new RegExp(
+    String.raw`^(\s*)([^\s:][^:]*?)(\s*(?:${arrow}))(\s*[+-]?)(\s*)([^\s:][^:]*?)(\s*)(?=:|$)`,
+  );
 const [MESSAGE, OTHER_MESSAGE] = [HEADS, OTHER_ARROWS].map(messageWith) as [RegExp, RegExp];
 const isMessage = (text: string): boolean => /^[^:;]*--?(?:>|x|\))[^:;]*:/.test(text);
 /** One without words, for which Mermaid wants the colon nevertheless. */
