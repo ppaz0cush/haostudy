@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react';
-import { branchesIn, isSame, type ColorName, type Id, type Mindmap } from '@/domain';
-import { targetOf, type Knowledge } from './knowledge';
+import { branchesIn, isSame, type ColorName, type Id } from '@/domain';
+import type { Knowledge } from '../knowledge';
+import { targetOf } from './knowledge';
 import { styleOf, type PlacedBranch } from './layout';
 
 /** Everything that a branch on the canvas shows. */
@@ -25,7 +26,6 @@ export interface BranchLook extends Record<string, unknown> {
 export type BranchNode = Node<BranchLook, 'branch'>;
 
 interface Situation {
-  map: Mindmap;
   knowledge: Knowledge;
   selectedId: string | null;
   writingId: string | null;

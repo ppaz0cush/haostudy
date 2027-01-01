@@ -328,15 +328,3 @@ export function curveBetween(from: PlacedBranch, to: PlacedBranch): BranchCurve 
     y: from.depth === 0 ? (fromY + 3 * toY) / 4 : (fromY + toY) / 2,
   };
 }
-
-/** What everything together needs. */
-export function boundsOf(placed: readonly PlacedBranch[]) {
-  const left = Math.min(...placed.map(({ x }) => x));
-  const top = Math.min(...placed.map(({ y }) => y));
-  return {
-    x: left,
-    y: top,
-    width: Math.max(...placed.map(({ x, width }) => x + width)) - left,
-    height: Math.max(...placed.map(({ y, height }) => y + height)) - top,
-  };
-}

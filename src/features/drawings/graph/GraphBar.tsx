@@ -5,7 +5,8 @@ import { Button, IconButton } from '@/shared/ui/Button';
 import { openMenu } from '@/shared/ui/overlays';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { lineKindMenu } from '../nodes/lines';
-import { existingConcept, wordsOf, type Knowledge, type ShownArrow } from './knowledge';
+import type { Knowledge } from '../knowledge';
+import { existingConcept, wordsOf, type ShownArrow } from './knowledge';
 import {
   alignEntry,
   arrangeEntry,

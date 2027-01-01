@@ -109,8 +109,7 @@ const NEVER = { createdAt: '', updatedAt: '' };
 /** What the pictures of the app look up in its store. Here, it is what the server has sent along. */
 const knowledgeIn = ({ concepts, lines, kinds }: ShownDrawing) => ({
   // Without its name: the server has written it into the drawing.
-  concepts: new Map(concepts.map(({ id }) => [id, { title: '', topicIds: [] }])),
-  topics: new Map(),
+  concepts: new Map(concepts.map(({ id }) => [id, { title: '' }])),
   relationships: new Map<Id, Relationship>(lines.map((line) => [line.id, { ...line, ...NEVER }])),
   relationshipTypes: new Map<Id, RelationshipType>(
     kinds.map((kind, order) => [kind.id, { ...kind, ...NEVER, directed: true, order }]),

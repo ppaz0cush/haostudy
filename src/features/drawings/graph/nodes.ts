@@ -2,7 +2,8 @@ import type { Node } from '@xyflow/react';
 import type { ColorName, Graph, Id, NodeShape } from '@/domain';
 import type { ArrowEdge } from '@/features/graph-canvas';
 import type { FrameNode } from './FrameView';
-import { arrowsOn, existingConcept, wordsOf, type Knowledge } from './knowledge';
+import type { Knowledge } from '../knowledge';
+import { arrowsOn, existingConcept, wordsOf } from './knowledge';
 import { asDrawn } from './sizes';
 
 /** What a node shows. `type` instead of `interface` because React Flow needs an index signature. */

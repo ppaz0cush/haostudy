@@ -28,6 +28,7 @@ import {
   findBranch,
   conceptOfLink,
   makeConcept,
+  pointTo,
   wordsOnMindmap,
   writeMindmap,
   type Branch,
@@ -46,21 +47,16 @@ import { isTakenBackByCanvas, takeBackOnCanvas } from '../say-undo';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, lineMenu, removeLine, showLineNote } from '../nodes/lines';
 import { showNoteOn } from '../nodes/note';
+import type { Knowledge } from '../knowledge';
+import { KEYS_OF_APP } from '../keys-of-app';
 import { useFont } from '../use-font';
 import { BranchBar } from './BranchBar';
 import { BranchActionsContext, BranchView } from './BranchView';
 import { copyBranchTo, MOST_PASTED, readPasted } from './clipboard';
 import { PAGE_COLORS } from '../colors';
 import { createEditing, shownMap } from './editing';
-import {
-  connectionsOn,
-  lookOf,
-  relatedTo,
-  targetOf,
-  withPresentTitles,
-  type Knowledge,
-} from './knowledge';
-import { useKnowledge } from './use-knowledge';
+import { connectionsOn, lookOf, relatedTo, targetOf, withPresentTitles } from './knowledge';
+import { useKnowledge } from '../use-knowledge';
 import { FIT } from './fit';
 import { freeze, layout, shiftBranch, type PlacedBranch } from './layout';
 import { branchMenu, drawnLineMenu, editLine, type BranchCommands } from './map-menus';
@@ -76,19 +72,6 @@ const MARGIN = 40;
 /** What opens beside the canvas may have to be loaded first. */
 const UNTIL_LAID_OUT = 1_500;
 const NOBODY: ReadonlySet<string> = new Set();
-
-/** On a page, these do the same as everywhere else in the app. All others belong to the canvas while it has the focus. */
-const KEYS_OF_APP: ReadonlySet<string> = new Set([
-  'mod+k',
-  'mod+s',
-  'mod+\\',
-  'alt+arrowup',
-  'alt+arrowdown',
-  'alt+arrowleft',
-  'alt+arrowright',
-  // Closes what is open beside the canvas.
-  'escape',
-]);
 
 const toDraft = (map: Mindmap, knowledge: Knowledge): DrawingDraft => {
   const present = withPresentTitles(map, knowledge);
@@ -174,7 +157,6 @@ function Canvas({
   const placed = layout(shown, lookOf(shown, knowledge));
   const [makeNodes] = useState(createNodeMaker);
   const nodes = makeNodes(placed, {
-    map: shown,
     knowledge,
     selectedId: chosenId ? null : selectedId,
     writingId: writing?.id ?? null,
@@ -256,11 +238,7 @@ function Canvas({
       return ({ root }) => {
         const copy = findBranch(root, id);
         if (!copy) return;
-        // What he has written on it stays, if he has called the concept something else.
-        const isNamed = copy.isNamed || !copy.text.trim() || copy.text.trim() === made.title;
-        copy.link = made.link;
-        if (isNamed) Object.assign(copy, { text: made.title, isNamed });
-        else delete copy.isNamed;
+        pointTo(copy, made.link, made.title);
         delete copy.note;
       };
     });

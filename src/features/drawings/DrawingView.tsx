@@ -34,8 +34,6 @@ interface DrawingViewProps {
   width?: number | undefined;
   /** The concept on whose page it is. */
   pageOf?: Id | null | undefined;
-  /** Instead of opening the canvas on top of the page. */
-  onOpen?: () => void;
   /** Where it can only be looked at, its notes as well. */
   isReadOnly?: boolean;
 }
@@ -184,7 +182,7 @@ function OpenButton({
   children: ReactNode;
   onTop?: ReactNode;
 }) {
-  const { id, drawing, pageOf, onOpen } = props;
+  const { id, drawing, pageOf } = props;
   const description = describe(props);
   const look = cn(
     'block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent',
@@ -192,7 +190,7 @@ function OpenButton({
   );
   const button = {
     type: 'button' as const,
-    onClick: onOpen ?? (() => openDrawing(id, pageOf)),
+    onClick: () => openDrawing(id, pageOf),
     'data-picture-of': id,
     'aria-label': description ? `Open ${label}: ${description}` : `Open ${label}`,
   };
@@ -325,7 +323,6 @@ function LivePicture({
     <OpenButton
       {...props}
       label={kind?.label.toLowerCase() ?? 'drawing'}
-      className="mindmap-picture"
       width={isEmpty ? undefined : width}
     >
       {isEmpty ? (
