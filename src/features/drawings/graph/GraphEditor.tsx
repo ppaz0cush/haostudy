@@ -21,6 +21,9 @@ import { useStore } from 'zustand';
 import { historyTurns, redo, takeTurn, undo, useEntities } from '@/data';
 import { findFrame, findNode, resizeFrame, resizeNode, type Box, type Point } from '@/domain';
 import {
+  ArrowSignContext,
+  ArrowView,
+  type ArrowEdge,
   CanvasActionsContext,
   centerOf,
   GraphCanvas,
@@ -42,7 +45,7 @@ import { LinkBar } from '../LinkBar';
 import { loadFont } from '../text-lines';
 import { sayUndo } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
-import { ArrowNoteContext, ArrowView } from './ArrowView';
+import { Signs } from '../nodes/Signs';
 import { copyTo, readPasted } from './clipboard';
 import { createGraphEditing, shownGraph } from './editing';
 import { FindOnGraph } from './FindOnGraph';
@@ -58,7 +61,7 @@ import {
   selectionMenu,
   type MenuContext,
 } from './menus';
-import { isThing, toCanvas, type ArrowEdge, type GraphCanvasNode } from './nodes';
+import { isThing, toCanvas, type GraphCanvasNode } from './nodes';
 import { ThingActionsContext, ThingView } from './ThingView';
 import { useGraphCommands } from './use-graph-commands';
 
@@ -552,7 +555,15 @@ function Canvas({
             },
           }}
         >
-          <ArrowNoteContext value={commands.showNote}>
+          <ArrowSignContext
+            value={({ id, ...sign }) => (
+              <Signs
+                {...sign}
+                conceptId={null}
+                onNote={(anchor, isWriting) => commands.showNote(id, anchor, isWriting)}
+              />
+            )}
+          >
             <GraphCanvas<GraphCanvasNode, ArrowEdge>
               tool={tool}
               nodeTypes={nodeTypes}
@@ -631,7 +642,7 @@ function Canvas({
               <ZoomControls />
               {bar && bar.boxes.length > 0 && <BarAt boxes={bar.boxes}>{bar.content}</BarAt>}
             </GraphCanvas>
-          </ArrowNoteContext>
+          </ArrowSignContext>
         </ThingActionsContext>
       </CanvasActionsContext>
       <GraphToolbar

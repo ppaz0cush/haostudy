@@ -1,3 +1,4 @@
+export { ArrowSignContext, ArrowView, type ArrowData, type ArrowEdge } from './ArrowView';
 export { buildEdges, topicColor } from './build-graph';
 export { CanvasActionsContext } from './canvas-actions';
 export { FIRST_VIEW, FIT_VIEW } from './fit-view';

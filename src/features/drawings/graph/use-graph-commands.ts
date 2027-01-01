@@ -33,7 +33,14 @@ import {
   type Place,
   type Point,
 } from '@/domain';
-import { centerOf, FIT_VIEW, fitBoxes, layeredLayout, revealBoxes } from '@/features/graph-canvas';
+import {
+  centerOf,
+  FIT_VIEW,
+  fitBoxes,
+  layeredLayout,
+  revealBoxes,
+  type ArrowEdge,
+} from '@/features/graph-canvas';
 import { routes } from '@/navigation';
 import { onOneLine } from '@/domain';
 import { plural } from '@/shared/lib/format';
@@ -46,7 +53,7 @@ import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines
 import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
-import type { ArrowEdge, GraphCanvasNode } from './nodes';
+import type { GraphCanvasNode } from './nodes';
 import { asDrawn, resizing, suggestSize, type Staying } from './sizes';
 
 /** From one node to a new one that is connected with it. */
