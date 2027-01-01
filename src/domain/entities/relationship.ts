@@ -27,6 +27,8 @@ export interface Relationship extends Timestamps {
   directed: boolean;
   /** Overrides the type's name when not empty. */
   label: string;
+  /** What the user has noted on it, in Tech and Life. Every graph that shows it has it. */
+  note: string;
 }
 
 /** How a connection reads from one side, e.g. "uses" or "used by". */

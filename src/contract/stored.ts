@@ -24,7 +24,10 @@ export const PARENTS_FIRST = [
   'topics',
   'subpages',
   'relationshipTypes',
+  'fields',
+  'choices',
   'concepts',
+  'practiceResults',
   'relationships',
   'boards',
   'boardFrames',
@@ -34,6 +37,8 @@ export const PARENTS_FIRST = [
   'attempts',
   'savedViews',
   'templates',
+  'folders',
+  'tableViews',
 ] as const satisfies readonly TableName[];
 
 export type WorkspaceCollections = { [K in CollectionName]: Collections[K][] };

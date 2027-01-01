@@ -6,6 +6,8 @@ export interface Topic extends Timestamps {
   name: string;
   description: string;
   color: ColorName;
+  /** The topic above it, in Tech and Life. Null at the top. */
+  parentId: Id | null;
   /** Curated reading order for quickly revising the basics of this topic. */
   fundamentalConceptIds: readonly Id[];
   order: number;

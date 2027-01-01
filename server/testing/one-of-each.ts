@@ -3,6 +3,8 @@ import type { RecordChange, TableName, WireRecords } from '@/contract';
 import {
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
+  EMPTY_TABLE_FILTER,
+  FIRST_LAYOUT,
   isNewSpace,
   type DocBlock,
   type Space,
@@ -76,6 +78,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     name: 'Caching',
     description: 'Copies',
     color: 'red',
+    parentId: null,
     fundamentalConceptIds: ['cpt_1'],
     order: 1,
     ...stamps,
@@ -98,6 +101,12 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     priority: 'high',
     documentId: 'doc_1',
     archivedAt,
+    typeId: 'cho_1',
+    missed: 'The writes',
+    lastResult: 'partly',
+    practicedAt: updatedAt,
+    practiceCount: 1,
+    values: { fld_2: 'From a book' },
     datesSetAt,
     ...stamps,
   },
@@ -118,6 +127,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     typeId: 'rlt_1',
     directed: true,
     label: 'for reading',
+    note: 'Only when it is cold',
     ...stamps,
   },
   boards: {
@@ -223,15 +233,41 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     order: 1,
     ...stamps,
   },
+  fields: { id: 'fld_1', name: 'Type', holds: 'choices', isMultiple: true, order: 1, ...stamps },
+  choices: { id: 'cho_1', fieldId: 'fld_1', name: 'paper', color: 'red', order: 1, ...stamps },
+  folders: { id: 'fol_1', name: 'Reading', parentId: 'fol_0', order: 1, ...stamps },
+  tableViews: {
+    id: 'tbv_1',
+    folderId: 'fol_1',
+    name: 'Papers',
+    filter: { ...EMPTY_TABLE_FILTER, typeIds: ['cho_1'] },
+    columns: ['title', 'field:fld_2'],
+    layout: FIRST_LAYOUT,
+    practiceOrder: 'weak',
+    order: 1,
+    ...stamps,
+  },
+  practiceResults: {
+    id: 'res_1',
+    conceptId: 'cpt_1',
+    practicedAt: updatedAt,
+    rating: 'partly',
+    previousRating: 'no',
+    documentId: 'doc_5',
+    seconds: 600,
+    ...stamps,
+  },
 };
 
-const { attachments, documents, subpages, concepts, savedViews } = ONE_OF_EACH;
+const { attachments, documents, subpages, concepts, savedViews, fields, folders } = ONE_OF_EACH;
 const change = (table: TableName, value: WireRecords[TableName]) =>
   ({ table, id: value.id, value }) as unknown as RecordChange;
 
 const ALL = [
-  ...['doc_2', 'doc_3', 'doc_4'].map((id) => change('documents', { ...documents, id })),
+  ...['doc_2', 'doc_3', 'doc_4', 'doc_5'].map((id) => change('documents', { ...documents, id })),
   change('subpages', { ...subpages, id: 'sub_0', parentId: null }),
+  change('fields', { ...fields, id: 'fld_2', name: 'Source', holds: 'text', isMultiple: false }),
+  change('folders', { ...folders, id: 'fol_0', parentId: null }),
   change('subpages', { ...subpages, id: 'sub_2', scope: 'concepts', parentId: null }),
   change('subpages', { ...subpages, id: 'sub_3', scope: 'boards', parentId: null }),
   change('concepts', { ...concepts, id: 'cpt_2', documentId: null }),

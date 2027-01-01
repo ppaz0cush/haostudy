@@ -22,7 +22,7 @@ type Records = { documents: readonly Found<'documents'>[] } & {
 interface Owner {
   table: TextCollection;
   id: Id;
-  /** For an attempt, that of its question. */
+  /** For an attempt, that of its question, and for a result, that of its concept. */
   title: string;
 }
 
@@ -36,19 +36,28 @@ export interface Text {
 /** Brings together a text and whose it is. One of the two can be missing, but not both. */
 export function textOf(
   id: Id,
-  { documents, concepts = [], questions = [], attempts = [], templates = [] }: Records,
+  {
+    documents,
+    concepts = [],
+    questions = [],
+    attempts = [],
+    templates = [],
+    practiceResults = [],
+  }: Records,
 ): Text {
   const concept = concepts[0]?.value;
   const question = questions[0]?.value;
   const attempt = attempts[0]?.value;
   const template = templates[0]?.value;
-  // An attempt comes with its question, whose answer is another text.
-  const owning = concept ?? attempt ?? template;
+  const result = practiceResults[0]?.value;
+  // An attempt comes with its question, and a result with its concept, whose texts are others.
+  const owning = result ?? concept ?? attempt ?? template;
   const named = (owning ? owning.documentId : question?.answerDocumentId) ?? undefined;
   const document = documents.find((found) => found.id === named) ?? documents[0];
   if (!document && !owning && !question) throw notFound('documents', id);
   let owner: Owner | null = null;
-  if (concept) owner = { table: 'concepts', id: concept.id, title: concept.title };
+  if (result) owner = { table: 'practiceResults', id: result.id, title: concept?.title ?? '' };
+  else if (concept) owner = { table: 'concepts', id: concept.id, title: concept.title };
   else if (attempt) owner = { table: 'attempts', id: attempt.id, title: question?.title ?? '' };
   else if (question) owner = { table: 'questions', id: question.id, title: question.title };
   else if (template) owner = { table: 'templates', id: template.id, title: template.name };
@@ -99,7 +108,7 @@ export async function readDocument(
   if (!document) {
     throw new ApiError(
       'not_found',
-      text.owner?.table === 'attempts'
+      text.owner?.table === 'attempts' || text.owner?.table === 'practiceResults'
         ? 'The user has written nothing in this attempt'
         : `"${text.owner?.title}" has no text yet. POST /documents/${id}/blocks writes the first`,
     );
