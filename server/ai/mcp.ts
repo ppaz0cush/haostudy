@@ -4,6 +4,7 @@ import {
   ProtocolErrorCode,
   Server,
 } from '@modelcontextprotocol/server';
+import type { ErrorCode } from '@/contract';
 import { ApiError, explainDatabaseError, logFailure } from '../http/errors';
 import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
@@ -67,8 +68,7 @@ export async function callTool(tool: Tool, context: ToolContext, given: unknown)
   } catch (error) {
     const refusal = error instanceof ApiError ? error : null;
     const known = refusal ?? explainDatabaseError(error);
-    // A wrong input is part of daily life here: the AI is told, and tries again.
-    if (known?.code !== 'bad_request') {
+    if (!refusal || !DAILY_LIFE.has(refusal.code)) {
       logFailure(error as Error, { event: 'tool_failed', tool: tool.name }, { refusal, known });
     }
     return problem(
@@ -76,6 +76,9 @@ export async function callTool(tool: Tool, context: ToolContext, given: unknown)
     );
   }
 }
+
+/** An AI is told what was wrong, and tries again. The reason can name what is the user's own, so it is in no log. */
+const DAILY_LIFE: ReadonlySet<ErrorCode> = new Set(['bad_request', 'refused', 'inconsistent']);
 
 /**
  * Older versions of the protocol send several calls in one request. A hundred large ones would need far more computing than one request may, and a
