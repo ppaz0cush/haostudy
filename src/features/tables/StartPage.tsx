@@ -1,39 +1,35 @@
 import { Folder } from 'lucide-react';
-import { useState } from 'react';
+import { Navigate } from 'react-router';
 import { useEntities } from '@/data';
-import type { TablePracticeOrder } from '@/domain';
+import { itemsIn } from '@/domain';
+import { routes } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
+import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
-import { layoutOf } from './layouts';
-import type { ShownTableView } from './table-actions';
-import { TableViewHead } from './TableViewHead';
+import { openNewFolder } from './folder-actions';
+import { useFolderMemory } from './folder-memory';
 
-/** Where Tech and Life open: the folder that was open last, else the first one. Until package A has built folders, one table view with every concept. */
+/** Where Tech and Life open: the folder that was open last, else the first one. */
 export function StartPage() {
-  const concepts = useEntities((state) => state.concepts);
-  const [practiceOrder, setPracticeOrder] = useState<TablePracticeOrder>('random');
-  useDocumentTitle('Everything');
-  const view: ShownTableView = {
-    id: null,
-    name: 'Everything',
-    conceptIds: [...concepts.keys()],
-    practiceOrder,
-    setPracticeOrder,
-  };
-  const layout = layoutOf(null);
+  const folders = useEntities((state) => state.folders);
+  const lastId = useFolderMemory((state) => state.lastFolderId);
+  const folder = folders.get(lastId ?? '') ?? itemsIn(folders, null)[0];
+  useDocumentTitle('Folders');
+  if (folder) return <Navigate to={routes.folder(folder.id)} replace />;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <TableViewHead view={view} />
-      {layout ? (
-        <layout.Content view={view} />
-      ) : (
-        <EmptyState
-          icon={Folder}
-          title="Nothing is shown here yet"
-          description="Your folders and their table views come here."
-          className="flex-1"
-        />
-      )}
-    </div>
+    <EmptyState
+      icon={Folder}
+      title="There is no folder"
+      description="A folder has table views, which are lists of your concepts. The concepts are all still there, with or without one."
+      action={
+        <Button
+          variant="primary"
+          onClick={({ currentTarget }) => openNewFolder(currentTarget, null)}
+        >
+          New folder
+        </Button>
+      }
+      className="flex-1"
+    />
   );
 }

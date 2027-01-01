@@ -35,6 +35,8 @@ export interface DataTableColumn<T> {
   edit?: (row: T, anchor: HTMLElement) => void;
   /** The entry in the menu of the header that sets what new rows have here. */
   defaultEntry?: (anchor: PopupAnchor) => MenuEntry;
+  /** What else can be done with the column, at the end of that menu. */
+  menuEntries?: (anchor: PopupAnchor) => readonly MenuEntry[];
 }
 
 export interface GroupKey {
@@ -257,6 +259,19 @@ export function toggleSort(
   if (!additive) return next ? [next] : [];
   if (!current) return next ? [...sorting, next] : [...sorting];
   return sorting.flatMap((entry) => (entry.id === column.id ? (next ? [next] : []) : [entry]));
+}
+
+/** The order after one column was dropped in front of another one, or behind it. */
+export function placeColumn<T>(
+  columns: readonly DataTableColumn<T>[],
+  layout: TableLayout,
+  id: string,
+  target: { id: string; isBehind: boolean },
+): string[] {
+  const order = orderColumns(columns, layout).flatMap((column) =>
+    column.id === id ? [] : [column.id],
+  );
+  return order.toSpliced(order.indexOf(target.id) + (target.isBehind ? 1 : 0), 0, id);
 }
 
 export function moveColumn<T>(

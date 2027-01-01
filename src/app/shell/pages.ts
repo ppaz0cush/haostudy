@@ -62,8 +62,8 @@ const WIKI: AppPage = { ...KNOWLEDGE, label: 'Wiki', command: 'Go to Wiki', icon
 /** The folders of the user, which the sidebar shows by itself (`features/tables`). */
 const START: AppPage = {
   path: routes.start,
-  label: 'Everything',
-  command: 'Show everything',
+  label: 'Folders',
+  command: 'Go to your folders',
   icon: Folder,
 };
 

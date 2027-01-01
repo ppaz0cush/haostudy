@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import type { FieldValue, Id, Priority, Space } from '@/domain';
+import type { FieldValue, Id, Priority, Space, Status } from '@/domain';
 import { createRegistry } from '@/shared/lib/registry';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 
@@ -10,6 +10,7 @@ export interface NewConceptGiven {
   priority?: Priority;
   /** His own fields, by their id. */
   values?: Readonly<Record<Id, FieldValue>>;
+  status?: Status;
 }
 
 /** Something that can be made with “+ New”: a concept, a question, a concept with an empty knowledge graph. */

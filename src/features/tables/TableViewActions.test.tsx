@@ -9,7 +9,7 @@ async function load() {
   window.history.replaceState(null, '', '/tech');
   vi.resetModules();
   return {
-    ...(await import('./TableViewHead')),
+    ...(await import('./TableViewActions')),
     ...(await import('./table-actions')),
     ...(await import('@/features/concepts')),
     ...(await import('@/shared/ui/OverlayHost')),
@@ -25,16 +25,16 @@ const view: ShownTableView = {
   practiceOrder: 'weak',
   setPracticeOrder: vi.fn(),
 };
+const given = { topicIds: ['top_1'] };
 
 it('offers only what is plugged in', () => {
-  const { TableViewHead } = app;
-  render(<TableViewHead view={view} />);
-  expect(screen.getByRole('heading', { name: 'Kafka' })).toBeVisible();
+  const { TableViewActions } = app;
+  render(<TableViewActions view={view} given={given} />);
   expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('has the actions, which know the table view, and “+ New” with its entries', async () => {
-  const { TableViewHead, OverlayHost, TABLE_ACTIONS, NEW_ENTRIES } = app;
+  const { TableViewActions, OverlayHost, TABLE_ACTIONS, NEW_ENTRIES } = app;
   const start = vi.fn();
   TABLE_ACTIONS.plug([
     {
@@ -49,7 +49,7 @@ it('has the actions, which know the table view, and “+ New” with its entries
   NEW_ENTRIES.plug([{ id: 'concept', label: 'Concept', icon: Lightbulb, start }]);
   render(
     <>
-      <TableViewHead view={view} />
+      <TableViewActions view={view} given={given} />
       <OverlayHost />
     </>,
   );
@@ -59,5 +59,5 @@ it('has the actions, which know the table view, and “+ New” with its entries
   const button = screen.getByRole('button', { name: 'New' });
   await userEvent.click(button);
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Concept' }));
-  expect(start).toHaveBeenCalledExactlyOnceWith(button, {});
+  expect(start).toHaveBeenCalledExactlyOnceWith(button, given);
 });
