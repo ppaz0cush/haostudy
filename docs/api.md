@@ -142,14 +142,14 @@ api POST /documents/cpt_…/blocks -d '{"after":"<id>","markdown":"Another one."
 api GET '/workspaces/<w>/trash'                         # what was deleted together is one entry, with its "step"
 api POST /trash/<step>/restore                          # all of it. The answer says what stays there and why
 api GET /workspaces/<w>/records/documents/doc_…/versions
-api POST /documents/doc_…/restore -d '{"revision":412}' # an earlier text. The drawings in it stay as they are
+api POST /documents/doc_…/restore -d '{"revision":412}' # an earlier text, if the same drawings were on the page
 api GET /workspaces/<w>/records/concepts/cpt_…/history
 api POST /history/cpt_…/restore -d '{"revision":412,"fields":["title","topicIds"]}' # what these fields were at that time
 api GET /workspaces/<w>/ownerless                       # texts and drawings that nothing leads to
 api POST /ownerless/doc_…/restore
 ```
 
-An entry with more than 500 records is left to the app, which has more time for it.
+An entry with more than 500 records is left to the app, which has more time for it, and a line that was deleted on its own is left to the user.
 
 **Everything that was done for one request** can be taken back at once, for a year. What was changed since stays, and the answer says what that is and why. What was created goes into the trash. Only the user can
 undo a job that has recorded practice, and bring back what he has undone himself, on the page "AI activity" of the app:

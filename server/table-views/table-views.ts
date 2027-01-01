@@ -19,11 +19,17 @@ import { edit, editRecord, type Editor } from '../shared/edit';
 import { toPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
-import { all, select, isOneOf, type Found } from '../shared/selection';
+import { all, select, isOneOf, withIds, type Found } from '../shared/selection';
 import { type RecordStep, type Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import { spaceIn } from '../workspaces/spaces';
-import { splitFilter, toTableFilter, type KnownToPrograms } from './filter';
+import {
+  conceptsIn,
+  splitFilter,
+  toTableFilter,
+  type KnownToFilters,
+  type KnownToPrograms,
+} from './filter';
 import {
   isColumn,
   toTableView,
@@ -82,11 +88,12 @@ export async function getTableView(db: D1Database, id: Id): Promise<TableViewAns
   return view;
 }
 
-const knownIn = (copy: WorkingCopy): KnownToPrograms => ({
+const knownIn = (copy: WorkingCopy): KnownToFilters => ({
   fields: new Map(copy.list('fields').map((field) => [field.id, field])),
   choices: new Map(copy.list('choices').map((choice) => [choice.id, choice])),
   topics: new Map(copy.list('topics').map((topic) => [topic.id, topic])),
   isPracticed: copy.space !== 'life',
+  concepts: new Set(copy.list('concepts').map(({ id }) => id)),
 });
 
 /** A name that programs use for a column, as the table view has it. */
@@ -143,7 +150,7 @@ function toDefaults(
 /** What was given, as the record has it. Everything else stays as it was `before`. */
 function patchOf(
   given: TableViewChange,
-  known: KnownToPrograms,
+  known: KnownToFilters,
   before?: TableView,
 ): TableViewPatch {
   const [filter, { name, columns, sortBy, practiceOrder, order, ...defaults }] = splitFilter(given);
@@ -171,10 +178,15 @@ function patchOf(
   };
 }
 
-const LOAD = [...Object.values(NAMES), all('folders'), all('tableViews')];
+const toLoad = (given: TableViewChange) => [
+  ...Object.values(NAMES),
+  all('folders'),
+  all('tableViews'),
+  withIds('concepts', conceptsIn(given)),
+];
 
 export const newTableView = ({ folderId, ...draft }: NewTableView): Step<TableViewAnswer> => ({
-  load: LOAD,
+  load: toLoad(draft),
   change: (copy) => {
     const known = knownIn(copy);
     requireReferences(copy, 'folders', 'body.folderId', [folderId]);
@@ -194,13 +206,14 @@ export const tableViewChange = (
 ): RecordStep<'tableViews', TableViewAnswer> => ({
   table: 'tableViews',
   id,
-  load: LOAD,
+  load: toLoad(change),
   change: (copy, view) => {
     const known = knownIn(copy);
     requireReferences(copy, 'folders', 'body.folderId', folderId ? [folderId] : []);
     requireReferences(copy, 'topics', 'body.newTopicIds', change.newTopicIds);
     if (folderId) moveTableView(copy, id, folderId);
-    const patch = differing(view, patchOf(change, known, view));
+    // Another folder gives it another place, and then the old one is a change again.
+    const patch = differing(copy.get('tableViews', id)!, patchOf(change, known, view));
     if (patch) updateTableView(copy, id, patch);
     return toTableView(copy.found('tableViews', id), known);
   },

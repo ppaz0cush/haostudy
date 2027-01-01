@@ -217,6 +217,11 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw or make lines betwe
 - **WHEN** an AI wants to draw, to connect concepts, or to put the block of a question on a page
 - **THEN** nothing is changed, and it is told that only the user does this and how it can help him
 
+#### Scenario: Conditions about something deleted
+
+- **WHEN** an AI changes a table view with a condition about a field or a choice that is in the trash
+- **THEN** it is told of that condition, and it stays unless the AI leaves it out
+
 #### Scenario: A page with a drawing
 
 - **WHEN** an AI rewrites a page or brings back an earlier text of it

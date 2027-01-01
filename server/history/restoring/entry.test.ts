@@ -68,20 +68,19 @@ describe('an entry of the trash', () => {
     expect((await list()).total).toBe(0);
   });
 
-  it('that needs another one says so, and gets the rest when it is restored again', async () => {
+  it('that is only a line comes back for nobody but the user', async () => {
     await writeAll();
     await removeConnection('rel_1');
     await remove('/concepts/cpt_kafka');
-    const [connectionStep, conceptStep] = await entries();
-
-    expect(await restore(connectionStep!)).toMatchObject({
-      error: { code: 'inconsistent', message: expect.stringContaining('concept "cpt_kafka"') },
-    });
+    const [lineStep, conceptStep] = await entries();
     await restore(conceptStep!);
-    expect(await restore(connectionStep!)).toMatchObject({
-      restored: [{ type: 'line', id: 'rel_1' }],
+    expect(await restore(lineStep!)).toMatchObject({
+      error: { code: 'refused', message: expect.stringContaining('Only the user') },
     });
+  });
 
+  it('that needs another one says so, and gets the rest when it is restored again', async () => {
+    await writeAll();
     await remove('/concepts/cpt_kafka');
     await remove('/concepts/cpt_redis');
     const [kafka, redis] = await entries();
@@ -133,13 +132,14 @@ describe('an entry of the trash', () => {
 
   it('is refused when the same exists again, or when nothing is there any more', async () => {
     await writeAll();
-    await removeConnection('rel_1');
-    await program.store([connection('rel_2', 'cpt_kafka', 'cpt_redis')]);
+    await program.store([removal('practiceResults', 'res_1', 'before')]);
+    await remove('/concepts/cpt_kafka');
     const [step] = await entries();
+    await program.store([concept('cpt_kafka'), connection('rel_2', 'cpt_kafka', 'cpt_redis')]);
     expect(await restore(step!)).toMatchObject({
       error: { code: 'inconsistent', message: expect.stringContaining('created again') },
     });
-    await removeConnection('rel_2');
+    await program.store([removal('relationships', 'rel_2', 'later')]);
     await restore(step!);
     for (const gone of [step!, 'nonsense'])
       expect(await restore(gone)).toMatchObject({ error: { code: 'not_found' } });
@@ -163,15 +163,14 @@ it('practice comes back together with its concept, and never alone', async () =>
   await writeAll();
   await program.store([removal('practiceResults', 'res_1', 's')]);
   expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
-  expect((await list()).total).toBe(1);
 
-  await program.store([result('res_2', 'cpt_redis')]);
+  await program.store([result('res_2', 'cpt_redis'), concept('cpt_other')]);
   await program.store([
     removal('practiceResults', 'res_2', 't'),
-    removal('relationships', 'rel_1', 't'),
+    removal('concepts', 'cpt_other', 't'),
   ]);
   expect(await restore('t')).toMatchObject({
-    restored: [{ type: 'line', id: 'rel_1' }],
+    restored: [{ type: 'concept', id: 'cpt_other' }],
     stays: [{ type: 'result', id: 'res_2', because: 'practice' }],
   });
 });

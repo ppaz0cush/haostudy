@@ -47,17 +47,9 @@ describe('from the trash', () => {
     expect((await ai.ask('fetch', { id: 'cpt_kafka' })).text).toContain('Phân vùng 🙂');
   });
 
-  it('comes from two deletions one after the other, whichever the AI begins with', async () => {
+  it('is no line that the user has deleted on its own', async () => {
     await program.store([removal('relationships', 'rel_1', 'step')]);
-    await deleteKafka();
-    const [last, first] = (await inTrash()).map(({ entry }) => entry);
-    await expect(ai.ask('restore', { job, entry: first })).rejects.toThrow(
-      /concept "cpt_kafka".*Restore that first/,
-    );
-    await ai.ask('restore', { job, entry: last });
-    expect(await ai.ask('restore', { job, entry: first })).toMatchObject({
-      restored: { line: 1 },
-    });
+    await expect(ai.ask('restore', { job, entry: 'step' })).rejects.toThrow('Only the user');
   });
 });
 
