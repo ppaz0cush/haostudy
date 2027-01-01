@@ -45,7 +45,6 @@ import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
 import { showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
@@ -55,7 +54,6 @@ import { PAGE_COLORS } from '../colors';
 import { createEditing, shownMap } from './editing';
 import {
   connectionsOn,
-
   lookOf,
   relatedTo,
   targetOf,
@@ -311,10 +309,12 @@ function Canvas({
     if (!branch || !pageOf || !text) return;
     const note = given.note ?? branch.note ?? '';
     editing.both(() => {
-      const made = transact({ label: 'Make a concept' }, (tx) =>
-        makeConcept(tx, { text, note, pageOf }),
+      const made = transact({ label: 'Make a concept' }, (tx, contents) => {
+        const concept = makeConcept(tx, { text, note, pageOf });
+        if (concept.document) contents.addText(concept.document);
+        return concept;
+      },
       );
-      storePages([made.document]);
       return ({ root }) => {
         const copy = findBranch(root, id);
         if (!copy) return;
@@ -418,9 +418,7 @@ function Canvas({
     editing.choose(id);
     if (isReadOnly) return;
     const isOwn = map.lines.some((line) => line.id === id);
-    const note = IS_NEW
-      ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true)
-      : undefined;
+    const note = IS_NEW ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true) : undefined;
     const entries = isOwn
       ? lineMenu(editing, id, at, note)
       : (mapSupport?.connectionMenu(id, at) ?? []);

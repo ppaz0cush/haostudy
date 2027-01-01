@@ -47,7 +47,6 @@ import type {
 import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
@@ -317,19 +316,18 @@ function Canvas({
       : undefined;
   })();
   const point = (id: string, conceptId: string | null) =>
-    change([id], (element) =>
-      pointElement(element, conceptId && routes.concept(conceptId)),
-    );
+    change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId)));
   const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
     const element = drawn.get(id);
     if (!element || !pageOf) return;
     const text = given.title ?? wordsOfElement(element, drawn);
     if (!text.trim()) return;
     const note = given.note ?? noteOfElement(element);
-    const made = transact({ label: 'Make a concept' }, (tx) =>
-      makeConcept(tx, { text, note, pageOf }),
-    );
-    storePages([made.document]);
+    const made = transact({ label: 'Make a concept' }, (tx, contents) => {
+      const concept = makeConcept(tx, { text, note, pageOf });
+      if (concept.document) contents.addText(concept.document);
+      return concept;
+    });
     // Its page begins with the note.
     change([id], (one) => withNote(pointElement(one, made.link), ''));
   };

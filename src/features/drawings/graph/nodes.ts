@@ -59,10 +59,18 @@ export function toCanvas(
     }));
   for (const node of graph.nodes) {
     const isWriting = node.id === writingId;
-    const { id, x, y, width, height, lines, shape, color, note = '', link } = asDrawn(
-      node,
-      isWriting ? node.text : wordsOf(node, knowledge),
-    );
+    const {
+      id,
+      x,
+      y,
+      width,
+      height,
+      lines,
+      shape,
+      color,
+      note = '',
+      link,
+    } = asDrawn(node, isWriting ? node.text : wordsOf(node, knowledge));
     const frame = frames.get(node.frameId ?? '');
     const conceptId = existingConcept(node, knowledge);
     nodes.push({

@@ -1,5 +1,6 @@
 import { Table2, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useEntities } from '@/data';
 import {
   filterTable,
@@ -10,7 +11,7 @@ import {
 } from '@/domain';
 import { removeConcepts } from '@/features/concepts';
 import { useFacts } from '@/features/fields';
-import { setPeekList } from '@/navigation';
+import { routes, setPeekList } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { useTableKeys, type DataTableHandle } from '@/shared/ui/data-table';
@@ -155,7 +156,17 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
                 icon={Table2}
                 title="There is no concept yet"
                 description="Write a name below and press Enter, or use “New”."
-                action={<AddExampleContent />}
+                action={
+                  <div className="flex flex-col items-center gap-3">
+                    <AddExampleContent />
+                    <Link
+                      to={routes.settings('how-it-works')}
+                      className="text-accent hover:underline"
+                    >
+                      How it works
+                    </Link>
+                  </div>
+                }
                 className="py-16"
               />
             )

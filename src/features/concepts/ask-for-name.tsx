@@ -5,8 +5,8 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
 
 /**
- * A name and Enter, which is all that a new concept needs. Shift+Enter starts another line of it. Null when he closes it without one. It answers once the popup is gone and has given the
- * keyboard back, so that whoever asks can put it somewhere else.
+ * A name and Enter, which is all that a new concept needs. Shift+Enter starts another line of it. Null when he closes it without one. Whoever asks can give the keyboard to something
+ * else right away, such as the text in which he goes on writing: the popup gives it back only as long as it has it.
  */
 export const askForName = (anchor: PopupAnchor, label: string): Promise<string | null> =>
   new Promise((resolve) => {
@@ -19,12 +19,12 @@ function NameForm({
   close,
 }: {
   label: string;
+  /** Only the first answer counts. */
   onName: (name: string | null) => void;
   close: () => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
-  const given = useRef<string | null>(null);
-  const onClosed = useEffectEvent(() => onName(given.current));
+  const onClosed = useEffectEvent(() => onName(null));
   useEffect(() => {
     const element = form.current;
     // React also runs this for a form that stays, to find mistakes during development.
@@ -36,8 +36,10 @@ function NameForm({
       className="p-2"
       onSubmit={(event) => {
         event.preventDefault();
-        given.current = textIn(event.currentTarget, 'name') || null;
-        if (given.current) close();
+        const name = textIn(event.currentTarget, 'name');
+        if (!name) return;
+        onName(name);
+        close();
       }}
     >
       <LineInput name="name" aria-label={label} placeholder={label} autoFocus className="w-80" />

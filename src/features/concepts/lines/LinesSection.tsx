@@ -100,7 +100,7 @@ function LineRow({ connection: { relationship }, other }: Line) {
           onClick={({ currentTarget }) => showLineNote(id, currentTarget, true)}
           className="flex size-5 shrink-0 items-center justify-center"
         >
-          <span className="size-1.5 rounded-full bg-accent" />
+          <span className="size-1.5 rounded-full bg-fg-muted" />
         </button>
       )}
       <IconButton

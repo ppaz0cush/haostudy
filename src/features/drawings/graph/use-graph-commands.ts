@@ -42,7 +42,6 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
@@ -67,14 +66,7 @@ interface Options {
 export type GraphCommands = ReturnType<typeof useGraphCommands>;
 
 /** Everything that can be done on a graph, for menus, keys, buttons and gestures. */
-export function useGraphCommands({
-  editing,
-  pageOf,
-  select,
-  choose,
-  focus,
-  elementOf,
-}: Options) {
+export function useGraphCommands({ editing, pageOf, select, choose, focus, elementOf }: Options) {
   const flow = useReactFlow<GraphCanvasNode, ArrowEdge>();
 
   // Read on demand: commands run in event handlers and must see what is there then.
@@ -143,7 +135,6 @@ export function useGraphCommands({
 
   const makeConcepts = (ids: readonly string[], given?: { note?: string; title?: string }) => {
     if (!pageOf) return;
-    const pages: ReturnType<typeof makeConcept>['document'][] = [];
     editing.both((copy) => {
       const nodes = copy.nodes.filter(
         (node) =>
@@ -152,7 +143,8 @@ export function useGraphCommands({
           !existingConcept(node, knowledgeNow()),
       );
       if (nodes.length === 0) return;
-      transact({ label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' }, (tx) => {
+      const label = nodes.length === 1 ? 'Make a concept' : 'Make concepts';
+      transact({ label }, (tx, contents) => {
         for (const node of nodes) {
           const text = (given?.title ?? node.text).trim();
           const note = given?.note ?? node.note ?? '';
@@ -163,16 +155,14 @@ export function useGraphCommands({
           });
           // Its page begins with it.
           delete node.note;
-          pages.push(made.document);
+          if (made.document) contents.addText(made.document);
         }
         turnIntoLines(tx, copy);
       });
     });
-    storePages(pages);
   };
 
-  const setNote = (id: string, note: string) =>
-    editing.commit((copy) => setNoteOn(copy, id, note));
+  const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);
 
   /** On a node, an arrow or a line. */
   const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {
@@ -313,7 +303,10 @@ export function useGraphCommands({
             if (into) commands.connect(into.from, existing.id);
             else point('', conceptId);
           } else {
-            point(target(onOneLine(knowledgeNow().concepts.get(conceptId)?.title ?? '')), conceptId);
+            point(
+              target(onOneLine(knowledgeNow().concepts.get(conceptId)?.title ?? '')),
+              conceptId,
+            );
           }
           focus();
         },
@@ -366,7 +359,8 @@ export function useGraphCommands({
       editing.commit((copy) => setHidden(copy, [id], true));
       toast({
         title: 'Line hidden on this graph',
-        description: 'The two concepts are still connected. Show it again in the menu of the canvas.',
+        description:
+          'The two concepts are still connected. Show it again in the menu of the canvas.',
       });
     },
     showHidden(): void {
@@ -434,7 +428,10 @@ export function useGraphCommands({
       const part = commands.copy(ids);
       const boxes = movable(ids);
       if (!part || boxes.length === 0) return;
-      const [x, y] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
+      const [x, y] = [
+        Math.min(...boxes.map((box) => box.x)),
+        Math.min(...boxes.map((box) => box.y)),
+      ];
       const right = Math.max(...boxes.map((box) => box.x + box.width));
       const bottom = Math.max(...boxes.map((box) => box.y + box.height));
       paste(part, { x: (x + right) / 2 + 24, y: (y + bottom) / 2 + 24 });
