@@ -35,9 +35,11 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 
 - Only the name is required. It can have several lines: lists and drawings show the first one, practice shows all.
 - Two concepts of a workspace never have the same name (decided on 2027-01-01). Capitals and spaces at the ends make no difference, accents do. Who types a name that exists is told so, and can open the concept that has it. A node or words point to the one that exists. Tech and Life do not count for each other, and neither does the trash.
+- A concept can have **other names**, as many as he likes: "Kubernetes" has "K8s" (decided on 2027-01-01). It stays one concept with one page. The search, "Point to a concept" and "@" find it by each of them, and a name that is another name of a concept is taken as well. What is written on a node or in a text stays as it is.
 
 | Field       | Values                                                                                                         | Filled in by |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
+| Other names | further names for the same thing                                                                               | user, AI     |
 | Type        | idea, wiki, question, template, or his own. One. It can be changed at any time, and the page stays             | user, AI     |
 | Topics      | several, from the tree                                                                                         | user, AI     |
 | Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect | only user    |
