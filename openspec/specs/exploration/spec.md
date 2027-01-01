@@ -8,12 +8,17 @@ Shows which lines lead from a concept to others, whatever drawings they are on, 
 
 ### Requirement: Surroundings of a concept
 
-The app SHALL show the concepts that have lines to a chosen concept, up to four steps away. The menu of a concept and Ctrl+K SHALL lead there.
+The app SHALL show the concepts that have lines to a chosen concept, up to four steps away. The menu of a concept and every concept that Ctrl+K finds SHALL lead there.
 
 #### Scenario: Across all drawings
 
 - **WHEN** the user explores a concept
 - **THEN** concepts from other drawings and from no drawing at all are shown
+
+#### Scenario: No line
+
+- **WHEN** the user explores a concept without lines
+- **THEN** it is shown alone, with one sentence that says so and how to draw one
 
 #### Scenario: Too many
 

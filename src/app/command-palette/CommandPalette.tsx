@@ -19,7 +19,7 @@ import {
   type SearchFilter,
 } from '@/domain';
 import { plural } from '@/shared/lib/format';
-import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { keyOf, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Loading } from '@/shared/ui/feedback';
@@ -27,6 +27,12 @@ import { FilterRow } from './FilterRow';
 import { ResultRow, type Result } from './ResultRow';
 import { useTextResults, useTitleResults } from './results';
 import { useTextSearch, type TextSearch } from './text-search';
+
+/** What to do with a result, and whether in a tab of its own. */
+interface Choice {
+  what: 'run' | 'explore';
+  newTab: boolean;
+}
 
 /** With a topic, everything below it is meant as well. The same object until something changes, because the texts are asked for again when it does. */
 function useWholeTopics(filter: SearchFilter): SearchFilter {
@@ -70,11 +76,12 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     list.current?.children[index]?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
-  const run = (result: Result | undefined, newTab: boolean) => {
-    if (!result) return;
+  const choose = (result: Result | undefined, { what, newTab }: Choice) => {
+    const action = result?.[what];
+    if (!action) return;
     onClose();
     // Let the dialog return the focus first; the action may move it again.
-    setTimeout(() => result.run(newTab));
+    setTimeout(() => action(newTab));
   };
 
   const isCurrent = query === input.trim();
@@ -82,11 +89,11 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
    * Enter was pressed while the list was still that of the words before, or not there yet. The first one there is something else, such as a command. It
    * counts once, and only for what was asked for at that moment: otherwise, something would open much later without a key.
    */
-  const early = useRef<{ newTab: boolean }>(null);
+  const early = useRef<Choice>(null);
   const runEarly = useEffectEvent(() => {
-    const enter = early.current;
+    const choice = early.current;
     early.current = null;
-    if (enter) run(results[index], enter.newTab);
+    if (choice) choose(results[index], choice);
   });
   useEffect(() => {
     if (isCurrent) runEarly();
@@ -136,9 +143,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               setActiveId(next?.id ?? null);
             } else if (event.key === 'Enter') {
               event.preventDefault();
-              const newTab = event.ctrlKey || event.metaKey;
-              if (isCurrent) run(results[index], newTab);
-              else early.current = { newTab };
+              const isExplore = keyOf(event.nativeEvent) === SHORTCUTS.exploreResult.keys;
+              const choice: Choice = {
+                what: isExplore ? 'explore' : 'run',
+                newTab: event.ctrlKey || event.metaKey,
+              };
+              if (isCurrent) choose(results[index], choice);
+              else early.current = choice;
             }
           }}
           className="h-11 min-w-0 flex-1 bg-transparent text-lg outline-none"
@@ -162,7 +173,8 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
                 result={result}
                 isActive={position === index}
                 onActivate={() => setActiveId(result.id)}
-                onChoose={(newTab) => run(result, newTab)}
+                onChoose={(newTab) => choose(result, { what: 'run', newTab })}
+                onExplore={(newTab) => choose(result, { what: 'explore', newTab })}
               />
             </div>
           ))}

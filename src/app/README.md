@@ -19,7 +19,7 @@ Puts the features together. Nothing imports from here.
   its way, such as an image that is being downloaded: whoever starts something like that says so (`finishBeforeLeaving` in `shared/lib/unfinished.ts`). Both workspaces have the same pages, and only Tech has practice
   (`pagesOf` in `router.tsx`).
 - `command-palette/` searches and runs commands. Names are in memory and appear at once (`results.ts`). Texts are searched by the server (`text-search.ts`) and arrive later, so they come last, and nothing that was seen moves. A
-  result says where the words are, such as “Note on …” or “In the mindmap”. `FilterRow.tsx` has the filters (`features/search`).
+  result says where the words are, such as “Note on …” or “In the mindmap”. Every concept also has a button for its exploration (`explore` of a `Result`). `FilterRow.tsx` has the filters (`features/search`).
 
 `features/drawings` puts its canvas on top of the shell, which is `inert` meanwhile.
 
