@@ -63,8 +63,8 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - **Notes** (only in Tech and Life): `note-schema.ts` gives words the style `note`, and every block the property `note`. `editor-notes.ts` shows ●, opens the notes of an editor, remembers where each of them belongs
-  while the text changes, and writes them through the editor, so that Ctrl+Z takes them back. It also keeps notes that the editor would lose, as when two lines are joined. `ReaderNotes.tsx` is the same for reading. `onMakeConcept` of `EditableDocument` makes a
-  concept of words with a note; without it, nobody is offered that.
+  while the text changes, and writes them through the editor, so that Ctrl+Z takes them back. It also keeps notes that the editor would lose, as when two lines are joined. `ReaderNotes.tsx` is the same for reading. `concept-of-words.ts` makes a
+  concept of words with a note, in one step of the general history with its page and the link. `app-steps.ts` gives such a step its place between those of the editor, so that there is only one Ctrl+Z for the user.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…`, also with `/main` and the website in front, open the side panel (`src/navigation/follow-link.ts`), and in the Wiki the page, at a passage if they end with
   the id of a block.
