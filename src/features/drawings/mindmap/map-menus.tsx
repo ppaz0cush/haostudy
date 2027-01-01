@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 
 import { COLORS, findBranch, type ColorName } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { textIn } from '@/shared/lib/form-text';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -26,11 +25,11 @@ import type { MapEditing } from './editing';
 export interface BranchCommands {
   /** Null when it leads nowhere that exists. */
   open: ((event: { ctrlKey: boolean; metaKey: boolean }) => void) | null;
-  link: ((anchor: PopupAnchor) => void) | null;
+  link: (anchor: PopupAnchor) => void;
   related: ((anchor: PopupAnchor) => void) | null;
-  /** In Tech and Life. Null for what is a concept, or has no words. */
-  makeConcept?: (() => void) | null;
-  note?: (anchor: PopupAnchor) => void;
+  /** Null for what is a concept, or has no words. */
+  makeConcept: (() => void) | null;
+  note: (anchor: PopupAnchor) => void;
 }
 
 /** A menu gives the focus back when it closes, which would end the writing at once. */
@@ -76,38 +75,24 @@ export function branchMenu(
     ...(makeConcept
       ? [{ label: 'Make it a concept', icon: Lightbulb, onSelect: makeConcept }]
       : []),
-    ...(note
-      ? [
-          {
-            label: branch.note ? 'Edit note' : 'Add a note',
-            icon: MessageSquareText,
-            onSelect: afterMenu(() => note(anchor)),
-          },
-        ]
-      : []),
-    ...(link
-      ? [
-          {
-            label: IS_NEW
-              ? branch.link
-                ? 'Point to another concept…'
-                : 'Point to a concept…'
-              : branch.link
-                ? 'Lead to something else…'
-                : 'Lead to…',
-            icon: Link2,
-            shortcut: '@',
-            onSelect: () => link(anchor),
-          },
-        ]
-      : []),
+    {
+      label: branch.note ? 'Edit note' : 'Add a note',
+      icon: MessageSquareText,
+      onSelect: afterMenu(() => note(anchor)),
+    },
+    {
+      label: branch.link ? 'Point to another concept…' : 'Point to a concept…',
+      icon: Link2,
+      shortcut: '@',
+      onSelect: () => link(anchor),
+    },
     ...(branch.link && !branch.isNamed
       ? [{ label: 'Show its title', icon: Type, onSelect: () => editing.showTitle(id) }]
       : []),
     ...(branch.link
       ? [
           {
-            label: IS_NEW ? 'Take off the concept' : 'Remove link',
+            label: 'Take off the concept',
             icon: Unlink,
             onSelect: () => editing.unlink(id),
           },
@@ -176,13 +161,13 @@ export function branchMenu(
 const NO_KEYS = { ctrlKey: false, metaKey: false };
 
 /** Of a line that exists only on this map. */
-export const lineMenu = (
+export const drawnLineMenu = (
   editing: MapEditing,
   id: string,
   anchor: PopupAnchor,
-  onNote?: () => void,
+  onNote: () => void,
 ): MenuEntry[] => [
-  ...(onNote ? [{ label: 'Note…', icon: MessageSquareText, onSelect: afterMenu(onNote) }] : []),
+  { label: 'Note…', icon: MessageSquareText, onSelect: afterMenu(onNote) },
   { label: 'Words on it…', icon: Pencil, onSelect: () => editLine(editing, id, anchor) },
   { label: 'Turn it around', icon: Spline, onSelect: () => editing.turnLine(id) },
   { type: 'separator' },

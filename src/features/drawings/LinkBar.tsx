@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import type { DrawnSelection } from './engine';
+
+/** In pixels from the upper left corner of the canvas. */
+export type BarPlace = Readonly<Record<'left' | 'top' | 'right' | 'bottom', number>>;
 
 const GAP = 12;
 /** Room for the tools of the canvas along its upper and lower edge. */
@@ -11,7 +13,7 @@ export function LinkBar({
   label = 'Link',
   children,
 }: {
-  box: DrawnSelection['box'];
+  box: BarPlace;
   label?: string;
   children: ReactNode;
 }) {

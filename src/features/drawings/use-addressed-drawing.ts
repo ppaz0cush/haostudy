@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect } from 'react';
 import { useBlocker } from 'react-router';
 import { usePageDrawing } from '@/navigation';
 import { finishNote } from './nodes/note';
-import { LONGEST_WAIT, showOnFullScreen, useOpenDrawing } from './drawing-session';
+import { showOnFullScreen, useOpenDrawing } from './drawing-session';
+
+/** Nobody has to stay in a drawing because of an image that never arrives. */
+const LONGEST_WAIT = 10_000;
 
 const drawingAt = (search: string) => new URLSearchParams(search).get('drawing');
 
-/** In Tech and Life, the address says which drawing is on the full screen, so going back closes it, and it is there again after a reload. */
+/** The address says which drawing is on the full screen, so going back closes it, and it is there again after a reload. */
 export function useAddressedDrawing(): void {
   const { drawingId, pageOf } = usePageDrawing();
   useLayoutEffect(() => {

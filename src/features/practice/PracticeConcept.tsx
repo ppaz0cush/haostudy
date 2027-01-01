@@ -26,7 +26,7 @@ export function PracticeConcept({ running, conceptId, rating }: PracticeConceptP
   const concept = useConcept(conceptId);
   const [isShown, setShown] = useState(running.results[conceptId] !== undefined);
   const scroller = useRef<HTMLDivElement>(null);
-  usePrefetchedPages(running.conceptIds.slice(running.index, running.index + 3));
+  usePrefetchedPages(running.conceptIds.slice(running.index, running.index + PREFETCHED));
   // So that the arrow keys and Space move a long answer.
   useEffect(() => {
     if (isShown) scroller.current?.focus({ preventScroll: true });
@@ -160,12 +160,20 @@ function Answer({ concept }: { concept: Concept }) {
   );
 }
 
-/** What is needed next is there before he asks for it. */
+/** Enough to go on for a while without a connection. */
+const PREFETCHED = 10;
+
+/** What is needed next is there before he asks for it, and what could not be loaded comes with the connection. */
 function usePrefetchedPages(conceptIds: readonly Id[]): void {
   const documentIds = useEntities(({ concepts }) =>
     conceptIds.map((id) => concepts.get(id)?.documentId ?? '').join(' '),
   );
   useEffect(() => {
-    for (const id of documentIds.split(' ')) if (id) void loadDocument(id);
+    const load = () => {
+      for (const id of documentIds.split(' ')) if (id) void loadDocument(id);
+    };
+    load();
+    window.addEventListener('online', load);
+    return () => window.removeEventListener('online', load);
   }, [documentIds]);
 }

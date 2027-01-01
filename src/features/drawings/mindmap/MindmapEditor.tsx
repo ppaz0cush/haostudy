@@ -10,7 +10,6 @@ import {
 import {
   useEffect,
   useEffectEvent,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -34,6 +33,7 @@ import {
   type Branch,
   type Mindmap,
 } from '@/domain';
+import { routes } from '@/navigation';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { usePreferences } from '@/shared/preferences';
 import { keyOf } from '@/shared/shortcuts';
@@ -42,10 +42,10 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
-import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
 import { sayUndo } from '../say-undo';
-import { showLineNote } from '../nodes/lines';
+import { openConceptPicker } from '../nodes/concept-picker';
+import { drawLine, lineKindMenu, lineMenu, removeLine, showLineNote } from '../nodes/lines';
 import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
@@ -63,8 +63,8 @@ import {
   type Knowledge,
 } from './knowledge';
 import { FIT } from './fit';
-import { boundsOf, freeze, layout, shiftBranch, type PlacedBranch } from './layout';
-import { branchMenu, editLine, lineMenu, type BranchCommands } from './map-menus';
+import { freeze, layout, shiftBranch, type PlacedBranch } from './layout';
+import { branchMenu, drawnLineMenu, editLine, type BranchCommands } from './map-menus';
 import { ActiveLabels, MapLines } from './MapLines';
 import { MapToolbar } from './MapToolbar';
 import { createNodeMaker, type BranchNode } from './nodes';
@@ -136,14 +136,12 @@ function Canvas({
   onWriting,
   onClose,
   onLink,
-  onPage,
-  mapSupport,
+  pageOf = null,
 }: DrawingEditorProps) {
   const flow = useReactFlow<BranchNode>();
   const area = useRef<HTMLDivElement>(null);
   const knowledge = useKnowledge();
   const hasGrid = usePreferences((state) => state.boardGrid);
-  const isReadOnly = onPage?.isReadOnly ?? false;
 
   const [editing] = useState(() => createEditing(content.scene, takeTurn()));
   useLayoutEffect(() =>
@@ -169,9 +167,6 @@ function Canvas({
     editing.receive(content.scene);
   }, [content, editing]);
 
-  /** Who only looks can open and close branches as well, and changes nothing by that. */
-  const [turned, setTurned] = useState<ReadonlySet<string>>(NOBODY);
-  if (!isReadOnly && turned.size > 0) setTurned(NOBODY);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** With the keyboard, it would only cover the next branch, and every key does something already. */
   const [isPointing, setPointing] = useState(false);
@@ -182,39 +177,28 @@ function Canvas({
         shiftBranch(copy, drag.id, drag, lookOf(copy, knowledge)),
       );
     }
-    if (turned.size === 0) return shownMap({ map, writing });
-    return changeMap(map, ({ root }) => {
-      for (const branch of branchesIn(root)) {
-        if (turned.has(branch.id)) branch.isFolded = !branch.isFolded;
-      }
-    });
+    return shownMap({ map, writing });
   })();
   const placed = layout(shown, lookOf(shown, knowledge));
   const [makeNodes] = useState(createNodeMaker);
   const nodes = makeNodes(placed, {
     map: shown,
     knowledge,
-    selectedId: isReadOnly || chosenId ? null : selectedId,
+    selectedId: chosenId ? null : selectedId,
     writingId: writing?.id ?? null,
     targetId: drag?.targetId ?? connectingFrom,
     movingIds: drag?.movingIds ?? NOBODY,
-    isReadOnly: isReadOnly || connectingFrom !== null,
+    isConnecting: connectingFrom !== null,
   });
 
   const focus = () => area.current?.focus({ preventScroll: true });
   const begin = useEffectEvent(() => {
-    if (!onPage || onPage.mayTakeFocus()) focus();
+    focus();
+    // Of an empty one, what is in the middle comes first.
+    const { map: now } = editing.store.getState();
+    if (writeMindmap(now) === null) editing.write(now.root.id);
   });
   useEffect(() => begin(), []);
-  /** Of an empty one, what is in the middle comes first. */
-  const beginEmpty = useEffectEvent(() => {
-    const { map: now } = editing.store.getState();
-    if (writeMindmap(now) === null && (!onPage || onPage.mayTakeFocus()))
-      editing.write(now.root.id);
-  });
-  useEffect(() => {
-    if (!isReadOnly) beginEmpty();
-  }, [isReadOnly]);
   const isWriting = writing !== null;
 
   /** Moves the canvas only as far as needed. Of something that is larger than it, the beginning is shown. */
@@ -240,20 +224,6 @@ function Canvas({
     if (selectedId) showSelected(selectedId);
   }, [selectedId]);
 
-  const showWanted = useEffectEvent((id: string) => {
-    const found = branchesIn(map.root).filter(
-      (branch) => branch.id === id || (branch.link && conceptOfLink(branch.link) === id),
-    );
-    const visible = placed.filter(({ branch }) => found.some((one) => one.id === branch.id));
-    if (visible.length === 0) return;
-    const { x, y, width, height } = boundsOf(visible);
-    void flow.setCenter(x + width / 2, y + height / 2, { zoom: 1, duration: 260 });
-  });
-  const focusId = onPage?.focusId ?? null;
-  useEffect(() => {
-    if (focusId) showWanted(focusId);
-  }, [focusId]);
-
   const revealBeside = (id: string) => {
     const canvas = area.current;
     if (!canvas) return;
@@ -261,33 +231,9 @@ function Canvas({
     observer.observe(canvas);
     setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
   };
-  useImperativeHandle(onPage?.handle, () => ({
-    setLink(ids, link) {
-      const [id] = ids;
-      if (!id) return;
-      if (link) editing.link(id, link, titleFor(link));
-      else editing.unlink(id);
-    },
-    reveal: revealBeside,
-    take: () => null,
-    focus,
-    undo: () => {
-      editing.undo();
-      return true;
-    },
-    redo: () => {
-      editing.redo();
-      return true;
-    },
-  }));
-
   const middle = () => {
     const box = area.current!.getBoundingClientRect();
     return flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  };
-  /** A concept that was just created has no text yet, so on a page he goes on there. */
-  const goOn = (id: string, link: string) => {
-    if (onPage) onLink(link, NO_KEYS, id);
   };
   const isAlreadyThere = (link: string, except?: string): boolean => {
     const conceptId = conceptOfLink(link);
@@ -301,8 +247,7 @@ function Canvas({
     return true;
   };
 
-  const pageOf = mapSupport?.pageOf ?? null;
-  /** In Tech and Life: the concept, its page and the branch are one step. */
+  /** The concept, its page and the branch are one step. */
   const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
     const branch = findBranch(editing.store.getState().map.root, id);
     const text = (given.title ?? branch?.text ?? '').trim();
@@ -342,18 +287,16 @@ function Canvas({
   };
 
   const linkBranch = (branch: Branch, anchor: PopupAnchor) =>
-    mapSupport?.pickLink(anchor, branch.text, {
-      onNamed: (title) => {
+    openConceptPicker(anchor, {
+      words: branch.text,
+      onNew: (title) => {
         makeItConcept(branch.id, { title });
         focus();
       },
-      onChosen: (link) => {
+      onChosen: (conceptId) => {
+        const link = routes.concept(conceptId);
         if (!isAlreadyThere(link, branch.id)) editing.link(branch.id, link, titleFor(link));
         focus();
-      },
-      onCreated: (link) => {
-        editing.link(branch.id, link, titleFor(link));
-        goOn(branch.id, link);
       },
     });
   const commandsFor = (branch: Branch): BranchCommands => {
@@ -361,18 +304,16 @@ function Canvas({
     const related = relatedTo(branch, map, knowledge);
     const isConcept = targetOf(branch, knowledge)?.title != null;
     return {
-      ...(IS_NEW && {
-        makeConcept:
-          pageOf && !isConcept && branch.text.trim() ? () => makeItConcept(branch.id) : null,
-        note: (anchor) =>
-          showNote(
-            branch.id,
-            anchor instanceof Element ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0),
-            true,
-          ),
-      }),
-      open: link ? (event) => onLink(link, event, branch.id) : null,
-      link: mapSupport ? (anchor) => linkBranch(branch, anchor) : null,
+      makeConcept:
+        pageOf && !isConcept && branch.text.trim() ? () => makeItConcept(branch.id) : null,
+      note: (anchor) =>
+        showNote(
+          branch.id,
+          anchor instanceof Element ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0),
+          true,
+        ),
+      open: link ? (event) => onLink(link, event) : null,
+      link: (anchor) => linkBranch(branch, anchor),
       related:
         related.length > 0
           ? (anchor) =>
@@ -387,7 +328,7 @@ function Canvas({
   const refer = () => {
     const { writing: open, map: now } = editing.store.getState();
     const field = document.activeElement;
-    if (!open || !mapSupport || !field) return;
+    if (!open || !field) return;
     const { added, id: writtenId } = open;
     if (!added) {
       const node = field.closest('.map-node');
@@ -398,34 +339,30 @@ function Canvas({
     }
     const { x, bottom: y } = field.getBoundingClientRect();
     editing.cancel();
-    mapSupport.pickLink({ x, y: y + 4 }, '', {
-      onNamed: (title) => {
-        editing.addNamed(added, title);
-        const { selectedId: id } = editing.store.getState();
-        if (id) makeItConcept(id, { title });
-        focus();
+    openConceptPicker(
+      { x, y: y + 4 },
+      {
+        words: '',
+        onNew: (title) => {
+          editing.addNamed(added, title);
+          const { selectedId: id } = editing.store.getState();
+          if (id) makeItConcept(id, { title });
+          focus();
+        },
+        onChosen: (conceptId) => {
+          const link = routes.concept(conceptId);
+          if (!isAlreadyThere(link)) editing.addLinked(added, link, titleFor(link));
+          focus();
+        },
       },
-      onChosen: (link) => {
-        if (!isAlreadyThere(link)) editing.addLinked(added, link, titleFor(link));
-        focus();
-      },
-      onCreated: (link) => {
-        editing.addLinked(added, link, titleFor(link));
-        const { selectedId: id } = editing.store.getState();
-        if (id) goOn(id, link);
-      },
-    });
+    );
   };
 
   const openConnection = (id: string, at: { x: number; y: number }) => {
     editing.choose(id);
-    if (isReadOnly) return;
     const isOwn = map.lines.some((line) => line.id === id);
-    const note = IS_NEW ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true) : undefined;
-    const entries = isOwn
-      ? lineMenu(editing, id, at, note)
-      : (mapSupport?.connectionMenu(id, at) ?? []);
-    if (entries.length > 0) openMenu(at, entries);
+    const note = () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true);
+    openMenu(at, isOwn ? drawnLineMenu(editing, id, at, note) : lineMenu(id, at));
   };
 
   const connectTo = (id: string, at: { x: number; y: number }) => {
@@ -436,23 +373,29 @@ function Canvas({
     const [source, target] = [targetOf(from, knowledge), targetOf(to, knowledge)];
     const isConcept = (one: typeof source) => one !== null && one.title !== null;
     const areConcepts = isConcept(source) && isConcept(target) && source?.id !== target?.id;
-    if (!areConcepts || !source || !target || !mapSupport?.connect) {
+    if (!areConcepts || !source || !target) {
       const line = editing.addLine(from.id, to.id);
       editing.choose(line);
       return editLine(editing, line, at);
     }
     if (map.hidesConnections) editing.toggleConnections();
-    const connection = mapSupport.connect(source.id, target.id);
+    // One that is there already is enough: the branch between them says more.
+    const existing = [...knowledge.relationships.values()].find(
+      ({ sourceId, targetId }) =>
+        (sourceId === source.id && targetId === target.id) ||
+        (sourceId === target.id && targetId === source.id),
+    );
+    const connection = existing?.id ?? drawLine(source.id, target.id);
     if (!connection) return;
     editing.choose(connection);
-    openMenu(at, mapSupport.connectionKinds(connection));
+    openMenu(at, lineKindMenu(connection, at));
   };
 
   const remove = () => {
     if (chosenId) {
       if (map.lines.some(({ id }) => id === chosenId)) editing.removeLine(chosenId);
       else if (connectionsOn(map, knowledge).drawn.some(({ id }) => id === chosenId)) {
-        mapSupport?.removeConnection(chosenId);
+        removeLine(chosenId);
         editing.choose(null);
       }
     } else if (selectedId) editing.remove(selectedId);
@@ -460,10 +403,7 @@ function Canvas({
 
   const toggleFold = (id: string) => {
     focus();
-    if (!isReadOnly) return editing.toggleFold(id);
-    const next = new Set(turned);
-    if (!next.delete(id)) next.add(id);
-    setTurned(next);
+    editing.toggleFold(id);
   };
 
   /** To the nearest one in this direction, wherever it stands. What is far to the side counts less, and relatives more. */
@@ -496,12 +436,10 @@ function Canvas({
     if (key === 'Escape') {
       if (connectingFrom) editing.connectFrom(null);
       else if (chosenId) editing.choose(null);
-      else if (selectedId && !isReadOnly) editing.select(null);
-      else if (!onPage) onClose();
-      else return false;
+      else if (selectedId) editing.select(null);
+      else onClose();
       return true;
     }
-    if (isReadOnly) return false;
     // A button that was clicked keeps the focus, but only these keys mean it.
     const isOnButton = (event.target as Element).closest('button, a') !== null;
     if (isOnButton && ['Enter', ' ', 'Tab'].includes(key)) return false;
@@ -519,11 +457,11 @@ function Canvas({
     else if (key === 'Enter') editing.add(selectedId, 'sibling');
     else if (key === 'F2') editing.write(selectedId);
     else if (key === ' ') editing.toggleFold(selectedId);
-    else if (key === '@' && mapSupport) {
+    else if (key === '@') {
       const branch = findBranch(map.root, selectedId);
       const node = area.current?.querySelector(`[data-id="${selectedId}"]`);
       if (branch && node) linkBranch(branch, node);
-    } else if (pressed === 'alt+n' && IS_NEW) {
+    } else if (pressed === 'alt+n') {
       const node = area.current?.querySelector(`[data-id="${selectedId}"]`);
       if (node) showNote(selectedId, node, true);
     } else if (key.length === 1 || key === 'Process' || key === 'Dead') {
@@ -541,18 +479,18 @@ function Canvas({
       setPointing(false);
       event.preventDefault();
       event.stopPropagation();
-    } else if (!isReadOnly && !KEYS_OF_APP.has(keyOf(event.nativeEvent))) event.stopPropagation();
+    } else if (!KEYS_OF_APP.has(keyOf(event.nativeEvent))) event.stopPropagation();
   };
   const isInText = (event: ClipboardEvent) => (event.target as Element).matches('textarea, input');
   const onCopy = (event: ClipboardEvent, isCut: boolean) => {
     const branch = selectedId && findBranch(map.root, selectedId);
-    if (isReadOnly || isInText(event) || !branch) return;
+    if (isInText(event) || !branch) return;
     event.preventDefault();
     copyBranchTo(event.clipboardData, withPresentTitles(map, knowledge), branch.id);
     if (isCut) editing.remove(branch.id);
   };
   const onPaste = (event: ClipboardEvent) => {
-    if (isReadOnly || isInText(event)) return;
+    if (isInText(event)) return;
     const branches = readPasted(event.clipboardData);
     if (branches.length === 0) return;
     event.preventDefault();
@@ -567,10 +505,8 @@ function Canvas({
   };
 
   const selected = selectedId ? findBranch(map.root, selectedId) : undefined;
-  const hasBar =
-    selected && isPointing && !isReadOnly && !isWriting && !drag && !connectingFrom && !chosenId;
+  const hasBar = selected && isPointing && !isWriting && !drag && !connectingFrom && !chosenId;
   const lines = { map: shown, placed, knowledge, colors: PAGE_COLORS };
-  const activeId = isReadOnly ? null : selectedId;
   return (
     <div
       ref={area}
@@ -583,7 +519,7 @@ function Canvas({
       onCut={(event) => onCopy(event, true)}
       onPaste={onPaste}
       onDoubleClick={(event) => {
-        if (isReadOnly || !isOnCanvas(event)) return;
+        if (!isOnCanvas(event)) return;
         editing.addLoose(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
       }}
     >
@@ -591,7 +527,7 @@ function Canvas({
         value={{
           editing,
           toggleFold,
-          onRefer: mapSupport ? refer : null,
+          onRefer: refer,
           onNote: showNote,
           onOpened: revealBeside,
           onWritten: focus,
@@ -602,8 +538,7 @@ function Canvas({
           nodes={nodes}
           edges={NO_EDGES}
           nodeTypes={nodeTypes}
-          defaultViewport={onPage?.view}
-          fitView={!onPage?.view}
+          fitView
           fitViewOptions={FIT}
           minZoom={0.1}
           maxZoom={3}
@@ -616,7 +551,6 @@ function Canvas({
           panActivationKeyCode={null}
           disableKeyboardA11y
           nodeDragThreshold={4}
-          onMoveEnd={(_, view) => onPage?.onView(view)}
           onPaneClick={() => {
             editing.connectFrom(null);
             editing.select(null);
@@ -625,8 +559,8 @@ function Canvas({
           onNodeClick={(event, { id }) => {
             if (writing?.id === id) return;
             const { link } = findBranch(shown.root, id) ?? {};
-            if (isReadOnly || event.ctrlKey || event.metaKey) {
-              if (link) onLink(link, isReadOnly ? event : NO_KEYS, id);
+            if (event.ctrlKey || event.metaKey) {
+              if (link) onLink(link, NO_KEYS);
               return;
             }
             if (connectingFrom) connectTo(id, { x: event.clientX, y: event.clientY });
@@ -637,14 +571,14 @@ function Canvas({
             }
           }}
           onNodeDoubleClick={(_, { id }) => {
-            if (!isReadOnly && !connectingFrom) editing.write(id);
+            if (!connectingFrom) editing.write(id);
           }}
           onNodeContextMenu={(event, { id }) => {
             // In an open text, it is the menu of the browser, for example to paste.
             if (writing?.id === id) return;
             event.preventDefault();
             const branch = findBranch(map.root, id);
-            if (isReadOnly || !branch) return;
+            if (!branch) return;
             editing.select(id);
             const at = { x: event.clientX, y: event.clientY };
             openMenu(at, branchMenu(editing, id, at, commandsFor(branch)));
@@ -698,14 +632,14 @@ function Canvas({
             <svg className="map-lines">
               <MapLines
                 {...lines}
-                activeId={activeId}
+                activeId={selectedId}
                 chosenId={chosenId}
                 onChoose={openConnection}
                 onNote={showNote}
               />
             </svg>
             <svg className="map-lines map-lines-front">
-              <ActiveLabels {...lines} activeId={activeId} chosenId={chosenId} />
+              <ActiveLabels {...lines} activeId={selectedId} chosenId={chosenId} />
             </svg>
           </ViewportPortal>
           {hasBar && (
@@ -715,23 +649,13 @@ function Canvas({
                 target={targetOf(selected, knowledge)}
                 editing={editing}
                 commands={commandsFor(selected)}
-                support={mapSupport}
                 onDone={focus}
-                onCreated={(link) => {
-                  editing.link(selected.id, link, titleFor(link));
-                  goOn(selected.id, link);
-                }}
               />
             </BarBelow>
           )}
         </ReactFlow>
       </BranchActionsContext>
-      <MapToolbar
-        editing={editing}
-        isReadOnly={isReadOnly}
-        hasConnections={mapSupport?.connect !== null}
-        onDone={focus}
-      />
+      <MapToolbar editing={editing} onDone={focus} />
     </div>
   );
 }
