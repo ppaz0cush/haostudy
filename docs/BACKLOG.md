@@ -33,13 +33,6 @@ Real, but not worth an interruption. Fix them when working on the same place.
 - With the keyboard only, the sidebar comes before the page, one or two Tab steps for each folder. A link "Skip to content" would help.
 - Creating a topic or a choice while choosing some takes two undo steps, each of them named in its message: first what was chosen, then what was created. One step would need a transaction from every place that opens these pickers.
 
-**Practice**
-
-- When two tabs or computers rate the same concept without knowing of each other, both results are kept and counted. But undoing the later
-  one gives the concept the result from before both, and not that of the other one. The same happens when both of them take their rating
-  back and bring it back in turns (`data/merge.ts`, `data/revert.ts`). To know better, results would have to learn what came before them
-  while they are combined.
-
 **AIs**
 
 - The reminder of a missing backup starts with the first change that is made in the app, not with one of an AI (`data/last-backup.ts`). The user writes nearly every day,
@@ -51,7 +44,8 @@ Real, but not worth an interruption. Fix them when working on the same place.
 
 ## Technical debt
 
-- **Tests:** [what is missing](testing.md#what-is-behind-since-tech-and-life) since Tech and Life.
+- **Tests:** [what is missing](testing.md#what-is-missing).
+- When one indents a line while another tab, computer or AI changes it, both versions stay, one of them without the change (`src/domain/document/merge-blocks.ts`). Nothing is lost, and what is too much can be deleted by hand.
 - Never tried for real: signing in with ChatGPT, Claude and Grok by an agent, because the tests only imitate them (`server/connect/connect.test.ts`; the user himself has connected an AI since 2026-12-28), pasting from the user's own Notion and Google Docs, and installing the app as a window.
 - `@cloudflare/vite-plugin` 2 needs another configuration ([libraries](libraries.md#held-back-on-purpose)).
 - A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.

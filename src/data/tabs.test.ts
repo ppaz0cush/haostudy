@@ -12,6 +12,7 @@ import {
   type Concept,
   type ConceptPatch,
   type PracticeResult,
+  type Rating,
 } from '@/domain';
 import { runSql } from './testing-server';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
@@ -812,4 +813,46 @@ describe('closing a tab', () => {
     await next.persistence.flush();
     expect(await stored(next, question)).toMatchObject({ practiceCount: 2, lastResult: 'good' });
   });
+});
+
+it('undoing the later of two results that were given without knowing of each other leaves the other one', async () => {
+  const [a, b] = [await openApp(), await openApp({ on: 2 })];
+  const { id } = a.addConcept('Raft');
+  await a.persistence.flush();
+  await b.checkOrFail();
+  const rate = (app: App, rating: Rating) =>
+    app.transact({ label: 'Practice' }, (tx) => recordResult(tx, id, rating));
+  const summary = (app: App) => {
+    const { lastResult, practiceCount } = app.useEntities.getState().concepts.get(id)!;
+    return [lastResult, practiceCount];
+  };
+  rate(a, 'partly');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  rate(b, 'good');
+  for (const app of [a, b, a, b]) {
+    await app.persistence.flush();
+    await app.checkOrFail();
+  }
+  expect([summary(a), summary(b)]).toEqual([
+    ['good', 2],
+    ['good', 2],
+  ]);
+
+  b.undo();
+  await b.persistence.flush();
+  await a.checkOrFail();
+  expect([summary(a), summary(b)]).toEqual([
+    ['partly', 1],
+    ['partly', 1],
+  ]);
+  b.redo();
+  a.undo();
+  for (const app of [a, b, a, b]) {
+    await app.persistence.flush();
+    await app.checkOrFail();
+  }
+  expect([summary(a), summary(b)]).toEqual([
+    ['good', 1],
+    ['good', 1],
+  ]);
 });

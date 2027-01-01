@@ -222,6 +222,11 @@ The app SHALL keep everything that is written into a document that is open in mo
 - **WHEN** a block was changed in two places before either knew of the other
 - **THEN** both versions are kept, one below the other
 
+#### Scenario: Different points of one list
+
+- **WHEN** the user writes in one point of a list while another tab, computer or AI changes another point of it, however deep they are indented
+- **THEN** the list has both changes, and is there once
+
 #### Scenario: Undo
 
 - **WHEN** the user undoes or redoes changes after something was written into the document elsewhere

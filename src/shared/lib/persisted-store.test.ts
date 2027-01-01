@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createPersistedStore, inParts, z } from './persisted-store';
+import { createPersistedStore, z } from './persisted-store';
 
 beforeEach(() => localStorage.clear());
 
@@ -8,12 +8,8 @@ const createStore = () =>
   createPersistedStore('test', {
     mode: z.enum(['light', 'dark']).catch('light'),
     width: z.number().catch(240),
-    layout: inParts<{ columns: string[]; group: string | null }>(
-      { columns: z.array(z.string()), group: z.string().nullable() },
-      { columns: ['title'], group: null },
-    ),
   });
-const initial = { mode: 'light', width: 240, layout: { columns: ['title'], group: null } };
+const initial = { mode: 'light', width: 240 };
 
 it.each([
   ['nothing', '', initial],
@@ -36,11 +32,6 @@ it.each([
     'a key this version does not know',
     '{"state":{"width":300,"height":2},"version":1}',
     { ...initial, width: 300 },
-  ],
-  [
-    'an object that is right in parts',
-    '{"state":{"layout":{"columns":null,"group":"topic","zoom":2}},"version":1}',
-    { ...initial, layout: { columns: ['title'], group: 'topic' } },
   ],
 ])('starts with what is usable when it finds %s', (_, text, expected) => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});

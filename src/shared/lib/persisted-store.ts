@@ -30,18 +30,6 @@ export type Remembered<T extends object> = {
   [K in keyof T]-?: z.ZodCatch<z.ZodType<T[K]>>;
 };
 
-/** For a key that is an object itself: its parts fall back one by one as well. */
-export const inParts = <T extends object>(
-  checks: { [K in keyof T]-?: z.ZodType<T[K]> },
-  initial: T,
-): z.ZodCatch<z.ZodType<T>> => {
-  const parts = Object.entries<z.ZodType>(checks).map(([key, check]) => [
-    key,
-    check.catch(initial[key as keyof T]),
-  ]);
-  return (z.object(Object.fromEntries(parts)) as unknown as z.ZodType<T>).catch(initial);
-};
-
 /**
  * A store for view state and preferences, kept in localStorage. Knowledge never goes here. Each workspace has its own, because filters, zoom and the like name what is
  * in it.
@@ -54,9 +42,6 @@ export function createPersistedStore<T extends object>(
   name: string,
   remembered: Remembered<T>,
   options: {
-    /** For what has the shape of stored records and is upgraded together with them. */
-    version?: number;
-    migrate?: (old: unknown, version: number) => unknown;
     /** Changes made in one tab apply in all others at once. By default they do after a reload. */
     syncTabs?: boolean;
     /** The same in both workspaces: for how the app looks. */
@@ -68,9 +53,8 @@ export function createPersistedStore<T extends object>(
   const store = create<T>()(
     persist(() => checked.parse({}), {
       name: key,
-      version: options.version ?? 1,
+      version: 1,
       storage: createJSONStorage(() => forgivingStorage),
-      ...(options.migrate ? { migrate: options.migrate } : {}),
       merge: (stored, current) =>
         stored && typeof stored === 'object' ? checked.parse(stored) : current,
     }),

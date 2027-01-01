@@ -4,6 +4,7 @@ import { circleWith } from '../queries/tree';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
 import { createConcept, fitNames, updateConcepts } from './concepts';
+import { missingOwnersOf, ownerFieldsOf, PARTS } from './owners';
 import { summarizeResults } from './practice-results';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
@@ -120,20 +121,15 @@ function fitPlace(tx: Tx, collection: (typeof TREES)[number], id: Id, now?: Look
   tx.update(collection, last!.id, { parentId: null });
 }
 
-/** They cannot be without what they belong to. */
-const PARTS = ['choices', 'tableViews', 'practiceResults'] as const;
-
 /** When the folder in which a table view was does not exist any more, it stays in the one where it is `now`. */
-function fitPart(tx: Tx, collection: (typeof PARTS)[number], id: Id, now?: Lookup): void {
-  const owners = linkFieldsOf(collection);
-  const hasOwners = (part: object) =>
-    owners.every(([field, owner]) => idsIn(part, field).every((ownerId) => tx.get(owner, ownerId)));
+function fitPart(tx: Tx, collection: CollectionName, id: Id, now?: Lookup): void {
+  const hasOwners = (part: object) => missingOwnersOf(tx, collection, part).length === 0;
   const part = tx.get(collection, id);
   if (!part || hasOwners(part)) return;
   const current = now?.get(collection, id);
   if (current && hasOwners(current)) {
-    const place = Object.fromEntries(owners.map(([field]) => [field, idsIn(current, field)[0]]));
-    tx.update(collection, id, place);
+    const fields = ownerFieldsOf(collection).map(([field]) => [field, idsIn(current, field)[0]]);
+    tx.update(collection, id, Object.fromEntries(fields));
   } else tx.remove(collection, id);
 }
 

@@ -2,7 +2,7 @@ import type { Id } from '../entities';
 import { afterDeletion, linksOf } from '../operations/restoring';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import type { RecordRef } from './created';
-import { missingOwnersOf } from './owners';
+import { missingOwnersOf } from '../operations/owners';
 import { takeBackStep } from './step';
 
 /** What was deleted together, or changed because of that. `value` is how it was before. */

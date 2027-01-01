@@ -7,7 +7,7 @@ import { contentFieldsOf, idsIn } from '../references';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
 import { applyListChange, listsIn } from './fields';
-import { missingOwnersOf } from './owners';
+import { missingOwnersOf } from '../operations/owners';
 import { takeBackFields, workedOnFields } from './record';
 
 /** Why something is still as the job has left it. */
