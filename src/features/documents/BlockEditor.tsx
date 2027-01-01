@@ -16,7 +16,7 @@ import { BlockActionsContext, BlockHandle, type BlockActions } from './BlockHand
 import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
+import { continueBelow, continueLastLine, openAroundCursor, renewCursor, typeInto } from './cursor';
 import { createAppSteps } from './app-steps';
 import { createNotes, NotesContext, showNotes } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
@@ -50,8 +50,6 @@ export interface BlockEditorProps {
   onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
   /** Starts at the first letter, or behind the last one to go on with the text. */
   autoFocus?: boolean | 'end';
-  /** Nothing comes below it on the page, so the empty space there belongs to the text. */
-  isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
   /** What else changes when the text is started with a template. */
@@ -86,7 +84,6 @@ export function BlockEditor({
   stored,
   onChange,
   autoFocus,
-  isLast,
   offersTemplates,
   onStart,
   onlySection = null,
@@ -270,6 +267,7 @@ export function BlockEditor({
         }}
         onKeyDownCapture={(event) => {
           if (event.target !== editor.domElement) return;
+          if (!event.nativeEvent.isComposing) renewCursor();
           if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
             startLine.current.querySelector('button')?.focus();
           } else if (!isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
@@ -293,7 +291,6 @@ export function BlockEditor({
         sideMenu={false}
         className={cn(
           'doc-editor',
-          isLast && 'doc-editor-last',
           onlySection && 'doc-editor-part',
           startsEmpty && 'doc-editor-start',
         )}

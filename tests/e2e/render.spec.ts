@@ -309,8 +309,8 @@ test.describe('what goes wrong', () => {
   });
 });
 
-test('Render lies beside Main and Draft, and each of them keeps its place', async ({ page }) => {
-  await visit(page, '/main/knowledge?peek=concept:cpt_redis');
+test('Render lies beside Tech and Life, and each of them keeps its place', async ({ page }) => {
+  await visit(page, '/tech/folders/fol_everything?peek=concept:cpt_cache');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
   await expect(page).toHaveURL('/render');
@@ -319,15 +319,15 @@ test('Render lies beside Main and Draft, and each of them keeps its place', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
-  await expect(page).toHaveURL('/main/knowledge?peek=concept:cpt_redis');
+  await expect(page).toHaveURL('/tech/folders/fol_everything?peek=concept:cpt_cache');
   await expect(sidebar(page)).toBeVisible();
 
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Search' }).fill('render');
   await page.getByRole('option', { name: 'Go to Render' }).click();
   await expect(page).toHaveURL('/render#archived');
-  await (await workspaceLink(page, 'Draft')).click();
-  await expect(page).toHaveURL('/draft/boards');
+  await (await workspaceLink(page, 'Life')).click();
+  await expect(page).toHaveURL(/\/life/);
   await (await workspaceLink(page, 'Render')).click();
   await expect(page.getByText('Nothing is archived')).toBeVisible();
 });

@@ -6,9 +6,9 @@ export const pageEditor = (page: Page) => page.getByRole('main').locator('.bn-ed
 export const panelEditor = (page: Page) =>
   page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
 
-/** Adds a paragraph at the end of the document about rate limiting. */
+/** Adds a paragraph at the end of the page about the rate limiter. */
 export async function addParagraph(page: Page, editor: Locator, text: string): Promise<void> {
-  await editor.getByText('A limit is a policy').click();
+  await editor.getByText('Allows each user').click();
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type(text);
