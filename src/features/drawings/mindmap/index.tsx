@@ -2,8 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useEntities } from '@/data';
 import type { DrawingEngine } from '../engine';
-import { PICTURE_COLORS } from './colors';
-import { loadFont } from './knowledge';
+import { PICTURE_COLORS } from '../colors';
+import { loadFont } from '../text-lines';
 import { MapPicture } from './MapPicture';
 import { MindmapEditor } from './MindmapEditor';
 

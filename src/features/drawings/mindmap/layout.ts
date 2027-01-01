@@ -8,10 +8,11 @@ import {
   type Side,
 } from '@/domain';
 
+import { breakLines, type Measure } from '../text-lines';
+
 /** What has to be known about the branches to give each of them its size. */
 export interface Look {
-  /** The width of a line of text in pixels. */
-  measure: (text: string, size: number, weight: number) => number;
+  measure: Measure;
   wordsOf: (branch: Branch) => string;
   /** Whether it has a mark in front, because it leads somewhere. */
   isMarked: (branch: Branch) => boolean;
@@ -49,34 +50,6 @@ const STYLES = [
 ] as const;
 export const styleOf = (depth: number) => STYLES[Math.min(depth, 2) as 0 | 1 | 2];
 
-/** An emoji, or a letter with its accents, stays one. */
-const segmenter = new Intl.Segmenter();
-const lettersOf = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
-
-/** Breaks at spaces, and inside of a word only when it is wider than a branch can be. */
-function breakLines(text: string, widthOf: (text: string) => number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(/(?<=\s)/)) {
-      if (line && widthOf((line + word).trimEnd()) > MAX_WIDTH) {
-        lines.push(line.trimEnd());
-        line = '';
-      }
-      line += word;
-      while (widthOf(line.trimEnd()) > MAX_WIDTH) {
-        const letters = lettersOf(line);
-        let count = letters.length - 1;
-        while (count > 1 && widthOf(letters.slice(0, count).join('')) > MAX_WIDTH) count--;
-        lines.push(letters.slice(0, count).join(''));
-        line = letters.slice(count).join('');
-      }
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
-}
-
 type Size = Pick<PlacedBranch, 'width' | 'height' | 'lines'>;
 /** Measuring is what takes longest, and most branches stay the same. */
 const known = new WeakMap<Look['measure'], Map<string, Size>>();
@@ -92,7 +65,7 @@ function sizeOf(branch: Branch, depth: number, look: Look): Size {
   if (existing) return existing;
   const { size, weight, across, down } = styleOf(depth);
   const widthOf = (text: string) => look.measure(text, size, weight);
-  const lines = breakLines(words, widthOf);
+  const lines = breakLines(words, MAX_WIDTH, widthOf);
   const found = {
     lines,
     width: Math.ceil(

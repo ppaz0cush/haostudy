@@ -22,7 +22,6 @@ import {
   linesOn,
   moveIntoFrame,
   moveTo,
-  noteOfLine,
   pastePart,
   pointTo,
   readGraph,
@@ -267,7 +266,7 @@ describe('lines', () => {
     pointTo(findNode(on, 'b')!, `/concepts/${b}`, 'B');
     const [line] = run((tx) => turnIntoLines(tx, on));
     expect(line).toMatchObject({ sourceId: a, targetId: b, label: 'vì', directed: true });
-    expect(noteOfLine(line!)).toBe('Chưa rõ 🤔');
+    expect(line!.note).toBe('Chưa rõ 🤔');
     // The other one leads to something that is not there any more.
     expect(on.arrows).toMatchObject([{ to: 'cpt_gone' }]);
   });
@@ -279,7 +278,7 @@ describe('lines', () => {
     on.arrows.push({ id: '1', from: a, to: b, text: 'vì', note: 'Chưa rõ' });
     run((tx) => turnIntoLines(tx, on));
     expect(lines()).toMatchObject([{ label: 'nuôi' }]);
-    expect(noteOfLine(lines()[0]!)).toBe('vì\nChưa rõ');
+    expect(lines()[0]!.note).toBe('vì\nChưa rõ');
     expect(linesOn(on, adjacency())).toHaveLength(1);
   });
 

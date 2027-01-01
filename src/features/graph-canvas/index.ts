@@ -1,10 +1,12 @@
 export { buildEdges, topicColor } from './build-graph';
 export { CanvasActionsContext } from './canvas-actions';
-export { FIT_VIEW } from './fit-view';
+export { FIRST_VIEW, FIT_VIEW } from './fit-view';
 export { centerOf, type Box } from '@/shared/lib/edge-geometry';
+export { FrameView } from './FrameView';
 export { GraphCanvas } from './GraphCanvas';
 export { layeredLayout } from './layered-layout';
 export { fitBoxes, revealBoxes } from './reveal-boxes';
+export { NodeOutline } from './NodeOutline';
 export { positionOf } from './positions';
 export { isConceptNode } from './types';
 export type { CanvasNode, ConceptNode, FrameNode, RelationshipEdge } from './types';
