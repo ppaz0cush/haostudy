@@ -25,6 +25,7 @@ import { InlineContent } from './InlineContent';
 import { TextPlaceContext } from './open-diagram';
 import { PAGE_BLOCKS } from './page-blocks';
 import { PluggedBlock } from './PluggedBlock';
+import { BlockNotes } from './ReaderNotes';
 import { TableView } from './TableView';
 
 /**
@@ -100,6 +101,7 @@ function ListItem({ item }: { item: DocBlock }) {
       <div style={alignment(props)}>
         <InlineContent content={content} />
       </div>
+      <BlockNotes block={item} />
       {children.length > 0 && <Blocks blocks={children} />}
     </li>
   );
@@ -118,6 +120,7 @@ function Block({ block }: { block: DocBlock }) {
         className={markedClass}
         style={look}
         title={<BlockContent block={block} />}
+        aside={<BlockNotes block={block} />}
       >
         <Blocks blocks={block.children} />
       </FoldedPart>
@@ -126,6 +129,7 @@ function Block({ block }: { block: DocBlock }) {
   return (
     <div data-block={block.id} className={markedClass} style={look}>
       <BlockContent block={block} />
+      <BlockNotes block={block} />
       {block.children.length > 0 && (
         <div className="pl-6">
           <Blocks blocks={block.children} />
@@ -141,6 +145,7 @@ function DiagramBlock({ block }: { block: DocBlock }) {
   return (
     <div data-block={block.id}>
       <DiagramFigure diagram={readDiagram(block)} />
+      <BlockNotes block={block} />
       {showsNotes && (
         <Blocks blocks={block.children.filter(({ type }) => type === BOX_NOTE_BLOCK)} />
       )}
@@ -167,6 +172,7 @@ function Callout({ block }: { block: DocBlock }) {
           <Blocks blocks={block.children} />
         </div>
       </div>
+      <BlockNotes block={block} />
     </div>
   );
 }

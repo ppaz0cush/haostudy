@@ -28,10 +28,16 @@ export function cutOut(
   const content = inlineContent(block);
   if (content.length === 0 || block.type === 'codeBlock' || !wanted.includes(false)) return block;
   const kept: DocInline[] = [];
+  const { length } = inlineToText(content);
   let from = 0;
   let to = 0;
   for (const [index, { text }] of sentences.entries()) {
     to += text.length;
+    // Behind the text are the words of its notes. One of them cannot be there without what it is on.
+    if (to > length) {
+      if (wanted[index]) return block;
+      continue;
+    }
     if (wanted[index] && wanted[index + 1]) continue;
     if (wanted[index]) {
       const isLast = !wanted.includes(true, index + 1);
@@ -39,5 +45,6 @@ export function cutOut(
     }
     from = to;
   }
-  return { ...block, content: kept };
+  const { note: _, ...props } = block.props;
+  return { ...block, props, content: kept };
 }

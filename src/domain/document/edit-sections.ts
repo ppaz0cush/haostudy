@@ -1,7 +1,8 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { inlineToText } from './inline-text';
-import { inlineContent } from './plain-text';
+import { bothNotes } from './notes-in-text';
+import { inlineContent, notesOf } from './plain-text';
 
 /**
  * Changes to the headings of a text, each with everything below it. What is not possible, such as moving the first one up,
@@ -58,7 +59,10 @@ export const renameHeading = (blocks: Blocks, id: Id, text: string): Blocks =>
   around(blocks, id, (list, start) => {
     const heading = list[start]!;
     if (inlineToText(inlineContent(heading)).trim() === text) return list;
-    return list.with(start, { ...heading, content: words(text) });
+    // Notes on its words are on all of it then, because the words can be others.
+    const note = notesOf(heading).reduce(bothNotes, '');
+    const props = note ? { ...heading.props, note } : heading.props;
+    return list.with(start, { ...heading, props, content: words(text) });
   });
 
 /** A heading with an empty line, behind another section and as high as that, or at the end. */
