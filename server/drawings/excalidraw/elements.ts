@@ -1,5 +1,3 @@
-import type { Element } from './scene';
-
 /** What programs read, and what Excalidraw calls it. A line is an arrow without heads. */
 export const KINDS = {
   box: 'rectangle',
@@ -24,12 +22,3 @@ export const COLORS = {
   purple: ['#6741d9', '#d0bfff'],
 } as const;
 export type Color = keyof typeof COLORS;
-
-const isIn =
-  (types: readonly string[]) =>
-  ({ type }: Pick<Element, 'type'>): boolean =>
-    types.includes(type);
-/** They can have words in them. */
-export const isShape = isIn(['rectangle', 'ellipse', 'diamond']);
-export const isLinear = isIn(['arrow', 'line']);
-export const isFrame = isIn(['frame', 'magicframe']);
