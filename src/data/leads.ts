@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { Lead, Position } from '@/contract';
 import type { DrawingLead, Id, TextLead } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { useMentionsVersion } from './mentions';
 import { getGateway } from './persistence';
 
@@ -67,7 +66,6 @@ const askInBackground = (): void => void catchUp().catch(console.warn);
 
 /** From now on, this tab knows what is in texts and drawings. Called once, when the workspace is open. */
 export function startLeads(): void {
-  if (!IS_NEW) return;
   // It goes up after everything that could change a link, in this tab and elsewhere.
   useMentionsVersion.subscribe(() => {
     isBehind = true;
@@ -78,5 +76,5 @@ export function startLeads(): void {
 
 /** The server was there a moment ago, so what could not be asked before can be asked now. */
 export function noteContact(): void {
-  if (IS_NEW && isBehind && !asking) askInBackground();
+  if (isBehind && !asking) askInBackground();
 }

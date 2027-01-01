@@ -1,6 +1,6 @@
 import type { WorkspaceSnapshot } from '@/contract';
 import { idsIn } from '../ids-in';
-import { editConcept, editQuestion, pickConcept, pickQuestion, reviewQuestion } from './records';
+import { editConcept, pickConcept, practice } from './records';
 import { writeText } from './texts';
 import { findJournals } from './whereabouts';
 import type { OpenTab, World } from './world';
@@ -22,10 +22,9 @@ export async function restoreFromTrash(world: World, tab: OpenTab): Promise<void
 /** Opens a dialog. So nobody goes on writing until it is done. */
 export async function restoreVersion(world: World, tab: OpenTab): Promise<void> {
   tab.handOver?.();
-  const isAnswer = world.random.chance(0.3);
-  const record = isAnswer ? pickQuestion(world, tab) : pickConcept(world, tab);
+  const record = pickConcept(world, tab);
   if (!record) return;
-  const owner = { collection: isAnswer ? 'questions' : 'concepts', id: record.id } as const;
+  const owner = { collection: 'concepts', id: record.id } as const;
   const id = tab.app.textIdOf(owner);
   const { earlier } = await tab.app.readVersions('documents', id);
   const version = world.random.pick(earlier);
@@ -48,10 +47,10 @@ async function exportEverything(world: World, tab: OpenTab): Promise<WorkspaceSn
   for (const id of idsIn(['file'], data.documents)) {
     if (waiting.has(id) && !included.has(id)) world.lostFiles.add(id);
   }
-  // After failures, a tab saves in small portions. Between two of them, a question is stored already and its reviews are not.
-  const reviews = Map.groupBy(data.collections.questionReviews, ({ questionId }) => questionId);
-  for (const { id, reviewCount } of data.collections.questions) {
-    if (reviewCount > (reviews.get(id)?.length ?? 0)) world.aheadOfReviews.add(id);
+  // After failures, a tab saves in small portions. Between two of them, a concept is stored already and its results are not.
+  const results = Map.groupBy(data.collections.practiceResults, ({ conceptId }) => conceptId);
+  for (const { id, practiceCount } of data.collections.concepts) {
+    if (practiceCount > (results.get(id)?.length ?? 0)) world.aheadOfResults.add(id);
   }
   return data;
 }
@@ -63,8 +62,7 @@ export async function makeBackup(world: World, tab: OpenTab): Promise<void> {
 
 const WAYS_TO_WRITE: readonly ((world: World, tab: OpenTab) => void | Promise<void>)[] = [
   editConcept,
-  editQuestion,
-  reviewQuestion,
+  practice,
   writeText,
 ];
 

@@ -3,7 +3,6 @@ import type { Concept } from '../entities/concept';
 import type { Rating } from '../entities/practice-result';
 import type { TablePracticeOrder } from '../entities/table-view';
 import { dayOf } from './date-filter';
-import { shuffle } from './practice';
 import { forgottenSince, resultOf, type ResultFilterValue } from './table-filter';
 
 /** After how many days a concept comes again when everything is mixed. Tomorrow is the first of them, however late it is. */
@@ -64,4 +63,13 @@ function weakestFirst(concepts: readonly Concept[], strengthOf: (concept: Concep
         (a.concept.practicedAt ?? '').localeCompare(b.concept.practicedAt ?? ''),
     )
     .map(({ concept }) => concept);
+}
+
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [result[index], result[other]] = [result[other]!, result[index]!];
+  }
+  return result;
 }

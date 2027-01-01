@@ -11,16 +11,9 @@ type Fields = Record<string, unknown>;
 const UNSEEN = [
   ...Object.keys(NO_DATES),
   'order',
-  'reviewCount',
-  'lastReviewedAt',
-  'previousConfidence',
   'previousRating',
   ...SUMMARY,
 ];
-/** They go back together with the reviews that they come from. */
-const RATED = ['confidence', 'reviewCount', 'lastReviewedAt', ...SUMMARY];
-const PLACE = ['x', 'y', 'frameId'];
-const LOOK = [...PLACE, 'width', 'height', 'shape', 'color'];
 
 interface Change {
   before: AnyRecord;
@@ -40,25 +33,21 @@ export function takeBackFields(
   isList: IsList,
 ): { patch: Partial<AnyRecord>; stayed: string[] } {
   const [old, left, now] = [before, after, current].map(spreadValues);
-  const isAt = (place: Fields) => PLACE.every((field) => isSame(now![field], place[field]));
-  const separate = [...RATED, ...textFieldsOf(collection)];
+  // A summary goes back together with the results that it comes from.
+  const separate = [...SUMMARY, ...textFieldsOf(collection)];
   const changed = Object.keys({ ...old, ...left }).filter(
     (field) =>
       !isSame(old![field], left![field]) &&
       !separate.includes(field) &&
       (!only || only.includes(field) || field === 'updatedAt'),
   );
-  // A place is one value: what somebody has moved up since does not jump to the left, or into another frame.
-  const returning = changed.filter((field) => !PLACE.includes(field) || isAt(left!));
   const restoresDates = !only && !isSame(old!.datesSetAt, left!.datesSetAt);
-  const target = { ...left, ...Object.fromEntries(returning.map((it) => [it, old![it]])) };
+  const target = { ...left, ...Object.fromEntries(changed.map((it) => [it, old![it]])) };
   const patch: Fields = revertedProperties(target, left!, now!, restoresDates, isList);
   const isSeen = (field: string) => (restoresDates ? field !== 'datesSetAt' : !(field in NO_DATES));
   const hasEffect = Object.keys(patch).some((it) => isSeen(it) && !isSame(patch[it], now![it]));
   const isChangedSince = (field: string) =>
-    PLACE.includes(field)
-      ? !isAt(left!) && !isAt(old!)
-      : !isSame(now![field], left![field]) && !isSame(now![field], old![field]);
+    !isSame(now![field], left![field]) && !isSame(now![field], old![field]);
   return {
     patch: hasEffect ? gatherValues(current, patch) : {},
     stayed: changed.filter(
@@ -70,11 +59,10 @@ export function takeBackFields(
   };
 }
 
-/** The fields in which somebody has worked on a record. How it is arranged on a board can be left out. */
-export function workedOnFields(left: AnyRecord, found: AnyRecord, isArranging = false): string[] {
+/** The fields in which somebody has worked on a record. */
+export function workedOnFields(left: AnyRecord, found: AnyRecord): string[] {
   const [had, has] = [left, found].map(spreadValues);
-  const ignored = [...UNSEEN, ...(isArranging ? [...LOOK, 'hiddenRelationshipIds'] : [])];
   return Object.keys({ ...had, ...has }).filter(
-    (field) => !ignored.includes(field) && !isSame(had![field], has![field]),
+    (field) => !UNSEEN.includes(field) && !isSame(had![field], has![field]),
   );
 }

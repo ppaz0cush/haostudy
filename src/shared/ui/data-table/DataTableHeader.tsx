@@ -9,13 +9,18 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
-import type { TableLayout } from '@/domain';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../controls';
 import type { MenuEntry } from '../menu-types';
 import { openMenu } from '../overlays';
 import { cellStyle, PINNED, PINNED_COLUMN, widthVariables } from './cell-style';
-import { moveColumn, placeColumn, toggleSort, type DataTableColumn } from './table-model';
+import {
+  moveColumn,
+  placeColumn,
+  toggleSort,
+  type DataTableColumn,
+  type TableLayout,
+} from './table-model';
 
 interface DataTableHeaderProps<T> {
   columns: readonly DataTableColumn<T>[];

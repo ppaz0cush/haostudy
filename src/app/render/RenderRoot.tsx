@@ -12,7 +12,7 @@ import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { StartPanel } from '@/shared/ui/StartPanel';
 import { Toaster } from '@/shared/ui/Toaster';
 import { TooltipProvider } from '@/shared/ui/Tooltip';
-import { switchWorkspace } from '../shell/switch-workspace';
+import { OTHER_SPACE, switchWorkspace } from '../shell/switch-workspace';
 import { WorkspaceSwitcher } from '../shell/WorkspaceSwitcher';
 
 /** What keeps the list from being shown. */
@@ -58,8 +58,8 @@ function Start() {
     setObstacle(null);
     void findObstacle().then(setObstacle);
   };
-  useShortcut(SHORTCUTS.switchWorkspace.keys, () => void switchWorkspace('draft'));
-  useShortcut(SHORTCUTS.goRender.keys, () => void switchWorkspace('main'));
+  useShortcut(SHORTCUTS.switchWorkspace.keys, () => void switchWorkspace(OTHER_SPACE));
+  useShortcut(SHORTCUTS.goRender.keys, () => void switchWorkspace(OTHER_SPACE));
 
   if (pages) return <PageList pages={pages} switcher={<WorkspaceSwitcher />} />;
   switch (obstacle?.type) {
@@ -72,7 +72,7 @@ function Start() {
     case 'no-password':
       return (
         <StartPanel title="HaoStudy has no password yet">
-          <a href={BASES.main.pages} className="text-accent hover:underline">
+          <a href={BASES.tech.pages} className="text-accent hover:underline">
             Open HaoStudy and choose one
           </a>
         </StartPanel>

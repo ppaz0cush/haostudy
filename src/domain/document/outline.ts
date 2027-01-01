@@ -1,6 +1,5 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
-import { DIAGRAM_BLOCK } from './diagrams';
 import { inlineToText } from './inline-text';
 import { inlineContent, textLinesOf } from './plain-text';
 
@@ -22,7 +21,6 @@ export function documentOutline(blocks: readonly DocBlock[]): OutlineEntry[] {
   const headings: { blockId: Id; text: string; level: number }[] = [];
   let length = 0;
   const visit = (block: DocBlock) => {
-    if (block.type === DIAGRAM_BLOCK) return;
     for (const line of textLinesOf(block)) length += line.length;
     if (block.type === 'heading') {
       const text = inlineToText(inlineContent(block)).replace(/\s+/g, ' ').trim();
