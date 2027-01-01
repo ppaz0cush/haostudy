@@ -1,3 +1,4 @@
+import { MEMORY_PATH } from '@/domain/remembered';
 import type { Changes, Memory, Texts } from './memory';
 
 /** What the page gets back. The server: `server/render/memory.ts`. */
@@ -44,7 +45,7 @@ interface Options {
 const sizeOf = (text: string): number => new TextEncoder().encode(text).length;
 
 export function createSaving({ token, version: given, memory, say, onNews }: Options) {
-  const address = new URL('/.memory', window.location.origin).href;
+  const address = new URL(MEMORY_PATH, window.location.origin).href;
   let version = given;
   let isBusy = false;
   let isLeaving = false;

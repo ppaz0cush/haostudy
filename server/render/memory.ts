@@ -5,8 +5,6 @@ import { PUBLIC_HEADERS } from '../public/notice';
 import { findWithToken } from './passes';
 import script from 'virtual:page-script';
 
-/** Where a private page sends what it remembers. No page can have this link. */
-export const MEMORY_PATH = '/.memory';
 /** What one page can remember, in letters. He has many of them, and deletes them when they are done. */
 const MOST = 200_000;
 

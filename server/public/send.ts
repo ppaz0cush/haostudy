@@ -1,5 +1,6 @@
 import { isPageLink } from '@/domain';
-import { answerMemory, MEMORY_PATH } from '../render/memory';
+import { MEMORY_PATH } from '@/domain/remembered';
+import { answerMemory } from '../render/memory';
 import { sendPrivatePage, takeTicketIn } from '../render/private';
 import { kindOf } from './kinds';
 import { findPublic } from './links';

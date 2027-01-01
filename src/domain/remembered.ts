@@ -3,6 +3,9 @@
  * cannot hear any more what somebody else has saved.
  */
 
+/** Where a private page sends it, at the public address. No page can have this link. */
+export const MEMORY_PATH = '/.memory';
+
 /** When something happened. Many pages note that with each click or each time that they are opened, also those that keep nothing else. */
 const TIMES = /\d{10,}|\d{4}-\d\d-\d\d[T\d:.Z+-]*/g;
 /** Whether both say the same, apart from such a time. */
