@@ -81,6 +81,11 @@ curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Conten
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"redis"}}}'
 ```
 
+**There, an AI can also `draw`** ([server/testing/draw](../testing/draw/tool.ts)), because whoever tries out drawings needs some with something on them, and has no hands. The user has asked for it ([why](../../docs/decisions/0017-only-the-user-draws.md)). It is test code, and no build contains it.
+
+- `on` is a concept: a new drawing at the end of its page, `kind` graph, mindmap or excalidraw. `on` is a drawing: it changes while you have it open in a browser, as on another computer. What you do not name stays, and without `things` it says what is there.
+- `things` is one flat list for all three: `{"id":"a","words":"Cache"}`, `{"id":"b","concept":"cpt_redis","note":"fast"}`, `{"id":"ab","type":"arrow","from":"a","to":"b","words":"uses"}`. The description of the tool has the rest.
+
 ## How it stays complete
 
 An AI has to be able to do whatever the user can do, except what is his (above) and what is in Render. So the tests compare the app with the tools and name everything that no tool has:

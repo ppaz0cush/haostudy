@@ -18,7 +18,14 @@ import {
   wordsOnScene,
 } from './excalidraw';
 import { changeGraph, readGraph, setNoteOn, wordsOnGraph, writeGraph } from './graph';
-import { branchesIn, changeMap, readMindmap, wordsOnMindmap, writeMindmap } from './mindmap';
+import {
+  branchesIn,
+  changeMap,
+  noteOnMap,
+  readMindmap,
+  wordsOnMindmap,
+  writeMindmap,
+} from './mindmap';
 
 /** One thing on a drawing, whichever kind of drawing it is. */
 export interface DrawnNode {
@@ -97,13 +104,7 @@ export function changeNote(content: DrawingContent, id: string, note: string): D
       return { ...content, scene: writeGraph(graph), plainText: wordsOnGraph(graph) };
     }
     case MINDMAP_FORMAT: {
-      const map = changeMap(readMindmap(scene), ({ root, lines }) => {
-        for (const one of [...branchesIn(root), ...lines]) {
-          if (one.id !== id) continue;
-          if (note.trim()) one.note = note;
-          else delete one.note;
-        }
-      });
+      const map = changeMap(readMindmap(scene), (copy) => noteOnMap(copy, id, note));
       return { ...content, scene: writeMindmap(map), plainText: wordsOnMindmap(map) };
     }
     case EMPTY_DRAWING.format: {

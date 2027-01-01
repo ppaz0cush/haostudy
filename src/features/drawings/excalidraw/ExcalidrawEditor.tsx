@@ -33,7 +33,7 @@ import { isTakenBackByCanvas } from '../say-undo';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { showNoteOn } from '../nodes/note';
-import { asOnCanvas, isChosen, pointElement, pointerOf } from './concept-links';
+import { asOnCanvas, asPasted, isChosen, pointElement, pointerOf } from './concept-links';
 import { createDescriber, type DrawnSelection } from './selection';
 import { createMadeConcepts } from './made-concepts';
 import { byId, loadFile, readScene, toDraft } from './scene';
@@ -370,7 +370,7 @@ function Canvas({
           },
         }}
         onPaste={({ elements = [] }) => {
-          const pasted = asOnCanvas(elements);
+          const pasted = asPasted(elements);
           for (const [at, element] of pasted.entries()) {
             (elements as ExcalidrawElement[])[at] = element;
           }

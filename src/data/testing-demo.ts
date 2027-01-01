@@ -10,7 +10,7 @@ export type Dataset = 'demo' | 'stress';
 const COPIES = 30;
 const OWN_ID = /\b(?:cpt|doc|rel|drw|res)_[\w-]+/g;
 
-function manyTimes(example: WorkspaceSnapshot): WorkspaceSnapshot {
+export function manyTimes(example: WorkspaceSnapshot, times = COPIES): WorkspaceSnapshot {
   const { concepts, relationships, practiceResults } = example.collections;
   const own = {
     concepts,
@@ -21,7 +21,7 @@ function manyTimes(example: WorkspaceSnapshot): WorkspaceSnapshot {
   };
   const written = JSON.stringify(own);
   const copies = Array.from(
-    { length: COPIES },
+    { length: times },
     (_, number) => JSON.parse(written.replace(OWN_ID, `$&-x${number}`)) as typeof own,
   );
   return {

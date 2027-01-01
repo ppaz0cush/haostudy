@@ -169,11 +169,14 @@ function joinScenes(
   let isComplete = needed.size === 0 && !isTwoTrees;
 
   function join(before: Value, a: Value, b: Value): Value {
-    if (isSame(a, b) || isSame(before, b)) return a;
+    if (isSame(a, b)) return a;
+    const lists = asListsOf([before, a, b], isThing);
+    // Also when only one has changed this list, because something in another one can need what he has removed from it.
+    if (lists && needed.size > 0) return joinThings(...(lists as [Thing[], Thing[], Thing[]]));
+    if (isSame(before, b)) return a;
     if (isSame(before, a)) return b;
     const texts = asListsOf([before, a, b], isText);
     if (texts) return joinTexts(...(texts as [string[], string[], string[]]));
-    const lists = asListsOf([before, a, b], isThing);
     if (lists) return joinThings(...(lists as [Thing[], Thing[], Thing[]]));
     if (isFields(a) && isFields(b)) return joinFields(isFields(before) ? before : {}, a, b);
     isComplete = false;

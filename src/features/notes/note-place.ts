@@ -1,7 +1,7 @@
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 
 /**
- * What a note is on. It opens beside it. A rectangle on the screen, where that is no element, as on the canvas of Excalidraw. A function, where the elements can be others at any
+ * What a note is on. It opens beside it. A rectangle on the screen, where that is no element, as for a line that was clicked. A function, where the elements can be others at any
  * time, as in an editor.
  */
 export type NoteAnchor = PopupAnchor | DOMRect | (() => readonly Element[]);
