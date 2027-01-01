@@ -48,7 +48,7 @@ describe('settings', () => {
     const later = await openApp();
     await isStored(later, { 'preferences.theme': 'light' });
     await isShown(later, { theme: 'light', boardSnap: true });
-    await vi.waitFor(() => expect(localStorage.getItem('haostudy:unsent-settings')).toBeNull());
+    await vi.waitFor(() => expect(localStorage.getItem('haostudy:settings-to-send')).toBeNull());
   });
 
   it('are not set back by an answer from before the last choice', async () => {

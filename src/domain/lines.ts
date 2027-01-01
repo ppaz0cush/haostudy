@@ -1,4 +1,4 @@
-/** How high text of the user becomes where he writes it, in tables and on boards. More lines than these are kept, of course. */
+/** How high text of the user becomes where he writes it, in tables and on canvases. More lines than these are kept, of course. */
 export const MAX_LINES = 5;
 
 /** How many lines are shown of a text that is not wrapped. */

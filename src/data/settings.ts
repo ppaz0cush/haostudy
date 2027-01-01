@@ -25,7 +25,7 @@ const STORES: readonly SharedStore[] = [
 ];
 
 /** What the server does not know yet. All tabs share it, and it survives closing the browser. */
-const UNSENT = 'haostudy:unsent-settings';
+const UNSENT = 'haostudy:settings-to-send';
 
 function readUnsent(): Settings {
   try {

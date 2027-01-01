@@ -43,7 +43,7 @@ const hrefsInNotes = (block: DocBlock): string[] =>
   );
 
 /** All links of a text to concepts, in their order, with the block that each of them is in. Those in notes follow the others of their block. */
-export const linksIn = (blocks: readonly DocBlock[]): { conceptId: Id; blockId: Id }[] =>
+const linksIn = (blocks: readonly DocBlock[]): { conceptId: Id; blockId: Id }[] =>
   blocks.flatMap((block) => [
     ...[...hrefsOf(block), ...hrefsInNotes(block)]
       .flatMap((href) => conceptOfLink(href) ?? [])

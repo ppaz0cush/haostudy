@@ -106,7 +106,9 @@ function passOn(tx: Tx, { id, conceptId, rating }: PracticeResult, instead: Rati
 /** Whether the results of its concept stay in their order if this one has another date. Another one can have been noted or corrected in between since. */
 function keepsOrder(tx: Tx, result: PracticeResult, practicedAt: string): boolean {
   const now = resultsOf(tx, result.conceptId);
-  const then = inOrder(now.map((other) => (other.id === result.id ? { ...other, practicedAt } : other)));
+  const then = inOrder(
+    now.map((other) => (other.id === result.id ? { ...other, practicedAt } : other)),
+  );
   return then.every(({ id }, place) => id === now[place]?.id);
 }
 

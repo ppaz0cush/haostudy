@@ -13,7 +13,8 @@ export interface UnsavedFile {
   file: Attachment;
 }
 
-const DATABASE = 'haostudy-unsaved';
+/** Another one than before Tech and Life (`../from-before.ts`). */
+const DATABASE = 'haostudy-unsaved-files';
 const STORE = 'files';
 
 const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
