@@ -1,7 +1,9 @@
 import {
   createBackup,
   createBackupOfKept,
+  readUnsavedFromBefore,
   rescueData,
+  throwAwayUnsavedFromBefore,
   useLastBackup,
   useSaveStatus,
   type Backup,
@@ -101,4 +103,32 @@ export async function downloadUnreadable(): Promise<void> {
   } catch (error) {
     toast({ title: 'The data could not be downloaded', description: reasonOf(error) });
   }
+}
+
+/** What the app before Tech and Life could not save. Once he has it as a file, it can go. */
+export async function offerUnsavedFromBefore(): Promise<void> {
+  const file = await readUnsavedFromBefore();
+  if (!file) return;
+  toast({
+    id: 'from-before',
+    title: 'This browser has changes that the old HaoStudy could not save',
+    description:
+      'They are not in Tech or Life, and this version cannot read them. Download them to look at them, and then throw them away.',
+    action: {
+      label: 'Download',
+      onClick: () => void handOverFromBefore(file),
+    },
+  });
+}
+
+async function handOverFromBefore(file: Blob): Promise<void> {
+  downloadArchive(file, 'haostudy-before-unsaved-changes');
+  const isDone = await confirm({
+    title: 'Throw them away in this browser?',
+    description:
+      'Do that when you have the file, or do not need it. Otherwise you are asked again when HaoStudy is opened next time.',
+    confirmLabel: 'Throw away',
+    danger: true,
+  });
+  if (isDone) throwAwayUnsavedFromBefore();
 }
