@@ -14,27 +14,18 @@ import {
 } from '@blocknote/react';
 import { SideMenuExtension } from '@blocknote/core/extensions';
 import { createContext, use } from 'react';
-import type { EditorNotes } from './editor-notes';
+import { NotesContext } from './editor-notes';
 import type { DocBlock } from '@/domain';
-import type { MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
+import type { MenuItem } from '@/shared/ui/menu-types';
 import { fromEditor } from './editor-schema';
 
 /** What else can be done with a block, or with all that are selected. */
-export type BlockActions = (blocks: readonly DocBlock[], anchor: PopupAnchor) => MenuItem[];
+export type BlockActions = (blocks: readonly DocBlock[]) => MenuItem[];
 
 export const BlockActionsContext = createContext<BlockActions | null>(null);
 
 /** BlockNote's handle beside a block, with more in its menu. */
-export function BlockHandle({ notes }: { notes: EditorNotes | null }) {
-  return (
-    <NotesContext value={notes}>
-      <SideMenuController sideMenu={Handle} />
-    </NotesContext>
-  );
-}
-
-/** Null where there are no notes. */
-const NotesContext = createContext<EditorNotes | null>(null);
+export const BlockHandle = () => <SideMenuController sideMenu={Handle} />;
 
 const Handle = (props: SideMenuProps) => <SideMenu {...props} dragHandleMenu={HandleMenu} />;
 
@@ -55,10 +46,6 @@ function HandleMenu() {
     const block = blockId && editor.getBlock(blockId);
     return block ? fromEditor([block]) : [];
   };
-  const at = blockId
-    ? document.querySelector(`[data-id="${CSS.escape(blockId)}"]`)?.getBoundingClientRect()
-    : undefined;
-  const anchor = { x: at?.left ?? 0, y: at?.top ?? 0 };
   return (
     <DragHandleMenu>
       {notes && blockId && (
@@ -70,7 +57,7 @@ function HandleMenu() {
           {hasNote ? 'Open note' : 'Add note'}
         </Generic.Menu.Item>
       )}
-      {actions?.(choose(), anchor).map(({ label, onSelect }) => (
+      {actions?.(choose()).map(({ label, onSelect }) => (
         <Generic.Menu.Item
           key={label}
           className="bn-menu-item whitespace-nowrap"

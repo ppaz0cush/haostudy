@@ -5,7 +5,6 @@ import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import type { BlockActions } from './BlockHandle';
-import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import { TextPlaceContext } from './text-place';
@@ -150,7 +149,6 @@ function OpenDocument({
     <TextPlaceContext value={place}>
       <div key={Editor ? 'editor' : 'reader'} ref={setText} className="contents">
         {failure}
-        {stored && <DocumentOutline text={text} blocks={stored} />}
         {hasFailed && (
           <EmptyState
             title="The editor could not be loaded"
