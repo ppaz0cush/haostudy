@@ -20,7 +20,8 @@ The page of a concept in Tech and Life, the same in the side panel, and everythi
   in `src/data`.
 - `just-created.ts` remembers the concept that was just named until its text has appeared, which then takes the keyboard.
 - A page that is made together with a drawing has an empty line below it: nobody can write behind a drawing otherwise.
-- The block of a question has its address as `href`, so whatever looks for links in a text finds it. Deleting the block leaves the question.
+- The block of a question has its address as `href`, so whatever looks for links in a text finds it. Deleting the block leaves the question. A page that starts
+  with a template gets questions of its own, with their answers and their line to it.
 
 Two lists are filled by others in `src/app/plugged-in.ts`. The comments of their types say what an entry has to do:
 

@@ -1,5 +1,7 @@
 # 0023 A mindmap is a drawing with a format of its own
 
+_Since January 2027 a mindmap is always on a page, and there are no boards ([0025](0025-everything-is-a-concept.md)). Everything about its format still holds._
+
 **Context.** The user wants mindmaps as in Notion: typed with Tab and Enter, arranged by themselves, as a board and inside every text. After trying a demo on 2026-12-31 he asked for two more things: to put branches wherever he likes, with a
 button that sorts them again, and branches that are concepts, "like a knowledge graph". He decided that a branch between two concepts is no connection.
 

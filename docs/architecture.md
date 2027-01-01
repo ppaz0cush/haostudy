@@ -1,9 +1,12 @@
 # Architecture
 
 HaoStudy is a single-page React app with a small server: one Cloudflare Worker with a database (D1) and a store for
-files (R2). Locally, both run on the user's computer in the same runtime. [Render](decisions/0020-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
+files (R2). For development, both run on a computer in the same runtime. [Render](decisions/0020-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
 everybody can open its pages. Why things are the way they are is recorded in
-[decisions](decisions/).
+[decisions](decisions/), and what the user wants in [the model](model.md).
+
+**There is one root, the concept, and everything new plugs in.** A new fact is a field and a new kind of thing is a type, both without code. A kind of drawing, a block on a page, an action on a table view, a section on the page of a concept, an entry of "+ New" and what a field can hold are each
+a file or folder of its own and one line in a list ([all of them](../src/features/README.md#what-is-plugged-in)), and can be taken away without touching the others.
 
 ## Layers
 
@@ -25,20 +28,20 @@ enforces them, and `npm run boundaries:map` prints the current graph.
 
 **Where does a change go?**
 
-| It is about …                                                           | Then it belongs in …                        |
-| ----------------------------------------------------------------------- | ------------------------------------------- |
-| a rule that must always hold ("deleting a concept keeps its questions") | `domain/operations`                         |
-| a question about the data ("concepts within two steps")                 | `domain/queries`                            |
-| what the user sees or does                                              | one feature                                 |
-| something two features render the same way                              | `shared/ui`, or the owner's `index.ts`      |
-| colors, sizes, timings                                                  | `shared/styles/tokens.css`, `shared/config` |
+| It is about …                                                        | Then it belongs in …                        |
+| -------------------------------------------------------------------- | ------------------------------------------- |
+| a rule that must always hold ("deleting a topic keeps its concepts") | `domain/operations`                         |
+| a question about the data ("concepts within two steps")              | `domain/queries`                            |
+| what the user sees or does                                           | one feature                                 |
+| something two features render the same way                           | `shared/ui`, or the owner's `index.ts`      |
+| colors, sizes, timings                                               | `shared/styles/tokens.css`, `shared/config` |
 
 ## Data flow
 
 ```
-component ── action ── transact({label, scope}, tx => domainOperation(tx, …)) ──► entity store ──► re-render
+component ── action ── transact({label}, (tx) => domainOperation(tx, …))     ──► entity store ──► re-render
                                                    │
-                                                   ├─► undo history (per scope)
+                                                   ├─► undo history
                                                    └─► persistence queue ─► sync ─► gateway ─► server ─► D1, R2
                                                             │                 │                    │
                                                             │                 │                    └─► history of changes
@@ -47,10 +50,11 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
                                                             └─► recovery journal in the browser
 ```
 
-- **All metadata is in memory** (concepts, relationships, boards, questions). A personal workspace is a few
+- **All metadata is in memory** (concepts, lines, topics, folders, table views). A personal workspace is a few
   thousand small records, so searching titles, filters and graph traversal run locally and synchronously. Only the
   words inside of texts are searched by the server, which has all of them.
 - **Documents, drawings and attachments load on demand** and are cached (`data/content-cache.ts`).
+- **Who uses what** is in pages and drawings, which only the server has all of. It says for each of them to which concepts it leads (`server/uses`), and the app keeps that beside the store (`data/leads.ts`, `data/uses.ts`) and counts itself.
 - **Writes are optimistic.** `transact` applies a domain operation atomically, notes which records changed, and
   returns immediately. Saving happens afterwards, coalesced per record, in one atomic batch.
 - **Undo is generic.** It reverses the changed fields of the changed records, so every operation gets undo for
@@ -64,14 +68,13 @@ component ── action ── transact({label, scope}, tx => domainOperation(tx
 
 ## View state
 
-| State                                                             | Lives in                              | Why                                    |
-| ----------------------------------------------------------------- | ------------------------------------- | -------------------------------------- |
-| Workspace, page, passage, diagram, layer, side panel, exploration | URL                                   | reload, back button, new tabs, sharing |
-| Filters, column layout, board zoom, session                       | `createPersistedStore` (localStorage) | belongs to this device                 |
-| How texts are read, zoom of each layer                            | `createPersistedStore` (localStorage) | belongs to this device                 |
-| Defaults for new records                                          | `createPersistedStore` (localStorage) | the user wanted it without the server  |
-| Saved views                                                       | workspace data                        | belongs to the user's knowledge        |
-| Highlights, suggestions, selection                                | component state                       | temporary by definition                |
+| State                                                                               | Lives in                              | Why                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------- |
+| Workspace, folder, table view, page, passage, open drawing, side panel, exploration | URL                                   | reload, back button, new tabs, sharing |
+| Folded folders, zoom of drawings, running practice                                  | `createPersistedStore` (localStorage) | belongs to this device                 |
+| How long texts are read                                                             | `createPersistedStore` (localStorage) | belongs to this device                 |
+| Filter, columns and sorting of a table view                                         | workspace data                        | belongs to the user's knowledge        |
+| Highlights, suggestions, selection                                                  | component state                       | temporary by definition                |
 
 What the browser remembers was written by an earlier version of the app, or by a later one after going back. Every key of a
 `createPersistedStore` therefore has a check and a fallback, `z.boolean().catch(false)`, and falls back on its own when it is
@@ -98,12 +101,12 @@ the user loses nothing by it; then a comment says why.
 
 ## Replacing a part
 
-| Part                  | Known only to                                                                                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare, D1, R2    | `server/`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts`                                                                                                  |
-| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                                                                       |
-| BlockNote, Excalidraw | `features/documents` and `features/drawings`. A diagram is stored as blocks of our own format. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
-| React Flow            | `features/graph-canvas`, `boards` and `exploration`. Nodes and positions are plain records                                                                                    |
+| Part                  | Known only to                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cloudflare, D1, R2    | `server/`, `tools/data`, `tools/release`, `wrangler.jsonc`, `vite.config.ts`                                                                                                                                 |
+| The server as a whole | `data/server`, which implements `DataGateway` (`data/gateway/types.ts`)                                                                                                                                      |
+| BlockNote, Excalidraw | `features/documents` with `features/notes`, and `features/drawings/excalidraw`. A page is stored as blocks of our own format. A drawing is stored as Excalidraw writes it, with an SVG that needs no library |
+| React Flow            | `features/graph-canvas`, `exploration`, and `mindmap` and `graph` in `features/drawings`. Nodes and positions are plain JSON of our own                                                                      |
 
 All libraries, what they are for and the way out: [libraries.md](libraries.md).
 

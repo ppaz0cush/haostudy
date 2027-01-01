@@ -5,7 +5,6 @@ import {
   textIdOf,
   useDocument,
   type DrawingThen,
-  type TextOwner,
 } from '@/data';
 import type { Id } from '@/domain';
 import { DocumentReader, StoredReader } from '@/features/documents';
@@ -18,13 +17,13 @@ import { VersionBrowser } from './VersionBrowser';
 
 /** The earlier texts of a concept, with their drawings as they were. */
 export function TextHistory({
-  owner,
+  conceptId,
   onOpenDrawing,
 }: {
-  owner: TextOwner;
+  conceptId: Id;
   onOpenDrawing: (id: Id) => void;
 }) {
-  const id = textIdOf(owner);
+  const id = textIdOf(conceptId);
   const present = useDocument(id);
   const writtenAt = present.status === 'ready' ? present.value.updatedAt : present.status;
 
@@ -41,14 +40,14 @@ export function TextHistory({
       table="documents"
       id={id}
       trigger={`${id} ${writtenAt}`}
-      onRestore={(revision) => restorePageVersion(owner, revision)}
+      onRestore={(revision) => restorePageVersion(conceptId, revision)}
     >
       {(revision) => (
         <div onClickCapture={openDrawing}>
           {revision === null ? (
             <StoredReader documentId={id} showsEverything />
           ) : (
-            <EarlierPage key={revision} owner={owner} revision={revision} />
+            <EarlierPage key={revision} conceptId={conceptId} revision={revision} />
           )}
         </div>
       )}
@@ -56,11 +55,11 @@ export function TextHistory({
   );
 }
 
-function EarlierPage({ owner, revision }: { owner: TextOwner; revision: number }) {
+function EarlierPage({ conceptId, revision }: { conceptId: Id; revision: number }) {
   const { value, problem, reload } = useLoaded(revision, async () => {
     const [text, drawings] = await Promise.all([
-      readVersion('documents', textIdOf(owner), revision),
-      readDrawingsThen(owner, revision),
+      readVersion('documents', textIdOf(conceptId), revision),
+      readDrawingsThen(conceptId, revision),
     ]);
     return { text, drawings };
   });

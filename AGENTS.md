@@ -25,7 +25,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 
 ## When a change is finished
 
-- He can do what he has asked for, in every [workspace](docs/decisions/0022-wiki-and-diagrams.md) unless he wants it hidden in one, or it is about what that one does not have, such as questions in Draft. You have used it yourself in a real browser, in both themes, also in the wrong way, and it is still there after a reload.
+- He can do what he has asked for, in both [workspaces](docs/model.md#workspaces), Tech and Life, unless he wants it hidden in one, or it is about practice, which Life does not have. You have used it yourself in a real browser, in both themes, also in the wrong way, and it is still there after a reload.
 - An AI that is connected can do it as well, as far as it may: everything that he can do in the app has a tool (`server/ai/README.md`), except drawing, which [only he does](docs/decisions/0017-only-the-user-draws.md), and [Render](docs/decisions/0020-render.md). Tests in `npm run check` name
   what was forgotten. "Nobody has made a tool yet" is no reason for an exception.
 - It holds with two tabs and two computers, without a connection, when something stops in the middle, after undo, and with Vietnamese, emojis, code, very long
@@ -33,12 +33,12 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 - `npm run check` and `npm run test:e2e` pass. So do `npx vitest run --project tools` when stored data, tools or libraries have changed, and `npm run test:perf`
   when something could have become slower. What is new or repaired has a test that fails without it.
   For all scenarios together and the tools, a green "Check" at GitHub is enough.
-- Every backup that was ever made still opens with everything in it, and the website can go back to the version from before without losing anything
+- Every backup made since Tech and Life (January 2027) still opens with everything in it, and the website can go back to the version from before without losing anything, as far back as to the first one with them
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
 - The page "How it works" in the settings says what is true now, in simple words. He looks there when he has forgotten something, so a change that it does not know is not finished.
 - `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands and what comes next.
-- The first line of the commit and the title of the pull request say what changes for him: `feat(boards): …`, `fix(search): …`.
+- The first line of the commit and the title of the pull request say what changes for him: `feat(tables): …`, `fix(search): …`.
 
 ## Only when he asks for it
 
@@ -47,11 +47,11 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 
 ## What you cannot know
 
-- **His real data** is on the website, and nowhere else. Try nothing out there. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. `npm run dev` has data of
+- **His real data** is on the website, and nowhere else. Try nothing out there. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. Example content is invented and need not be correct. `npm run dev` has data of
   its own, [also for trying it as an AI](server/ai/README.md#adding-something), and says at which address.
 - **`main` is the truth,** the one at GitHub: that of a folder here is often days old (`git fetch`, then `origin/main`). Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
   newest one, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
-  else is there, and he gets an e-mail that he does not want. The version without a server is only the tag `before-server`.
+  else is there, and he gets an e-mail that he does not want.
 - **Any agent can be stopped at any moment, and the next one cannot read your conversation.** So push early, with a draft pull request that says what he has asked for and
   decided, what is done, what is missing and what did not work. Once nothing is missing, mark it as ready: then it waits for his word. Go on with somebody else's draft only
   when he says so, and look into its worktree for what was never pushed. When its files or its last push are younger than an hour or two, its agent may still be working: then leave it alone.
@@ -71,7 +71,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Where are we, what is next?                         | [status](docs/STATUS.md), [backlog](docs/BACKLOG.md)                                                                                       |
 | What do others work on, what was left unfinished?   | `gh pr list --author @me`, where a draft is unfinished, and `git worktree list`                                                            |
-| What is the new model, what is still open in it?    | [the model](docs/redesign/model.md), [the design](docs/redesign/design.md), [what is open](docs/redesign/open.md)                          |
+| What does he want the app to be?                    | [the model](docs/model.md), in his words. It decides                                                                                       |
 | How do I get it to run in a fresh copy?             | [README](README.md#development)                                                                                                            |
 | What does the app do?                               | `openspec/specs`, one folder for each capability                                                                                           |
 | What is expected of a new property, action or page? | [UX](docs/ux.md#what-everything-new-has), [database](docs/database.md#what-has-to-be-true-after-a-change), the `README.md` of the feature  |

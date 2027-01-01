@@ -79,7 +79,10 @@ export function NewRow({ view, context, given }: NewRowProps) {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
+            const { currentTarget: field } = event;
             finish();
+            // The new row has pushed it down.
+            requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }));
           } else if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();

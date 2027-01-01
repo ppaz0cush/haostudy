@@ -7,7 +7,7 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
   document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
   document: the user may be typing, and without the editor the letters would be shortcuts. For the same reason, `use-early-typing.tsx` has
   the keyboard while the editor of a new text is still loading, and hands over what was typed.
-- `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page.
+- `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page. With `drawingAsItWas`, an earlier text shows its drawings from that time.
 - `show-passage.ts` scrolls to the `passage` that `EditableDocument` is given and marks it. It finds blocks by their id in the
   editor and in the reader. It must not change the editor's elements, because the editor would take that for something written.
 - `MissingText` is what both show when a concept or question refers to a text that is not stored. That must not look empty.
@@ -41,6 +41,10 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
   the text; `EditableDocument` puts them there. Which headings, and from which length on, says `documentOutline` in the domain.
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
+- `text-steps.ts` is for what changes a text together with something else: a question that is made in it, a concept of words, and the questions of a template. All of it is one `transact`, so that one
+  Ctrl+Z takes it back, also outside of the text, and nothing can be stored without the rest. The text comes back through `outside-changes.ts`, and `app-steps.ts` gives the step its place between those of
+  the editor, so that there is only one Ctrl+Z for the user.
+- `page-blocks.ts` is the list of blocks that other features have added. `begin` says what a new one is made of, and `renew` gives a copy in a page that starts with a template something of its own.
 - `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
   for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. `starting-texts.ts` says which templates there are:
   in Tech and Life the concepts of that type, otherwise what `features/templates` has.
@@ -63,8 +67,7 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
   stored file in a tab: a script in it, for example in an SVG, would run with access to the app's data.
 - **Notes** (only in Tech and Life): `note-schema.ts` gives words the style `note`, and every block the property `note`. `editor-notes.ts` shows ●, opens the notes of an editor, remembers where each of them belongs
-  while the text changes, and writes them through the editor, so that Ctrl+Z takes them back. It also keeps notes that the editor would lose, as when two lines are joined. `ReaderNotes.tsx` is the same for reading. `concept-of-words.ts` makes a
-  concept of words with a note, in one step of the general history with its page and the link. `app-steps.ts` gives such a step its place between those of the editor, so that there is only one Ctrl+Z for the user.
+  while the text changes, and writes them through the editor, so that Ctrl+Z takes them back. It also keeps notes that the editor would lose, as when two lines are joined. `ReaderNotes.tsx` is the same for reading.
 - `highlight.ts` is the shared syntax highlighter. Add a language to both maps there.
 - Links to `/concepts/…` and `/questions/…`, also with `/main` and the website in front, open the side panel (`src/navigation/follow-link.ts`), and in the Wiki the page, at a passage if they end with
   the id of a block.

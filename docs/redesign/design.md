@@ -1,6 +1,6 @@
 # Technical design
 
-How [the model](model.md) is built. The model decides what the user gets, this page how it is stored and who builds it. Where the code shows that something here is wrong, say so to the coordinator
+How [the model](../model.md) is built. The model decides what the user gets, this page how it is stored and who builds it. Where the code shows that something here is wrong, say so to the coordinator
 and propose what is better; names of records, fields and functions that others build on are changed only by him.
 
 ## The way there
@@ -192,7 +192,7 @@ places use the same `makeConcept`.
 
 ### A table view on a page
 
-The block `tableView` has its name, filter, columns and layout in its `props` as JSON text. It belongs to the page and its history. It is no record and not in `tableViews`.
+A table view is no block on a page, and has no cards: he has decided not to have them (2027-01-01).
 
 ### An old version of a page
 
@@ -244,7 +244,7 @@ each entry is a folder or file of its own. That is the reason for the redesign, 
 
 ## Old data
 
-`src/contract/conversion/` turns the snapshots of main and Wiki into Tech, and that of Draft into Life, as [the model](model.md#what-happens-to-what-is-there) says. It is pure: no new ids, no present time,
+`src/contract/conversion/` turns the snapshots of main and Wiki into Tech, and that of Draft into Life, as [the model](../model.md#what-happens-to-what-is-there) says. It is pure: no new ids, no present time,
 the same result each time. It never writes into the old workspaces.
 
 - **Ids stay:** the concept of a question, board or template has the id of that record. New ids are made from old ones (`doc_<id>`, `drw_<id>`, `fol_<id>`, `tbv_<id>`, `res_<id>`, `rel_<question>_<concept>`).
@@ -266,7 +266,7 @@ F0 is done: the spaces, addresses, registries (`src/features/README.md`, "What i
 | **C** Drawings           | `domain/{graph,mindmap,excalidraw}`, `nodesIn`, `features/{drawings,graph-canvas}`, `DrawingBlock` and `DrawingHost`, `?drawing=`, what the shell has for them. Begins with the domain, because F3 waits for it   | `NoteHost` from N, lines from F1 |
 | **U** Uses               | `server/uses`, `data/uses.ts`, which concepts are only used in one place, addresses with any kind of id in `server/mentions` and `data/ids-in.ts`                                                                 | –                                |
 | **F3** First conversion  | `contract/conversion`, demo content in Tech and Life, `makeConcept`                                                                                                                                               | F1, N, the domain of C           |
-| **A** Tables             | `features/{tables,fields}`, the sidebar, the block `tableView`                                                                                                                                                    | F3, U                            |
+| **A** Tables             | `features/{tables,fields}`, the sidebar                                                                                                                                                                           | F3, U                            |
 | **B** Pages              | `features/{concepts,documents}`, the block `question`, the entries of "+ New", lines on the page                                                                                                                  | F3, N                            |
 | **E** Server and AI      | `server/` except what others own, `docs/api.md`, `docs/ai.md`                                                                                                                                                     | F3, U                            |
 | **D** Practice, deleting | `features/practice`, the dialog for deleting, results, old versions of a page in the app                                                                                                                          | A, B, E                          |
@@ -277,7 +277,7 @@ F0 is done: the spaces, addresses, registries (`src/features/README.md`, "What i
 
 Overlaps: C owns drawings also where they are in a text, N and B the rest of the text. A owns the button "+ New", B registers its entries, also one for each kind of drawing that C offers. The button for practice is
 an action on a table view, D registers it. B owns the page of a concept, D adds sections. U says what is used where, D builds the dialog. `fields` is below `tables` and `concepts`, which both use its
-editors for fields and topics. The block `tableView` remembers the order of practice as well.
+editors for fields and topics.
 
 **`NOT_YET`:** tests that compare the app with the tools, and `knip`, may know what is not finished, each entry with the package that finishes it. S empties it.
 
@@ -290,7 +290,7 @@ replaces what is said about tests below. Nothing is published before another age
 
 ## Rules for everybody
 
-- Read `AGENTS.md`, [model.md](model.md), this page and your task. Then the README of each folder that you change.
+- Read `AGENTS.md`, [model.md](../model.md), this page and your task. Then the README of each folder that you change.
 - **Nothing leaves this computer:** no push, no pull request, no request to the website, no HaoStudy tools of your own, nothing in port 5180 or `~/.haostudy`. This is more important than what `AGENTS.md` says about
   pushing early. Commit often on your own branch instead.
 - Invented data only. Nothing in this repository says who the user is or where his website is.
@@ -300,5 +300,5 @@ replaces what is said about tests below. Nothing is published before another age
   `tools/heavy npx playwright test …`, `tools/heavy npm run build`. Single test files need no lock. `VITEST_MAX_WORKERS=4 E2E_WORKERS=2` always.
 - Commit with `--no-verify`, because the hook would run everything each time. Before you report, `tools/heavy npm run check` passes, and the scenarios that belong to your part.
 - Look at what you build in a real browser, in both themes and at 1,000 pixels, with the keyboard as well.
-- Words in the app are short and plain English, as in [model.md](model.md).
+- Words in the app are short and plain English, as in [model.md](../model.md).
 - Report what is done, what is missing, what you have decided yourself, and what others have to know. Honestly: a gap that is named is fine, one that is found later is not.

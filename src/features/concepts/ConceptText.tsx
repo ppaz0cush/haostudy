@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { transact } from '@/data';
-import { nearestTopics, TEMPLATE_TYPE_ID, updateConcepts, type Concept, type Id } from '@/domain';
+import {
+  nearestTopics,
+  TEMPLATE_TYPE_ID,
+  updateConcepts,
+  type Concept,
+  type Id,
+  type Tx,
+} from '@/domain';
 import { EditableDocument } from '@/features/documents';
 import { openHistory } from '@/features/history';
 import type { ReadingText } from '@/features/reading';
@@ -41,9 +48,9 @@ export function ConceptText({
       documentId={concept.documentId}
       onCreate={(documentId) => noteDocument(concept.id, documentId)}
       onEdited={() => noteEdited(concept)}
-      onStart={({ topicIds }) => addTopics(concept.id, topicIds)}
+      onStart={(tx, { topicIds }) => addTopics(tx, concept.id, topicIds)}
       blockActions={([first]) => (first ? [copyLink(routes.concept(concept.id, first.id))] : [])}
-      onOpenHistory={() => openHistory({ collection: 'concepts', id: concept.id })}
+      onOpenHistory={() => openHistory(concept.id)}
       placeholder="Write, or press “/” for headings, lists, drawings and more"
       autoFocus={autoFocus}
       offersTemplates={concept.typeId !== TEMPLATE_TYPE_ID}
@@ -54,13 +61,10 @@ export function ConceptText({
 }
 
 /** A template can bring topics along. */
-function addTopics(id: Id, topicIds: readonly Id[]): void {
-  if (topicIds.length === 0) return;
-  transact({ label: 'Add topics of the template' }, (tx) => {
-    const now = tx.get('concepts', id);
-    if (!now) return;
-    const topics = { get: (topicId: Id) => tx.get('topics', topicId) };
-    const all = [...new Set([...now.topicIds, ...topicIds.filter(topics.get)])];
-    updateConcepts(tx, [id], { topicIds: nearestTopics(topics, all) });
-  });
+function addTopics(tx: Tx, id: Id, topicIds: readonly Id[]): void {
+  const now = tx.get('concepts', id);
+  if (!now || topicIds.length === 0) return;
+  const topics = { get: (topicId: Id) => tx.get('topics', topicId) };
+  const all = [...new Set([...now.topicIds, ...topicIds.filter(topics.get)])];
+  updateConcepts(tx, [id], { topicIds: nearestTopics(topics, all) });
 }
