@@ -51,16 +51,16 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
     const found = checkRecords(records, sizes);
     if (isCurrent(workspace)) found.push(...findUnused(source, id, records));
     const where = placeOf(workspace);
-    findings.push(...found.map((finding) => ({ ...finding, title: `${finding.title}${where}` })));
+    findings.push(
+      ...found.map((finding) => ({ ...finding, title: `In ${where}: ${finding.title}` })),
+    );
   }
   return findings.filter(({ items }) => items.length > 0);
 }
 
 function placeOf(workspace: WorkspaceRow): string {
   const space = spaceOf(workspace);
-  return isCurrent(workspace)
-    ? ` in ${space}`
-    : ` in data of ${space} that was put aside (${workspace.id})`;
+  return isCurrent(workspace) ? space : `data of ${space} that was put aside (${workspace.id})`;
 }
 
 function checkDatabase({ db }: Source): Finding[] {
