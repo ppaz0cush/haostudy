@@ -1,5 +1,6 @@
 import type { DocBlock } from '../entities/document';
 import { CALLOUT_KINDS } from './callouts';
+import { COLUMN, COLUMN_LIST } from './columns';
 
 /** The type that a property needs, or the only values that it can have. */
 type PropertyRule = 'text' | 'number' | 'boolean' | readonly (string | number)[];
@@ -33,6 +34,9 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   callout: { content: 'inline', props: { kind: CALLOUT_KINDS } },
   codeBlock: { content: 'plain', props: { language: 'text' } },
   table: { content: 'table', props: { textColor: 'text' } },
+  [COLUMN_LIST]: { content: 'none', props: {} },
+  // How wide it is, compared with the others: 1 is the average.
+  [COLUMN]: { content: 'none', props: { width: 'number' } },
   divider: { content: 'none', props: {} },
   image: { content: 'none', props: picture },
   video: { content: 'none', props: picture },

@@ -1,11 +1,12 @@
 import { Fragment, type Node } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
-import { findContents, type Place } from './block-place';
+import { COLUMN } from '@/domain';
+import { findContents, holdsBlocks, type Place } from './block-place';
 import { replaceDifference } from './replace-difference';
 
 /** A piece that was just removed, and where in the document it was. */
 export interface LostPiece extends Place {
-  /** The block above, if it was a nested one. */
+  /** The block above, if it was a nested one, or the column that it was in. */
   parentId: string | undefined;
   start: number;
   end: number;
@@ -13,7 +14,9 @@ export interface LostPiece extends Place {
 
 /** A piece of the block that was at this position before the transaction, which has removed it. */
 export function takeLost(tr: Transaction, place: Place, position: number): LostPiece {
-  const parentId = tr.before.resolve(position).node(-2).attrs.id as string | undefined;
+  const $block = tr.before.resolve(position);
+  const around = $block.node(-1).type.name === COLUMN ? $block.node(-1) : $block.node(-2);
+  const parentId = around.attrs.id as string | undefined;
   return moveLost(
     { ...place, parentId, start: position + place.from, end: position + place.to },
     tr,
@@ -55,7 +58,7 @@ export function findUnwanted(tr: Transaction, removed: ReadonlySet<string>): Unw
 function listBlocks(doc: Node): Map<string, number[]> {
   const blocks = new Map<string, number[]>();
   doc.descendants((node, position) => {
-    if (node.type.name !== 'blockContainer') return node.type.name === 'blockGroup';
+    if (node.type.name !== 'blockContainer') return holdsBlocks(node);
     const id = node.attrs.id as string;
     blocks.set(id, [...(blocks.get(id) ?? []), position]);
     return true;
@@ -79,6 +82,12 @@ export function removeUnwanted(tr: Transaction, blocks: readonly UnwantedBlock[]
     const below = block.childCount > 1 ? block.lastChild!.content : Fragment.empty;
     const isOnly = $start.parent.childCount === 1;
     if (below.size > 0 || !isOnly) tr.replaceWith(position, position + block.nodeSize, below);
+    // An empty line stays in a column, so that the others stay where they are.
+    else if ($start.parent.type.name === COLUMN) {
+      const { blockContainer, paragraph } = tr.doc.type.schema.nodes;
+      const line = blockContainer!.create(null, paragraph!.create());
+      tr.replaceWith(position, position + block.nodeSize, line);
+    }
     // Neither a document nor a list of nested blocks can be empty.
     else if ($start.depth > 1) tr.delete($start.before(), $start.after());
   }
@@ -103,7 +112,20 @@ export function putBack(tr: Transaction, lost: LostPiece): void {
   }
 }
 
-/** Back to where it was, or to the end of the block that it was below. */
+/** From before the first block in the column to behind the last one. */
+function findColumn(doc: Node, columnId: string | undefined): { from: number; to: number } | null {
+  let found: { from: number; to: number } | null = null;
+  doc.descendants((node, position) => {
+    if (found) return false;
+    if (node.type.name === COLUMN && node.attrs.id === columnId) {
+      found = { from: position + 1, to: position + node.nodeSize - 1 };
+    }
+    return holdsBlocks(node);
+  });
+  return found;
+}
+
+/** Back to where it was, or to the end of the block that it was below, or of its column. */
 function insertBlock(tr: Transaction, { blockId, content, parentId, start }: LostPiece): void {
   const { blockContainer, blockGroup } = tr.doc.type.schema.nodes;
   const block = blockContainer!.create({ id: blockId }, content);
@@ -119,7 +141,11 @@ function insertBlock(tr: Transaction, { blockId, content, parentId, start }: Los
       $near = tr.doc.resolve($parent.end() - 1);
     }
   }
+  const column = findColumn(tr.doc, parentId);
+  if (column && ($near.pos < column.from || $near.pos > column.to)) {
+    $near = tr.doc.resolve(column.to);
+  }
   let { depth } = $near;
-  while ($near.node(depth).type.name !== 'blockGroup') depth--;
+  while (!['blockGroup', COLUMN].includes($near.node(depth).type.name)) depth--;
   tr.insert(depth === $near.depth ? $near.pos : $near.after(depth + 1), block);
 }

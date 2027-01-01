@@ -1,4 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
+import { COLUMN, COLUMN_LIST } from '@/domain';
 
 /** A piece of a document, by the block that contains it: the block may move, the piece moves along. */
 export interface Place {
@@ -10,12 +11,16 @@ export interface Place {
   to: number;
 }
 
+/** What holds blocks in the document of the editor. Everything else is the content of one. */
+export const holdsBlocks = ({ type }: Node): boolean =>
+  ['blockGroup', 'blockContainer', COLUMN_LIST, COLUMN].includes(type.name);
+
 /** Where the content of each block starts. */
 export function findContents(doc: Node): Map<string, number> {
   const positions = new Map<string, number>();
   doc.descendants((node, position) => {
     if (node.type.name === 'blockContainer') positions.set(node.attrs.id as string, position + 1);
-    return node.type.name === 'blockContainer' || node.type.name === 'blockGroup';
+    return holdsBlocks(node);
   });
   return positions;
 }

@@ -104,7 +104,7 @@ describe('mergeBlocks', () => {
 
   it('notices changes to properties that do matter', () => {
     const [plain] = blocks('a');
-    for (const props of [{ textColor: 'red' }, { level: 2 }, { start: 5 }, { width: 1 }]) {
+    for (const props of [{ textColor: 'red' }, { level: 2 }, { start: 5 }, { width: 300 }]) {
       const changed = { ...plain!, props } as DocBlock;
       expect(mergeBlocks([plain!], [plain!], [changed])).toEqual([changed]);
       expect(mergeBlocks([changed], [plain!], [changed])).toEqual([plain]);

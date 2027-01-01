@@ -5,6 +5,7 @@ import { findContents, locate } from './block-place';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { markAsOutside } from './outside-text';
 import { replaceDifference } from './replace-difference';
+import { hasBlock } from './show-passage';
 
 /**
  * Shows blocks that were changed somewhere else. The user has not written them here, so undo does
@@ -48,7 +49,7 @@ export function findWaitingLine(
   if (!editor.isFocused()) return undefined;
   const line = fromEditor([editor.getTextCursorPosition().block])[0]!;
   const isEmpty = line.type === 'paragraph' && documentToPlainText([line]) === '';
-  return isEmpty && !stored.some(({ id }) => id === line.id) ? line : undefined;
+  return isEmpty && !hasBlock(stored, line.id) ? line : undefined;
 }
 
 /**

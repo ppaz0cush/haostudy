@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import {
   CALLOUT_BLOCK,
   calloutKind,
+  COLUMN,
+  COLUMN_LIST,
   DRAWING_BLOCK,
   inlineContent,
   inlineToText,
@@ -101,6 +103,7 @@ function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
   const markedClass = look.backgroundColor && 'doc-marked';
   if (block.type === CALLOUT_BLOCK) return <Callout block={block} />;
+  if (block.type === COLUMN_LIST) return <Columns block={block} />;
   if (isFoldable(block)) {
     return (
       <FoldedPart
@@ -126,6 +129,19 @@ function Block({ block }: { block: DocBlock }) {
     </div>
   );
 }
+
+/** The outer element is what the styles measure: where it is too narrow, the columns stand below each other. */
+const Columns = ({ block }: { block: DocBlock }) => (
+  <div data-block={block.id} className="doc-columns-room">
+    <div className="doc-columns">
+      {block.children.map((column) => (
+        <div key={column.id} style={{ flexGrow: Number(column.props.width ?? 1) }}>
+          <Blocks blocks={column.type === COLUMN ? column.children : [column]} />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 function Callout({ block }: { block: DocBlock }) {
   const { icon: Icon, label, tone } = CALLOUT_LOOK[calloutKind(block.props)];
@@ -184,6 +200,9 @@ function BlockContent({ block }: { block: DocBlock }) {
       );
     case 'divider':
       return <hr />;
+    // Without the others it is nothing but what stands in it.
+    case COLUMN:
+      return null;
     case 'image':
     case 'video':
     case 'audio':

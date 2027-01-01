@@ -1,10 +1,12 @@
 import {
   blocksToMarkdown,
+  COLUMN,
   DRAWING_BLOCK,
   isEmptyDocument,
   notesOf,
   referencedDrawingIds,
   replaceWithMarkdown,
+  withFittingColumns,
   type DocBlock,
   type Id,
 } from '@/domain';
@@ -16,7 +18,7 @@ import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
-import { partsOf, replaceIn, withoutNested } from './parts';
+import { isPlace, partsOf, replaceIn, withoutNested } from './parts';
 import { askAbout, loadQuestions } from './questions';
 import type { Addition, DocumentChange, Replacement, SentBlock } from './schema';
 import { textOf, type Text } from './read';
@@ -108,9 +110,10 @@ export function textEdit(
         removed.push(...result.removed);
         for (const drawingId of result.dropped ?? []) dropped.add(drawingId);
       }
+      const fitting = withFittingColumns(blocks);
       const { blocks: after, linked } = fromAi
-        ? linksToOutside(blocks, before)
-        : { blocks, linked: [] };
+        ? linksToOutside(fitting, before)
+        : { blocks: fitting, linked: [] };
       if (!isEarlier) requireDrawingsKept(before, after, dropped);
       writeText(copy, { owner, id: documentId, blocks: after, isEarlier });
       if (!isEarlier && owner) askAbout(copy, owner.id, before, after);
@@ -283,7 +286,9 @@ export function blockReplacement(
       let written: DocBlock[] = [];
       let removed: DocBlock[] = [];
       const blocks = replaceIn(before, blockId, (block) => {
-        const own = withoutNested(block);
+        // What is in columns is all that they have, and a text for one of them is what stands in it then.
+        const isColumn = block.type === COLUMN;
+        const own = isColumn ? block.children : [isPlace(block) ? block : withoutNested(block)];
         let keepsNested = !keepsLeftOut && sent[0]?.children === undefined;
         if (markdown === undefined) {
           const [first, ...others] = sent;
@@ -291,12 +296,12 @@ export function blockReplacement(
           const existing = blocksById([block]);
           written = acceptBlocks(keepsLeftOut ? withLeftOut(named, existing) : named, existing);
         } else {
-          const { blocks: parsed, endangered } = replaceWithMarkdown([own], markdown, idPrefix);
+          const { blocks: parsed, endangered } = replaceWithMarkdown(own, markdown, idPrefix);
           if (!discardFormatting) requireNothingLost(endangered);
-          written = parsed;
+          written = isColumn && parsed.length > 0 ? [{ ...block, children: parsed }] : parsed;
           const [head] = parsed;
-          keepsNested = head?.children.length === 0;
-          if (head && !keepsNested && block.children.length > 0) {
+          keepsNested = head?.children.length === 0 && !isPlace(block);
+          if (head && !keepsNested && !isPlace(block) && block.children.length > 0) {
             // What is nested is replaced as well, so nothing of it may disappear without a word.
             const nested = blocksToMarkdown(head.children);
             const inner = replaceWithMarkdown(block.children, nested, newIdPrefix());

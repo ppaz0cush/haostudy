@@ -37,6 +37,8 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   several lines become one callout. Lines of the app's menus look the same everywhere (`shared/ui/menu-look.ts`).
 - `CalloutBlock.tsx` is the box for hints. What it contains is nested in it, which is why every tool that visits the children of a block
   finds it without knowing callouts. `callout-look.ts` has the icon, color and meaning of each kind, also for the reader.
+- `column-blocks.ts` is BlockNote's add-on for columns, and says what is different here. `column-content.ts` keeps their shape: a part that is copied or pasted begins and ends with whole columns, and there are none in columns.
+  `chosen-blocks.ts` says which lines are chosen when several columns are. Where there is no room, `document.css` and `editor-theme.css` put them below each other, by the width of the text.
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `text-steps.ts` is for what changes a text together with something else: a question that is made in it, a concept of words, and a template with its own questions. All of it is one `transact`, so that one

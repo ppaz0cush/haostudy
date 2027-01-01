@@ -1,4 +1,5 @@
 import { CALLOUT_BLOCK, CALLOUT_KINDS, calloutOfSign, DEFAULT_CALLOUT } from './callouts';
+import { COLUMN, COLUMN_LIST, withFittingColumns } from './columns';
 import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
 import { parseInline, takeNotes, writeNoteSign } from './inline-markdown';
 import { MERMAID_BLOCK } from '../mermaid/kinds';
@@ -7,7 +8,7 @@ import type { DocBlock, DocInline, DocTable, DocText } from '../entities/documen
 
 /**
  * Parses the Markdown subset the app supports: headings, paragraphs, nested bullet / numbered /
- * check lists, quotes, callouts, folded parts, fenced code, tables, images, dividers, inline
+ * check lists, quotes, callouts, folded parts, columns, fenced code, tables, images, dividers, inline
  * formatting, diagrams of Mermaid, and notes: `{==words==}{>>note<<}`, or `{>>note<<}` at the end of a block for all of it.
  * `isForeign` leaves the signs of notes as they are, for what comes from elsewhere.
  */
@@ -19,10 +20,11 @@ export function markdownToBlocks(
   let nextId = 0;
   const source = markdown.replace(/\r\n?/g, '\n');
   const taken = isForeign ? { markdown: source, notes: null } : takeNotes(source);
-  return parseBlocks(taken.markdown.split('\n'), {
+  const blocks = parseBlocks(taken.markdown.split('\n'), {
     createId: () => `${idPrefix}${nextId++}`,
     notes: taken.notes,
   });
+  return [...withFittingColumns(blocks)];
 }
 
 interface Context {
@@ -172,6 +174,25 @@ function parseBlocks(lines: readonly string[], context: Context): DocBlock[] {
       continue;
     }
 
+    const columnsEnd = COLUMNS.test(trimmed) ? findEnd(lines, index, COLUMNS, COLUMNS_END) : -1;
+    if (columnsEnd >= 0) {
+      const inner = withoutTags(lines.slice(index, columnsEnd + 1), space, COLUMNS, COLUMNS_END);
+      index = columnsEnd;
+      add(block(COLUMN_LIST, undefined, {}, parseBlocks(inner.split('\n'), context)), indent);
+      continue;
+    }
+
+    const columnEnd = ONE_COLUMN.test(trimmed) ? findEnd(lines, index, ONE_COLUMN, ONE_END) : -1;
+    if (columnEnd >= 0) {
+      const inner = withoutTags(lines.slice(index, columnEnd + 1), space, ONE_COLUMN, ONE_END);
+      index = columnEnd;
+      const width = Number(ONE_COLUMN.exec(trimmed)![1]) || 1;
+      const inside = parseBlocks(inner.split('\n'), context);
+      const children = inside.length > 0 ? inside : [block('paragraph', [])];
+      add(block(COLUMN, undefined, width === 1 ? {} : { width }, children), indent);
+      continue;
+    }
+
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       add(block('divider'), indent);
       continue;
@@ -260,6 +281,11 @@ const CALLOUT = new RegExp(`^\\[!(${CALLOUT_KINDS.join('|')})\\]\\s*(.*)$`, 'i')
 
 const FOLD_START = /^<details(?:\s[^>]*)?>/i;
 const FOLD_END = /<\/details>$/i;
+
+const COLUMNS = /^<columns>/i;
+const COLUMNS_END = /<\/columns>$/i;
+const ONE_COLUMN = /^<column(?:\s+width="([\d.]+)")?\s*>/i;
+const ONE_END = /<\/column>$/i;
 
 /** How Notion writes a callout, with its sign in front of the text. */
 const ASIDE_START = /^<aside(?:\s[^>]*)?>/i;

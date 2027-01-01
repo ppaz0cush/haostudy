@@ -2,6 +2,8 @@ import {
   AudioLines,
   ChevronsDownUp,
   Code,
+  Columns2,
+  Columns3,
   File,
   Heading,
   Heading1,
@@ -22,7 +24,7 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react';
-import { CALLOUT_BLOCK, CALLOUT_KINDS } from '@/domain';
+import { CALLOUT_BLOCK, CALLOUT_KINDS, COLUMN_LIST } from '@/domain';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -105,6 +107,8 @@ const PARTS: readonly BlockType[] = [
     type: 'table',
     aliases: ['grid', 'columns', 'rows', 'comparison'],
   },
+  columns(Columns2, 2, 'two'),
+  columns(Columns3, 3, 'three'),
   {
     label: 'Quote',
     icon: TextQuote,
@@ -209,6 +213,18 @@ export function findBlockTypes(query: string, templates: readonly BlockType[] = 
     .filter(({ rank }) => rank < 5)
     .toSorted((a, b) => a.rank - b.rank)
     .map(({ type }) => type);
+}
+
+/** `BlockMenu.tsx` makes them, because each has an empty line from the beginning. */
+function columns(icon: LucideIcon, number: number, name: string): BlockType {
+  return {
+    label: `${number} columns`,
+    icon,
+    type: COLUMN_LIST,
+    props: { number },
+    hint: 'Beside each other',
+    aliases: [name, `${name} columns`, 'side by side', 'layout', 'split'],
+  };
 }
 
 function heading(icon: LucideIcon, level: number, ...others: string[]): BlockType {

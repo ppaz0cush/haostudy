@@ -1,5 +1,7 @@
 import {
   BLOCK_KINDS,
+  COLUMN,
+  COLUMN_LIST,
   createId,
   fitsRule,
   isSameContent,
@@ -45,6 +47,8 @@ export function acceptBlocks(
   return sent.map((block, index): DocBlock => {
     const here = `${place}.${index}`;
     const before = existing.get(block.id ?? '');
+    // Who leaves out what is nested in a block that is there keeps it.
+    if (block.children || !before) requireColumnsFit(block, here);
     const children = acceptBlocks(block.children ?? [], existing, `${here}.children`);
     const isUnchanged =
       before && isSameContent({ ...block, children: [] }, { ...before, children: [] });
@@ -53,6 +57,24 @@ export function acceptBlocks(
       : { ...acceptOwnPart(block, before, here), children };
   });
 }
+
+/** What does not fit would be taken apart without a word (`withFittingColumns`). */
+function requireColumnsFit({ type, children = [] }: SentBlock, place: string): void {
+  const inside = `${place}.children`;
+  if (type === COLUMN_LIST && (children.length < 2 || children.some((it) => it.type !== COLUMN))) {
+    refuse(
+      inside,
+      `"${COLUMN_LIST}" needs two or more blocks of the type "${COLUMN}", and no other`,
+    );
+  }
+  if (type !== COLUMN) return;
+  if (children.length === 0)
+    refuse(inside, 'a column needs at least one block, such as a paragraph');
+  if (hasColumns(children)) refuse(inside, 'there are no columns in columns');
+}
+
+const hasColumns = (blocks: readonly SentBlock[]): boolean =>
+  blocks.some(({ type, children = [] }) => type === COLUMN_LIST || hasColumns(children));
 
 function acceptOwnPart(
   { id, type, props = {}, content, ...others }: SentBlock,

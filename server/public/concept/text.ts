@@ -7,6 +7,7 @@ import {
   isTable,
   propertiesOf,
   TEXT_STYLES,
+  withFittingColumns,
   type DocBlock,
   type DocInline,
   type DocTable,
@@ -45,6 +46,9 @@ export const PUBLIC_BLOCKS: Readonly<Record<string, readonly string[]>> = {
   drawing: ['drawingId', 'caption', 'width'],
   question: ['href'],
   mermaid: ['code', 'name'],
+  // Only a place: each block in them goes through this list as well.
+  columnList: [],
+  column: ['width'],
 };
 
 /** What is known about and never sent, with the reason. */
@@ -181,7 +185,9 @@ export function publicText(blocks: readonly DocBlock[], surroundings: Surroundin
       },
     ];
   };
-  return { blocks: blocks.flatMap(visit), drawingIds, fileIds };
+  // A column in which nothing is for strangers is none.
+  const sent = [...withFittingColumns(blocks.flatMap(visit))];
+  return { blocks: sent, drawingIds, fileIds };
 }
 
 /** A picture can also be in the address itself. */

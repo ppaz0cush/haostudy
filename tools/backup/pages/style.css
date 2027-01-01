@@ -166,6 +166,15 @@ code {
 .table {
   overflow-x: auto;
 }
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.5rem;
+}
+.columns > div {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
 table {
   border-collapse: collapse;
 }
