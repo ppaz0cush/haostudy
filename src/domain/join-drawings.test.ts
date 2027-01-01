@@ -75,7 +75,7 @@ function draw(format: string, lists: Lists, words: string): Lists {
 const contentOf = (format: string, lists: Lists): DrawingContent => ({
   format,
   formatVersion: 1,
-  scene: lists as JsonValue,
+  scene: lists,
   files: {},
   plainText: '',
 });

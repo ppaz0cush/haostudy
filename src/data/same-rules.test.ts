@@ -18,7 +18,6 @@ import {
   TABLE_OPERATORS,
   tableFields,
   TYPE_FIELD_ID,
-  type Concept,
   type DateFilter,
   type DocBlock,
   type Id,
@@ -95,7 +94,7 @@ function fill(tx: Tx): { folderId: Id; ids: readonly Id[]; topics: readonly Id[]
       status: pick(STATUSES),
       priority: pick(PRIORITIES),
       missed: below(2) === 0 ? pick(WORDS) : '',
-      values: values as Concept['values'],
+      values,
     });
     const at = { createdAt: moment(), updatedAt: moment() };
     const results = Array.from({ length: below(3) }, (__, count) => ({

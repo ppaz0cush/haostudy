@@ -46,14 +46,14 @@ const everything = () =>
 
 describe('what a job has made', () => {
   it('goes, except what he has worked on or needs, with the reason', () => {
-    const [topic, a, b, c, kind] = ai((tx) => {
+    const [topic, a, b, c, kind] = ai<[Id, Id, Id, Id, Id]>((tx) => {
       const inside = createTopic(tx, { name: 'Bộ nhớ đệm 🧠' }).id;
       const made = concepts(tx, 'A', 'B', 'C');
       updateConcepts(tx, made, { topicIds: [inside] });
       const used = createRelationshipType(tx, { name: 'đọc từ' }).id;
       connect(tx, made[0], made[1], used);
       return [inside, ...made, used];
-    }) as [Id, Id, Id, Id, Id];
+    });
     const mine = he((tx) => {
       const id = concept(tx, 'Mine');
       connect(tx, id, a);
