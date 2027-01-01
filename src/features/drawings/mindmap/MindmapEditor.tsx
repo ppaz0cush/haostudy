@@ -34,7 +34,6 @@ import {
   type Mindmap,
 } from '@/domain';
 import { routes } from '@/navigation';
-import { useLoaded } from '@/shared/hooks/use-loaded';
 import { usePreferences } from '@/shared/preferences';
 import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
@@ -47,7 +46,7 @@ import { isTakenBackByCanvas, takeBackOnCanvas } from '../say-undo';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, lineMenu, removeLine, showLineNote } from '../nodes/lines';
 import { showNoteOn } from '../nodes/note';
-import { loadFont } from '../text-lines';
+import { useFont } from '../use-font';
 import { BranchBar } from './BranchBar';
 import { BranchActionsContext, BranchView } from './BranchView';
 import { copyBranchTo, MOST_PASTED, readPasted } from './clipboard';
@@ -103,14 +102,7 @@ const toDraft = (map: Mindmap, knowledge: Knowledge): DrawingDraft => {
 };
 
 export function MindmapEditor(props: DrawingEditorProps) {
-  // Without the font, it is only a little less exact.
-  const { value } = useLoaded(null, () =>
-    loadFont().then(
-      () => true,
-      () => true,
-    ),
-  );
-  return value ? (
+  return useFont() ? (
     <ReactFlowProvider>
       <Canvas {...props} />
     </ReactFlowProvider>

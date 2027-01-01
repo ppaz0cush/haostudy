@@ -33,7 +33,6 @@ import {
   ZoomControls,
 } from '@/features/graph-canvas';
 import { openConcept } from '@/navigation';
-import { useLoaded } from '@/shared/hooks/use-loaded';
 import { useSameActions } from '@/shared/hooks/use-same-actions';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { isEditable, keyOf } from '@/shared/shortcuts';
@@ -42,7 +41,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import type { DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
-import { loadFont } from '../text-lines';
+import { useFont } from '../use-font';
 import { takeBackOnCanvas } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
 import { Signs } from '../nodes/Signs';
@@ -89,14 +88,7 @@ const NUDGES: Readonly<Record<string, readonly [number, number]>> = {
 const NEAR = 30;
 
 export function GraphEditor(props: DrawingEditorProps) {
-  // Without the font, it is only a little less exact.
-  const { value } = useLoaded(null, () =>
-    loadFont().then(
-      () => true,
-      () => true,
-    ),
-  );
-  return value ? (
+  return useFont() ? (
     <ReactFlowProvider>
       <Canvas {...props} />
     </ReactFlowProvider>

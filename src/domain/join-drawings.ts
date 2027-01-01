@@ -95,8 +95,14 @@ const thingsIn = (scene: Value): Things =>
 const NOTED = ['version', 'versionNonce', 'updated', 'index'];
 const drawnOf = (thing: Thing): Thing =>
   Object.fromEntries(Object.entries(thing).filter(([name]) => !NOTED.includes(name))) as Thing;
-const isDrawnAlike = (a: Thing, b: Thing | undefined): boolean =>
-  isSame(a, b) || (b !== undefined && isSame(drawnOf(a), drawnOf(b)));
+/** It also writes nothing now as null and now as an empty list. */
+const saysNothing = (value: JsonValue): boolean =>
+  value === null || (Array.isArray(value) && value.length === 0);
+const isDrawnAlike = (a: Thing, b: Thing | undefined): boolean => {
+  const meantBy = (thing: Thing) =>
+    Object.fromEntries(Object.entries(drawnOf(thing)).filter(([, value]) => !saysNothing(value)));
+  return isSame(a, b) || (b !== undefined && isSame(meantBy(a), meantBy(b)));
+};
 const versionOf = ({ version }: Thing): number => (typeof version === 'number' ? version : 0);
 
 /** Where a branch of a mindmap belongs. */
