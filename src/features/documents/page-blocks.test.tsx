@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Box } from 'lucide-react';
 import { beforeAll, expect, it, vi } from 'vitest';
-import type { DocBlock } from '@/domain';
+import type { BlockKind, DocBlock } from '@/domain';
 import type { PageBlock, PageBlockProps } from './page-blocks';
 
 /** What a feature would bring. */
@@ -42,6 +42,8 @@ async function load() {
     ...(await import('./testing')),
     ...(await import('./DocumentReader')),
     ...(await import('./open-diagram')),
+    ...(await import('./page-blocks')),
+    ...(await import('@/domain')),
     ...(await import('@blocknote/react')),
   };
 }
@@ -81,4 +83,18 @@ it('it can be read without the editor, and an error in it stays in it', () => {
   );
   expect(screen.getByRole('button', { name: 'A 3 on null' })).toBeDisabled();
   expect(screen.getByRole('alert')).toHaveTextContent('It is broken.');
+});
+
+it('a block that nobody brings here keeps the editor closed, wherever it is', () => {
+  const { BLOCK_KINDS, findMissingBlocks, unknownContent } = app;
+  const kinds = BLOCK_KINDS as Record<string, BlockKind>;
+  Object.assign(kinds, {
+    counter: { content: 'none', props: { name: 'text', count: 'number' }, isPluggedIn: true },
+    question: { content: 'none', props: {}, isPluggedIn: true },
+  });
+  const question: DocBlock = { id: 'b_3', type: 'question', props: {}, children: [] };
+  const text = [{ ...block({}), children: [question, question] }, question];
+  // The domain knows it, and the editor has not got it.
+  expect(unknownContent(text)).toEqual([]);
+  expect(findMissingBlocks(text)).toEqual(['question']);
 });

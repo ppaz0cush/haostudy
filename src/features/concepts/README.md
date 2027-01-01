@@ -7,6 +7,6 @@ Two lists are filled by others in `src/app/plugged-in.ts`. The comments of their
 
 - **A section on the page of a concept** (`concept-sections.ts`), such as its lines or its results. `ConceptSections.tsx` shows them.
 - **An entry of “+ New”** (`new-entries.ts`). The button is in `features/tables`. The list is here, because whoever makes concepts is above `documents` and `drawings`, and cannot be imported by them: one
-  entry for each kind of drawing is made here from `DRAWING_KINDS`.
+  entry for each kind of drawing is made here from `OFFERED_DRAWINGS`.
 
 Until package B has built them, the page and the panel only show the name.

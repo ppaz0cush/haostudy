@@ -10,7 +10,7 @@ export interface ShownTableView {
   /** What is in it now: after its filter, in the order in which it is shown, and all of it, not only what was scrolled to. */
   conceptIds: readonly Id[];
   practiceOrder: TablePracticeOrder;
-  /** The table view remembers it. */
+  /** The table view remembers it: in its record, or in the properties of the block. */
   setPracticeOrder: (order: TablePracticeOrder) => void;
 }
 

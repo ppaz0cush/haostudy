@@ -63,6 +63,8 @@ describe('openConcept', () => {
 
   it('opens no second one beside the page of the same concept', () => {
     openAt('/concepts/cpt_1');
+    act(() => openConcept('cpt_1'));
+    expect(address).toBe('/concepts/cpt_1');
     act(() => openConcept('cpt_1', { blockId: 'blk_1' }));
     expect(address).toBe('/concepts/cpt_1#blk_1');
   });

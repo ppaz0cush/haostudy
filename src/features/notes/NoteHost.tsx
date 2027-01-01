@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Textarea } from '@/shared/ui/Input';
-import { closeNote, useOpenNote } from './open-note';
+import { beginWriting, closeNote, useOpenNote } from './open-note';
 
 type OpenNote = NonNullable<ReturnType<typeof useOpenNote.getState>['open']>;
 
@@ -18,9 +18,8 @@ export function NoteHost() {
 
 /** For now, a field with the Markdown as it is stored. Package B makes it what docs/redesign/model.md says. */
 function Note({ note }: { note: OpenNote }) {
-  const { value, label, place, readOnly = false, onChange, onMakeConcept } = note;
+  const { value, label, place, isWriting, readOnly = false, onChange, onMakeConcept } = note;
   const [text, setText] = useState(value);
-  const [isWriting, setIsWriting] = useState(note.isWriting ?? false);
   const popup = useRef<HTMLDivElement>(null);
   const [box] = useState(() => place.getBoundingClientRect());
 
@@ -84,7 +83,7 @@ function Note({ note }: { note: OpenNote }) {
         value={text}
         readOnly={readOnly}
         autoFocus={isWriting}
-        onFocus={() => setIsWriting(true)}
+        onFocus={() => beginWriting(note.key)}
         onChange={(event) => setText(event.target.value)}
         className="field-sizing-content max-h-60 resize-none"
       />

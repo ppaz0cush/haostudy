@@ -10,7 +10,7 @@ import { NoteHost } from '@/features/notes';
 import { useOpenTab } from '@/features/open-tab';
 import { DiagramHost, useIsAlone } from '@/features/reading';
 import { useConnectedRouter } from '@/navigation';
-import { SPACE } from '@/shared/config/space';
+import { IS_NEW, SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { OverlayHost } from '@/shared/ui/OverlayHost';
@@ -53,14 +53,19 @@ export function AppShell() {
             <main className="flex min-w-0 flex-1 flex-col">
               <Outlet />
             </main>
-            <PeekPanel />
+            {!(IS_NEW && isDrawing) && <PeekPanel />}
           </div>
           {/* Below the page: above it, the text would move away while the user is writing. */}
           <SaveErrorBar />
         </div>
       </div>
       <DiagramHost notice={<SaveErrorBar />} />
-      <DrawingHost notice={<SaveErrorBar />} loadMapSupport={loadMapSupport} />
+      <DrawingHost
+        notice={<SaveErrorBar />}
+        loadMapSupport={loadMapSupport}
+        // In Tech and Life, the drawing that leads to a concept stays visible beside it.
+        beside={IS_NEW && <PeekPanel />}
+      />
       <NoteHost />
       <OverlayHost />
       <HistoryHost />

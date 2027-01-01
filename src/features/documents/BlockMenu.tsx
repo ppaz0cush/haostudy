@@ -19,7 +19,9 @@ import {
 } from '@/domain';
 import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
+import { reasonOf } from '@/shared/lib/format';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
+import { toast } from '@/shared/ui/toast';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
@@ -129,11 +131,17 @@ function insert(
 
 async function insertPlugged(
   editor: DocumentEditor,
-  { id, begin }: PageBlock,
+  { id, label, begin }: PageBlock,
   pageOf: Id | null,
 ): Promise<void> {
-  const props = begin ? await begin(pageOf) : {};
-  if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+  try {
+    const props = begin ? await begin(pageOf) : {};
+    // The user may have left the page meanwhile.
+    if (!props || !editor.domElement) return;
+    insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+  } catch (error) {
+    toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
+  }
 }
 
 /** The editor keeps the focus and refers to the entries by these ids. */

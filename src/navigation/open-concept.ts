@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate, type NavigateFunction } from 'react-router';
+import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import type { Id } from '@/domain';
 import { askAgain } from './passage';
 import { usePeek } from './peek';
@@ -8,6 +8,8 @@ import { routes } from './routes';
 interface Router {
   navigate: NavigateFunction;
   peek: ReturnType<typeof usePeek>['open'];
+  /** The page that is shown. */
+  pathname: string;
 }
 let connected: Router | null = null;
 
@@ -15,8 +17,9 @@ let connected: Router | null = null;
 export function useConnectedRouter(): void {
   const navigate = useNavigate();
   const { open: peek } = usePeek();
+  const { pathname } = useLocation();
   useEffect(() => {
-    connected = { navigate, peek };
+    connected = { navigate, peek, pathname };
   });
   useEffect(() => () => void (connected = null), []);
 }
@@ -31,7 +34,7 @@ export const goTo = (path: string, { replace = false } = {}): void =>
   void router().navigate(path, { replace });
 
 export type OpenConceptOptions =
-  /** In the side panel. What is behind it stays visible and as it is. */
+  /** In the side panel. What is behind it stays visible and as it is, also a drawing on the full screen. */
   | { show?: 'beside'; blockId?: Id | undefined }
   /** As a page that fills the window, with this drawing of it on the full screen. */
   | { show: 'full'; blockId?: Id | undefined; drawingId?: Id | undefined };
@@ -43,7 +46,11 @@ export type OpenConceptOptions =
  */
 export function openConcept(id: Id, options: OpenConceptOptions = {}): void {
   const { blockId } = options;
-  if (options.show !== 'full') return router().peek({ type: 'concept', id, blockId });
+  if (options.show !== 'full') {
+    const isPage = router().pathname === routes.concept(id);
+    if (blockId || !isPage) router().peek({ type: 'concept', id, blockId });
+    return;
+  }
   if (blockId) askAgain('page');
   goTo(routes.concept(id, blockId, { drawingId: options.drawingId }));
 }

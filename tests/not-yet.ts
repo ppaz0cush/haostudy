@@ -25,7 +25,7 @@ export const NOT_YET = {
   /** Pages that no AI knows, as in src/app/router.tsx. */
   pages: { 'folders/:folderId': 'E', practice: 'E' } as Plan,
   /** Names in `routes` (src/navigation) whose address no AI understands. */
-  addresses: { folder: 'E', practice: 'E' } as Plan,
+  addresses: { start: 'E', folder: 'E', practice: 'E' } as Plan,
   /** Blocks that a feature brings to the editor, and has not brought: those in `BLOCK_KINDS` with `isPluggedIn`. */
   blocks: {} as Plan,
   /** Exports that nobody imports, for `npm run unused` (tools/unused.ts). The package is the first that needs it. */
@@ -38,7 +38,7 @@ export const NOT_YET = {
     ValueProps: 'A',
     FieldKind: 'A',
     fieldKindOf: 'A',
-    DRAWING_KINDS: 'B',
+    OFFERED_DRAWINGS: 'B',
     DrawingKind: 'B',
     TableAction: 'D',
     ShownTableView: 'D',

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, Ref } from 'react';
-import type { DrawingContent, Id, JsonValue } from '@/domain';
+import type { DrawingContent, Id, JsonValue, Space } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
 export type PasteLinks = (links: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
@@ -146,6 +146,8 @@ export interface DrawingKind {
   empty: DrawingContent;
   /** Its engine is a chunk of its own, because that is large. */
   load: () => Promise<DrawingEngine>;
+  /** Where new ones are offered, if not everywhere. One that exists is opened in every workspace. */
+  spaces?: readonly Space[];
 }
 
 /**

@@ -15,7 +15,7 @@ export {
   openDrawing,
   useOpenDrawing,
 } from './drawing-session';
-export { DRAWING_KINDS, loadEngine } from './engines';
+export { OFFERED_DRAWINGS, loadEngine } from './engines';
 export type { DrawingView as DrawingPosition } from './engine';
 export type { DrawingKind, MapSupport, PasteLinks, TakenShapes } from './engine';
 export { LinkBar } from './LinkBar';

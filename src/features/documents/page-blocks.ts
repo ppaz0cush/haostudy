@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
-import type { Id, Space } from '@/domain';
+import { BLOCK_KINDS, type DocBlock, type Id, type Space } from '@/domain';
 import { createRegistry } from '@/shared/lib/registry';
 
 /** Each property with the value that means “not set”, and no other types: this is what a block can store. */
@@ -29,7 +29,10 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
   aliases: readonly string[];
   /** What a block has that says nothing. */
   props: P;
-  /** What a new one begins with. It may make records for it and ask for something. Null: no block is added after all. Without it, the block is empty. */
+  /**
+   * What a new one begins with. It may ask for something, and make records for it in one `transact`. Null: no block is added after all. Without it, the block is empty.
+   * The block itself is a step of the text: Ctrl+Z there takes only the block away, and never the records.
+   */
   begin?: (pageOf: Id | null) => Partial<P> | null | Promise<Partial<P> | null>;
   /** Shows it, in the editor and where the page is only read. An error in it stays in the block. */
   Content: ComponentType<PageBlockProps<P>>;
@@ -41,3 +44,13 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
 
 /** For the editor, for reading and for “/”. `src/app/plugged-in.ts` fills it. */
 export const PAGE_BLOCKS = createRegistry<PageBlock>();
+
+/** Blocks in a text that the app knows, but that nobody brings here. The editor would fail to open such a text, like one with something unknown. */
+export const findMissingBlocks = (blocks: readonly DocBlock[]): string[] => [
+  ...new Set(
+    blocks.flatMap(({ type, children }) => [
+      ...(BLOCK_KINDS[type]?.isPluggedIn && !PAGE_BLOCKS.find(type) ? [type] : []),
+      ...findMissingBlocks(children),
+    ]),
+  ),
+];

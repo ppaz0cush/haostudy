@@ -64,7 +64,10 @@ If no tool has it, make one first: an AI can do whatever the user can do. server
     const unknown: string[] = [];
     for (const [name, address] of Object.entries(ADDRESSES)) {
       const understood = readAddress(ORIGIN + address, ORIGIN);
-      if (!understood) unknown.push(name);
+      // Without a page in the address, it is the first one of Main. That of Tech and Life is another one.
+      const isTakenForMain =
+        name === 'start' && readAddress(`${ORIGIN}/tech`, ORIGIN)?.page?.title === 'Knowledge';
+      if (!understood || isTakenForMain) unknown.push(name);
       else {
         expect(understood, name).toMatchObject({
           id: address.includes(ID) ? ID : null,
