@@ -218,6 +218,8 @@ export function DataTable<T extends { id: string }>({
       style={{
         ...widthVariables(columns, layout.columnWidths),
         ['--cell-top' as string]: `${(rowHeight - lineHeight) / 2}px`,
+        // Rows leave the same room free, or their columns would not be below the headers.
+        ['--row-end' as string]: headerEnd ? '2rem' : '0px',
       }}
       className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_1px_0_var(--accent)]"
     >

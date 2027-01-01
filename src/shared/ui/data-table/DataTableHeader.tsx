@@ -268,7 +268,7 @@ export function DataTableHeader<T>({
           </div>
         );
       })}
-      {end}
+      {end && <div className="flex w-(--row-end) shrink-0 items-center justify-center">{end}</div>}
     </div>
   );
 }
