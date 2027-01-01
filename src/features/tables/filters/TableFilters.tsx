@@ -146,7 +146,7 @@ export function TableFilters({ view, context }: TableFiltersProps) {
           title="Clear filters"
           onClick={() => clearFilter(view)}
         >
-          <span className="@max-3xl:sr-only">Clear filters</span>
+          <span className="@max-[72rem]:sr-only">Clear filters</span>
         </Button>
       )}
     </>
