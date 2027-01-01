@@ -1,21 +1,21 @@
 # HaoStudy
 
-A personal workspace for technical knowledge and interview preparation: concepts with rich documents, visual boards,
-exploration of connections, a question database with hidden answers, and practice sessions.
+A personal workspace for technical knowledge and interview preparation. Everything is a concept with a page: an idea, a question, a wiki. Topics and fields say what it is about, folders and table views find it,
+knowledge graphs, mindmaps and drawings show how it fits together, and every table can be practiced.
 
 It belongs to one person, who uses it in the browser: a small server with a password keeps everything, [published](docs/deployment.md) on Cloudflare's free plan, for several computers. In Edge or Chrome, _Install HaoStudy_ at the right end
 of the address bar gives it a window of its own.
 
 ## First steps
 
-- `Ctrl K` finds everything. `?` lists all shortcuts. `C` creates a concept, `Q` a question.
-- With the demo content, open the topic **Redis** under Revision for the complete example: fundamentals, boards, questions, practice.
-- Type `/` in a document for headings, tables, code, drawings and diagrams. A diagram has several layers, and each of its boxes can have a note.
-- _Outline_ and _View_, at the top of a concept, are for reading it. `Ctrl .` shows only one section.
-- **Draft**, in the menu at the top of the sidebar, is a workspace for ideas in life, with boards first. _Clean up_ there takes away everything that is not High.
-- **Wiki**, in the same menu, is a workspace for system design: long texts with their diagrams beside them, and nothing else.
+- _Settings, How it works_ explains everything in simple words and pictures.
+- An empty table offers example content. `Ctrl K` finds everything. `?` lists all shortcuts. `C` creates a concept, `Q` a question.
+- The left side has folders, and each folder has table views as tabs. They only show concepts and hold none.
+- Type `/` on a page for headings, tables, code and drawings. Select words and press `Ctrl Alt M` for a note on them.
+- _+ New, Knowledge graph_ begins with a drawing: double-click for a node, `Tab` for the next one, and "Make it a concept" when it is worth it.
+- _Practice_ is a button on every table view: answer in your mind, look at the page, rate yourself.
+- **Life**, in the menu at the top left, is a second workspace for everything else. It shares nothing with **Tech**.
 - **Render**, also there, has pages of HTML, for example from an AI. Drop files there, and everybody who has their link can open them without a password.
-- On a board, double-click to add a concept, drag from a dot at its edge to connect it, right-click for more.
 
 ## AI assistants
 

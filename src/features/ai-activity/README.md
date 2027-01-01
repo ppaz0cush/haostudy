@@ -29,4 +29,4 @@ What AIs and programs have changed for the user, and the way back.
 
 Links lead here from the settings, from each AI in them, and from the version history (`history/Writer.tsx`).
 
-Tests: `outcome.test.ts`, `text-difference.test.ts`, `src/data/ai-activity.test.ts`, `tests/e2e/ai-activity.spec.ts`.
+Tests: `text-difference.test.ts`, `src/data/ai-activity.test.ts`, `tests/e2e/ai-activity.spec.ts`.

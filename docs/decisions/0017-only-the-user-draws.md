@@ -1,5 +1,7 @@
 # 0017 Only the user draws
 
+_Since January 2027 this goes for drawings on pages and for lines, and the status is his as well ([0025](0025-everything-is-a-concept.md)). There are no boards any more._
+
 **Context.** An AI could do everything that the user can do in the app ([0015](0015-ai-connection.md)), also make a whole graph in one step, arrange boards and draw. That was the most
 expensive thing that the server did: Cloudflare's free plan allows 10 ms of computing for a request, and arranging, fitting and routing shapes needed 2 to 5 ms at home, where the computers
 of Cloudflare are three to four times slower. And the user learns by drawing: what an AI has drawn for him, he has not understood yet. He decided on 2026-12-29 that AIs see and guide.

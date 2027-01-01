@@ -1,6 +1,6 @@
 # server
 
-The backend: one Cloudflare Worker with a database (D1) and a store for files (R2). It runs locally in the same runtime.
+The backend: one Cloudflare Worker with a database (D1) and a store for files (R2). For development it runs in the same runtime on a computer.
 
 ```
 request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts of a module ─► its services ─► records/ ─► D1
@@ -56,11 +56,11 @@ through tools (`ai/`).
 
 ## Tech and Life
 
-The user has two [workspaces](../docs/redesign/model.md#workspaces), which know nothing of each other. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/life` off the path and gives the request `inSpace(env, space)`, a database for
+The user has two [workspaces](../docs/model.md#workspaces), which know nothing of each other. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/life` off the path and gives the request `inSpace(env, space)`, a database for
 which `'current'`, `'kept'` and `'importing'` in a statement mean those of Life. A tool of an AI gets the same when it is asked for Life (`ai/tool.ts`). So write everything as if there was one workspace, and:
 
 - **Use the `env` or `db` that you were given,** and name a status only inside of a statement. `isCurrent` and its neighbors (`workspaces/workspaces.ts`) are for TypeScript, and `tests/build/statuses.test.ts` finds the rest.
-- **What has to see both,** such as the daily tidying, says `LIKE '%current%'`. What differs between them is a `Record<Space, …>`.
+- **What has to see both,** such as the daily tidying, says `LIKE '%current%'` ([statuses](../docs/database.md#workspaces)). What differs between them is a `Record<Space, …>`.
 - **Nothing is practiced in Life.** The domain knows what that means (`isAboutPractice` in `src/domain/spaces.ts`), and `REFUSED` in `workspaces/spaces.ts` says it. `requireSuitable` refuses it wherever something is stored, and says why.
 - `workspaces/spaces.test.ts` fills both of them and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
 
@@ -105,10 +105,10 @@ reports:
 - how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
   in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
 - a text of its own. The compiler asks for it in `src/domain/references.ts`, and from there (`TextCollection`) in most places of `documents/` and `src/data`. Whose text it is, is also
-  written in `textOf` (`documents/read.ts`), `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, `adoptText` in `src/domain/operations/restoring.ts`, and in
+  written in `drawings/drawings.ts`, `tools/stored/owners.ts`, `tools/backup/pages/build-pages.ts`, `adoptText` in `src/domain/operations/restoring.ts`, and in
   `ownerless.ts` and `history.ts` of `src/data`: without that, it is shown as a text that belongs to nothing
 
-**A new question about everything**, such as "which texts link to this concept". Texts are only on the server, so a question about them is
+**A new question about everything**, such as "which pages link to this concept". Pages are only on the server, so a question about them is
 a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know
 what is not saved yet (`src/data/search.ts`). A question about anything but texts is a function in `src/domain/queries` for the app. If
 programs need it as well, it is a route in addition, and a test compares both.

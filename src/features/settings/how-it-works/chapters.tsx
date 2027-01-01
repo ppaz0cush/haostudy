@@ -492,8 +492,8 @@ export const CHAPTERS: readonly Chapter[] = [
             nothing on hover.
           </li>
           <li>
-            <b>Older versions are kept.</b> An old text comes back with its notes. Each drawing has
-            older versions of its own.
+            <b>Older versions are kept.</b> An old page comes back with its notes and drawings. Each
+            drawing has older versions of its own, too.
           </li>
         </ul>
       </>

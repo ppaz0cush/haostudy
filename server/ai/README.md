@@ -33,7 +33,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
   belongs to neither: the settings. A tool about practice says in Life why there is none, before anything happens (`about`).
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
 - **AIs see what is the user's, and never change it:** [drawings and lines](../../docs/decisions/0017-only-the-user-draws.md), because he learns by drawing, the status, because it is his judgement, and what he has missed. The block of a question makes a line, so an AI makes a concept of this type, and he joins it with what it is about.
-  `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool, `documents/his.ts`, `ONLY_HIS` in `concepts/schema.ts`).
+  `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool, `server/documents/his.ts`, `ONLY_HIS` in `server/concepts/schema.ts`).
 - **The words of the model are explained in `instructions.ts` and `get_overview`,** because nobody knows them from elsewhere: concept, type, topic, field, table view, line, status, due.
 - **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.

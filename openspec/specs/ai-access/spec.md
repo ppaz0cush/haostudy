@@ -187,6 +187,11 @@ An AI that may write SHALL be able to create, change and delete everything that 
 - **WHEN** the user asks for a list, such as all Kafka questions that he does not know well
 - **THEN** it is a tab in a folder at once, and shows the same concepts as the AI gets with the same filter
 
+#### Scenario: A template
+
+- **WHEN** an AI creates a concept of the type "template"
+- **THEN** every empty page offers it
+
 #### Scenario: What goes along
 
 - **WHEN** the user asks an AI to delete a concept with what is only used on its page

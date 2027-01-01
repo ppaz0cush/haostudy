@@ -1,0 +1,123 @@
+# Concepts
+
+## Purpose
+
+Everything that the user keeps is a concept: an idea, a wiki, a question, a template. It has a name, one page, topics and fields. Everything else in the app is about concepts.
+
+## Requirements
+
+### Requirement: Creating with a name
+
+The app SHALL create a concept from nothing but a name, and fill in everything else with a default. The name can have several lines. The app SHALL allow two concepts with the same name, and say nothing about it.
+
+#### Scenario: From a table view
+
+- **WHEN** the user types a name into the last row of a table view and presses Enter
+- **THEN** the concept is there with what the filter of this table view asks for, and the next name can be typed at once
+
+#### Scenario: With "+ New"
+
+- **WHEN** the user presses "+ New", chooses a concept, a question or a kind of drawing, types a name and presses Enter
+- **THEN** its page opens, and for a drawing the empty drawing on the full screen
+
+#### Scenario: From words or a node
+
+- **WHEN** the user chooses "Make it a concept" for words on a page or for a node of a drawing
+- **THEN** the words lead to a new concept that has the topics of this page
+- **AND** the note that was there becomes the first text of its page
+- **AND** one Ctrl+Z takes all of it back
+
+### Requirement: Types
+
+A concept SHALL have one type, which can be changed at any time without losing anything. Ready-made are idea, wiki, question and template, and the user can add his own. Life SHALL NOT have the type "question".
+
+#### Scenario: A question
+
+- **WHEN** a concept has the type "question"
+- **THEN** its name is the question, and its page is the answer
+
+#### Scenario: A template
+
+- **WHEN** a concept has the type "template"
+- **THEN** an empty page offers to begin with a copy of its text
+- **AND** it appears only in table views that ask for templates
+
+#### Scenario: Deleting a type
+
+- **WHEN** the user deletes a type of his own
+- **THEN** its concepts stay, without a type, and get it back when it is brought back
+- **AND** "question" and "template" cannot be deleted
+
+### Requirement: Ready-made fields
+
+Every concept SHALL have topics, a status, a priority, and the dates on which it was created and modified. In Tech it SHALL also have the last result, the date of it, and "Missed", a note of what the user did not remember. "Used in" SHALL say in how many drawings, links and lines it appears.
+
+#### Scenario: Status and last result
+
+- **WHEN** the user practices a concept
+- **THEN** its last result changes, and its status does not, because that is about the page and only he sets it
+
+#### Scenario: Correcting a date
+
+- **WHEN** the user corrects when a concept was created, modified or practiced last
+- **THEN** that is the date from then on, unless it is in the future or modified would be before created
+- **AND** the next change of the concept sets "modified" to now
+
+### Requirement: Fields of the user
+
+The user SHALL be able to add fields that hold choices (one or several), a text, a number or a day, and to rename, order and delete them. A field belongs to the workspace, its value to the concept. At once it SHALL be a column, a filter and a sorting.
+
+#### Scenario: A new field
+
+- **WHEN** the user adds a field with "+" behind the last column
+- **THEN** it is a column of this table view only, and the other ones can show it
+- **AND** the page of a concept shows every field that has a value
+
+#### Scenario: A choice while choosing
+
+- **WHEN** the user types a name that does not exist while he chooses
+- **THEN** he can create it there, and rename, color, order and delete choices in the same list
+
+#### Scenario: Deleted and brought back
+
+- **WHEN** the user deletes a field or a choice and brings it back
+- **THEN** every concept has the value that it had
+
+### Requirement: Topics
+
+Topics SHALL be a tree of labels with a name and a color. A concept can have several, and gets only the nearest one. They have no page.
+
+#### Scenario: Asking for a topic
+
+- **WHEN** the user filters by "Java"
+- **THEN** concepts of every topic below Java are found as well, and each concept is listed once
+
+#### Scenario: Moving
+
+- **WHEN** the user moves a topic into another one
+- **THEN** everything below it goes along, and it cannot be moved into itself
+
+#### Scenario: Deleting
+
+- **WHEN** the user deletes a topic
+- **THEN** no concept is deleted: its concepts and the topics in it get the one above
+
+### Requirement: The page of a concept
+
+The app SHALL show a concept on the right side of what the user is looking at, or in the whole window: its name and fields, its page, its lines, and in which drawings and pages it appears. In Tech it SHALL also show every result of practice with its date.
+
+#### Scenario: From a table
+
+- **WHEN** the user clicks the name of a concept
+- **THEN** its page opens on the right, and the table stays visible
+- **AND** Alt+Up and Alt+Down lead to the one before and after it in the table
+
+#### Scenario: Where it appears
+
+- **WHEN** a concept is a node of a drawing, or a page links to it
+- **THEN** its page names both, and a click leads to this place
+
+#### Scenario: Something that does not exist
+
+- **WHEN** the address of a concept that was deleted is opened
+- **THEN** the app says so and leads to the trash
