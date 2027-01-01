@@ -14,7 +14,7 @@ import type { WorkingCopy } from '../shared/working-copy';
 import { whyNever } from '../workspaces/spaces';
 import type { SentBlock } from './schema';
 
-export const QUESTION_BLOCK = 'question';
+const QUESTION_BLOCK = 'question';
 
 /** The block that shows a concept as a question about the one whose page it is on. */
 export const questionBlock = (id: Id): SentBlock => ({

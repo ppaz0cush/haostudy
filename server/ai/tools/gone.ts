@@ -1,7 +1,7 @@
 import { ONLY_HE_DRAWS } from '../../documents/text';
 
 /** For whoever wants to draw. */
-export const ONLY_THE_USER_DRAWS = `${ONLY_HE_DRAWS} (edit_text). You see what he has drawn (fetch), so you can also say what is missing, what does not fit, and what he could draw next`;
+const ONLY_THE_USER_DRAWS = `${ONLY_HE_DRAWS} (edit_text). You see what he has drawn (fetch), so you can also say what is missing, what does not fit, and what he could draw next`;
 
 const IS_A_CONCEPT = 'It is a concept now: use save_concepts with the `type`';
 
