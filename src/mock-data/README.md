@@ -11,7 +11,17 @@ workspace; nothing here is used once the user works with their own data.
 | `content/boards.yaml`    | Boards and which concepts are grouped on them.                            |
 | `content/images/*.svg`   | Diagrams, used in documents as `![caption](asset:file-name)`.             |
 
-Check content with `npx vitest run src/mock-data/content.test.ts` (add `-t "topic redis"` for one
+**Tech and Life have content of their own,** in `example/`: `generate-example.ts` turns its files into a workspace with everything that the new model has. An empty table offers it while there is no
+concept (`features/tables/AddExampleContent.tsx`).
+
+| File                  | Contains                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `example/tech/*`      | Topics as a tree, concepts with their pages, notes, fields and results, and lines. One area each |
+| `example/life.yaml`   | The same for Life                                                                                |
+| `example/folders.ts`  | Fields, folders and table views                                                                  |
+| `example/drawings.ts` | Knowledge graphs, mindmaps and a drawing of Excalidraw                                           |
+
+Check content of the others with `npx vitest run src/mock-data/content.test.ts` (add `-t "topic redis"` for one
 topic). The test reports every problem it finds, including wording that is reused between entries: content
 must be written, not generated from templates.
 

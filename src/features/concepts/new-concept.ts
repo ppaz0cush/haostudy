@@ -1,4 +1,10 @@
-import { Lightbulb, BookText, LayoutTemplate, MessageCircleQuestion, type LucideIcon } from 'lucide-react';
+import {
+  Lightbulb,
+  BookText,
+  LayoutTemplate,
+  MessageCircleQuestion,
+  type LucideIcon,
+} from 'lucide-react';
 import { createDocument, createDrawing, createNewConcept, transact } from '@/data';
 import {
   documentIdFor,

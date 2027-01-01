@@ -3,7 +3,8 @@ import type { DocBlock } from '../entities/document';
 import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from '../document/diagrams';
 import { referencedDrawingIds } from '../document/drawings';
 import { withUniqueIds } from '../document/merge-blocks';
-import { isEmptyDocument } from '../document/plain-text';
+import { mergeNotes } from '../document/notes-in-text';
+import { isEmptyDocument, notesOf } from '../document/plain-text';
 import { isSameContent } from '../document/same-content';
 import { allOf, byId, isSameAlone } from './text-blocks';
 import { outermost, withMissingWords, withWordsOfOthers, writtenBetween } from './text-remains';
@@ -100,7 +101,18 @@ function takeBackInDiagrams(
   for (const block of now) {
     const [original, changed] = [had.get(block.id), left.get(block.id)];
     if (!original || !changed || isSameContent(original, changed)) continue;
-    if (![original, changed, block].some(hasDiagram)) continue;
+    if (![original, changed, block].some(hasDiagram)) {
+      const isOpen = !options.only || allOf([block]).some(({ id }) => options.only?.has(id));
+      // Whoever has written in a block since keeps that, and the notes of the change go, or the other way round.
+      const apart =
+        isOpen && !isSameContent(block, changed) && mergeNotes(changed, original, block);
+      if (!apart) continue;
+      settled.set(block.id, apart);
+      const own = new Set(allOf([original]).flatMap(notesOf));
+      const written = allOf([changed]).flatMap(notesOf).filter((note) => !own.has(note));
+      if (allOf([apart]).flatMap(notesOf).some((note) => written.includes(note))) stayed.push(block.id);
+      continue;
+    }
     const inside = takeBackText(original.children, changed.children, block.children, {
       ...options,
       pressed: (pressed.get(block.id) ?? block).children,

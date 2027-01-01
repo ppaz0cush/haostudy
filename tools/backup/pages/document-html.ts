@@ -2,6 +2,8 @@ import {
   CALLOUT_BLOCK,
   calloutKind,
   cellContent,
+  groupByNote,
+  readNote,
   BOX_NOTE_BLOCK,
   DIAGRAM_BLOCK,
   DRAWING_BLOCK,
@@ -57,7 +59,7 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
       type === 'checkListItem'
         ? `<input type="checkbox" disabled${props.checked ? ' checked' : ''}> `
         : '';
-    return `<li${look(props)}><div>${mark}${writeContent(content)}</div>${writeBlocks(children)}</li>`;
+    return `<li${look(props)}><div>${mark}${writeContent(content)}${writeNote(props)}</div>${writeBlocks(children)}</li>`;
   }
 
   function writeBlock(block: DocBlock): string {
@@ -71,7 +73,7 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
   /** Says its kind in a word, because nothing here has an icon and paper may have no color. */
   function writeCallout({ props, content, children }: DocBlock): string {
     const kind = calloutKind(props);
-    const own = `<p>${writeContent(content)}</p>`;
+    const own = `<p>${writeContent(content)}${writeNote(props)}</p>`;
     return `<aside class="callout is-${kind}"><p class="kind">${kind}</p>${own}${writeBlocks(children)}</aside>`;
   }
 
@@ -80,7 +82,9 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
     return `<details open><summary>${title}</summary><div class="nested">${writeBlocks(children)}</div></details>`;
   }
 
-  function writeOwn({ type, props, content }: DocBlock): string {
+  const writeOwn = (block: DocBlock): string => writeWords(block) + writeNote(block.props);
+
+  function writeWords({ type, props, content }: DocBlock): string {
     switch (type) {
       case 'paragraph':
         return `<p${look(props)}>${writeContent(content)}</p>`;
@@ -149,12 +153,30 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
 
   function writeContent(content: DocBlock['content']): string {
     if (isTable(content)) return writeTable(content);
-    return (content ?? []).map(writeInline).join('');
+    return groupByNote(content ?? [])
+      .map(({ note, content: items }) => {
+        const words = items.map(writeInline).join('');
+        return note ? `<span class="noted">${words}</span>${writeNote({ note })}` : words;
+      })
+      .join('');
+  }
+
+  /** Behind what it is on, because nothing can be hovered over on paper. */
+  function writeNote({ note }: Props): string {
+    if (!note) return '';
+    const lines = readNote(String(note)).map(({ kind, number, content }) => {
+      const sign = { text: '', bullet: '• ', number: `${number}. ` }[kind];
+      return sign + content.map(writeInline).join('');
+    });
+    return ` <span class="note-text">(${lines.join('<br>')})</span>`;
   }
 
   function writeInline(item: DocInline): string {
     if (item.type === 'link') {
-      return link(addresses.resolve(item.href), item.href, item.content.map(writeInline).join(''));
+      const words = item.content.every(({ styles }) => styles.note === item.content[0]?.styles.note)
+        ? item.content.map(writeInline).join('')
+        : writeContent(item.content);
+      return link(addresses.resolve(item.href), item.href, words);
     }
     if (item.type !== 'text') {
       // Written by a newer version of the app.

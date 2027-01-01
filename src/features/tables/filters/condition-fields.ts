@@ -34,8 +34,7 @@ const OF_TEXT: Partial<typeof OPERATORS> = { any: 'contains', none: 'does not co
 const OF_PRESENCE: Partial<typeof OPERATORS> = { empty: 'is missing', filled: 'is there' };
 
 export const operatorName = ({ holds }: TableField, operator: TableOperator): string =>
-  (holds === 'text' ? OF_TEXT : holds === null ? OF_PRESENCE : {})[operator] ??
-  OPERATORS[operator];
+  (holds === 'text' ? OF_TEXT : holds === null ? OF_PRESENCE : {})[operator] ?? OPERATORS[operator];
 
 export function valueKind({ holds }: TableField, operator: TableOperator): ValueKind {
   if (operator === 'empty' || operator === 'filled') return null;

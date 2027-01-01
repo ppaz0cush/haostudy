@@ -67,8 +67,11 @@ const textItem = (text: string, styles: DocText['styles'] = {}): DocText => ({
         .replaceAll(/&(?=#?\w+;)/g, '&amp;')
         .replaceAll(/<(?=[a-z/!?])/gi, '&lt;')
         .replaceAll(/\r?\n/g, '  \n'),
-  styles,
+  styles: styles.note ? { ...styles, note: inMarkdown(styles.note) } : styles,
 });
+
+const inMarkdown = (note: string): string =>
+  note.replaceAll(/&(?=#?\w+;)/g, '&amp;').replaceAll(/<(?=[a-z/!?])/gi, '&lt;');
 
 /** Only what is expressed in another way is listed here. The rest is written as it is. */
 const FILES = ['image', 'video', 'audio', 'file'];
@@ -120,7 +123,7 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
       const { picture, text } = addresses.drawing(String(props.drawingId ?? ''));
       const caption = String(props.caption || 'Drawing');
       return picture
-        ? [{ ...block, type: 'image', props: { url: picture, caption }, children }]
+        ? [{ ...block, type: 'image', props: { note: props.note, url: picture, caption }, children }]
         : [paragraph([textItem(`${caption} (without a picture): ${text}`)]), ...children];
     }
     const note = textItem(`“${type}” is not known to the version that made this page: `);

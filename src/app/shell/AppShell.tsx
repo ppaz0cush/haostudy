@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { APP_SCOPE, persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
+import { DeletionHost } from '@/features/concepts';
 import { useOpenDiagram } from '@/features/documents';
 import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
@@ -69,6 +70,7 @@ export function AppShell() {
       <NoteHost />
       <OverlayHost />
       <HistoryHost />
+      {IS_NEW && <DeletionHost />}
       {SPACE === 'draft' && <CleanUpDialog />}
       <AccessDialog />
       <ErrorBoundary inDialog onClose={closeDialog}>

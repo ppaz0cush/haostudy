@@ -1,27 +1,11 @@
 import { ListPlus, PanelRight, Pencil, Trash2 } from 'lucide-react';
-import { transact, undoHandle } from '@/data';
-import { deleteConcepts, onOneLine, type Concept, type Id } from '@/domain';
+import type { Concept, Id } from '@/domain';
+import { removeConcepts } from '@/features/concepts';
 import type { ConceptFact } from '@/features/fields';
 import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
 import { plural } from '@/shared/lib/format';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
-import { toast } from '@/shared/ui/toast';
-
-/** Deletes concepts with everything that belongs to them, and says so. */
-export function removeConcepts(concepts: readonly Concept[]): void {
-  const [first] = concepts;
-  if (!first) return;
-  const isOne = concepts.length === 1;
-  const what = isOne ? `“${onOneLine(first.title)}”` : plural(concepts.length, 'concept');
-  const ids = concepts.map(({ id }) => id);
-  transact({ label: `Delete ${what}` }, (tx) => deleteConcepts(tx, ids));
-  toast({
-    title: `Deleted ${what}`,
-    description: `${isOne ? 'It is' : 'They are'} in the trash, with ${isOne ? 'its page' : 'their pages'} and lines.`,
-    action: { label: 'Undo', onClick: undoHandle() },
-  });
-}
 
 /** An entry for each of these facts that can be changed. */
 export const factEntries = (
@@ -85,7 +69,7 @@ export function conceptMenu(
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      onSelect: () => removeConcepts(concepts),
+      onSelect: () => removeConcepts(ids),
     },
   ];
 }

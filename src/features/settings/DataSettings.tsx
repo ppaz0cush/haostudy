@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { replaceWorkspace, startingSnapshot, useEntities, type WorkspaceSnapshot } from '@/data';
 import { routes } from '@/navigation';
-import { HAS_BOARDS, HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
+import { HAS_BOARDS, HAS_QUESTIONS, IS_NEW, IS_WIKI, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
@@ -57,6 +57,10 @@ function StorageSettings() {
 }
 
 async function createDemoWorkspace(): Promise<WorkspaceSnapshot> {
+  if (SPACE === 'tech' || SPACE === 'life') {
+    const { generateExample } = await import('@/mock-data/example/generate-example');
+    return generateExample(SPACE);
+  }
   const { generateMockWorkspace } = await import('@/mock-data/generate');
   return generateMockWorkspace();
 }
@@ -83,7 +87,11 @@ function ReplaceSettings() {
     <SettingGroup title="Start over">
       <SettingRow
         label="Demo content"
-        description="Several hundred concepts and questions about software engineering, for looking around."
+        description={
+          IS_NEW
+            ? 'Invented concepts with their folders, fields, drawings and notes, for looking around.'
+            : 'Several hundred concepts and questions about software engineering, for looking around.'
+        }
       >
         <Button
           onClick={() =>

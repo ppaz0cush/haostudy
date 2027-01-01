@@ -31,6 +31,12 @@ export const SHORTCUTS = {
   pageBack: { keys: 'alt+arrowleft', label: 'Back to the place before', group: 'General' },
   pageForward: { keys: 'alt+arrowright', label: 'Forward again', group: 'General' },
   expandPanel: { keys: 'mod+shift+e', label: 'Open panel as full page', group: 'General' },
+  addNote: {
+    keys: 'mod+alt+m',
+    label: 'Note on the selected words',
+    group: 'General',
+    isNew: true,
+  },
   startWith: { keys: 'tab', label: 'Choose a template in an empty text', group: 'General' },
   editOption: { keys: 'f2', label: 'Edit a topic or view in its list', group: 'General' },
 

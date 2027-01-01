@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
+import { IS_NEW } from '@/shared/config/space';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import type { BlockActions } from './BlockHandle';
+import { makeConceptOf } from './concept-of-words';
 import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
@@ -166,6 +168,7 @@ function OpenDocument({
             onlySection={onlySection}
             isReadOnly={isReadOnly}
             blockActions={blockActions}
+            makeConcept={IS_NEW && documentId ? (words, note) => makeConceptOf({ ownerId, documentId }, words, note) : undefined}
             takeTyped={takeTyped}
             onChange={(blocks, basedOn) => {
               if (documentId) {

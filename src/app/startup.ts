@@ -112,6 +112,7 @@ export function preloadFeatures(): void {
     import('@/features/concepts/pages'),
     import('@/features/practice/pages'),
     import('@/features/exploration/pages'),
+    import('@/features/notes').then(({ loadNoteView }) => loadNoteView()),
   ];
   const loadOthers = () => [
     import('@/features/questions/pages'),

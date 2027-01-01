@@ -6,7 +6,7 @@ import { PeekLink, routes } from '@/navigation';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { LoadProblem } from '@/shared/ui/feedback';
 import { FoldingSection } from '@/shared/ui/FoldingSection';
-import { nameOf } from './concept-actions';
+import { nameOf } from './concept-name';
 
 type Place = Exclude<Use, { kind: 'line' }>;
 

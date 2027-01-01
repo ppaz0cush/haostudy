@@ -1,0 +1,237 @@
+topics:
+  databases: { name: Databases, color: blue }
+  sql: { name: SQL, color: blue, in: databases }
+  indexes: { name: Indexes, color: teal, in: sql }
+  transactions: { name: Transactions, color: indigo, in: sql }
+  scaling: { name: Scaling, color: green, in: databases }
+  sharding: { name: Sharding, color: green, in: scaling }
+
+concepts:
+  db-index:
+    name: Index
+    topics: [indexes]
+    status: solid
+    priority: high
+    kind: trade-off
+    minutes: 5
+    practiced: [48 no, 30 partly, 8 good]
+    page: |
+      A second, sorted copy of some columns, which says where each row is. With it, the database goes down a tree in a few steps instead of reading the whole table.
+
+      ```sql
+      CREATE INDEX orders_user ON orders (user_id, created_at);
+      ```
+
+      This one helps for `user_id`, and for `user_id` with `created_at`. It does not help for `created_at` alone, {==because the first column decides==}{>>Like a phone book: sorted by last name, then by first name. Nobody finds all people called “Anna” quickly.<<}.
+
+      It is not free: every write has to change it as well, and it takes space.
+  transaction:
+    name: Transaction
+    topics: [transactions]
+    status: solid
+    priority: high
+    kind: theory
+    minutes: 5
+    practiced: [25 good]
+    page: |
+      Several changes that happen completely or not at all.
+
+      - **Atomic:** all or nothing.
+      - **Consistent:** the rules of the database are true afterwards.
+      - **Isolated:** others do not see it half done.
+      - **Durable:** what was committed is still there after a crash.
+
+      Keep it short. {==Never call another service inside of one.==}{>>It holds its locks while it waits. One slow service then stops the whole database.<<}
+  isolation-levels:
+    name: |
+      Isolation levels:
+      - Read committed
+      - Repeatable read
+      - Serializable
+    topics: [transactions]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 10
+    practiced: [14 no]
+    missed: Which one still allows write skew
+    page: |
+      How much one transaction sees of others that run at the same time.
+
+      | Level | What can still happen |
+      | --- | --- |
+      | Read committed | The same query gives another answer the second time |
+      | Repeatable read | Two transactions each check a rule, both are fine, and together they break it (*write skew*) |
+      | Serializable | Nothing. But one of them can fail, and you have to try again |
+
+      This is how PostgreSQL does it. Its default is *Read committed*.
+  mvcc:
+    name: MVCC
+    topics: [transactions]
+    status: editing
+    priority: medium
+    kind: theory
+    page: |
+      *Multi-version concurrency control.* A change does not overwrite a row, it writes a new version. Each transaction sees the versions that were there when it began.
+
+      So reading never waits for writing, and writing never waits for reading.
+  optimistic-locking:
+    name: Optimistic locking
+    topics: [transactions, concurrency]
+    status: learning
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    practiced: [11 partly]
+    missed: What to do when it fails
+    page: |
+      Nobody locks anything. Each row has a version, and a change says which version it has seen:
+
+      ```sql
+      UPDATE seats SET owner = 42, version = 8 WHERE id = 7 AND version = 7;
+      ```
+
+      If that changed no row, somebody was faster. Then read again, and try again or tell the user.
+
+      Good when two people rarely want the same thing. When they often do, a real lock is better, because most attempts would fail.
+  replication:
+    name: Replication
+    topics: [scaling]
+    status: learning
+    priority: medium
+    kind: trade-off
+    minutes: 5
+    practiced: [100 partly]
+    page: |
+      One database takes all writes, and copies follow it. The copies answer reads, and one of them takes over when the first one fails.
+
+      The price is the **lag**: a copy is a little behind. Somebody saves his profile, reads it from a copy, and sees the old one.
+  db-sharding:
+    name: Sharding
+    topics: [sharding]
+    status: learning
+    priority: high
+    kind: trade-off
+    minutes: 10
+    page: |
+      The rows are spread over several databases by a **shard key**, for example the id of the user. It is the way to more *writes*, which copies do not give.
+
+      What gets hard afterwards: a query without the key has to ask all of them, and a transaction over two of them is slow and complicated.
+
+      So first try an index, a cache, a larger machine and copies for reading.
+
+  q-index-ignored:
+    name: Why can a database ignore an index?
+    type: question
+    topics: [indexes]
+    status: solid
+    priority: high
+    kind: realworld
+    minutes: 5
+    asks: [db-index]
+    practiced: [26 no, 20 partly, 4 partly]
+    missed: Old statistics
+    page: |
+      - **It finds too many rows.** If half of the table fits, reading all of it is faster than jumping around.
+      - **The column is inside of a function:** `WHERE lower(email) = …` needs an index on `lower(email)`.
+      - **The first column of the index is missing** in the query.
+      - **The types are different,** so the database has to convert each row.
+      - **The statistics are old,** so it guesses wrong. `ANALYZE` makes new ones.
+
+      `EXPLAIN ANALYZE` shows what it really does. {>>Look for a large difference between “rows” expected and found.<<}
+  q-isolation:
+    name: What is the difference between Read committed and Repeatable read?
+    type: question
+    topics: [transactions]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 5
+    asks: [isolation-levels, mvcc]
+    practiced: [13 no, 2 partly]
+    page: |
+      With **Read committed**, each *query* sees what was committed when the query began. So the same query can give two answers in one transaction.
+
+      With **Repeatable read**, the whole *transaction* sees what was there when it began. In PostgreSQL, if it then changes a row that somebody else has changed since, it fails, and you start it again.
+  q-same-seat:
+    name: How do you stop two people from buying the same seat?
+    type: question
+    topics: [transactions, system-design]
+    status: solid
+    priority: high
+    kind: realworld
+    minutes: 10
+    asks: [optimistic-locking, transaction, design-ticketmaster]
+    practiced: [37 no, 21 partly, 6 good]
+    page: |
+      The database has to decide, never the app server, because there are several of those.
+
+      1. **Hold the seat for some minutes,** with one statement that only works when it is free:
+
+         ```sql
+         UPDATE seats SET held_by = 42, held_until = now() + interval '10 minutes'
+         WHERE id = 7 AND sold = false AND (held_until IS NULL OR held_until < now());
+         ```
+
+      2. **If it changed one row,** the seat is held. If it changed none, somebody was faster.
+      3. **Pay,** outside of any transaction.
+      4. **Mark it as sold,** again only if it is still held by the same person.
+
+      A unique key on `(event_id, seat_id)` of the tickets is the last protection, if everything else has a bug.
+  q-deadlock:
+    name: What is a deadlock, and how do you avoid it?
+    type: question
+    topics: [transactions, concurrency]
+    status: learning
+    priority: medium
+    kind: theory
+    minutes: 5
+    asks: [transaction]
+    page: |
+      Two transactions each hold a lock that the other one wants. Both would wait for ever, so the database ends one of them with an error.
+
+      - **Always lock in the same order,** for example by id. Then it cannot happen.
+      - Keep transactions short.
+      - Be ready to try again, because it can still happen when somebody forgets.
+  q-replica:
+    name: What can go wrong when you read from a copy of the database?
+    type: question
+    topics: [scaling]
+    status: learning
+    priority: medium
+    kind: realworld
+    minutes: 5
+    asks: [replication]
+    practiced: [95 no]
+    missed: Read your own writes
+    page: |
+      The copy is behind, usually some milliseconds, sometimes minutes.
+
+      - Somebody saves something, and does not see it. So let him read from the main database for a short time after he has written.
+      - Two reads from two copies can go back in time. So keep one user at one copy.
+      - Never decide something important with data from a copy, such as whether a seat is free.
+  q-shard-key:
+    name: How do you choose a shard key?
+    type: question
+    topics: [sharding]
+    status: editing
+    priority: low
+    kind: trade-off
+    minutes: 5
+    asks: [db-sharding]
+    page: |
+      - Nearly every query should have it, so that it asks only one database.
+      - It should have many different values, and no value that is much larger than the others.
+      - It should never change.
+
+      The id of the user is often good. The date is often bad: all new rows go to the same shard.
+
+lines: |
+  isolation-levels > part-of > transaction
+  mvcc > enables > isolation-levels
+  optimistic-locking > alternative-to > isolation-levels
+  db-sharding > alternative-to > replication | when there are too many writes
+  db-index > alternative-to > db-sharding | try this first
+line-notes:
+  mvcc--isolation-levels: |
+    In PostgreSQL, **each level** is a rule about which version a transaction sees.
