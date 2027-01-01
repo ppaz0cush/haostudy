@@ -17,6 +17,8 @@ export interface TextSteps {
   run: (step: TextStep) => void;
   /** Puts a block where the cursor is. He goes on writing below it. */
   putBlock: (label: string, make: (tx: Tx, contents: Contents) => DocBlock) => void;
+  /** Puts blocks where the cursor is. An empty line stays as the first one in which nothing is written yet. Returns them as they are in the text. */
+  putBlocks: (label: string, make: (tx: Tx, contents: Contents) => DocBlock[]) => DocBlock[];
   /** Words become a concept, and a link to it. The note that they have becomes the beginning of its page. */
   makeConcept: (place: Required<NotePlace>, note: string) => void;
 }
@@ -48,10 +50,35 @@ export function createTextSteps(
         label,
         change: (tx, contents, documentId) => {
           const block = make(tx, contents);
-          contents.write(documentId, (blocks) => withBlockAt(blocks, at.id, block, line));
+          contents.write(documentId, (blocks) =>
+            // Above an empty line, in which the cursor stays.
+            putAt(blocks, at.id, (present) =>
+              isEmptyLine(present) ? [block, present] : [present, block, line],
+            ),
+          );
         },
       });
       if (editor.getBlock(line.id)) editor.setTextCursorPosition(line.id);
+    },
+    putBlocks(label, make) {
+      const { block: at } = editor.getTextCursorPosition();
+      let put: DocBlock[] = [];
+      run({
+        label,
+        change: (tx, contents, documentId) => {
+          put = make(tx, contents);
+          contents.write(documentId, (blocks) =>
+            putAt(blocks, at.id, (present) => {
+              if (!isEmptyLine(present)) return [present, ...put];
+              const index = put.findIndex(isEmptyLine);
+              // The steps of the editor that were made in the line can still be taken back then.
+              put = index < 0 ? [...put, present] : put.with(index, { ...put[index]!, id: present.id });
+              return put;
+            }),
+          );
+        },
+      });
+      return put;
     },
     makeConcept: (place, note) =>
       run({
@@ -66,24 +93,18 @@ export function createTextSteps(
   };
 }
 
-const isEmptyLine = ({ type, content, children }: DocBlock): boolean =>
+export const isEmptyLine = ({ type, content, children }: DocBlock): boolean =>
   type === 'paragraph' && Array.isArray(content) && content.length === 0 && children.length === 0;
 
-/** Above an empty line, in which the cursor stays, and otherwise below, with a new line to go on in. At the end if that block is gone. */
-function withBlockAt(
+/** What a block becomes, wherever it is. Everything comes at the end if it is gone. */
+function putAt(
   blocks: readonly DocBlock[],
   at: Id,
-  block: DocBlock,
-  line: DocBlock,
+  replace: (present: DocBlock) => DocBlock[],
 ): readonly DocBlock[] {
   const put = (list: readonly DocBlock[]): readonly DocBlock[] => {
     const index = list.findIndex(({ id }) => id === at);
-    const present = list[index];
-    if (present) {
-      return isEmptyLine(present)
-        ? list.toSpliced(index, 0, block)
-        : list.toSpliced(index + 1, 0, block, line);
-    }
+    if (index >= 0) return list.toSpliced(index, 1, ...replace(list[index]!));
     for (const [inside, parent] of list.entries()) {
       const children = put(parent.children);
       if (children !== parent.children) {
@@ -93,5 +114,6 @@ function withBlockAt(
     return list;
   };
   const next = put(blocks);
-  return next === blocks ? [...blocks, block, line] : next;
+  const last = blocks.at(-1);
+  return next === blocks && last ? [...blocks.slice(0, -1), ...replace(last)] : next;
 }

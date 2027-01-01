@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { pageChoiceSchema } from '@/contract';
 import { isUser } from '../../auth/access';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../../http/changes';
 import { answers, body, createRouter } from '../../http/router';
@@ -11,7 +12,6 @@ import {
   restoredEntrySchema,
   restoredPageSchema,
   restoredValuesSchema,
-  versionChoiceSchema,
 } from './schema';
 import { restoreValues } from './values';
 import { restorePage, restoreText } from './version';
@@ -51,7 +51,7 @@ export const restoringRoutes = createRouter()
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
-        body: body(versionChoiceSchema),
+        body: body(pageChoiceSchema),
       },
       responses: answers(restoredPageSchema, 'The page is as it was'),
     }),
@@ -60,7 +60,7 @@ export const restoringRoutes = createRouter()
       const editor = await editorOf(c, choice);
       const restore = isUser(editor.actor) ? restorePage : restoreText;
       return c.json(
-        withVersion(c, await restore(editor, c.req.valid('param').id, choice.revision)),
+        withVersion(c, await restore(editor, c.req.valid('param').id, choice)),
         200,
       );
     },

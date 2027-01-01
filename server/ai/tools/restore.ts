@@ -79,7 +79,7 @@ Only bring back what the user wants back. To take back what you have just done y
     const table = await tableOf(editor.db, id);
     if (revision !== undefined) {
       if (table === 'drawings') throw new ApiError('refused', ONLY_THE_USER_DRAWS);
-      const restored = await restoreText(editor, id, revision, version);
+      const restored = await restoreText(editor, id, { revision, version });
       return describeVersion(restored, { origin, space });
     }
     if (table !== 'documents' && table !== 'drawings') {

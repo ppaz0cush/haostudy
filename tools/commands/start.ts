@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createBuilder, preview } from 'vite';
 import { Refusal, tell, type Command } from '../command.ts';
 import { REPOSITORY, dataFolderAt } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
-import { updateDatabase } from '../data/update.ts';
+import { requireTables, updateDatabase } from '../data/update.ts';
 import { choosePort, findFreePort, isFree } from '../ports.ts';
 
 export const start: Command = {
@@ -28,23 +28,19 @@ export const start: Command = {
       if (!(await isFree(port))) throw new Refusal(`Something else uses port ${port}.`);
       const chosen = option('app');
       const app = resolve(chosen ?? folder.app);
-      const options = {
-        root: REPOSITORY,
-        // Anything but "production" makes a server that belongs to one computer.
-        mode: 'desktop',
-        build: { outDir: app, emptyOutDir: true },
-      };
+      if (existsSync(app) && !existsSync(configOf(app))) {
+        throw new Refusal(`There is something else in ${app}, and no app that was built here.`);
+      }
       // Read by vite.config.ts, for the runtime of the server.
       process.env.HAOSTUDY_STATE = folder.state;
-      if (chosen === undefined || !existsSync(app)) {
-        tell('Building the app …');
-        // Both parts, the app and the server. Vite's simpler build() makes only the first.
-        await (await createBuilder({ ...options, logLevel: 'error' })).buildApp();
-      }
+      const isBuilt = chosen !== undefined && existsSync(app);
+      if (!isBuilt) await build(app);
       await updateDatabase(folder);
+      // One that was built before has its own opinion, and has worked with this data.
+      if (!isBuilt) requireTables(folder);
       serveFrom(app);
       // Not "localhost": where that has two addresses, Node may listen at one and look for the app at the other.
-      await preview({ ...options, preview: { host: '127.0.0.1', port, strictPort: true } });
+      await preview({ ...OPTIONS, preview: { host: '127.0.0.1', port, strictPort: true } });
       tell(
         `\nHaoStudy is running: http://localhost:${port}\nIts data is in ${folder.path}. Ctrl+C stops it.\n`,
       );
@@ -55,12 +51,27 @@ export const start: Command = {
   },
 };
 
+/** Anything but "production" makes a server that belongs to one computer. */
+const OPTIONS = { root: REPOSITORY, mode: 'desktop' };
+
+/** Under its final name, there is never half an app. */
+async function build(app: string): Promise<void> {
+  tell('Building the app …');
+  const unfinished = `${app}.part`;
+  const build = { outDir: unfinished, emptyOutDir: true };
+  // Both parts, the app and the server. Vite's simpler build() makes only the first.
+  await (await createBuilder({ ...OPTIONS, build, logLevel: 'error' })).buildApp();
+  rmSync(app, { recursive: true, force: true });
+  renameSync(unfinished, app);
+}
+
+const configOf = (app: string): string => join(app, 'haostudy/wrangler.json');
+
 /** Cloudflare's plugin notes here what was built last in this project, and would serve that, whichever folder is meant. */
 function serveFrom(app: string): void {
   const note = join(REPOSITORY, '.wrangler/deploy/config.json');
   mkdirSync(dirname(note), { recursive: true });
-  const configPath = join(app, 'haostudy/wrangler.json');
-  writeFileSync(note, JSON.stringify({ configPath, auxiliaryWorkers: [] }));
+  writeFileSync(note, JSON.stringify({ configPath: configOf(app), auxiliaryWorkers: [] }));
 }
 
 export const untilStopped = (): Promise<void> =>

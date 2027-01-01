@@ -1,15 +1,10 @@
-export { ArrowSignContext, ArrowView, type ArrowData, type ArrowEdge } from './ArrowView';
-export { buildEdges, topicColor } from './build-graph';
-export { CanvasActionsContext } from './canvas-actions';
+export { ArrowSignContext, ArrowView, type ArrowEdge } from './ArrowView';
 export { FIRST_VIEW, FIT_VIEW } from './fit-view';
 export { centerOf, type Box } from '@/shared/lib/edge-geometry';
-export { FrameView } from './FrameView';
 export { GraphCanvas } from './GraphCanvas';
 export { layeredLayout } from './layered-layout';
 export { fitBoxes, keepVisible, revealBoxes } from './reveal-boxes';
 export { NodeOutline } from './NodeOutline';
 export { positionOf } from './positions';
-export { isConceptNode } from './types';
-export type { CanvasNode, ConceptNode, FrameNode, RelationshipEdge } from './types';
 export { useCanvasState } from './use-canvas-state';
 export { ZoomControls } from './ZoomControls';

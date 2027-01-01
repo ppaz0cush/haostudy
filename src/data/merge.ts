@@ -8,6 +8,7 @@ import {
   documentToPlainText,
   gatherRecord,
   isSame,
+  joinDrawings,
   mergeBlocks,
   ownNamesIn,
   spreadValues,
@@ -35,7 +36,7 @@ export const recognizeOwn = (
 /**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block, and drawings keep both versions. Returns null when
+ * change wins. Documents are merged block by block, drawings thing by thing, or they keep both versions. Returns null when
  * the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
@@ -180,7 +181,7 @@ function mergeDocuments(
   };
 }
 
-/** Two versions of a drawing cannot be combined, so the older one is put aside for the user. */
+/** Where both sides have changed the same thing, two versions of a drawing cannot be combined, and the older one is put aside for the user. */
 function mergeDrawings(
   base: Drawing | undefined,
   mine: Drawing,
@@ -191,14 +192,21 @@ function mergeDrawings(
     list.some((other) => isSame(other, item));
   const changedHere = !isSame(mine.content, base?.content);
   const changedThere = !isSame(theirs.content, base?.content);
-  const [winner, loser] =
-    changedHere && (!changedThere || isNewer) ? [mine, theirs] : [theirs, mine];
+  const joined =
+    base && changedHere && changedThere
+      ? joinDrawings(base.content, mine.content, theirs.content)
+      : null;
+  const [winner, loser] = joined
+    ? [{ ...theirs, content: joined }, null]
+    : changedHere && (!changedThere || isNewer)
+      ? [mine, theirs]
+      : [theirs, mine];
   const before = base?.conflicts ?? [];
   // In the order of this side, because the user may be about to decide about the first one.
   const candidates = [
     ...mine.conflicts.filter((item) => !includes(before, item) || includes(theirs.conflicts, item)),
     ...theirs.conflicts.filter((item) => !includes(before, item)),
-    ...(changedHere && changedThere ? [loser.content] : []),
+    ...(changedHere && changedThere && loser ? [loser.content] : []),
   ];
   const conflicts = candidates.filter(
     (item, index) => !isSame(item, winner.content) && !includes(candidates.slice(0, index), item),

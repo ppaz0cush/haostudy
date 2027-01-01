@@ -43,8 +43,18 @@ export function createHistoryGateway(
       const path = ['records', 'documents', documentId, 'versions', String(revision), 'drawings'];
       return (await read<{ drawings: DrawingThen[] }>(path)).drawings;
     },
-    restorePage: (documentId, revision) =>
-      connection.send('POST', `/documents/${encodeURIComponent(documentId)}/restore`, { revision }),
+    async restorePage(conceptId, choice) {
+      const path = `/documents/${encodeURIComponent(conceptId)}/restore`;
+      try {
+        return await connection.send('POST', path, choice);
+      } catch (error) {
+        if (!(error instanceof RequestError) || error.code !== 'changed_meanwhile') throw error;
+        throw new Error(
+          'Something was written or drawn on it since. How it was before is in its version history.',
+          { cause: error },
+        );
+      }
+    },
     async readHistory(collection, id, before) {
       const path = ['records', collection, id, 'history'];
       const { states, next } = await read<RecordHistory>(path, { before });

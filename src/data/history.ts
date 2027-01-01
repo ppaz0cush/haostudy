@@ -1,11 +1,11 @@
-import type { ContentTable, ContentVersions, DrawingThen, StoredRecords } from '@/contract';
-import {
-  documentIdFor,
-  type CollectionName,
-  type DrawingContent,
-  type Id,
-  type TextCollection,
-} from '@/domain';
+import type {
+  ContentTable,
+  ContentVersions,
+  DrawingThen,
+  PageChoice,
+  StoredRecords,
+} from '@/contract';
+import { documentIdFor, type CollectionName, type DrawingContent, type Id } from '@/domain';
 import { getCachedDrawing, reserveDrawing, restoreDrawing } from './drawings';
 import { useEntities } from './entity-store';
 import type { RecordStates } from './gateway/history';
@@ -14,17 +14,9 @@ import { checkNow } from './sync';
 
 const history = () => getGateway().history;
 
-/** What has a text of its own. */
-export type TextOwner = {
-  collection: TextCollection;
-  id: Id;
-};
-
 /** The page of a concept. The id follows from the concept, even when it does not know its page any more. */
-export function textIdOf({ collection, id }: TextOwner): Id {
-  const known = useEntities.getState()[collection].get(id)?.documentId;
-  return known ?? documentIdFor(id);
-}
+export const textIdOf = (conceptId: Id): Id =>
+  useEntities.getState().concepts.get(conceptId)?.documentId ?? documentIdFor(conceptId);
 
 /** The versions of a text or drawing. What this tab has just written is the present one. */
 export async function readVersions(table: ContentTable, id: Id): Promise<ContentVersions> {
@@ -49,31 +41,30 @@ export async function readHistory<K extends CollectionName>(
 }
 
 /** How the drawings of a page were when it had this earlier text. */
-export const readDrawingsThen = (owner: TextOwner, revision: number): Promise<DrawingThen[]> =>
-  history().readDrawingsThen(textIdOf(owner), revision);
+export const readDrawingsThen = (conceptId: Id, revision: number): Promise<DrawingThen[]> =>
+  history().readDrawingsThen(textIdOf(conceptId), revision);
 
 /**
  * Brings back an earlier text with its drawings as they were at that time. The server does it in one step, and what was there becomes a version. Fails when something of it is not saved yet, or while
- * somebody has one of the drawings open, because a drawing is only saved as a whole. Returns how to undo it; undefined when there was no text before, or the same one.
+ * somebody has one of the drawings open, because a drawing is only saved as a whole. Returns how to undo it, which fails when the page was changed since; undefined when nothing was replaced.
  */
 export async function restorePage(
-  owner: TextOwner,
+  conceptId: Id,
   revision: number,
 ): Promise<(() => Promise<void>) | undefined> {
-  const id = textIdOf(owner);
-  const goTo = async (wanted: number): Promise<number | null> => {
-    const drawings = await readDrawingsThen(owner, wanted);
-    const changing = drawings.flatMap((drawing) => (drawing.revision === null ? [] : drawing.id));
-    return withReserved(changing, async () => {
-      await secure('documents', id);
-      for (const drawingId of changing) await secure('drawings', drawingId);
-      const { before } = await history().restorePage(id, wanted);
+  const goTo = (choice: PageChoice, drawingIds: readonly Id[]) =>
+    withReserved(drawingIds, async () => {
+      await secure('documents', textIdOf(conceptId));
+      for (const id of drawingIds) await secure('drawings', id);
+      const { undo } = await history().restorePage(conceptId, choice);
       await checkNow();
-      return before;
+      return undo;
     });
-  };
-  const before = await goTo(revision);
-  return before === null ? undefined : async () => void (await goTo(before));
+  const then = await readDrawingsThen(conceptId, revision);
+  const changing = then.flatMap((drawing) => (drawing.revision === null ? [] : drawing.id));
+  const undo = await goTo({ revision }, changing);
+  if (!undo) return undefined;
+  return async () => void (await goTo(undo, undo.drawings?.map(({ id }) => id) ?? []));
 }
 
 /** Runs something while nobody can draw in these. */

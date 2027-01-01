@@ -70,17 +70,24 @@ export function editLineWords(id: Id, anchor: PopupAnchor): void {
 }
 
 /** The note of a line is the same on every graph. */
-export function showLineNote(id: Id, anchor: Element | DOMRect, isWriting: boolean): void {
+export function showLineNote(
+  id: Id,
+  anchor: Element | DOMRect,
+  isWriting: boolean,
+  onChanged: () => void = () => {},
+): void {
   const line = useEntities.getState().relationships.get(id);
   if (!line) return;
   showNoteOn(wordsOfLine(id), {
     anchor,
     isWriting,
     value: line.note,
-    onChange: (note) =>
+    onChange: (note) => {
       transact({ label: 'Change note', mergeKey: `note ${id}` }, (tx) =>
         updateRelationship(tx, id, { note }),
-      ),
+      );
+      onChanged();
+    },
   });
 }
 

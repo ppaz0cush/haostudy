@@ -17,7 +17,7 @@ const NUMBER = /^(\d{1,9})\. (.*)$/;
 const inNote = (source: string) => parseInline(source, { isNote: true });
 
 /**
- * A note as it is stored: Markdown with a few things (docs/redesign/model.md, "Notes"). Each line of it is one line here, and what a note cannot have, such as a heading, stays
+ * A note as it is stored: Markdown with a few things (docs/model.md, "Notes"). Each line of it is one line here, and what a note cannot have, such as a heading, stays
  * as the signs that somebody has written. So nothing is lost by reading and writing it.
  */
 export const readNote = (note: string): NoteLine[] =>

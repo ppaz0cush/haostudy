@@ -1,4 +1,5 @@
 import type { Production } from './production.ts';
+import { requireTables } from './same-tables.ts';
 import { AddressError } from './smoke-test.ts';
 import { tryMigrations, type MigrationFile } from './try-migrations.ts';
 
@@ -44,6 +45,15 @@ export async function release(plan: Plan): Promise<void> {
   tell(earlier ? `Running until now: version ${earlier}` : 'This is the first release.');
   if (before?.data === 'another') {
     tell('It works with another database. After this release, its data is not shown any more.');
+    await requireTables(
+      production,
+      plan.migrations.filter(({ name }) => applied.includes(name)),
+    );
+    if ((await production.readRows('credentials')).length === 0) {
+      throw new Error(
+        'The new database has no password, so nobody could sign in. Nothing was changed. Prepare it first: docs/deployment.md, "A new database".',
+      );
+    }
   }
 
   let bookmark: string | null = null;
