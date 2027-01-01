@@ -205,6 +205,31 @@ describe('in a page that was made again', () => {
     expect(filled()).toMatchObject({ s1: [true, 'done'], s2: [true, 'done'] });
   });
 
+  it('also when he has unticked one of them before, and its steps have no ids', () => {
+    for (const isList of [true, false]) {
+      const page = (texts: Texts, ...steps: string[]) =>
+        open(steps.map((one) => box('', one)).join(''), texts, (storage) => {
+          const boxes = Array.from(document.querySelectorAll('input'));
+          const done = JSON.parse(storage.getItem('s') ?? '[]') as (number | boolean)[];
+          for (const [index, one] of boxes.entries()) {
+            one.checked = isList ? done.includes(index) : done[index] === true;
+            one.addEventListener('change', () => {
+              const all = boxes.map(({ checked }) => checked);
+              storage.setItem('s', JSON.stringify(isList ? all.flatMap((checked, at) => (checked ? [at] : [])) : all)); // prettier-ignore
+            });
+          }
+        });
+      const first = page({}, 'Kafka', 'Redis', 'Docker');
+      for (const index of [0, 1, 2, 1]) {
+        const one = document.querySelectorAll('input')[index]!;
+        first.act(one, () => one.click());
+      }
+      const old = Object.fromEntries(Object.entries(first.texts()).map(([name, text]) => [name, text.replace('"new"', '"old"')])); // prettier-ignore
+      page(old, 'Java', 'Kafka', 'Redis', 'Docker');
+      expect(Array.from(document.querySelectorAll('input'), ({ checked }) => checked)).toEqual([false, true, false, true]); // prettier-ignore
+    }
+  });
+
   it('a page that begins anew each day is left alone', () => {
     open(
       box('run', 'Running') + box('read', 'Reading'),
@@ -456,6 +481,38 @@ describe('the heading above it', () => {
       texts = page.texts();
     }
   });
+
+  it.each([
+    ['in place', () => {}],
+    ['and draws everything anew', (html: string) => (document.body.innerHTML = html)],
+  ])('can count in several weeks with the same steps, %s', (_, draw) => {
+    for (const words of ['done', '★']) {
+      const week = (number: number) =>
+        `<section><h2>Week ${number} – <span>0</span> ${words}</h2>${box('', 'Watch')}${box('', 'Review')}</section>`;
+      const page = open(week(1) + week(2));
+      const now = () => Array.from(document.querySelectorAll('input'), ({ checked }) => checked);
+      for (const [index, expected] of [
+        [0, [true, false, false, false]],
+        [3, [true, false, false, true]],
+        [1, [true, true, false, true]],
+        [0, [false, true, false, true]],
+        [1, [false, false, false, true]],
+      ] as const) {
+        const one = document.querySelectorAll('input')[index]!;
+        page.act(one, () => {
+          one.click();
+          for (const each of document.querySelectorAll('input')) each.toggleAttribute('checked', each.checked); // prettier-ignore
+          for (const section of document.querySelectorAll('section'))
+            section.querySelector('span')!.textContent = String(section.querySelectorAll(':checked').length); // prettier-ignore
+          draw(document.body.innerHTML);
+        });
+        expect(now(), words).toEqual(expected);
+      }
+      const texts = page.texts();
+      open(week(1) + week(2), texts);
+      expect(now(), words).toEqual([false, false, false, true]);
+    }
+  }); // prettier-ignore
 
   it('is another one with another week, also when the page uses the same fields for it', () => {
     const page = open(`<h2>Week 1</h2>${box('', 'Review')}<button>Next</button>`);
