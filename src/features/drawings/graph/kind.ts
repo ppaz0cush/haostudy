@@ -8,7 +8,7 @@ export const graph: DrawingKind = {
   label: 'Knowledge graph',
   icon: Waypoints,
   aliases: ['graph', 'concept map', 'board', 'nodes', 'arrows', 'network', 'overview'],
-  empty: EMPTY_GRAPH,
+  begin: () => EMPTY_GRAPH,
   load: () => import('.').then(({ graphEngine }) => graphEngine),
   Picture: GraphPicture,
 };

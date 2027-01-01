@@ -181,7 +181,7 @@ function mergeDocuments(
   };
 }
 
-/** Where both sides have changed the same thing, two versions of a drawing cannot be combined, and the older one is put aside for the user. */
+/** What was drawn on both sides goes together. Where both have changed the same thing, the later change is shown, and the other version is put aside for the user. */
 function mergeDrawings(
   base: Drawing | undefined,
   mine: Drawing,
@@ -192,21 +192,19 @@ function mergeDrawings(
     list.some((other) => isSame(other, item));
   const changedHere = !isSame(mine.content, base?.content);
   const changedThere = !isSame(theirs.content, base?.content);
+  const [later, earlier] =
+    changedHere && (!changedThere || isNewer) ? [mine, theirs] : [theirs, mine];
   const joined =
     base && changedHere && changedThere
-      ? joinDrawings(base.content, mine.content, theirs.content)
+      ? joinDrawings(base.content, later.content, earlier.content)
       : null;
-  const [winner, loser] = joined
-    ? [{ ...theirs, content: joined }, null]
-    : changedHere && (!changedThere || isNewer)
-      ? [mine, theirs]
-      : [theirs, mine];
+  const winner = joined ? { ...later, content: joined.content } : later;
   const before = base?.conflicts ?? [];
   // In the order of this side, because the user may be about to decide about the first one.
   const candidates = [
     ...mine.conflicts.filter((item) => !includes(before, item) || includes(theirs.conflicts, item)),
     ...theirs.conflicts.filter((item) => !includes(before, item)),
-    ...(changedHere && changedThere && loser ? [loser.content] : []),
+    ...(changedHere && changedThere && !joined?.isComplete ? [earlier.content] : []),
   ];
   const conflicts = candidates.filter(
     (item, index) => !isSame(item, winner.content) && !includes(candidates.slice(0, index), item),

@@ -9,7 +9,7 @@ export const excalidraw: DrawingKind = {
   label: 'Excalidraw',
   icon: PenTool,
   aliases: ['drawing', 'sketch', 'whiteboard', 'boxes', 'diagram'],
-  empty: EMPTY_DRAWING,
+  begin: () => EMPTY_DRAWING,
   signsOn: ({ scene }) =>
     placeSigns(readElements(scene), (id) => useEntities.getState().concepts.has(id)),
   load: () => import('.').then(({ excalidrawEngine }) => excalidrawEngine),

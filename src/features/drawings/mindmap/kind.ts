@@ -1,5 +1,5 @@
 import { Network } from 'lucide-react';
-import { EMPTY_MINDMAP, MINDMAP_FORMAT } from '@/domain';
+import { beginMindmap, MINDMAP_FORMAT } from '@/domain';
 import type { DrawingKind } from '../engine';
 import { LiveMapPicture } from './MapPicture';
 
@@ -8,7 +8,7 @@ export const mindmap: DrawingKind = {
   label: 'Mindmap',
   icon: Network,
   aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
-  empty: EMPTY_MINDMAP,
+  begin: beginMindmap,
   Picture: LiveMapPicture,
   load: () => import('.').then(({ mindmapEngine }) => mindmapEngine),
 };

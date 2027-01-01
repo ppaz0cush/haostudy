@@ -70,6 +70,11 @@ export function DrawingView(props: DrawingViewProps) {
           ) : (
             <StoredPicture {...props} drawing={entry.value} kind={kind} />
           )}
+          {entry.value.conflicts.length > 0 && (
+            <p role="status" className="mt-2 text-xs text-fg-muted">
+              The same thing was changed in two places. Open the drawing to see the other version.
+            </p>
+          )}
         </ErrorBoundary>
       );
     }

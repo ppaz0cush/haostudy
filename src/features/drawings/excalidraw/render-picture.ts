@@ -21,6 +21,10 @@ export const renderPicture: DrawingEngine['renderPicture'] = async (content, rea
     files: Object.fromEntries(files.map((file) => [file.id, file])),
     exportPadding: PADDING,
   });
+  // Without a connection, it would have another font for good. The next attempt is made as soon as the drawing is shown again.
+  if (/url\((?!data:)/.test(svg.querySelector('style')?.textContent ?? '')) {
+    throw new Error('Its font could not be loaded');
+  }
   // For the signs that lie on it. The titles of frames stand above everything else, so the lower edge is what is certain.
   const [left, , , bottom] = getCommonBounds(elements);
   const top = bottom + PADDING - Number(svg.getAttribute('height'));

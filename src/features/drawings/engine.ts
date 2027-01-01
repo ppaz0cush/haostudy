@@ -78,8 +78,8 @@ export interface DrawingKind {
   icon: LucideIcon;
   /** Other names by which somebody could look for it. */
   aliases: readonly string[];
-  /** What a new one begins with. */
-  empty: DrawingContent;
+  /** What a new one begins with. `name` is that of the concept on whose page it is. */
+  begin: (name: string) => DrawingContent;
   /** Its engine is a chunk of its own, because that is large. */
   load: () => Promise<DrawingEngine>;
   /**

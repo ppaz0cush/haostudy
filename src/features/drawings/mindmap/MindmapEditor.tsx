@@ -456,8 +456,15 @@ function Canvas({
       editing.add(selectedId ?? map.root.id, 'child');
     } else if (key === 'Delete' || key === 'Backspace') {
       if (!event.repeat) remove();
-    } else if (!selectedId) return false;
-    else if (key === 'Enter') editing.add(selectedId, 'sibling');
+    } else if (!selectedId) {
+      // Only what it is about stands there, so this is the first thing that he has to say about it.
+      const isNew = map.root.children.length === 0 && map.lines.length === 0;
+      if (!isNew || key === ' ' || !(key === 'Enter' || isWritten(key))) return false;
+      flushSync(() => editing.add(map.root.id, 'child'));
+      if (key === 'Enter') return true;
+      event.stopPropagation();
+      return false;
+    } else if (key === 'Enter') editing.add(selectedId, 'sibling');
     else if (key === 'F2') editing.write(selectedId);
     else if (key === ' ') editing.toggleFold(selectedId);
     else if (key === '@') {
@@ -467,7 +474,7 @@ function Canvas({
     } else if (pressed === 'alt+n') {
       const node = area.current?.querySelector(`[data-id="${selectedId}"]`);
       if (node) showNote(selectedId, node, true);
-    } else if (key.length === 1 || key === 'Process' || key === 'Dead') {
+    } else if (isWritten(key)) {
       // The key itself goes on into the field, so that every way of writing Vietnamese works.
       flushSync(() => editing.write(selectedId, ''));
       event.stopPropagation();
@@ -664,6 +671,8 @@ function Canvas({
 }
 
 const NO_EDGES: never[] = [];
+/** Also while an input method is at work. */
+const isWritten = (key: string) => key.length === 1 || key === 'Process' || key === 'Dead';
 /** Also of a concept that was created a moment ago. */
 const titleFor = (link: string) => targetOf({ link }, useEntities.getState())?.title ?? '';
 const NO_KEYS = { ctrlKey: false, metaKey: false };
