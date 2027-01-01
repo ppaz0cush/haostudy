@@ -86,6 +86,16 @@ connection of Draft with those of the Wiki, which has none, and delete them.
   kinds of connection of its own. Such a workspace says what it was converted from (`converted_from`), and with which revision it began (`start_revision`).
 - **The pages of [Render](decisions/0020-render.md)** belong to none. `render_pages` has them, no record knows them, and their HTML is among the files under its SHA-256.
 
+## Tech and Life
+
+`0022_one_model.sql` has all that only they need: the tables `fields`, `choices`, `folders`, `table_views` and `practice_results`, and columns in `concepts`, `topics` and `relationships`, which have their empty value in the other workspaces. What everybody
+has from the beginning there is in the migration and in `src/domain/starting-records.ts`, which have to say the same: one is for the database, the other for a workspace that is emptied.
+
+- **A new field of the user is no new column.** All values of a concept are in `concepts.field_values`, as JSON by the id of the field. An id in it can be that of a field or choice that was deleted, so it is no reference, and everything that reads it has to get along with that.
+- **Nothing in the database insists** on the topic or folder above, the type of a concept and the concept of a result: two computers can delete one end and change the other. The app and the server repair what is left over (`src/domain/operations/restoring.ts`).
+- **SQLite cannot compare texts without accents,** so the user's own texts are also in `search_texts.fields`, folded. A filter that asks for words needs `prepareTexts` before, and one that asks where something is used needs `bringUpToDate`:
+  `matchesTable` (`server/shared/table-filter.ts`) returns both.
+
 ## Migrations of the database
 
 - Wrangler applies each file once, in the order of their numbers, completely or not at all, and notes it in the table `d1_migrations`.
