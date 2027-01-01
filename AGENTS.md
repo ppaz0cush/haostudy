@@ -45,19 +45,21 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 **No new features that he has not requested. Ask him first** (his rule since 2027-01-02). That also goes for small ones: another button, menu entry, key, setting, option or page, and for anything that comes along with what he has asked for. Have you an idea, then tell him in one sentence and wait for his answer. Without asking,
 you repair mistakes, and do what his wish needs to work and to lose nothing. When he wants to discuss something, change nothing until he says "build it".
 
-Merging into `main`, which publishes, going back, touching his real data, spending money, and showing anything to others that is private now. A question such
-as "can we go back?" is not an order yet. He has allowed you to push your own branch and to open its pull request without asking.
+**Never take away something that he had without telling him before,** also not as a part of something else, such as groups in tables that went with the cards (2027-01-01). Name it, and wait for his answer.
+
+Pushing, opening a pull request, merging into `main`, which publishes, going back, touching his real data, spending money, and showing anything to others that is private now. A question such
+as "can we go back?" is not an order yet.
 
 ## What you cannot know
 
+- **Before you change a part, read why it is there:** [the model](docs/model.md), its decision, its spec, and `git log` of its files. Much of it he has asked for himself, and it looks like an accident only to somebody who has not read it.
 - **His real data** is on the website, and nowhere else. Try nothing out there. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. Example content is invented and need not be correct. `npm run dev` has data of
   its own, [also for trying it as an AI](server/ai/README.md#adding-something), and says at which address.
 - **`main` is the truth,** the one at GitHub: that of a folder here is often days old (`git fetch`, then `origin/main`). Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
   newest one, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
   else is there, and he gets an e-mail that he does not want.
-- **Any agent can be stopped at any moment, and the next one cannot read your conversation.** So push early, with a draft pull request that says what he has asked for and
-  decided, what is done, what is missing and what did not work. Once nothing is missing, mark it as ready: then it waits for his word. Go on with somebody else's draft only
-  when he says so, and look into its worktree for what was never pushed. When its files or its last push are younger than an hour or two, its agent may still be working: then leave it alone.
+- **Any agent can be stopped at any moment, and the next one cannot read your conversation.** So commit early and often on your own branch, and say in the message of the last commit what he has asked for and
+  decided, what is done, what is missing and what did not work. Go on with somebody else's work only when he says so. It is in that agent's worktree, often without a pull request. When its files or its last commit are younger than an hour or two, its agent may still be working: then leave it alone.
 - **The website:** its address and account numbers are in `~/.config/haostudy/website.env` on his computer. GitHub publishes with the
   workflow "Deploy", and makes a copy of his data before. After a merge, wait until it is green, and tell him what is different now ([publishing](docs/deployment.md)).
 - **This repository is public,** with everything that you push. No secrets, no personal details and not the address of the website, neither in files nor in commits or pull requests.
@@ -65,7 +67,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
   ([limits](docs/deployment.md#costs-and-limits)).
 - **His computer** is Windows with WSL. Too many tests at once have brought it down: with several agents, each one needs a worktree with its own `npm ci`,
   and `VITEST_MAX_WORKERS=4 E2E_WORKERS=2`. Its clock can jump back, and `/tmp` is empty after a restart.
-- **A commit takes up to four minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only a draft may
+- **A commit takes up to four minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only unfinished work may
   contain what does not pass yet (`--no-verify`).
 
 ## Where it is written down
@@ -73,7 +75,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 | Question                                            | Place                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Where are we, what is next?                         | [status](docs/STATUS.md), [backlog](docs/BACKLOG.md)                                                                                       |
-| What do others work on, what was left unfinished?   | `gh pr list --author @me`, where a draft is unfinished, and `git worktree list`                                                            |
+| What do others work on, what was left unfinished?   | `git worktree list`, and `gh pr list --author @me`, where a draft is unfinished                                                            |
 | What does he want the app to be?                    | [the model](docs/model.md), in his words. It decides                                                                                       |
 | How do I get it to run in a fresh copy?             | [README](README.md#development)                                                                                                            |
 | What does the app do?                               | `openspec/specs`, one folder for each capability                                                                                           |
