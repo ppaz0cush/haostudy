@@ -1,5 +1,7 @@
 # 0019 The main workspace has an address of its own, and only its pages have moved
 
+_Since January 2027, Tech has the place of the main workspace, under `/tech`, and there is no Draft ([0025](0025-everything-is-a-concept.md)). That its API is at the root, and that texts contain addresses without a workspace, still holds. What was below `/main` leads to the beginning of Tech._
+
 **Context.** Draft is under `/draft`, and the main workspace was at the root, so its addresses did not say where they lead. The user wants them to look alike: `/main/questions` and `/draft/knowledge` (2026-12-30). The
 old addresses are in his bookmarks, in his texts and drawings, in chats with AIs and in what programs have noted. AIs that are connected and his own programs know the addresses of the server by heart.
 

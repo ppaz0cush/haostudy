@@ -3,7 +3,7 @@ import type { CollectionName } from './transaction';
 
 /**
  * There are two workspaces: Tech, which is practiced, and Life. They share everything that the app can do, and no data: nothing of one is ever found, counted or linked in the
- * other (docs/redesign/model.md).
+ * other (docs/model.md).
  */
 export const SPACES = ['tech', 'life'] as const;
 export type Space = (typeof SPACES)[number];

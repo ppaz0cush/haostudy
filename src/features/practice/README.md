@@ -1,6 +1,6 @@
 # practice
 
-Going through a table view one concept at a time, only in Tech: answer without looking, open the page, rate yourself ([what it has to do](../../../docs/redesign/model.md#practice)).
+Going through a table view one concept at a time, only in Tech: answer without looking, open the page, rate yourself ([what it has to do](../../../docs/model.md#practice)).
 
 - **`startPractice`** begins it from everywhere. Which concepts come and in which order is in the domain (`conceptsForPractice`), and so is what a rating does (`recordResult`, `correctResult`).
 - **`running-practice.ts`** only remembers where he is, in the browser and for all tabs. Every rating is stored at once as a result of its concept. So a reload goes on, and nothing is lost when this is
