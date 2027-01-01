@@ -1,4 +1,4 @@
-import { Bold, Italic, List, Shapes, Trash2 } from 'lucide-react';
+import { Bold, Italic, Link2, List, Trash2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFollowLink } from '@/navigation';
@@ -60,9 +60,8 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
   /** What is written, and what of it was handed over. */
   const text = useRef(value);
   const handedOver = useRef(value);
-  const isTaken = useRef(false);
   const handOver = useDebouncedCallback(() => {
-    if (isTaken.current || text.current === handedOver.current) return;
+    if (text.current === handedOver.current) return;
     handedOver.current = text.current;
     note.onChange?.(text.current);
   }, SAVE_DELAY);
@@ -82,12 +81,9 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
       action: { label: 'Undo', onClick: () => note.onChange?.(before) },
     });
   };
-  const makeConcept = () => {
-    isTaken.current = true;
-    handOver.cancel();
-    closeNote(key);
-    giveFocusBack(note, opener);
-    note.onMakeConcept?.(text.current);
+  const point = () => {
+    close(true);
+    note.onPoint?.();
   };
 
   useEffect(() => {
@@ -287,9 +283,9 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
             />
           ))}
           <span className="flex-1" />
-          {note.onMakeConcept && (
-            <Button size="sm" variant="ghost" icon={Shapes} onClick={makeConcept}>
-              Make it a concept
+          {note.onPoint && (
+            <Button size="sm" variant="ghost" icon={Link2} onClick={point}>
+              {note.isPointing ? 'Point to another concept' : 'Point to a concept'}
             </Button>
           )}
           <IconButton size="sm" icon={Trash2} label="Delete" onClick={remove} />

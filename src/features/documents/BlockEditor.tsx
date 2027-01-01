@@ -180,7 +180,7 @@ export function BlockEditor({
   );
   const [notes] = useState(() =>
     createNotes(editor, {
-      makeConcept: steps.makeConcept,
+      steps,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.get().save();

@@ -19,7 +19,11 @@ const isBoundByCanvas = (name: string, keys: string) =>
   CANVASES.some(
     ([prefix, file]) =>
       name.startsWith(prefix) &&
-      [keys, KEY_NAMES[keys] ?? keys].some((key) => textOf(file).includes(`'${key}'`)),
+      keys
+        .split(' or ')
+        .every((key) =>
+          [key, KEY_NAMES[key] ?? key].some((one) => textOf(file).includes(`'${one}'`)),
+        ),
   );
 
 describe('keyboard shortcuts', () => {

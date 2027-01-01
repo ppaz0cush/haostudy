@@ -36,7 +36,6 @@ export function NodeBar({
         conceptId={existingConcept(node, knowledge)}
         isPointing={node.link !== undefined}
         hasNote={node.note !== undefined}
-        onMakeConcept={commands.canMakeConcepts ? () => commands.makeConcepts([id]) : null}
         onPoint={(anchor) => commands.choosePointer(id, anchor)}
         onTakeOff={() => commands.takeOff(id)}
         onNote={(anchor) => commands.showNote(id, anchor, true)}

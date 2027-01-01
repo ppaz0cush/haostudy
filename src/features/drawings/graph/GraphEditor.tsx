@@ -387,10 +387,9 @@ function Canvas({
         if (node) openPage(node.id);
         return true;
       case 'c':
-        commands.makeConcepts(selected);
-        return true;
       case '@':
         if (node) refer(node.id, false);
+        else commands.pointByName(selected);
         return true;
       case 'm': {
         const anchor = node ? elementOf(node.id) : arrow && arrowElement(arrow.id);

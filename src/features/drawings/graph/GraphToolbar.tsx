@@ -9,8 +9,7 @@ const KEYS = [
   ['Double-click', 'new node'],
   ['Tab', 'connected one'],
   ['Enter', 'edit'],
-  ['C', 'make it a concept'],
-  ['@', 'point to one'],
+  ['C', 'point to a concept'],
   ['M', 'note'],
 ] as const;
 

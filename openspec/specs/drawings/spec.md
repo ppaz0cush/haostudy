@@ -41,16 +41,33 @@ The app SHALL let the user put knowledge graphs, [mindmaps](../mindmaps/spec.md)
 
 Everything that can be drawn SHALL begin as words. A node can have a note and point to one concept. ↗ SHALL say that it points to a concept and ● that it has a note, and neither is a color or a border, because those are the user's.
 
-#### Scenario: Make it a concept
+#### Scenario: Pointing to a concept
 
-- **WHEN** the user chooses "Make it a concept" for a node
-- **THEN** there is a new concept with its words as the name, the topics of the page, and the note as its first text
-- **AND** the node points to it
+- **WHEN** the user chooses "Point to a concept" for a node, or presses "@"
+- **THEN** a list opens with the words of the node in its field, selected
+- **AND** the concept with exactly this name is the first entry and chosen, or making a new one when there is none
 
-#### Scenario: Pointing to one that exists
+#### Scenario: A new concept
 
-- **WHEN** the user presses "@" on a node and chooses a concept
-- **THEN** the node points to it, and is called like it as long as he writes nothing else
+- **WHEN** he takes the new one
+- **THEN** there is a concept with all lines of these words as the name, the topics of the page, and the note of the node as its first text
+- **AND** the node points to it, and one Ctrl+Z takes all of it back
+
+#### Scenario: One that exists
+
+- **WHEN** he takes a concept that exists
+- **THEN** the node points to it, keeps its words and its note, and nothing is written on the page of the concept
+- **AND** a node without words is called like the concept
+
+#### Scenario: From the note
+
+- **WHEN** he chooses "Point to a concept" while he writes the note of a node
+- **THEN** the note is stored before the list opens, and Escape in the list leads back into the note
+
+#### Scenario: Several nodes at once
+
+- **WHEN** several nodes of a knowledge graph are selected and he points them to concepts
+- **THEN** each of them points to the concept with its name, or to a new one, and one Ctrl+Z takes all of it back
 
 #### Scenario: Opening it
 

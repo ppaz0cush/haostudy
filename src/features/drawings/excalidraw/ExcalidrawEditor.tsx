@@ -258,18 +258,19 @@ function Canvas({
       ? (elements.find((one) => pointerOf(one) ?? wordsOfElement(one, drawn)) ?? first)
       : undefined;
   })();
+  /** Its note can have been written a moment ago. */
+  const elementNow = (id: string) => api.current?.getSceneElements().find((one) => one.id === id);
   const point = (id: string, conceptId: string | null) => {
     change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId), true));
   };
   /** Its page begins with the note. */
   const asMade = (link: string) => (element: ExcalidrawElement) =>
     noted(pointElement(element, link), '');
-  const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
-    const element = drawn.get(id);
+  /** The name is one that no concept has. */
+  const makeConceptFor = (id: string, text: string) => {
+    const element = elementNow(id);
     if (!element || !pageOf) return;
-    const text = given.title ?? wordsOfElement(element, drawn);
-    if (!text.trim()) return;
-    const note = given.note ?? noteOfElement(element);
+    const note = noteOfElement(element);
     const link = transact(
       { label: 'Make a concept', isPossible: isTakenBackByCanvas },
       (tx, contents) => {
@@ -279,34 +280,37 @@ function Canvas({
       },
     );
     change([id], asMade(link));
-    made.add(id, link, noteOfElement(element));
+    made.add(id, link, note);
   };
-  const choosePointer = (id: string, anchor: PopupAnchor) => {
+  const choosePointer = (id: string, anchor: PopupAnchor, onEscape?: () => void) => {
     const element = drawn.get(id);
     if (!element) return;
     openConceptPicker(anchor, {
       words: wordsOfElement(element, drawn),
+      conceptId: conceptIn(element),
+      ...(onEscape && { onEscape }),
       onChosen: (conceptId) => {
         point(id, conceptId);
         focus();
       },
-      onNew: (title) => {
-        makeItConcept(id, { title });
-        focus();
-      },
+      onNew: pageOf
+        ? (title) => {
+            makeConceptFor(id, title);
+            focus();
+          }
+        : null,
     });
   };
   const showNote = (id: string, anchor: Element, isWriting: boolean) => {
-    const element = drawn.get(id);
+    const element = elementNow(id);
     if (!element) return;
-    const words = wordsOfElement(element, drawn);
-    const isText = pageOf && words.trim() && !conceptIn(element);
-    showNoteOn(words, {
+    showNoteOn(wordsOfElement(element, drawn), {
       anchor,
       isWriting,
       value: noteOfElement(element),
       onChange: (note) => change([id], (one) => noted(one, note)),
-      ...(isText && { onMakeConcept: (note) => makeItConcept(id, { note }) }),
+      isPointing: conceptIn(element) !== null,
+      onPoint: () => choosePointer(id, anchor, () => showNote(id, anchor, true)),
     });
   };
 
@@ -437,18 +441,10 @@ function Canvas({
             conceptId={conceptIn(target)}
             isPointing={pointerOf(target) !== null}
             hasNote={noteOfElement(target) !== ''}
-            // The next key, such as Ctrl+Z, is for the canvas again.
-            onMakeConcept={
-              pageOf
-                ? () => {
-                    makeItConcept(target.id);
-                    focus();
-                  }
-                : null
-            }
             onPoint={(anchor) => choosePointer(target.id, anchor)}
             onTakeOff={() => {
               point(target.id, null);
+              // The next key, such as Ctrl+Z, is for the canvas again.
               focus();
             }}
             onNote={(anchor) => showNote(target.id, anchor, true)}

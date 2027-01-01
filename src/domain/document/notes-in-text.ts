@@ -248,7 +248,7 @@ function editBlock(
   return isChanged ? next : blocks;
 }
 
-/** The words lead to `href` now. Their note is gone if it has become something else. Nothing changes when they are not there any more. */
+/** The words lead to `href` now. Their note goes when it has become something else. Nothing changes when they are not there any more. */
 export const withLinkAt = (
   blocks: readonly DocBlock[],
   { blockId, words }: Required<NotePlace>,
@@ -275,8 +275,8 @@ export const withLinkAt = (
           ...item,
           text: item.text.slice(first, last),
         });
-        const { note, code: _, ...others } = item.styles;
-        const styles = withStyle(others, keepsNote ? note : undefined);
+        const { code: _, ...styles } = item.styles;
+        if (!keepsNote) delete styles.note;
         const inside = { ...cut(Math.max(0, from), to), styles };
         if (from > 0) result.push(cut(0, from));
         const last = result.at(-1);

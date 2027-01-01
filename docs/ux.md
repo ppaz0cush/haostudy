@@ -16,33 +16,34 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 
 ## Patterns
 
-| Need                         | Use                                                                               |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`              |
-| Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys      |
-| Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                     |
-| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “Create …” needs ↓ before     |
-| Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
-| Put a list into an order     | `useRowDrag`, in a list with `onReorder` of `OptionPicker`                        |
-| Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
-| Something cannot be taken    | One sentence below the field (`problemOf`), and what was typed stays in it        |
-| Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
-| A page for a long text       | `ReadingPage`: the text with its outline beside it                                |
-| Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |
-| Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages        |
-| Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar       |
-| Filter                       | `FilterButton`, always visible: a filter is one click away                        |
-| Filter with "and", "or"      | `ConditionEditor`: one list of conditions with a group, for what buttons cannot   |
-| Filter by days               | `openDates`: today, the last days, or from one day to another                     |
-| Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted     |
-| Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced   |
-| Work that takes a while      | A line where it was started, also after coming back: `JobEntry`. The app goes on  |
-| Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
-| How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
-| Nothing to show              | `EmptyState` with the next sensible action                                        |
-| Nobody would miss it         | Nothing at all, without a heading: `AppearsIn`                                    |
-| Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
-| It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
+| Need                         | Use                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`                  |
+| Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys          |
+| Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                         |
+| Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “New concept” needs ↓ before      |
+| Point to a concept           | `openConceptPicker`: begins with the words, so Enter takes their concept or a new one |
+| Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list            |
+| Put a list into an order     | `useRowDrag`, in a list with `onReorder` of `OptionPicker`                            |
+| Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores                |
+| Something cannot be taken    | One sentence below the field (`problemOf`), and what was typed stays in it            |
+| Ask for a name in a form     | `LineInput`: Enter sends the form                                                     |
+| A page for a long text       | `ReadingPage`: the text with its outline beside it                                    |
+| Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it               |
+| Actions on an item           | Right click everywhere. The same entries behind a "…" button on full pages            |
+| Actions on several           | Select with checkbox, X, Shift or Ctrl; the filter row turns into a toolbar           |
+| Filter                       | `FilterButton`, always visible: a filter is one click away                            |
+| Filter with "and", "or"      | `ConditionEditor`: one list of conditions with a group, for what buttons cannot       |
+| Filter by days               | `openDates`: today, the last days, or from one day to another                         |
+| Confirmation with a way back | `toast` with an Undo action. It mentions the trash when knowledge was deleted         |
+| Work that blocks the app     | `showProgress`: a dialog that cannot be closed, only while all data is replaced       |
+| Work that takes a while      | A line where it was started, also after coming back: `JobEntry`. The app goes on      |
+| Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                      |
+| How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip     |
+| Nothing to show              | `EmptyState` with the next sensible action                                            |
+| Nobody would miss it         | Nothing at all, without a heading: `AppearsIn`                                        |
+| Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                         |
+| It could not be loaded       | `LoadProblem`: says why, and offers another attempt                                   |
 
 **Everything the user writes can have several lines.** Shift+Enter starts a new one, and in notes Enter does. A field grows up to five lines (`MAX_LINES`)
 and scrolls then. Only the name of a concept on its page is always there completely. A row of a table is as high as its line breaks need, also up to five lines: give the column `text`, and show it with `CELL_TEXT`. Nothing is

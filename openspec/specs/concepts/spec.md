@@ -22,10 +22,15 @@ The app SHALL create a concept from nothing but a name, and fill in everything e
 
 #### Scenario: From words or a node
 
-- **WHEN** the user chooses "Make it a concept" for words on a page or for a node of a drawing
+- **WHEN** the user chooses "Point to a concept" in the note of words on a page, or for a node of a drawing, and takes the new one
 - **THEN** the words lead to a new concept that has the topics of this page
 - **AND** the note that was there becomes the first text of its page
 - **AND** one Ctrl+Z takes all of it back
+
+#### Scenario: Words of which the concept exists
+
+- **WHEN** he takes a concept that exists
+- **THEN** the words lead to it and keep their note, and its page stays as it is
 
 ### Requirement: A name of its own
 

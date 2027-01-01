@@ -77,7 +77,7 @@ A branch is a node like those of every [drawing](../drawings/spec.md): it can ha
 #### Scenario: Finding it
 
 - **WHEN** the user presses "@" on a branch, or in a new one
-- **THEN** he can find a concept, or name a new one
+- **THEN** he can take the concept with these words, find another one, or make a new one
 - **AND** going away without a choice changes nothing
 
 #### Scenario: Opening it

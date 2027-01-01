@@ -239,12 +239,11 @@ function Canvas({
     return true;
   };
 
-  /** The concept, its page and the branch are one step. */
-  const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
+  /** The concept, its page and the branch are one step. The name is one that no concept has. */
+  const makeConceptFor = (id: string, text: string) => {
     const branch = findBranch(editing.store.getState().map.root, id);
-    const text = (given.title ?? branch?.text ?? '').trim();
-    if (!branch || !pageOf || !text) return;
-    const note = given.note ?? branch.note ?? '';
+    if (!branch || !pageOf) return;
+    const note = branch.note ?? '';
     editing.both(() => {
       const made = transact(
         { label: 'Make a concept', isPossible: isTakenBackByCanvas },
@@ -258,7 +257,7 @@ function Canvas({
         const copy = findBranch(root, id);
         if (!copy) return;
         // What he has written on it stays, if he has called the concept something else.
-        const isNamed = !copy.text.trim() || copy.text.trim() === made.title;
+        const isNamed = copy.isNamed || !copy.text.trim() || copy.text.trim() === made.title;
         copy.link = made.link;
         if (isNamed) Object.assign(copy, { text: made.title, isNamed });
         else delete copy.isNamed;
@@ -266,28 +265,38 @@ function Canvas({
       };
     });
   };
+  const conceptOn = (branch: Branch) => {
+    const target = targetOf(branch, knowledge);
+    return target && target.title !== null ? target.id : null;
+  };
   const showNote = (id: string, anchor: Element | DOMRect, startsWriting: boolean) => {
     const now = editing.store.getState().map;
     const branch = findBranch(now.root, id);
     const line = now.lines.find((one) => one.id === id);
     if (!branch && !line) return showLineNote(id, anchor, startsWriting);
-    const isText = branch && pageOf && branch.text.trim() && !targetOf(branch, knowledge)?.title;
     showNoteOn((branch ?? line)!.text || 'this', {
       anchor,
       isWriting: startsWriting,
       value: (branch ?? line)!.note,
       onChange: (note) => editing.setNote(id, note),
-      ...(isText && { onMakeConcept: (note) => makeItConcept(id, { note }) }),
+      ...(branch && {
+        isPointing: conceptOn(branch) !== null,
+        onPoint: () => linkBranch(branch, anchor, () => showNote(id, anchor, true)),
+      }),
     });
   };
 
-  const linkBranch = (branch: Branch, anchor: PopupAnchor) =>
+  const linkBranch = (branch: Branch, anchor: PopupAnchor, onEscape?: () => void) =>
     openConceptPicker(anchor, {
-      words: branch.text,
-      onNew: (title) => {
-        makeItConcept(branch.id, { title });
-        focus();
-      },
+      words: lookOf(map, knowledge).wordsOf(branch),
+      conceptId: conceptOn(branch),
+      ...(onEscape && { onEscape }),
+      onNew: pageOf
+        ? (title) => {
+            makeConceptFor(branch.id, title);
+            focus();
+          }
+        : null,
       onChosen: (conceptId) => {
         const link = routes.concept(conceptId);
         if (!isAlreadyThere(link, branch.id)) editing.link(branch.id, link, titleFor(link));
@@ -297,10 +306,7 @@ function Canvas({
   const commandsFor = (branch: Branch): BranchCommands => {
     const { link } = branch;
     const related = relatedTo(branch, map, knowledge);
-    const isConcept = typeof targetOf(branch, knowledge)?.title === 'string';
     return {
-      makeConcept:
-        pageOf && !isConcept && branch.text.trim() ? () => makeItConcept(branch.id) : null,
       note: (anchor) =>
         showNote(
           branch.id,
@@ -308,6 +314,7 @@ function Canvas({
           true,
         ),
       open: link ? (event) => onLink(link, event) : null,
+      isPointing: conceptOn(branch) !== null,
       link: (anchor) => linkBranch(branch, anchor),
       related:
         related.length > 0
@@ -338,12 +345,14 @@ function Canvas({
       { x, y: y + 4 },
       {
         words: '',
-        onNew: (title) => {
-          editing.addNamed(added, title);
-          const { selectedId: id } = editing.store.getState();
-          if (id) makeItConcept(id, { title });
-          focus();
-        },
+        onNew: pageOf
+          ? (title) => {
+              editing.addNamed(added, title);
+              const { selectedId: id } = editing.store.getState();
+              if (id) makeConceptFor(id, title);
+              focus();
+            }
+          : null,
         onChosen: (conceptId) => {
           const link = routes.concept(conceptId);
           if (!isAlreadyThere(link)) editing.addLinked(added, link, titleFor(link));

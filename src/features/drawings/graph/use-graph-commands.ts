@@ -122,6 +122,14 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     return { center: findFreeCenter(nodes, wanted, size), staying };
   };
 
+  const sayIsThere = (titles: readonly string[]) =>
+    toast({
+      title:
+        titles.length === 1
+          ? `“${onOneLine(titles[0]!)}” is on this graph already`
+          : `${titles.length} concepts are on this graph already`,
+    });
+
   /** Puts a concept that exists on a node, and turns the arrows to it into lines. */
   const point = (id: string, conceptId: Id) => {
     const existing = conceptNodes(graphNow()).get(conceptId);
@@ -129,7 +137,7 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     if (existing && existing.id !== id) {
       select([existing.id]);
       reveal([existing.id]);
-      toast({ title: `“${onOneLine(title)}” is on this graph already` });
+      sayIsThere([title]);
       return;
     }
     editing.both((copy) => {
@@ -144,15 +152,15 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     });
   };
 
-  const makeConcepts = (ids: readonly string[], given?: { note?: string; title?: string }) => {
+  /** Each of them points to the concept that is called like it, or to a new one. `title` is what he calls that instead. */
+  const pointByName = (ids: readonly string[], title?: string) => {
     if (!pageOf) return;
+    const isThere: string[] = [];
     editing.both((copy) => {
       const nodes = copy.nodes.filter(
         (node) =>
           ids.includes(node.id) &&
-          (given?.title || node.text.trim()) &&
-          // With a name, it is a new one in the place of the one that it points to.
-          (given?.title || !existingConcept(node, knowledgeNow())),
+          (title !== undefined || (node.text.trim() && !existingConcept(node, knowledgeNow()))),
       );
       if (nodes.length === 0) return;
       transact(
@@ -162,21 +170,25 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
         },
         (tx, contents) => {
           for (const node of nodes) {
-            const text = (given?.title ?? node.text).trim();
-            const note = given?.note ?? node.note ?? '';
-            const made = makeConcept(tx, { text, note, pageOf });
-            resizing(node, node.text, () => {
-              delete node.link;
-              pointTo(node, made.link, made.concept.title);
-            });
-            // Its page begins with it.
-            delete node.note;
+            const text = (title ?? node.text).trim();
+            const made = makeConcept(tx, { text, note: node.note ?? '', pageOf });
+            // A concept is on a graph once.
+            if (conceptNodes(copy).has(made.concept.id)) {
+              isThere.push(text);
+              continue;
+            }
+            resizing(node, wordsOf(node, knowledgeNow()), () =>
+              pointTo(node, made.link, made.concept.title),
+            );
+            // Its page begins with it. That of one that existed has another beginning.
+            if (made.isNew) delete node.note;
             if (made.document) contents.addText(made.document);
           }
           turnIntoLines(tx, copy);
         },
       );
     });
+    if (isThere.length > 0) sayIsThere(isThere);
   };
 
   const setNote = (id: string, note: string) =>
@@ -193,10 +205,11 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       isWriting,
       value: (node ?? arrow)!.note,
       onChange: (note) => setNote(id, note),
-      ...(node &&
-        pageOf &&
-        node.text.trim() &&
-        !isConcept(id) && { onMakeConcept: (note) => makeConcepts([id], { note }) }),
+      ...(node && {
+        isPointing: isConcept(id),
+        onPoint: () =>
+          commands.choosePointer(id, anchor, { onEscape: () => showNote(id, anchor, true) }),
+      }),
     });
   };
 
@@ -279,7 +292,7 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     add,
     isConcept,
     reveal,
-    makeConcepts,
+    pointByName,
     point,
     setNote,
     showNote,
@@ -298,7 +311,11 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       reveal([add(findFreeCenter(drawnNow(), wanted, size))]);
     },
     /** Asks for the concept that a node points to. Something new is only there once it was chosen. */
-    choosePointer(id: string, anchor: PopupAnchor, { isNew = false } = {}): void {
+    choosePointer(
+      id: string,
+      anchor: PopupAnchor,
+      { isNew = false, onEscape }: { isNew?: boolean; onEscape?: () => void } = {},
+    ): void {
       const node = findNode(graphNow(), id);
       if (!node) return;
       const { x, y } = centerOf(node);
@@ -314,6 +331,8 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       };
       openConceptPicker(anchor, {
         words: isNew ? '' : wordsOf(node, knowledgeNow()),
+        conceptId: existingConcept(node, knowledgeNow()),
+        ...(onEscape && { onEscape }),
         onChosen: (conceptId) => {
           const existing = conceptNodes(graphNow()).get(conceptId);
           // Nothing new for something that is there: an arrow leads to it instead.
@@ -328,10 +347,12 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           }
           focus();
         },
-        onNew: (title) => {
-          makeConcepts([target(title)], { title });
-          focus();
-        },
+        onNew: pageOf
+          ? (title) => {
+              pointByName([target(title)], title);
+              focus();
+            }
+          : null,
       });
     },
     takeOff(id: string): void {

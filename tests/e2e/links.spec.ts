@@ -74,7 +74,7 @@ test.describe('“@” in a text', () => {
     await openEmptyText(page);
     await page.keyboard.type('Compare with @Flash sale');
     await page.keyboard.press('ArrowDown');
-    await expect(chosen(page)).toHaveText('Create “Flash sale”');
+    await expect(chosen(page)).toHaveText('New concept “Flash sale”');
     await page.keyboard.press('Enter');
     await page.keyboard.type(' and others');
     const link = pageEditor(page).getByRole('link', { name: 'Flash sale' });
@@ -137,7 +137,7 @@ test.describe('“@” in a text', () => {
     const lines = ['as @levelsio says', 'npm i @tiptap/core', '@Override'];
     for (const line of lines) {
       await page.keyboard.type(line);
-      await expect(option(page, /^Create/)).toBeVisible();
+      await expect(option(page, /^New concept/)).toBeVisible();
       await expect(chosen(page)).toHaveCount(0);
       await page.keyboard.press('Enter');
       await expect(list(page)).toBeHidden();

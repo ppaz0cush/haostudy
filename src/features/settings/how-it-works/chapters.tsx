@@ -263,8 +263,8 @@ export const CHAPTERS: readonly Chapter[] = [
           <b>Each concept has one page.</b> Text, drawings and notes are on it.
         </li>
         <li>
-          <b>Drawings start as plain text.</b> You make a node a concept only when it is worth it,
-          so your lists stay clean.
+          <b>Drawings start as plain text.</b> You point a node to a concept only when it is worth
+          it, so your lists stay clean.
         </li>
         {IS_PRACTICED && (
           <li>
@@ -540,8 +540,9 @@ export const CHAPTERS: readonly Chapter[] = [
         />
         <ul>
           <li>
-            <b>Text first.</b> A node is only text until you choose “Make it a concept”. Its note
-            then becomes the first text of the page.
+            <b>Text first.</b> A node is only text until you choose “Point to a concept”. You take
+            the concept with its name, another one, or a new one. For a new one, the note of the
+            node becomes the first text of the page.
           </li>
           <li>
             <b>A click selects a node.</b> A click on ↗ opens its page on the right.
@@ -551,8 +552,8 @@ export const CHAPTERS: readonly Chapter[] = [
             concept.
           </li>
           <li>
-            <b>A graph can be inside a graph.</b> Make a part a concept, and draw its details on its
-            page.
+            <b>A graph can be inside a graph.</b> Point a part to a concept, and draw its details on
+            the page of that.
           </li>
         </ul>
         <p>How you learn something new:</p>
@@ -561,7 +562,7 @@ export const CHAPTERS: readonly Chapter[] = [
             '+ New, Knowledge graph, “K8s”',
             'fill it with text',
             'add notes',
-            'make the important ones concepts',
+            'point the important ones to concepts',
           ]}
         />
       </>
@@ -641,6 +642,10 @@ export const CHAPTERS: readonly Chapter[] = [
           <li>
             <b>A word has only one note.</b> If you select words where one already has a note, that
             note opens.
+          </li>
+          <li>
+            <b>“Point to a concept” is in a note as well.</b> The words become a link. For a new
+            concept, the note becomes the first text of its page.
           </li>
           <li>A concept itself has no note, because it has a page.</li>
           <li>The search finds notes. Copying, moving and undo take them along.</li>

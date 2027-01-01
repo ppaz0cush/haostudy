@@ -1,15 +1,7 @@
 import { flushSync } from 'react-dom';
 import { transact, type Contents } from '@/data';
-import {
-  makeConcept,
-  onOneLine,
-  withLinkAt,
-  type DocBlock,
-  type Id,
-  type NotePlace,
-  type Tx,
-} from '@/domain';
-import { toast } from '@/shared/ui/toast';
+import { makeConcept, withLinkAt, type DocBlock, type Id, type NotePlace, type Tx } from '@/domain';
+import { routes } from '@/navigation';
 import type { createAppSteps } from './app-steps';
 import type { DocumentEditor } from './editor-schema';
 
@@ -28,8 +20,10 @@ export interface TextSteps {
   putBlock: (label: string, make: (tx: Tx, contents: Contents) => DocBlock) => void;
   /** Puts blocks where the cursor is. An empty line stays as the first one in which nothing is written yet. Returns them as they are in the text. */
   putBlocks: (label: string, make: (tx: Tx, contents: Contents) => DocBlock[]) => DocBlock[];
-  /** Words become a concept, and a link to it. The note that they have becomes the beginning of its page. If one is called like that already, they lead to that one, and the note stays. */
-  makeConcept: (place: Required<NotePlace>, note: string) => void;
+  /** Words become a link to a concept. Their note stays with them. */
+  linkWords: (place: Required<NotePlace>, conceptId: Id) => void;
+  /** Words become a link to a new concept with this name. The note that they have becomes the beginning of its page. */
+  makeConcept: (place: Required<NotePlace>, name: string, note: string) => void;
 }
 
 export function createTextSteps(
@@ -90,20 +84,23 @@ export function createTextSteps(
       });
       return put;
     },
-    makeConcept: (place, note) =>
+    linkWords: (place, conceptId) =>
+      run({
+        label: 'Point to a concept',
+        change: (_, contents, documentId) =>
+          contents.write(documentId, (blocks) =>
+            withLinkAt(blocks, place, routes.concept(conceptId), { keepsNote: true }),
+          ),
+      }),
+    makeConcept: (place, name, note) =>
       run({
         label: 'Make a concept',
         change: (tx, contents, documentId) => {
-          const { text } = place.words;
-          const made = makeConcept(tx, { text, note, pageOf: given.ownerId });
-          const { link, document, isNew } = made;
+          const made = makeConcept(tx, { text: name, note, pageOf: given.ownerId });
           contents.write(documentId, (blocks) =>
-            withLinkAt(blocks, place, link, { keepsNote: !isNew }),
+            withLinkAt(blocks, place, made.link, { keepsNote: !made.isNew }),
           );
-          if (document) contents.addText(document);
-          if (!isNew) {
-            toast({ title: `“${onOneLine(text)}” exists already, so the words lead to it` });
-          }
+          if (made.document) contents.addText(made.document);
         },
       }),
   };

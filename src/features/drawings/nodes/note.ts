@@ -3,7 +3,7 @@ import { openNote, type NoteRequest } from '@/features/notes';
 
 let closeLast = () => {};
 
-/** Opens the note of something drawn. `onMakeConcept` only for what is only text until now. */
+/** Opens the note of something drawn. `onPoint` only for a node: an arrow leads to no concept. */
 export function showNoteOn(
   name: string,
   { value = '', ...request }: Omit<NoteRequest, 'label' | 'value'> & { value: string | undefined },
