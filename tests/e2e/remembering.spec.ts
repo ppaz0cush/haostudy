@@ -440,3 +440,69 @@ test('two computers do not take away from each other what was ticked, and see it
   expect(await ticked(there)).toEqual(['Concurrency', 'Caching']);
   await other.close();
 });
+
+test('a page that uses its fields again for other steps does not mix them up', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await withReact(context);
+  // React keeps the elements, because each of them has only the number of its place.
+  const html = `<!doctype html><title>Weeks</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <div id="root"></div>
+    <script>
+      const e = React.createElement;
+      const WEEKS = [['Pods', 'Services', 'Probes'], ['Kafka basics', 'Consumer groups', 'Exactly once']];
+      function App() {
+        const [week, setWeek] = React.useState(0);
+        const [done, setDone] = React.useState({});
+        return e('main', null,
+          WEEKS.map((_, i) => e('button', { key: i, onClick: () => setWeek(i) }, 'Week ' + (i + 1))),
+          WEEKS[week].map((step, i) => e('label', { key: i },
+            e('input', { type: 'checkbox', checked: !!done[step], onChange: () => setDone({ ...done, [step]: !done[step] }) }),
+            step)));
+      }
+      ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+    </script>`;
+  await add(page, 'weeks', html);
+  const roadmap = await open(context, baseURL!, 'weeks');
+  const show = (week: number) => roadmap.getByRole('button', { name: `Week ${week}` }).click();
+  await roadmap.getByLabel('Pods').check();
+  await roadmap.getByLabel('Probes').check();
+  await show(2);
+  await untilSaved(roadmap, () => roadmap.getByLabel('Consumer groups').check());
+  await show(1);
+  await roadmap.waitForTimeout(800);
+  await roadmap.reload();
+  for (let time = 0; time < 2; time++) {
+    await expect.poll(() => ticked(roadmap)).toEqual(['Pods', 'Probes']);
+    await show(2);
+    await expect.poll(() => ticked(roadmap)).toEqual(['Consumer groups']);
+    await show(1);
+  }
+});
+
+test('notes are remembered as well when a page has made a field of an ordinary element', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const html = `<!doctype html><title>Notes</title><h2>Notes</h2>
+    <div contenteditable="true" style="min-height: 40px; border: 1px solid"></div>
+    <ol><li><input type="checkbox" onchange="this.parentElement.querySelector('b').textContent = this.checked ? 'Completed' : 'Open'"> <b>Open</b></li></ol>`;
+  await add(page, 'notes', html);
+  const notes = await open(context, baseURL!, 'notes');
+  await notes.locator('div').click();
+  await notes.keyboard.type('Đã học ');
+  await notes.keyboard.press('Control+b');
+  await notes.keyboard.type('Kafka 🎯');
+  await notes.getByRole('checkbox').check();
+  await notes.waitForTimeout(1_000);
+  await notes.reload();
+  await expect(notes.locator('div')).toHaveText('Đã học Kafka 🎯');
+  await expect(notes.locator('div b')).toHaveText('Kafka 🎯');
+  await expect(notes.getByRole('checkbox')).toBeChecked();
+  await expect(notes.getByText('Completed')).toBeVisible();
+});

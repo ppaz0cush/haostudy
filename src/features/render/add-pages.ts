@@ -101,14 +101,14 @@ function announceNew(pages: readonly RenderPage[]): void {
   if (!page) return;
   if (others.length > 0) {
     toast({
-      id: 'added',
+      id: 'access',
       title: `Added ${plural(pages.length, 'page')}`,
       description: 'Only you can open them, until you make them public.',
     });
     return;
   }
   toast({
-    id: 'added',
+    id: 'access',
     title: `Added “${page.title}”`,
     description: 'Only you can open it.',
     action: { label: 'Make public', onClick: () => void setPublic([page], true) },
@@ -182,7 +182,7 @@ export async function replaceWith(page: RenderPage, file: File): Promise<void> {
   }
   const isSure = await confirm({
     title: `Replace the HTML of “${page.title}”?`,
-    description: `${page.isPublic ? 'Everybody who has the link sees' : 'Its link shows'} “${file.name}” then. What is there now is gone for good. What you have ticked there stays.`,
+    description: `${page.isPublic ? 'Everybody who has the link sees' : 'Its link shows'} “${file.name}” then. What is there now is gone for good, but not what you have ticked there.`,
     confirmLabel: 'Replace',
     danger: true,
   });

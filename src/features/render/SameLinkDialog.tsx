@@ -3,6 +3,17 @@ import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { useAdding } from './add-pages';
 
+function sayReplaced(isOne: boolean, isPublic: boolean): string {
+  if (isOne) {
+    return isPublic
+      ? 'Replace it, and everybody who has the link sees the new HTML.'
+      : 'Replace it, and its link shows the new HTML, only to you.';
+  }
+  return isPublic
+    ? 'Replace them, and everybody who has the link of one that is public sees the new HTML.'
+    : 'Replace them, and their links show the new HTML, only to you.';
+}
+
 /** Asks before something new takes the place of a page, because nothing brings that back. */
 export function SameLinkDialog() {
   const question = useAdding((state) => state.question);
@@ -15,7 +26,7 @@ export function SameLinkDialog() {
       open
       onOpenChange={() => answer('leave-out')}
       title={isOne ? 'There is a page with this link' : `${taken.length} links are taken`}
-      description={`Replace ${isOne ? 'it' : 'them'}, and ${isOne ? 'its link shows' : 'their links show'} the new HTML${isPublic ? `, which everybody can see then who has ${isOne ? 'it' : 'the link of one that is public'}` : ''}. What is there now is gone for good.`}
+      description={`${sayReplaced(isOne, isPublic)} What is there now is gone for good, but not what you have ticked there.`}
       footer={
         <>
           <Button onClick={() => answer('leave-out')}>
