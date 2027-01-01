@@ -18,6 +18,7 @@ import {
   type Drawing,
   type Id,
   type RichDocument,
+  type Space,
 } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { createRecordingTx, type EntityState } from './entity-store';
@@ -28,7 +29,10 @@ import { toWire } from './server/wire';
  * does not exist. `repairs` says what was changed, in
  * words for the user.
  */
-export function fitSnapshot(complete: WorkspaceSnapshot): {
+export function fitSnapshot(
+  complete: WorkspaceSnapshot,
+  space: Space = SPACE,
+): {
   snapshot: WorkspaceSnapshot;
   repairs: string[];
 } {
@@ -44,7 +48,7 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   const tx = createRecordingTx(state);
   // An import that was interrupted only goes on with the same content, so nothing here may depend on the time.
   ensureFallbackRelationshipType(tx, snapshot.collections.concepts[0]?.createdAt);
-  const { fields, choices } = STARTING_RECORDS[SPACE];
+  const { fields, choices } = STARTING_RECORDS[space];
   for (const [collection, records] of [
     ['fields', fields],
     ['choices', choices],

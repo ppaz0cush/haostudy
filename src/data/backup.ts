@@ -21,17 +21,17 @@ import {
 } from '@/contract';
 import { SPACE } from '@/shared/config/space';
 import type { CompleteSnapshot } from './gateway/types';
-import { ABOUT_BACKUPS, LAST_BACKUP } from './last-backup';
+import { ABOUT_BACKUPS, aboutBackupOf } from './last-backup';
 import { getGateway } from './persistence';
 import { currentSettings } from './settings';
 import { currentSnapshot } from './snapshot';
 import { createZip, isZip, openZip, type ZipEntry } from './zip';
 
 /** Who has made it. Each workspace has a name of its own, so that nobody replaces one with the backup of the other. */
-const APPS = { tech: 'haostudy-tech', life: 'haostudy-life' } as const satisfies Record<
-  Space,
-  string
->;
+export const BACKUP_APPS = {
+  tech: 'haostudy-tech',
+  life: 'haostudy-life',
+} as const satisfies Record<Space, string>;
 /** What was called so before there were Tech and Life. */
 const BEFORE = ['haostudy', 'haostudy-draft', 'haostudy-wiki'] as const;
 const DATA_PATH = 'data.json';
@@ -39,7 +39,7 @@ const DATA_PATH = 'data.json';
 const records = z.array(z.looseObject({ id: z.string() }));
 const attachment = { id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() };
 const content = {
-  app: z.enum([...Object.values(APPS), ...BEFORE]),
+  app: z.enum([...Object.values(BACKUP_APPS), ...BEFORE]),
   schemaVersion: z.number(),
   exportedAt: z.string(),
   collections: z.record(z.string(), records),
@@ -120,34 +120,44 @@ type Content = WorkspaceSnapshot & {
   settings?: Settings;
 };
 
-/** The backup file for data of any version. */
-export async function writeBackup(
+/** Where a file is in a backup. */
+export const pathInBackup = ({ id, name }: Pick<Attachment, 'id' | 'name'>): string =>
+  `files/${id}${/\.\w{1,8}$/.exec(name)?.[0] ?? ''}`;
+
+/** Everything that a backup of a workspace consists of, for data of any version. */
+export function entriesOfBackup(
   { collections, documents, drawings, attachments, settings }: Content,
   schemaVersion: number,
-  extraFiles: readonly ZipEntry[] = [],
-): Promise<Pick<Backup, 'file' | 'missingFiles'>> {
-  const files = attachments.map(({ blob, ...entry }) => {
-    const extension = /\.\w{1,8}$/.exec(entry.name)?.[0] ?? '';
-    return { entry: { ...entry, path: `files/${entry.id}${extension}` }, blob };
-  });
+  space: Space = SPACE,
+): ZipEntry[] {
   const data = {
-    app: APPS[SPACE],
+    app: BACKUP_APPS[space],
     schemaVersion,
     exportedAt: nowIso(),
     collections,
     documents,
     drawings,
-    attachments: files.map(({ entry }) => entry),
+    attachments: attachments.map(({ blob: _, ...file }) => ({ ...file, path: pathInBackup(file) })),
     settings,
   };
-  const { file, skipped } = await createZip([
+  return [
     { path: DATA_PATH, content: new Blob([JSON.stringify(data)]), compress: true },
-    ...files.map(({ entry, blob }) => ({ path: entry.path, content: blob })),
+    ...attachments.map((file) => ({ path: pathInBackup(file), content: file.blob })),
+  ];
+}
+
+export async function writeBackup(
+  content: Content,
+  schemaVersion: number,
+  extraFiles: readonly ZipEntry[] = [],
+): Promise<Pick<Backup, 'file' | 'missingFiles'>> {
+  const { file, skipped } = await createZip([
+    ...entriesOfBackup(content, schemaVersion),
     ...extraFiles,
   ]);
   if (skipped.includes(DATA_PATH)) throw new Error('There is not enough memory for the backup');
-  const missingFiles = data.attachments
-    .filter(({ path }) => skipped.includes(path))
+  const missingFiles = content.attachments
+    .filter((attachment) => skipped.includes(pathInBackup(attachment)))
     .map(({ name }) => name);
   return { file, missingFiles };
 }
@@ -160,18 +170,35 @@ export interface RestoredBackup extends WorkspaceSnapshot {
   source: string;
 }
 
-/** Reads and checks a backup of this or any earlier version. Throws a readable error. */
+/** Reads and checks a backup of this workspace, of this or any earlier version. Throws a readable error. */
 export async function readBackup(backup: Blob): Promise<RestoredBackup> {
-  const { data, attachments, missingFiles } = (await isZip(backup))
-    ? await readArchive(backup)
-    : await readData(backup);
+  if (!(await isZip(backup))) return restoredFrom(await readData(backup), SPACE);
+  const files = await openZip(backup).catch(() => {
+    throw new Error('This backup is damaged or was not downloaded completely.');
+  });
+  return readArchive(files);
+}
+
+type Files = ReadonlyMap<string, () => Promise<Blob>>;
+
+/** The same for an archive that is open. One that the tools have made has both workspaces, each in a folder with its name. */
+export const readArchive = async (files: Files, space: Space = SPACE): Promise<RestoredBackup> =>
+  restoredFrom(await readFiles(files, space), space);
+
+interface Opened {
+  data: z.output<typeof archive>;
+  attachments: Attachment[];
+  missingFiles: string[];
+}
+
+function restoredFrom({ data, attachments, missingFiles }: Opened, space: Space): RestoredBackup {
   if (data.schemaVersion > currentSchemaVersion()) {
     throw new Error('This backup was made by a newer version of HaoStudy.');
   }
-  if (data.app !== APPS[SPACE]) {
+  if (data.app !== BACKUP_APPS[space]) {
     throw new Error(
-      data.app === APPS.tech || data.app === APPS.life
-        ? `This backup is from ${data.app === APPS.tech ? 'Tech' : 'Life'}. Go there to restore it.`
+      data.app === BACKUP_APPS.tech || data.app === BACKUP_APPS.life
+        ? `This backup is from ${data.app === BACKUP_APPS.tech ? 'Tech' : 'Life'}. Go there to restore it.`
         : 'This backup is from before Tech and Life, and cannot be opened any more.',
     );
   }
@@ -193,15 +220,15 @@ export async function readBackup(backup: Blob): Promise<RestoredBackup> {
     drawings: checkAll('drawings', drawingSchema, migrated.drawings),
     attachments: migrated.attachments,
     missingFiles,
-    settings: settingsIn(data),
+    settings: settingsIn(data, space),
     source: `backup:${data.exportedAt}`,
   };
 }
 
-const settingsIn = ({
-  settings,
-  exportedAt,
-}: Pick<z.output<typeof archive>, 'settings' | 'exportedAt'>): Settings => ({
+const settingsIn = (
+  { settings, exportedAt }: Pick<Opened['data'], 'settings' | 'exportedAt'>,
+  space: Space,
+): Settings => ({
   ...Object.fromEntries(
     Object.entries(settings).filter(
       // When the other workspace was backed up is no part of this one.
@@ -210,16 +237,14 @@ const settingsIn = ({
     ),
   ),
   // The file was made before it could say so: once it is restored, everything is in a backup, which is this one.
-  [`${LAST_BACKUP}at`]: exportedAt,
-  [`${LAST_BACKUP}changedSince`]: null,
+  [`${aboutBackupOf(space)}at`]: exportedAt,
+  [`${aboutBackupOf(space)}changedSince`]: null,
 });
 
-async function readArchive(backup: Blob) {
-  const files = await openZip(backup).catch(() => {
-    throw new Error('This backup is damaged or was not downloaded completely.');
-  });
+async function readFiles(files: Files, space: Space): Promise<Opened> {
+  const paths = [...files.keys()].filter((path) => `/${path}`.endsWith(`/${DATA_PATH}`));
   // Most programs that pack an unpacked backup again put its folder into the archive.
-  const dataPath = [...files.keys()].find((path) => `/${path}`.endsWith(`/${DATA_PATH}`));
+  const dataPath = paths.find((path) => `/${path}`.endsWith(`/${space}/${DATA_PATH}`)) ?? paths[0];
   if (!dataPath) throw notABackup();
   const folder = dataPath.slice(0, -DATA_PATH.length);
   const data = parse(archive, await (await files.get(dataPath)!()).text());
@@ -236,7 +261,7 @@ async function readArchive(backup: Blob) {
 }
 
 /** The records without their files: somebody has taken them out of an archive. */
-async function readData(backup: Blob) {
+async function readData(backup: Blob): Promise<Opened> {
   const data = parse(archive, await backup.text());
   return { data, attachments: [], missingFiles: data.attachments.map(({ name }) => name) };
 }

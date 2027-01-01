@@ -1,4 +1,4 @@
-import { nowIso, type IsoDateTime } from '@/domain';
+import { nowIso, type IsoDateTime, type Space } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { useSaveStatus } from './persistence';
@@ -14,8 +14,9 @@ interface LastBackup {
 
 /** How the settings begin that are about the last backup of any workspace. */
 export const ABOUT_BACKUPS = 'backup-of-';
+export const aboutBackupOf = (space: Space) => `${ABOUT_BACKUPS}${space}.` as const;
 /** And those of this one. */
-export const LAST_BACKUP = `${ABOUT_BACKUPS}${SPACE}.`;
+export const LAST_BACKUP = aboutBackupOf(SPACE);
 
 /** The same on all computers, see `settings.ts`. Each workspace has its own, as it has backups of its own. */
 export const useLastBackup = createPersistedStore<LastBackup>('backup', {

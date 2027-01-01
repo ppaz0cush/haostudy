@@ -11,7 +11,7 @@ import { temporaryFolder, type Source } from '../stored/source.ts';
 import { countAll } from '../stored/tables.ts';
 import { DATA_PATH, DUMP_PATH, openContents, type Contents } from './contents.ts';
 import { checkFiles, readManifest, type Manifest } from './manifest.ts';
-import { openComplete, openPresent, packAgain } from './open-backup.ts';
+import { openComplete, openPresent } from './open-backup.ts';
 import { build } from './restore.ts';
 import type { Imported } from './import.ts';
 
@@ -146,7 +146,7 @@ async function withPresent(
   contents: Contents,
   work: (present: Source & Imported) => Promise<string[]>,
 ): Promise<string[]> {
-  const present = await openPresent(path, await packAgain(path, contents));
+  const present = await openPresent(path, contents);
   try {
     return await work(present);
   } finally {

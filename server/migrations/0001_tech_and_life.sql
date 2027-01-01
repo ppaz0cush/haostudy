@@ -76,7 +76,6 @@ CREATE TABLE attachments (
   revision INTEGER NOT NULL,
   PRIMARY KEY (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX attachments_by_file ON attachments (sha256);
 
 -- Everything that is drawn: in Excalidraw, a mindmap or a knowledge graph. "content" is JSON exactly as its editor wrote
 -- it, with the name and version of its format. "conflicts" are versions that were made elsewhere at the same time.
@@ -480,7 +479,6 @@ CREATE TABLE render_pages (
 ) STRICT, WITHOUT ROWID;
 -- Strangers ask for links as well, also for some that do not exist. With this, that costs next to nothing.
 CREATE UNIQUE INDEX render_pages_by_link ON render_pages (link);
-CREATE INDEX render_pages_by_file ON render_pages (sha256);
 
 -- WHAT EVERYBODY BEGINS WITH, the same as in src/domain/starting-records.ts. Only Tech has questions.
 

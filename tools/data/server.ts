@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { R2Bucket } from '@cloudflare/workers-types';
 import { createConnection, type Connection } from '@/data/server/connection';
+import { BASES, FIRST_SPACE, type Space } from '@/domain';
 import { createSession } from '../../server/auth/sessions.ts';
 import { REPOSITORY } from './folder.ts';
 import type { Runtime } from './runtime.ts';
@@ -31,10 +32,11 @@ export function serve({ db, files }: Runtime): App['fetch'] {
     app.fetch(request, { DB: db, FILES: withKnownSizes(files), ENVIRONMENT: 'local' });
 }
 
-/** Calls the server in the same way as the app does. It signs in on its own and out again. */
+/** Calls the server in the same way as the app does in this workspace. It signs in on its own and out again. */
 export async function withServer<T>(
   runtime: Runtime,
   work: (connection: Connection) => Promise<T>,
+  space: Space = FIRST_SPACE,
 ): Promise<T> {
   const answer = serve(runtime);
   // As a browser, because a program with a key may not replace all data.
@@ -42,7 +44,7 @@ export async function withServer<T>(
   try {
     return await work(
       createConnection({
-        origin: 'http://localhost',
+        origin: `http://localhost${BASES[space].api}`,
         headers: { Cookie: `haostudy_session=${token}`, Origin: 'http://localhost' },
         fetch: async (input, init) => {
           const request = new Request(input, init);

@@ -13,13 +13,8 @@ not here, because this repository is public. Wrangler, Cloudflare's tool, is sig
 
 ## Your data
 
-In the app that you use now, open _Settings, Data and backup_ and download a backup. In the published app, restore it: on the first page, or later in
-the same place. What was in the published app before stays there under _Earlier data_. The app on your computer keeps its data, but the two do not know of
-each other: from now on, use only one. The backup of a version from before December 2026 has neither your preferences nor its _Earlier data_, which has a download of its own.
-
-**Whether everything has arrived** is known when every value was compared: `npm run tool -- compare <backup>.zip https://<address>` with a key of the app
-([how](backup.md#the-published-app)), or with a stored copy of the database (`.sql`) instead of the address, which needs no key. What the dialog says before restoring belongs to it as
-well: the comparison applies the same repairs to both sides.
+It is only there, and in the backups that you download ([backup.md](backup.md)). **Whether a backup was restored completely** is known when every value was compared:
+`npm run tool -- compare <backup>.zip https://<address> --content`, with a key of the app.
 
 ## The first password
 
@@ -28,9 +23,8 @@ run `node tools/release/password.ts`. It asks for the password without showing i
 it: all browsers have to sign in again, AIs and keys stay connected, and no data changes. In the app, _Settings, Account_ changes it as well.
 
 Where nobody is signed in to Cloudflare, the command prints three lines instead. Open _D1 SQL database, haostudy, Console_ there, paste and execute
-them; if the console takes only one at a time, one after the other. Once a stored backup was restored, the app uses another database, for
-example `haostudy-restored`. In the old one, the lines work as well, but change nothing for you. _Workers & Pages, haostudy, Bindings_ names the
-one that the app uses.
+them; if the console takes only one at a time, one after the other. There can be several databases, and in the wrong one the lines work as well, but change nothing for you. _Workers &
+Pages, haostudy, Bindings_ names the one that the app uses.
 
 ## How a release works
 
@@ -61,9 +55,11 @@ computer of the user when GitHub cannot. It refuses what is not on `main`, or wa
 These are two different things. Most problems only need the first.
 
 **An earlier version of the app** leaves your data alone. At Cloudflare: _Workers & Pages, haostudy, Deployments_, choose the version,
-_Rollback_. This takes seconds, and the last 100 versions are there. The earlier version then works with the present database. Every
-migration leaves room for the version directly before it ([database.md](database.md)). Before you go back further, ask an agent whether
-that fits, and never go back to a version from before a change of the database id: it would open the old database.
+_Rollback_. This takes seconds, and the last 100 versions are there. Every migration leaves room for the version directly before it
+([database.md](database.md)). Before you go back further, ask an agent whether that fits.
+
+**Every version keeps the database that it was published with.** A version from before [a new database](#a-new-database) opens the old one: it shows the old data and nothing that was written since, and when
+that database was deleted, it does not work at all. A release that fails says so when that is the case.
 
 **Links to pages of Render** do not work with a version from before there was Render, and work again when the newer one is back.
 
@@ -72,7 +68,7 @@ back because he does not trust an AI disconnects it first, in _Settings, AI acce
 
 Before that, every open tab has to say that everything is saved: when the newer version stores more, the earlier one cannot read what a tab had not saved yet, and
 keeps it aside until the newer one is back. And the next merge publishes again what you went away from, so it has to be taken back on `main` as well before anything else is merged: your order to go back includes that. A migration and what is stored have to stay, or every
-release is refused: [how](maintenance.md#going-back-when-an-update-was-bad), but with `node tools/release/back-up.ts` for the copy.
+release is refused: [how](#taking-back-what-a-version-has-done).
 
 **An earlier state of the data** removes everything that was saved since. Only when data is damaged or gone, and first look at the _History_
 of the document and at _Earlier data_ in the settings. Download a backup of the present state before.
@@ -91,6 +87,43 @@ The first three are commands, so [an agent has to do it](#working-on-it-by-comma
 where a file is never changed. All of them are in the same Cloudflare account. **Only the backups that you download survive the loss of
 that account.**
 
+### Taking back what a version has done
+
+Nothing that was written since has to be lost: **take back what the program does, and keep what it stores.** This is possible because stored data only grows
+([database.md](database.md#what-is-stored-only-grows)).
+
+```bash
+node tools/release/back-up.ts
+git revert --no-commit <bad commit>
+git checkout HEAD -- server/migrations server/records src/contract src/domain/entities src/domain/references.ts src/domain/transaction.ts
+npm run typecheck      # names each other file that still needs the new property or kind of record: bring it back the same way
+npm run check
+```
+
+- What was written into the new property stays stored, and is there again when the feature returns. Tabs that are still open save as usual.
+- If one of these files also has the mistake itself, correct it by hand. Never remove a migration or lower a version: nothing could be published any more.
+- If the migration itself has written something wrong, correct it with another migration. The history (`changes.before`) and the copy from before the release have the old values.
+
+## A new database
+
+For a version that cannot use the data from before, such as Tech and Life in January 2027. The website begins with nothing then, except for the password and the pages of
+[Render](decisions/0020-render.md), whose links go on working. **Only when the user has said in this conversation that it is to be published,** and knows that his notes do not come along.
+
+1. **He closes HaoStudy in every browser,** and no AI works with it. What is written from now on would stay behind.
+2. **Save what is there:** export his old notes once more, and store a copy of the database with `node tools/release/back-up.ts`. He says that he has found everything in the export.
+3. **Create the database,** in an empty folder outside of the project: `wrangler d1 create haostudy-2 --location apac`. It says the id. The old one keeps its name.
+4. **Prepare it,** in the folder with exactly the version that is to be published: `node tools/release/new-database.ts <id>`. It creates the tables, takes over the password, the pages of Render
+   and their entries in `files`, and compares them. It changes nothing in the old database, and can be run again at any time. When it says that something is not the same, delete the new database and go back to step 3.
+5. **Enter the id** as `HAOSTUDY_DATABASE_ID` in `~/.config/haostudy/website.env`, and at GitHub: `gh secret set HAOSTUDY_DATABASE_ID --env production`. From here on, no earlier version can be published.
+6. **Merge.** "Deploy" publishes it. Whatever does not fit together stops the release before it changes something: the old id with the new version, the new id with an old version, or a database that step 4 has not prepared.
+7. **Look at it with him:** he signs in with the same password, Tech and Life are empty, a link to a page of Render opens. AIs have to be connected again, and keys made again.
+8. **Delete the old database only when he says so,** because that cannot be undone: `wrangler d1 delete haostudy`. What is left of it then are the copies in `haostudy-backups` and the files of his old notes in
+   `haostudy-files`. Never delete that storage as a whole: the pages of Render are in it.
+
+The command was tried with Wrangler's databases on a computer, and not at Cloudflare yet.
+
+**Until step 8 there is a way back,** to the old version with the old notes: [an earlier version](#going-back), and the old id back in both places of step 5. What was written in the new version is not in there, but stays in the new database.
+
 ## Working on it by command
 
 **What has to be true:** the user has asked for it in this conversation, and knows what will be missing afterwards. There is a copy of the present state.
@@ -108,10 +141,10 @@ says otherwise.
 - **An earlier moment:** `wrangler d1 time-travel info <database> --timestamp <in UTC>` names the bookmark, and `restore --bookmark` prints the one that undoes it. It
   writes no rows. Browsers notice it and load everything again.
 - **A stored copy:** get it with `wrangler r2 object get haostudy-backups/before-release/<name>.sql.gz --remote`, unpack it, and put it into a new database with
-  `wrangler d1 execute <name> --remote --file backup.sql`. `npm run tool -- integrity --from backup.sql` looks for damage before. Then the new id goes into
-  `website.env` and into the secret at GitHub, and a release follows. An import that a daily limit has stopped does not go on: `wrangler d1 info <database>` says how much each project has written
+  `wrangler d1 execute <name> --remote --file backup.sql`. `npm run tool -- integrity --from backup.sql` looks for damage before. Then the new id goes where step 5 of [a new database](#a-new-database)
+  says, and a release follows. An import that a daily limit has stopped does not go on: `wrangler d1 info <database>` says how much each project has written
   today.
-- **Which database is in use:** `haostudy`, until a stored copy was restored. `wrangler versions view <version> --name haostudy --json` shows its id.
+- **Which database is in use:** the one whose id is in `website.env`. `wrangler versions view <version> --name haostudy --json` shows that of each version.
 - `wrangler d1 export` is no backup: it damages texts with a line break and the characters `\n`, which is common in code, and long ones cannot be read back.
 - **The public address of Render** is the Worker `render`, with the same commands and `--name render`. It has no data. When a page cannot be shown, look at `haostudy` as well: that one answers, and its logs have the reason as `public_page_failed`.
 - `wrangler tail haostudy --format json` shows every request with `outcome` and `cpuTime`. Each answer has the header `X-Request-Id`, and its entry in the logs the same

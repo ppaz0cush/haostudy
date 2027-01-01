@@ -2,8 +2,6 @@ import {
   blocksToMarkdown,
   CALLOUT_BLOCK,
   cellContent,
-  BOX_NOTE_BLOCK,
-  DIAGRAM_BLOCK,
   DRAWING_BLOCK,
   isTable,
   onOneLine,
@@ -86,8 +84,6 @@ const PLAIN = [
   'checkListItem',
   'toggleListItem',
   CALLOUT_BLOCK,
-  DIAGRAM_BLOCK,
-  BOX_NOTE_BLOCK,
 ];
 
 /** Lets a document refer to the files and pages of the backup, and says what Markdown cannot show. */
@@ -132,6 +128,15 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
             },
           ]
         : [paragraph([textItem(`${caption} (without a picture): ${text}`)]), ...children];
+    }
+    if (type === 'question') {
+      const href = String(props.href ?? '');
+      const name = textItem(addresses.title(href));
+      const address = addresses.resolve(href);
+      return [
+        paragraph(address ? [{ type: 'link', href: address, content: [name] }] : [name]),
+        ...children,
+      ];
     }
     const note = textItem(`“${type}” is not known to the version that made this page: `);
     const { content } = contentOf(block);
