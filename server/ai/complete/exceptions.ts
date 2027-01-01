@@ -34,6 +34,7 @@ export const ONLY_THE_USER: readonly Route[] = [
   'GET /render/pages',
   'POST /render/pages',
   'PATCH /render/pages/{id}',
+  'POST /render/open',
   'DELETE /render/pages/{id}',
 ];
 

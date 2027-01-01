@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MAX_RECORD_BYTES } from '@/contract';
 import { readAttachment } from '@/data';
 import { conceptOfLink, type Drawing, type DrawingContent, type Id } from '@/domain';
-import { hrefOf, openConcept } from '@/navigation';
+import { openConcept, tabHrefOf } from '@/navigation';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { DrawingHeader } from './DrawingHeader';
@@ -22,7 +22,7 @@ interface DrawingCanvasProps {
 function follow(link: string, { ctrlKey, metaKey }: { ctrlKey: boolean; metaKey: boolean }): void {
   const conceptId = conceptOfLink(link);
   if (conceptId && !ctrlKey && !metaKey) openConcept(conceptId);
-  else window.open(hrefOf(link), '_blank', 'noopener');
+  else window.open(tabHrefOf(link), '_blank', 'noopener');
 }
 
 /** Edits a drawing that is reserved for this tab, and saves it while it is being drawn. */

@@ -24,7 +24,8 @@ const notice = (status: 404 | 503, text: string): Response =>
       headers: {
         ...PUBLIC_HEADERS,
         'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+        // A page that has opened this window must not read its address either: a ticket can be in it (`render/passes.ts`).
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       },
     },
   );

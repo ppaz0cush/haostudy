@@ -10,6 +10,7 @@ import {
   useSharing,
 } from '@/data';
 import type { Concept, Id } from '@/domain';
+import { followWithMiddleButton, setPublicAddress } from '@/navigation';
 import { useRecheck } from '@/shared/hooks/use-recheck';
 import { plural, reasonOf } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
@@ -107,6 +108,13 @@ export function SharingHost(): null {
   // Without a connection, nobody can share anything either, and the next look at it comes by itself.
   useEffect(() => void loadSharing().catch(nothing), []);
   useRecheck(() => void loadSharing().catch(nothing));
+  // From then on, links to pages of Render go through the app, which can open those that are private.
+  const address = useSharing((state) => state.address);
+  useEffect(() => setPublicAddress(address), [address]);
+  useEffect(() => {
+    document.addEventListener('auxclick', followWithMiddleButton);
+    return () => document.removeEventListener('auxclick', followWithMiddleButton);
+  }, []);
   useEffect(() => {
     if (privateAgain.length === 0) return;
     useSharing.setState({ privateAgain: [] });

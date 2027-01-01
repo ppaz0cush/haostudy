@@ -48,5 +48,21 @@ export const shareConcept = (db: D1Database, id: Id) =>
     )
     .bind(id, nowIso());
 
+/** The same for a page of Render, at the link that it has at that moment. */
+export const makePagePublic = (db: D1Database, id: Id) =>
+  db
+    .prepare(
+      `INSERT INTO public_links (link, kind, target_id, since) SELECT p.link, 'render', p.id, ?2 FROM render_pages p
+       WHERE p.id = ?1 AND NOT EXISTS (SELECT 1 FROM public_links l WHERE l.link = p.link AND l.kind = 'render' AND l.target_id = p.id)`,
+    )
+    .bind(id, nowIso());
+
+export const makePagePrivate = (db: D1Database, id: Id) =>
+  db
+    .prepare(
+      `DELETE FROM public_links WHERE link = (SELECT link FROM render_pages WHERE id = ?1) AND kind = 'render'`,
+    )
+    .bind(id);
+
 export const makePrivate = (db: D1Database, kind: KindName, link: string) =>
   db.prepare('DELETE FROM public_links WHERE link = ?1 AND kind = ?2').bind(link, kind);

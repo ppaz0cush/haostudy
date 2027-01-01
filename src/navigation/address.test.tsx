@@ -69,3 +69,22 @@ describe('in Life', () => {
     expect(pathOf(`${WEBSITE}/tech/concepts/cpt_1`)).toBeNull();
   });
 });
+
+it('opens pages of Render through the app, and everything else at that address directly', async () => {
+  const { hrefOf, setPublicAddress, tabHrefOf } = await openAt('/tech/search');
+  const { renderPageIn } = await import('@/shared/config/space');
+  const kafka = 'https://render.example.workers.dev/kafka?x=1#ack';
+  expect(tabHrefOf(kafka)).toBe(kafka);
+  setPublicAddress('https://render.example.workers.dev');
+  expect(tabHrefOf(kafka)).toBe('/render#open=kafka%3Fx%3D1%23ack');
+  expect(renderPageIn('#open=kafka%3Fx%3D1%23ack')).toBe('kafka?x=1#ack');
+  for (const other of [
+    'https://render.example.workers.dev/cpt_0123456789ab',
+    'https://render.example.workers.dev/',
+    'https://render.example.workers.dev.evil.example/kafka',
+    'https://kafka.apache.org/kafka',
+  ]) {
+    expect(tabHrefOf(other)).toBe(other);
+  }
+  expect(tabHrefOf('/concepts/cpt_1')).toBe(hrefOf('/concepts/cpt_1'));
+});
