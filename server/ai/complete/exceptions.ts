@@ -8,8 +8,7 @@ import type { Route } from '../tool';
  */
 
 /** Drawings, and the lines between concepts with their kinds. An AI sees all of it. */
-const HE_DRAWS =
-  'Only the user draws, because he learns by it (docs/decisions/0017-only-the-user-draws.md)';
+const HE_DRAWS = 'Only the user draws and makes lines (docs/decisions/0017-only-the-user-draws.md)';
 
 /** Only he may do this, signed in with his password. The server refuses it to everybody else, and the test tries that. */
 export const ONLY_THE_USER: readonly Route[] = [

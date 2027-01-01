@@ -75,6 +75,8 @@ selecting some that have one opens it. A concept has none, because it has a page
 
 **A question on a page** is a block with the address of a concept of that type. Making one also makes the line "asks about".
 
+**A diagram in Mermaid** (`src/domain/mermaid`) is a block that stores the code, as the user has pasted it, and the name that he has given it. It is a text and no drawing: nothing in it leads to a concept, and AIs write and change it. What makes the code work is only done to the address that opens it.
+
 ## Drawings
 
 A drawing belongs to the page that shows it. Copying or pasting it creates an independent one. Its images are shared, because files never change. What was drawn in two places at the same time goes together (`joinDrawings`). Only

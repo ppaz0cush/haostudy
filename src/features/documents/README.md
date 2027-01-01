@@ -43,7 +43,7 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   Ctrl+Z takes it back, also outside of the text, and nothing can be stored without the rest. An empty line in which something is put stays, because the steps of the editor that were made in it would be
   lost with it. The text comes back through `outside-changes.ts`, and `app-steps.ts` gives the step its place between those of
   the editor, so that there is only one Ctrl+Z for the user.
-- `page-blocks.ts` is the list of blocks that other features have added. `begin` says what a new one is made of, and `renew` gives a copy in a page that starts with a template something of its own.
+- `page-blocks.ts` is the list of blocks that other features have added. `begin` says what a new one is made of, after it has asked for something if it has to, and `renew` gives a copy in a page that starts with a template something of its own.
 - `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
   for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. `starting-texts.ts` says which templates there are: the concepts of that type.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block of a drawing, which only knows its id, and pasting, which creates independent copies.
@@ -54,6 +54,8 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   anything in it looks like that, and knows no boxes and no folded parts of websites. `pasted-html.ts` rewrites the elements of websites
   into what the editor understands, `notion-blocks.ts` reads Notion's own format, and the domain reads Markdown. What the
   clipboard of each program looks like is in [pasted-examples](pasted-examples/README.md).
+- `pasted-mermaid.ts` makes a diagram of code in Mermaid or of a link of mermaid.live. The text comes first and the diagram as a step of its own, so that one Ctrl+Z gives back what was pasted.
+- `cursor-anchor.ts` is the place of the cursor, for a popup that belongs to a new block.
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.

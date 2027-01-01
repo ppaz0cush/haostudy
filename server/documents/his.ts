@@ -30,7 +30,7 @@ export function requireHisUntouched(before: readonly DocBlock[], after: readonly
   if (firstOnlyIn(drawings[1]!, drawings[0]!) !== undefined) {
     throw new ApiError(
       'refused',
-      'Nothing was changed: only the user puts a drawing on a page, because he learns by drawing. Tell him what he could draw there, and why',
+      'Nothing was changed: only the user draws and puts a drawing on a page, because arranging shapes takes more computing than the free plan of this server has. Tell him what he could draw there, or offer him a diagram in Mermaid: a ```mermaid block in the text',
     );
   }
   const questions = [before, after].map((blocks) => namedIn(blocks, QUESTION_BLOCK, 'href'));

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The user learns by drawing. A knowledge graph, a mindmap or a drawing in Excalidraw lives on the page of a concept, begins as plain text, and can lead to the knowledge wherever that helps.
+A knowledge graph, a mindmap or a drawing in Excalidraw lives on the page of a concept, begins as plain text, and can lead to the knowledge wherever that helps.
 
 ## Requirements
 

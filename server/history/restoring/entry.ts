@@ -76,7 +76,7 @@ function bringBack(
     if (lines.length > 0) {
       throw new ApiError(
         'refused',
-        'These are only lines between concepts, or what lines can say. Only the user makes them, because he learns by it, so only he brings them back: in the app, on the page "Trash"',
+        'These are only lines between concepts, or what lines can say. Only the user makes them, so only he brings them back: in the app, on the page "Trash"',
       );
     }
     if (practice.length > 0) {

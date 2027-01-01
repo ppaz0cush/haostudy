@@ -256,3 +256,25 @@ describe('blocks that are sent back', () => {
     expect(answer).toMatchObject({ written: { count: 0 }, removed: { count: 4 } });
   });
 });
+
+it('writes a diagram in Mermaid, reads it in the same form, and changes it', async () => {
+  const diagram = '```mermaid Đổi khoá\nsequenceDiagram\n    A->>B: BEGIN; x\n```';
+  const { written } = await edit([{ action: 'add_at_end', markdown: diagram }]);
+  expect(written.blocks).toEqual([{ id: expect.any(String), type: 'mermaid' }]);
+  const blockId = written.blocks[0]!.id;
+  expect((await texts()).at(-1)).toBe(diagram);
+
+  const changed = diagram.replace('x', 'y');
+  const { version } = await read();
+  const { removed } = await edit([{ action: 'replace', blockId, markdown: changed }], { version });
+  expect(removed.count).toBe(0);
+  const { blocks } = await program.ask<{ blocks: DocBlock[] }>(
+    'GET',
+    `/documents/${id}?format=blocks`,
+  );
+  expect(blocks.at(-1)).toMatchObject({
+    id: blockId,
+    type: 'mermaid',
+    props: { code: 'sequenceDiagram\n    A->>B: BEGIN; y', name: 'Đổi khoá' },
+  });
+});

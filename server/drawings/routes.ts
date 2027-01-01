@@ -8,7 +8,7 @@ import { drawingPageSchema, drawingSchema, elementsSchema, sceneSchema } from '.
 const tags = ['Drawings'];
 const params = idParam('drawing', 'drw_01');
 
-/** Only for reading: the user draws himself, to learn by it (docs/decisions/0017-only-the-user-draws.md). */
+/** Only for reading: only the user draws (docs/decisions/0017-only-the-user-draws.md). */
 export const drawingRoutes = createRouter()
   .openapi(
     createRoute({

@@ -100,7 +100,7 @@ function DiagramForm({ given, onAnswer, close }: DiagramFormProps) {
       )}
       <div className="flex gap-2">
         <Input
-          aria-label="Name"
+          aria-label="Name of the diagram"
           placeholder="Name, if you like"
           value={name}
           onChange={({ target }) => setName(target.value)}

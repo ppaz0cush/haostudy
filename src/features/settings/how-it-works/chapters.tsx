@@ -170,6 +170,10 @@ const FIELD_EXAMPLES: Readonly<Record<FieldHolds, string>> = {
 
 /** By the id of the `PageBlock`. */
 const BLOCKS: Readonly<Record<string, string>> = {
+  graph: 'A drawing, for how concepts relate.',
+  mindmap: 'A drawing, for the ideas inside of a topic.',
+  excalidraw: 'A drawing, for anything free.',
+  mermaid: 'A diagram as code, for the steps between systems. An AI can write it for you.',
   question: 'Makes a new question, and joins it to this page with a line.',
 };
 
@@ -489,10 +493,18 @@ export const CHAPTERS: readonly Chapter[] = [
             ['Text', 'Also headings, lists, quotes, code and tables.'],
             ['Picture or file', 'You can also paste it.'],
           ]}
-          drawings="A drawing. It opens on the full screen."
           meanings={BLOCKS}
         />
         <ul>
+          <li>
+            <b>A drawing opens on the full screen.</b> Mermaid is only a label on the page, with the
+            name that you gave it. A click on it opens the diagram in a new tab, at mermaid.live.
+          </li>
+          <li>
+            <b>You can paste Mermaid straight onto the page,</b> as the code or as a link of
+            mermaid.live. Right-click the label to change the code. If an AI made a typical mistake,
+            it is repaired when the diagram opens. Your code stays as you pasted it.
+          </li>
           <li>
             <b>“@” makes a link to another concept.</b> It is a normal link, not a line, and shows
             nothing on hover.
@@ -703,7 +715,7 @@ export const CHAPTERS: readonly Chapter[] = [
           rows={[
             ['read everything, also what is in a drawing', 'change anything in a drawing'],
             ['make, change and delete concepts and their pages', 'make, change or delete lines'],
-            ['write notes on words and blocks of a page', 'set the status of a concept'],
+            ['write notes and Mermaid diagrams on a page', 'set the status of a concept'],
             [
               'make, change and delete topics, fields, folders and table views',
               IS_PRACTICED ? 'write into “Missed”' : 'delete anything for good',
@@ -724,8 +736,7 @@ export const CHAPTERS: readonly Chapter[] = [
             <To to={routes.aiActivity()}>AI activity</To>.
           </li>
           <li>
-            <b>Only you set the status,</b> because only you know how good a page is. An AI can tell
-            you what is missing on it.
+            <b>Only you set the status.</b> An AI can tell you what is missing on a page.
           </li>
           {IS_PRACTICED && (
             <li>
@@ -738,8 +749,9 @@ export const CHAPTERS: readonly Chapter[] = [
             what is only used there.
           </li>
           <li>
-            <b>If you want something from it in a drawing,</b> ask for an image and paste it in
-            yourself.
+            <b>Only you draw,</b> because arranging shapes takes more computing than the free plan
+            of the website allows. If you want a diagram from an AI, ask for Mermaid. It can put
+            that on the page itself.
           </li>
           <li>
             You connect an AI in <To to={routes.settings('ai')}>AI access</To>.

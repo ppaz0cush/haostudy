@@ -17,7 +17,7 @@ between boards, and links in drawings of texts (a panel within a panel). Two can
 
 - _A shape format of our own:_ independent, but opening and saving would each be a conversion that loses something.
 - _tldraw:_ needs a license for production use.
-- _Mermaid:_ stores text only, but diagrams are typed instead of drawn. It can be added next to this.
+- _Mermaid:_ stores text only, but diagrams are typed instead of drawn. Since 2027-01-01 it is there next to this, as a block whose code an AI writes, and which opens at mermaid.live.
 - _Embedding boards:_ those are about concepts, and a text needs arbitrary boxes.
 - _The scene inside of the document:_ simpler, but every keystroke would save it, and it could not be merged.
 

@@ -23,6 +23,9 @@ never costs money. A repair that costs him a step every day has to prevent somet
   ([how](deployment.md#investigating-problems)). Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
 - Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
 - A browser that was signed out from another one keeps the images that it has loaded.
+- **Diagrams in Mermaid open at mermaid.live** (agreed with him on 2027-01-01), a website of others. The code stands behind the "#" of the address, which a browser does not send to any server, and the page draws it there by itself. Tried on 2027-01-02: it reported the kind, the
+  size and the time of a diagram for its statistics, and nothing of the code. The program of the page could read the code, and the address is in the history of his browser. Nothing of this happens before he clicks, and the app itself asks that website for nothing. Code that an AI has written can contain
+  an image or a link to another website, which is then asked for: the same as with a link in a text that he clicks.
 
 ## What the reviews have taught
 

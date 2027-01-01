@@ -176,3 +176,4 @@ Nothing is lost by going back to an earlier version, and nearly everything is as
 | ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Tech and Life       | Not possible: they have a database of their own, and the old one was deleted                   | -                                                                                      |
 | Other names (23)    | They are not shown, and nothing is found by them. A new concept can be called like one of them | They are there again. Where a name is taken by then, both keep it until he changes one |
+| Mermaid | A page with a diagram can be read and not be changed, and the diagram is a box that says so. Its code is not shown | As it was |

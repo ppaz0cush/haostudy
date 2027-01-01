@@ -29,6 +29,23 @@ concepts:
       3. The **scheduler** sees Pods without a node, and chooses one for each.
       4. The **kubelet** on this node sees a new Pod for it, and starts the containers.
 
+      ```mermaid A Pod starts
+      sequenceDiagram
+          participant You
+          participant API as API server
+          participant C as Controller
+          participant S as Scheduler
+          participant K as Kubelet
+          You->>API: kubectl apply
+          API-->>C: a Deployment without Pods
+          C->>API: create the Pods
+          API-->>S: Pods without a node
+          S->>API: a node for each
+          API-->>K: a Pod for this node
+          K->>K: start the containers
+          K->>API: the Pod is running
+      ```
+
       {==Nobody calls the next one.==}{>>Each part only talks to the API server. So any of them can crash, and goes on later where it stopped.<<} Each one watches the API server, and does its part.
 
       ## What to say in an interview

@@ -4,7 +4,6 @@ Ordered by expected value. Remove an entry when it is done; its behavior then be
 
 ## Later, when the need is confirmed
 
-- **Diagrams that are written as text** (Mermaid) as another kind of block, when drawing them is too slow. Ask him first whether an AI may write them: it does not draw ([decision 0017](decisions/0017-only-the-user-draws.md)), but this would be a text.
 - **Spaced repetition.** Suggest what is due from the results of practice (`PracticeResult`), which are all kept. The user does not want a plan or reminders now ([the model](model.md#practice)).
 - **AI assistance.** Suggest missing concepts and questions. The user reviews every suggestion.
 - **Import** of many Markdown files or a whole Notion workspace at once. One page at a time can be pasted.
