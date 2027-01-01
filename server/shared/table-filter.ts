@@ -11,6 +11,8 @@ import {
   type Topic,
 } from '@/domain';
 import { prepareTexts } from '../search/texts';
+import { hasDrawing, USE_COUNTS } from '../uses/places';
+import { bringUpToDate } from '../uses/table';
 import { dayAt, isWithin } from './dates';
 import { read } from './read';
 import {
@@ -23,30 +25,27 @@ import {
   type Condition,
 } from './selection';
 
-/** What only the texts and drawings say about the concept in the row `t`, in SQL. */
-export interface UsesInSql {
-  /** In how many drawings and links it appears. Its lines are counted here. */
-  count: string;
-  hasDrawing: string;
-}
-
 interface Options {
   /** Where the user is. */
   timeZone: string;
   now?: number;
-  /** Without it, only lines count, and the answer is not complete when the filter asks for more. */
-  uses?: UsesInSql;
 }
 
-/**
- * What `filterTable` says in the app, as a condition for the row `t` of a concept. Both are made of `meaningOf`, so only the single questions are written twice. `isComplete` is false
- * while something is left out, because texts are still being prepared, and has to be passed on.
- */
+/** A condition for the row `t` of a concept. */
+export interface TableMatch {
+  condition: Condition;
+  /** What has to stand in front of the statement with the condition, in the same batch. */
+  before: readonly D1PreparedStatement[];
+  /** False while something is left out, because texts are still being prepared. It has to be passed on. */
+  isComplete: boolean;
+}
+
+/** What `filterTable` says in the app. Both are made of `meaningOf`, so only the single questions are written twice. */
 export async function matchesTable(
   db: D1Database,
   filter: TableFilter,
-  { timeZone, now = Date.now(), uses }: Options,
-): Promise<{ condition: Condition; isComplete: boolean }> {
+  { timeZone, now = Date.now() }: Options,
+): Promise<TableMatch> {
   const named = filter.advanced.rules
     .flatMap((part) => (isRuleGroup(part) ? part.rules : [part]))
     .flatMap(({ field, value }) => (field === 'connectedTo' ? value.map(String) : []));
@@ -66,10 +65,10 @@ export async function matchesTable(
   const asked = questionsIn(meaning);
   const asksWords = asked.some(({ ask }) => ask === 'contains');
   const asksUses = asked.some(({ field: { name } }) => name === 'usedIn' || name === 'drawing');
-  const isPrepared = !asksWords || (await prepareTexts(db));
   return {
-    condition: toSql(meaning, { timeZone, now, uses, choices: known.choices }),
-    isComplete: isPrepared && (!asksUses || uses !== undefined),
+    condition: toSql(meaning, { timeZone, now, choices: known.choices }),
+    before: asksUses ? bringUpToDate(db) : [],
+    isComplete: !asksWords || (await prepareTexts(db)),
   };
 }
 
@@ -85,7 +84,6 @@ const questionsIn = (meaning: Meaning): FilterQuestion[] => {
 interface Context {
   timeZone: string;
   now: number;
-  uses: UsesInSql | undefined;
   choices: ReadonlyMap<Id, Choice>;
 }
 
@@ -120,8 +118,8 @@ const COLUMNS: Readonly<Record<string, string>> = {
   practiced: 't.practiced_at',
 };
 const IS_DAY = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
-const LINES = `((SELECT count(*) FROM relationships r WHERE r.workspace_id = t.workspace_id AND r.source_id = t.id)
-  + (SELECT count(*) FROM relationships r WHERE r.workspace_id = t.workspace_id AND r.target_id = t.id))`;
+const HAS_LINES = `(EXISTS (SELECT 1 FROM relationships r WHERE r.workspace_id = t.workspace_id AND r.source_id = t.id)
+  OR EXISTS (SELECT 1 FROM relationships r WHERE r.workspace_id = t.workspace_id AND r.target_id = t.id))`;
 
 function answer(question: FilterQuestion, context: Context): Condition {
   const { name, own } = question.field;
@@ -175,9 +173,9 @@ function answer(question: FilterQuestion, context: Context): Condition {
         case 'missed':
           return is(`t.missed <> ''`);
         case 'connectedTo':
-          return is(`${LINES} > 0`);
+          return is(HAS_LINES);
         case 'drawing':
-          return is(context.uses?.hasDrawing ?? 'false');
+          return hasDrawing();
         default:
           return is('t.document_id IS NOT NULL');
       }
@@ -206,9 +204,19 @@ function answer(question: FilterQuestion, context: Context): Condition {
     default: {
       const sign = { equal: '=', more: '>', less: '<' }[question.ask];
       if (own) return is(`${isOwnNumber} AND ${value} ${sign} ?`, question.number);
-      return is(`${LINES} + (${context.uses?.count ?? 0}) ${sign} ?`, question.number);
+      return isUsed(sign, question.number);
     }
   }
+}
+
+/** What is used nowhere has no row in `USE_COUNTS`. */
+function isUsed(sign: string, number: number): Condition {
+  const counts = `SELECT concept_id FROM (${USE_COUNTS})`;
+  return is(
+    `t.id IN (${counts} WHERE number ${sign} ?) OR (0 ${sign} ? AND t.id NOT IN (${counts}))`,
+    number,
+    number,
+  );
 }
 
 /** At either end of a line with one of these. */
