@@ -306,6 +306,9 @@
     padding-left: 0.8em;
     border-left: 2px dotted var(--line-strong);
   }
+  .doc-notes > div + div {
+    margin-top: 0.4em;
+  }
   .doc .doc-notes p {
     margin-block: 0;
   }
