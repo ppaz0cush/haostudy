@@ -25,7 +25,7 @@ export interface Beginning<P extends BlockProps = BlockProps> {
 }
 
 /**
- * A block that a feature brings, such as a question or a table view. It has no text of its own in the editor: everything is in its `props`, or in the record that they
+ * A block that a feature brings, such as a question. It has no text of its own in the editor: everything is in its `props`, or in the record that they
  * name. Its name and properties also stand in `BLOCK_KINDS` (`src/domain/document/vocabulary.ts`), with `isPluggedIn`, because the server has to know them.
  */
 export interface PageBlock<P extends BlockProps = BlockProps> {
@@ -46,7 +46,7 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
   Content: ComponentType<PageBlockProps<P>>;
   /** What another program gets when the block is copied. */
   inWords: (props: P) => string;
-  /** In all of Tech and Life, if nothing is said. */
+  /** In both workspaces, if nothing is said. */
   spaces?: readonly Space[];
 }
 

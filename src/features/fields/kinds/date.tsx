@@ -1,6 +1,6 @@
 import { Calendar } from 'lucide-react';
 import { formatDay } from '@/shared/lib/format';
-import type { FieldKind } from '../field-kinds';
+import type { FieldKind } from '../field-kind';
 import { openValueInput } from '../ValueInput';
 
 export const DATE: FieldKind = {

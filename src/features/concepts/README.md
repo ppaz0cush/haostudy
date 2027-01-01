@@ -1,7 +1,6 @@
 # concepts
 
-The page of a concept in Tech and Life, the same in the side panel, and everything that is done with one concept: making, connecting and deleting it. It takes the place of `knowledge`, `questions` and
-`templates` ([design](../../../docs/redesign/design.md#features)). Everywhere else, `openConcept` in `src/navigation` opens it.
+The page of a concept, the same in the side panel, and everything that is done with one concept: making, connecting and deleting it. Everywhere else, `openConcept` in `src/navigation` opens it.
 
 | Looking for                                                       | File                                                           |
 | ----------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -16,7 +15,7 @@ The page of a concept in Tech and Life, the same in the side panel, and everythi
 | A question in a text                                              | `question-block.tsx`                                           |
 
 - How a long text is read and written, with its outline, is `features/reading`. What can be done with a line is `lineMenu` in `features/drawings`, because every graph offers the same.
-- **Everything in Tech and Life deletes concepts with `removeConcepts`.** It asks only when a drawing on the page leads to other concepts, and is one step for undo. What is used where says `findOnlyUsedHere`
+- **Everything deletes concepts with `removeConcepts`.** It asks only when a drawing on the page leads to other concepts, and is one step for undo. What is used where says `findOnlyUsedHere`
   in `src/data`.
 - `just-created.ts` remembers the concept that was just named until its text has appeared, which then takes the keyboard.
 - A page that is made together with a drawing has an empty line below it: nobody can write behind a drawing otherwise.

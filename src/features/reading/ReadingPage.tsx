@@ -22,8 +22,6 @@ const LAYOUTS = [
   { value: 'notes', label: 'Full notes' },
 ] as const;
 
-/** The beginning of the text, before any heading. */
-const START = 'start';
 const FULL = 'fixed inset-0 z-30 bg-bg';
 
 /** What the page tells the editor of its text. */
@@ -41,9 +39,6 @@ interface ReadingPageProps {
   renderHeader: (choices: ReactNode) => ReactNode;
   /** The title. When nothing should be around the chosen section, it is all that is left. */
   renderHeading: (isAlone: boolean) => ReactNode;
-  /** Beside the whole text, or above and below the outline. */
-  properties?: ReactNode;
-  related?: ReactNode;
   renderText: (text: ReadingText) => ReactNode;
   /** Below the text, in the same column. Not while only one section is shown. */
   below?: ReactNode;
@@ -56,8 +51,6 @@ export function ReadingPage({
   place,
   renderHeader,
   renderHeading,
-  properties,
-  related,
   renderText,
   below,
   onCreate,
@@ -113,7 +106,6 @@ export function ReadingPage({
 
   const ownModes = (isAlone || isFocused) && <Modes onSwitchAlone={switchAlone} />;
   const isEmpty = access.isLoaded && isEmptyDocument(blocks);
-  const hasAside = !hasOutline && !isFocused && Boolean(properties ?? related);
   const written =
     isEmpty && !isEditing ? (
       <p className="py-1 text-fg-faint">
@@ -128,7 +120,7 @@ export function ReadingPage({
       </p>
     ) : (
       renderText({
-        passage: blockId === START || isReturning ? null : passage,
+        passage: isReturning ? null : passage,
         onlySection: chosen ?? null,
         isReadOnly: !isEditing,
       })
@@ -156,7 +148,6 @@ export function ReadingPage({
               className="min-w-0 shrink-0 overflow-y-auto px-5 pt-4 pb-16"
             >
               {renderHeading(isAlone)}
-              {!isAlone && properties && <div className="mt-3">{properties}</div>}
               <div className="mt-3">
                 <Outline
                   text={text}
@@ -166,7 +157,6 @@ export function ReadingPage({
                   onChoose={go}
                 />
               </div>
-              {!isAlone && related}
             </div>
             <Divider />
           </>
@@ -193,19 +183,11 @@ export function ReadingPage({
             />
           </div>
           <div ref={area} className="@container min-h-0 flex-1 overflow-y-auto px-14 @max-4xl:px-6">
-            <div className="flex gap-10 pb-24 @max-4xl:flex-col @max-4xl:gap-6">
-              <article className="mx-auto w-full max-w-(--doc-width) min-w-0 pt-4">
-                {!hasOutline && <div className="mb-4">{renderHeading(false)}</div>}
-                {written}
-                {!isAlone && below}
-              </article>
-              {hasAside && (
-                <aside className="w-80 shrink-0 pt-10 @max-4xl:w-full">
-                  {properties}
-                  {related}
-                </aside>
-              )}
-            </div>
+            <article className="mx-auto w-full max-w-(--doc-width) min-w-0 pt-4 pb-24">
+              {!hasOutline && <div className="mb-4">{renderHeading(false)}</div>}
+              {written}
+              {!isAlone && below}
+            </article>
           </div>
         </div>
       </div>

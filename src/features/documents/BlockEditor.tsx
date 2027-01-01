@@ -18,7 +18,7 @@ import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { createAppSteps } from './app-steps';
-import { createNotes, showNotes } from './editor-notes';
+import { createNotes, NotesContext, showNotes } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
@@ -286,14 +286,14 @@ export function BlockEditor({
           <>
             <BlockMenu editor={editor} ownerId={ownerId} steps={steps} onInserted={save.flush} />
             <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
-            <EditorToolbar notes={notes} />
+            <NotesContext value={notes}>
+              <EditorToolbar />
+              <BlockActionsContext value={blockActions ?? null}>
+                <BlockHandle />
+              </BlockActionsContext>
+            </NotesContext>
             <LinkBar />
           </>
-        )}
-        {!isReadOnly && (
-          <BlockActionsContext value={blockActions ?? null}>
-            <BlockHandle notes={notes} />
-          </BlockActionsContext>
         )}
         {offersTemplates && !isReadOnly && (
           <StartLine

@@ -19,7 +19,7 @@ What AIs and programs have changed for the user, and the way back.
 - **Never say "you" about a change.** The server names another job when it is certain that all of it comes from there. Otherwise nobody knows
   whether it was the user (`causeOf`).
 - Undoing asks nothing before. The tab saves what he has typed first and asks for the changes afterwards (`src/data/ai-activity.ts`), so an open
-  text or drawing shows the result at once, and his own words are among those that stay.
+  page or drawing shows the result at once, and his own words are among those that stay.
 - A large job is undone by several requests, one after the other. It goes on when he leaves the page. When it stops in the middle, everything fits
   together, and "Undo the rest" goes on.
 - What has stayed after undoing is shown in the entry. After bringing back, only the answer of the server knows it, so that is a message that
@@ -29,4 +29,4 @@ What AIs and programs have changed for the user, and the way back.
 
 Links lead here from the settings, from each AI in them, and from the version history (`history/Writer.tsx`).
 
-Tests: `outcome.test.ts`, `text-difference.test.ts`, `src/data/ai-activity.test.ts`, `tests/e2e/ai-activity.spec.ts`.
+Tests: `text-difference.test.ts`, `src/data/ai-activity.test.ts`, `tests/e2e/ai-activity.spec.ts`.

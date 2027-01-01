@@ -4,7 +4,7 @@ import { useLive, type Live } from '@/shared/lib/live';
 import { openPopover } from '@/shared/ui/overlays';
 import { ChoiceTags } from '../badges';
 import { ChoicePicker } from '../ChoicePicker';
-import type { FieldKind } from '../field-kinds';
+import type { FieldKind } from '../field-kind';
 
 const NONE: readonly Id[] = [];
 const idsIn = (value: FieldValue | undefined): readonly Id[] =>

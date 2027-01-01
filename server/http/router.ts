@@ -4,6 +4,7 @@ import { errorSchema } from '@/contract';
 import type { Session } from '../auth/sessions';
 import type { Env } from '../env';
 import { ApiError } from './errors';
+import { describeIssue } from './issues';
 import { named } from './schemas';
 
 export interface AppEnv {
@@ -13,15 +14,7 @@ export interface AppEnv {
 
 /** The parts of a request as the OpenAPI document calls them. */
 const PARTS: Record<string, string> = { json: 'body', param: 'path' };
-
-function describe(target: string, issue: z.core.$ZodIssue): string {
-  const part = PARTS[target] ?? target;
-  if (issue.code === 'unrecognized_keys') {
-    const names = issue.keys.map((key) => [part, ...issue.path, key].join('.'));
-    return `${names.join(', ')}: there is no such field, see /api/v1/openapi.json`;
-  }
-  return `${[part, ...issue.path].join('.')}: ${issue.message}`;
-}
+const UNKNOWN = 'there is no such field, see /api/v1/openapi.json';
 
 /** Every module makes one with its routes, and `app.ts` puts them together. */
 export const createRouter = (
@@ -34,7 +27,7 @@ export const createRouter = (
       // Several at once save a program from finding them one request after the other.
       const problems = result.error.issues
         .slice(0, 5)
-        .map((issue) => describe(result.target, issue));
+        .map((issue) => describeIssue(issue, [PARTS[result.target] ?? result.target], UNKNOWN));
       throw new ApiError('bad_request', problems.join('; '));
     },
   });

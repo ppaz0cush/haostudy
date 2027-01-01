@@ -20,7 +20,7 @@ import { toPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
 import { all, select, isOneOf, type Found } from '../shared/selection';
-import { within, type RecordStep, type Step } from '../shared/steps';
+import { type RecordStep, type Step } from '../shared/steps';
 import { differing, type WorkingCopy } from '../shared/working-copy';
 import { spaceIn } from '../workspaces/spaces';
 import { splitFilter, toTableFilter, type KnownToPrograms } from './filter';
@@ -90,11 +90,11 @@ const knownIn = (copy: WorkingCopy): KnownToPrograms => ({
 });
 
 /** A name that programs use for a column, as the table view has it. */
-function toColumn(given: string, known: KnownToPrograms): string {
+function toColumn(given: string, known: KnownToPrograms, at: string): string {
   const ready = tableFields([], known.isPracticed).find(({ name }) => name === given.trim());
   if (ready?.isColumn) return ready.name;
   try {
-    return nameOfField(findOwnField(known, given, 'body').id);
+    return nameOfField(findOwnField(known, given, at).id);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     const names = tableFields([], known.isPracticed).flatMap((one) =>
@@ -106,9 +106,7 @@ function toColumn(given: string, known: KnownToPrograms): string {
 
 /** The columns in this order. Those of fields that were deleted stay at the end: nobody was told about them, and they are there again when the field comes back. */
 function toColumns(given: readonly string[], known: KnownToPrograms, before: readonly string[]) {
-  const wanted = given.map((name, index) =>
-    within(`body.columns.${index}`, () => toColumn(name, known)),
-  );
+  const wanted = given.map((name, index) => toColumn(name, known, `body.columns.${index}`));
   const unseen = before.filter((name) => !isColumn(name, known));
   return [...new Set([...wanted, ...unseen])];
 }
@@ -162,7 +160,7 @@ function patchOf(
       layout: {
         columnWidths: before?.layout.columnWidths ?? {},
         sorting: sortBy.map(({ column, descending = false }, index) => ({
-          id: within(`body.sortBy.${index}.column`, () => toColumn(column, known)),
+          id: toColumn(column, known, `body.sortBy.${index}.column`),
           desc: descending,
         })),
       },

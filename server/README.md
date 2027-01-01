@@ -6,25 +6,26 @@ The backend: one Cloudflare Worker with a database (D1) and a store for files (R
 request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts of a module ─► its services ─► records/ ─► D1
 ```
 
-| Folder                                                                                                          | Responsibility                                                                                                 |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `migrations/`                                                                                                   | The database, as plain SQL. [What has to be true after a change](../docs/database.md)                          |
-| `records/`                                                                                                      | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it         |
-| `workspaces/`                                                                                                   | Saving, catching up, loading, importing, switching to other data. `spaces.ts`: [Tech and Life](#tech-and-life) |
-| `history/`                                                                                                      | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them       |
-| `activity/`                                                                                                     | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                     |
-| `files/`                                                                                                        | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money          |
-| `auth/`                                                                                                         | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                     |
-| `connect/`                                                                                                      | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                             |
-| `settings/`                                                                                                     | What the user has chosen, and how much space is used                                                           |
-| `maintenance/`                                                                                                  | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)               |
-| `concepts/`, `topics/`, `fields/`, `folders/`, `table-views/`, `lines/`, `practice/`, `documents/`, `drawings/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                  |
-| `render/`                                                                                                       | Pages of HTML that everybody with the link can open, see [below](#render)                                      |
-| `overview/`, `search/`, `graph/`, `mentions/`, `uses/`                                                          | Finding one's way. The app uses `search/` and `uses/` as well, for what is inside of pages and drawings        |
-| `ai/`                                                                                                           | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                      |
-| `shared/`                                                                                                       | What these areas have in common: selecting, reading and changing records                                       |
-| `http/`                                                                                                         | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe     |
-| `testing/`                                                                                                      | Helpers for tests, which run inside of the Workers runtime                                                     |
+| Folder                                                                                   | Responsibility                                                                                                       |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `migrations/`                                                                            | The database, as plain SQL. [What has to be true after a change](../docs/database.md)                                |
+| `records/`                                                                               | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it               |
+| `workspaces/`                                                                            | Saving, catching up, loading, importing, switching to other data. `spaces.ts`: [Tech and Life](#tech-and-life)       |
+| `history/`                                                                               | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them             |
+| `activity/`                                                                              | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                           |
+| `files/`                                                                                 | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money                |
+| `auth/`                                                                                  | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                           |
+| `connect/`                                                                               | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                                   |
+| `settings/`                                                                              | What the user has chosen, and how much space is used                                                                 |
+| `maintenance/`                                                                           | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)                     |
+| `concepts/`, `topics/`, `fields/`, `folders/`, `table-views/`, `practice/`, `documents/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                        |
+| `lines/`, `drawings/`                                                                    | What they can only read                                                                                              |
+| `render/`                                                                                | Pages of HTML that everybody with the link can open, see [below](#render)                                            |
+| `overview/`, `search/`, `graph/`, `mentions/`, `uses/`                                   | Finding one's way. The app uses `search/`, `mentions/` and `uses/` as well, for what is inside of texts and drawings |
+| `ai/`                                                                                    | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                            |
+| `shared/`                                                                                | What these areas have in common: selecting, reading and changing records                                             |
+| `http/`                                                                                  | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe           |
+| `testing/`                                                                               | Helpers for tests, which run inside of the Workers runtime                                                           |
 
 ## The API for programs
 
@@ -41,24 +42,27 @@ through tools (`ai/`).
 - **What a service changes is a step** (`shared/steps.ts`): what has to be loaded, and what is done with it. A route carries out one, and a tool of an AI
   several of them at once, all or none. So a rule is written once. A step can run again, and keeps nothing from the time before.
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
-- **Drawings and lines can only be read** (`drawings/`, `lines/`): [only the user draws](../docs/decisions/0017-only-the-user-draws.md), in the app.
+- **What is the user's can only be read:** drawings and lines ([only he draws](../docs/decisions/0017-only-the-user-draws.md)), the status of a concept and what he has missed. `documents/his.ts` looks that no drawing leaves or enters a page with its text, and `ONLY_HIS` in
+  `concepts/schema.ts` has the reasons, which `explaining` (`http/schemas.ts`) gives to whoever sends such a field.
+- **Names or ids:** a program names a type, a field and a choice as the user does, and `fields/names.ts` finds them. Values of fields are always a list of texts for programs (`fields/values.ts`).
+- **One filter** for `GET /concepts`, `list_records` and table views: `table-views/filter.ts` turns what programs send into a `TableFilter` and back, and `shared/table-filter.ts` makes SQL of that.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their
   calls are recognized by what they say, for ten minutes and only while nobody has touched what the call has made.
 - `edit` also **notes every change for its job**, so that the user can take back everything that an AI has done for one request (`activity/`). The header
   `X-HaoStudy-Job` says which one.
 - **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
-  the server asks the database, because it cannot load everything for each request. Tests compare both: `search/rules.test.ts` and
-  `graph/graph.test.ts`. The filter of table views (`shared/table-filter.ts`) has none yet.
+  the server asks the database, because it cannot load everything for each request. Filters are made of the same `meaningOf`, so only the single questions are written twice. Tests compare both for the search and the graph: `search/rules.test.ts`,
+  `search/narrowing.test.ts` and `graph/graph.test.ts`. None does yet for filters and for the order of practice (`concepts/practice-order.ts`).
 
 ## Tech and Life
 
-The user has [two workspaces](../docs/model.md#workspaces) that know nothing of each other. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes the name off the path and gives the request
-`inSpace(env, space)`, a database for which `'current'`, `'kept'` and `'importing'` in a statement mean those of that workspace. A tool of an AI gets the same when it is asked for one of them (`ai/tool.ts`). So write everything as if there was one workspace, and:
+The user has two [workspaces](../docs/model.md#workspaces), which know nothing of each other. There is one set of routes. The pages are under `/tech` and `/life`, but the API of Tech has nothing in front (`BASES` in `src/domain/spaces.ts`): `app.ts` takes `/life` off the path and gives the request `inSpace(env, space)`, a database for
+which `'current'`, `'kept'` and `'importing'` in a statement mean those of Life. A tool of an AI gets the same when it is asked for Life (`ai/tool.ts`). So write everything as if there was one workspace, and:
 
 - **Use the `env` or `db` that you were given,** and name a status only inside of a statement. `isCurrent` and its neighbors (`workspaces/workspaces.ts`) are for TypeScript, and `tests/build/statuses.test.ts` finds the rest.
-- **What has to see both,** such as the daily tidying, says `LIKE '%current%'` ([statuses](../docs/database.md#workspaces)). What differs between them is a `Record<Space, …>`, so that a new one does not compile before it is there.
-- **Life has no practice.** The domain knows what belongs to it (`isAboutPractice` in `src/domain/spaces.ts`), and it is refused wherever something is stored, with the reason.
-- `workspaces/spaces.test.ts` fills both and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
+- **What has to see both,** such as the daily tidying, says `LIKE '%current%'` ([statuses](../docs/database.md#workspaces)). What differs between them is a `Record<Space, …>`.
+- **Nothing is practiced in Life.** The domain knows what that means (`isAboutPractice` in `src/domain/spaces.ts`), and `REFUSED` in `workspaces/spaces.ts` says it. `requireSuitable` refuses it wherever something is stored, and says why.
+- `workspaces/spaces.test.ts` fills both of them and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
 
 ## Render
 
@@ -82,9 +86,11 @@ How something is stored comes first: [docs/database.md](../docs/database.md#what
 **A new field.** `schema.ts` of its area: `to…` for reading and `content` for writing, both reported by the compiler. What can be sent to
 create and to change follows from `content`. Nothing reports these:
 
-- a filter: the condition in `list…`, or what a table view can ask for, in `shared/table-filter.ts`
+- a filter: `table-views/filter.ts` and `shared/table-filter.ts`, and in the app `src/domain/queries/table-filter.ts`
+- one that only the user fills in: `ONLY_HIS` in `concepts/schema.ts`
 - one that nobody may set, because it never changes or follows from something else: `FIXED` in `history/restoring/values.ts`, or an earlier value could be put back
-- words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised. `toResult` in `search/search.ts` has to say where they were found
+- words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised. There is one text for each table, besides the title. A second one also has to be joined in `TEXT` and `SIZE` there, and `toResult` in `search/search.ts` has to say
+  where the words were found
 
 **A new kind of record.** A folder like `topics/`, added in `app.ts`. The compiler asks for its names (`shared/references.ts`), for its place
 in the overview (`overview/overview.test.ts`) and for how AIs read it (`ai/things/`). Saving, history and the trash work by themselves. Nothing
@@ -94,7 +100,7 @@ reports:
 - what the word means: `MEANING` in `overview/overview.ts`, "How things belong together" in `http/openapi.ts`, and `docs/api.md`
 - the order of saving: in `PARENTS_FIRST` (`src/contract/stored.ts`) it comes after everything that it refers to. The compiler only asks for it to be there. `LEAVES` in `records/write.ts` are deleted first, because nothing refers to them. Whatever something refers to from now on
   has to leave that list, and what refers to others has to enter it
-- whether Life has it, too: what it does not have is named in `src/domain/spaces.ts`, and refused there
+- whether it is about practice, which Life does not have: `isAboutPractice` in `src/domain/spaces.ts`
 - how it is called in the AI activity when it has no title, and what it cannot exist without (`activity/README.md`)
 - how it is called in the trash, and whether it is named on its own or with what it belongs to: `RANK` and `NAME` in `history/trash.ts`, `BELONGINGS`
   in `src/features/history/describe-entry.ts`, `ICONS` in its `TrashPage.tsx`
@@ -104,7 +110,7 @@ reports:
 
 **A new question about everything**, such as "which pages link to this concept". Pages are only on the server, so a question about them is
 a route with one query, such as `mentions/`. The app asks it through `src/data`, after `persistence.flush()`, because the server does not know
-what is not saved yet (`src/data/search.ts`); an assistant through `askServer`. A question about anything but texts is a function in `src/domain/queries` for the app. If
+what is not saved yet (`src/data/search.ts`). A question about anything but texts is a function in `src/domain/queries` for the app. If
 programs need it as well, it is a route in addition, and a test compares both.
 
 ## When something fails
@@ -140,7 +146,7 @@ The table `uses` has for every text and drawing to which concepts it leads, and 
 
 - **It is derived,** as the texts of the search are. `bringUpToDate` (`uses/table.ts`) stands in front of every question, in the same batch, and asks the log what has changed. Nobody who stores something has to think of it.
 - **Nothing ever waits,** and there are no portions: the database cuts the links out of the JSON itself (`uses/links.ts`), so the request computes nothing. A row is only written when a link has changed.
-- **The app gets what has changed, and counts itself** (`GET /workspaces/{id}/uses`, `src/data/leads.ts`). For filters of the API there are `USE_COUNTS`, `isUsedMoreThan` and `hasDrawing` in `uses/places.ts`.
+- **The app gets what has changed, and counts itself** (`GET /workspaces/{id}/uses`, `src/data/leads.ts`). For filters of the API there are `USE_COUNTS`, `isUsedMoreThan` and `hasDrawing` in `uses/places.ts`, and `uses/only-here.ts` says what would go along with a concept.
 - **What counts as a link** is said twice: with SQL in `uses/links.ts`, and in `src/domain/document/concept-links.ts`. Raise `FORM` in `uses/table.ts` when it changes.
 
 ## Rules
@@ -160,14 +166,14 @@ The table `uses` has for every text and drawing to which concepts it leads, and 
 
 ## What only matters at Cloudflare
 
-The free plan has limits that the development server does not have:
+The app can be published (`docs/deployment.md`). The free plan has limits that a computer in development does not have:
 
 - **10 ms of CPU per request**, and Cloudflare's computers are 3 to 4 times slower than a fast PC ([measured](../docs/testing.md#performance)). Let SQLite build and
   split JSON, do not parse what is only passed on, page large lists, never look through a text letter by letter, and never hash a password here. Passing on 300 kB takes about 1 ms, compressing
   80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **Rows are limited per day.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is sorted
   (`ORDER BY`, `GROUP BY`, `OVER`). So the search only puts together what is on the page that it returns (`search/`), and the overview
-  goes from topic to topic along an index. A row that is written costs a thousand times more, so an index has to be worth it.
+  goes from topic to topic along an index. Of rows that are written, only a fiftieth of that is free, so an index has to be worth it: an ordinary change writes 3 to 16, with its indexes, its history and the note for the job.
 - **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
   one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 
