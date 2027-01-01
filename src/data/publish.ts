@@ -1,6 +1,7 @@
 import { isSame, type EntityChange, type Id } from '@/domain';
 import { applyEntityChanges } from './entity-store';
 import { persistence, type QueuedChange } from './persistence';
+import { endSharing } from './sharing';
 
 /** Records that came back from the trash without some of their links. */
 const incomplete = new Map<Id, { restored: object; original: object }>();
@@ -21,6 +22,11 @@ const originalOf = (id: Id, record: object | undefined): object | undefined => {
  */
 export function publish(changes: readonly EntityChange[], cause?: string): void {
   if (changes.length === 0) return;
+  endSharing(
+    changes.flatMap(({ collection, id, after }) =>
+      collection === 'concepts' && !after ? [id] : [],
+    ),
+  );
   applyEntityChanges(changes);
   const step = cause ?? (changes.some(({ after }) => !after) ? crypto.randomUUID() : undefined);
   persistence.enqueue(

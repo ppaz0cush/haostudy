@@ -7,13 +7,7 @@ import {
   type DocBlock,
   type DocInline,
 } from '@/domain';
-import {
-  createLinkFor,
-  linksNamedIn,
-  publicNote,
-  withoutPrivate,
-  type PublicPlaces,
-} from './links';
+import { createLinkFor, createNet, linksNamedIn, publicNote, type PublicPlaces } from './links';
 import { KEPT_BACK, PUBLIC_BLOCKS, PUBLIC_STYLES, publicText } from './text';
 
 const ADDRESS = 'https://render.somebody.workers.dev';
@@ -105,12 +99,15 @@ describe('what nobody has decided about is not sent', () => {
     expect(JSON.stringify(sent)).not.toContain(SECRET);
   });
 
-  it('a block from a later version, with everything inside of it', () => {
-    const later = block('vault', { children: [block('paragraph', { content: [words(SECRET)] })] });
-    expect(clean([later, block('divider')]).blocks).toEqual([
-      { id: 'cpt_page:1', type: 'divider', props: {}, children: [] },
-    ]);
-  });
+  it.each(['vault', 'constructor', '__proto__'])(
+    'a block %s from a later version, with everything inside of it',
+    (type) => {
+      const later = block(type, { children: [block('paragraph', { content: [words(SECRET)] })] });
+      expect(clean([later, block('divider')]).blocks).toEqual([
+        { id: 'cpt_page:1', type: 'divider', props: {}, children: [] },
+      ]);
+    },
+  );
 });
 
 it('everything else of a text arrives as it was written', () => {
@@ -169,6 +166,9 @@ describe('links', () => {
     ['/settings/topics', null],
     ['http://192.168.1.20/router', null],
     ['http://nas/files', null],
+    ['https://example.org/?u=%2fconcepts%2fcpt_0123456789ab', null],
+    ['https://example.org/?u=%2Fconcepts%2Fcpt%5F0123456789ab', null],
+    ['https://example.org/100%', 'https://example.org/100%'],
     ['javascript:alert(1)', null],
     ['data:text/html,hi', null],
     ['', null],
@@ -226,29 +226,50 @@ it('a page names what it shows, and nothing else can be asked for', () => {
 });
 
 describe('words in which somebody has pasted an address', () => {
-  const net = (text: string) =>
-    JSON.parse(
-      withoutPrivate(JSON.stringify(text), places, new Set(['drw_0123456789ab'])),
-    ) as string;
+  const net = createNet(places, new Set(['drw_0123456789ab']));
+  const APP = 'https://haostudy.somebody.workers.dev';
 
   it.each([
     ['see http://localhost:5180/tech/concepts/cpt_private#x, please', 'see …, please'],
+    ['Look here:\nhttp://localhost:5180/tech/concepts/cpt_private', 'Look here:\n…'],
+    ['ids\ncpt_0123456789ab\ttop_0123456789ab', 'ids\n…\t…'],
     ['(/concepts/cpt_private)', '(…)'],
     ['cpt_0123456789ab and cpt_shared', '… and cpt_shared'],
     ['"fol_0123456789ab"\nnext', '"…"\nnext'],
+    ['?u=%2fconcepts%2Fcpt_0123456789ab', '…'],
     [`${ADDRESS}/my-salary and ${ADDRESS}/kafka`, `… and ${ADDRESS}/kafka`],
+    [`${ADDRESS}/kafka?from=cpt_private`, '…'],
+    [`It is at ${APP}/tech/settings now`, 'It is at … now'],
+    ['haostudy.somebody.workers.dev', '…'],
+    [`${APP}/tech/concepts/cpt_shared`, `${ADDRESS}/cpt_shared`],
+    ['http://localhost:8080/actuator stays', 'http://localhost:8080/actuator stays'],
     ['drw_0123456789ab stays', 'drw_0123456789ab stays'],
     [
-      'top_k, top_10, att_mask, fol_ and res_net stay',
-      'top_k, top_10, att_mask, fol_ and res_net stay',
+      'top_k, top_10, att_mask, fol_, res_net and desktop_applications stay',
+      'top_k, top_10, att_mask, fol_, res_net and desktop_applications stay',
     ],
     ['Tiếng Việt 🎯 \\ "quoted" stays', 'Tiếng Việt 🎯 \\ "quoted" stays'],
-  ])('%s', (text, expected) => expect(net(text)).toBe(expected));
+  ])('%s', (text, expected) => {
+    expect(net.clean(text)).toBe(expected);
+    // Wherever it stands, and what is sent can be read again.
+    const among = (words: string) => ({
+      a: [{ words }, words],
+      '"\\': `\\"${words}"\\`,
+      b: 1,
+      c: null,
+    });
+    expect(JSON.parse(net.toJson(among(text)))).toEqual(
+      JSON.parse(JSON.stringify(among(text)), (_, part: unknown) =>
+        typeof part === 'string' ? net.clean(part) : part,
+      ),
+    );
+    expect(JSON.parse(net.toJson({ text }))).toEqual({ text: expected });
+  });
 
   it('are looked at quickly, also when there is a picture among them', () => {
     const picture = `data:image/png;base64,${'AbC4_'.repeat(400_000)}`;
     const start = performance.now();
-    expect(net(`${picture} cpt_private`)).toBe(`${picture} …`);
+    expect(net.toJson([`${picture} cpt_private`])).toBe(JSON.stringify([`${picture} …`]));
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 });

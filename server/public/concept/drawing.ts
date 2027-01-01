@@ -23,7 +23,6 @@ import {
   type Mindmap,
   type Relationship,
   type RelationshipType,
-  type ShownLine,
 } from '@/domain';
 import { conceptMeant, publicNote, type LinkFor } from './links';
 
@@ -106,7 +105,7 @@ const ELEMENT_TYPES: readonly string[] = [
 ];
 // prettier-ignore
 const ELEMENT: readonly string[] = [
-  'id', 'type', 'x', 'y', 'width', 'height', 'angle', 'index', 'seed', 'isDeleted', 'strokeColor', 'backgroundColor',
+  'id', 'type', 'x', 'y', 'width', 'height', 'angle', 'index', 'seed', 'strokeColor', 'backgroundColor',
   'fillStyle', 'strokeWidth', 'strokeStyle', 'roughness', 'opacity', 'roundness', 'groupIds', 'frameId', 'boundElements',
   'containerId', 'text', 'originalText', 'fontSize', 'fontFamily', 'textAlign', 'verticalAlign', 'autoResize', 'lineHeight',
   'points', 'pressures', 'simulatePressure', 'startBinding', 'endBinding', 'startArrowhead', 'endArrowhead', 'elbowed',
@@ -120,6 +119,8 @@ export interface ShownKnowledge {
   relationships: readonly Relationship[];
   kinds: readonly RelationshipType[];
   linkFor: LinkFor;
+  /** The net for words, which `send.ts` puts below everything (`createNet`). Here, it is only for words that are stored twice. */
+  clean: (text: string) => string;
 }
 
 const pick = (part: object, names: readonly string[]): Record<string, JsonValue | undefined> => {
@@ -139,17 +140,25 @@ export function publicDrawing(
   content: DrawingContent,
   knowledge: ShownKnowledge,
 ): PublicDrawing | null {
-  const teller = KINDS[content.format];
-  if (!teller) return null;
   const { format } = content;
+  const teller = Object.hasOwn(KINDS, format) && KINDS[format];
+  if (!teller) return null;
   const names = createNames(knowledge.linkFor);
   if (content.scene === null) {
     return { content: { format, scene: null, files: {} }, concepts: [], lines: [], kinds: [] };
   }
-  const { scene, files = {}, shown = [], kindIds = [] } = teller(content, knowledge, names);
-  const kindsUsed = new Set([...kindIds, ...shown.map(({ relationship }) => relationship.typeId)]);
-  const kinds = knowledge.kinds.filter(({ id }) => kindsUsed.has(id));
+  const { scene, files = {}, shown = [], drawn = [] } = teller(content, knowledge, names);
+  const used = new Set([...drawn, ...shown.map(({ relationship }) => relationship)].map(({ typeId }) => typeId)); // prettier-ignore
+  const kinds = knowledge.kinds.filter(({ id }) => used.has(id));
   const nameOfKind = new Map(kinds.map(({ id }, index) => [id, `kind${index}`]));
+  /** The words of each kind that stand on some line, in one direction or the other. */
+  const words = new Set([
+    ...drawn.flatMap(({ text, typeId }) => (text ? [] : [`name of ${typeId}`])),
+    ...shown.flatMap(({ relationship: { typeId, label, directed }, words: shownWords }) => {
+      if (shownWords === 'none' || (shownWords === 'outgoing' && label)) return [];
+      return [`${shownWords === 'incoming' && directed ? 'inverse name' : 'name'} of ${typeId}`];
+    }),
+  ]);
   const arrowKinds = (arrows: unknown) =>
     Array.isArray(arrows)
       ? arrows.map(({ typeId, ...arrow }: { typeId?: Id }) => ({
@@ -165,21 +174,21 @@ export function publicDrawing(
     },
     concepts: names.public(),
     lines: shown.map(
-      ({ relationship: { sourceId, targetId, typeId, directed, label, note } }, index) =>
+      ({ relationship, words: shownWords, hasNote }, index) =>
         ({
           id: `line${index}`,
-          sourceId: names.of(sourceId),
-          targetId: names.of(targetId),
-          typeId: nameOfKind.get(typeId) ?? '',
-          directed,
-          label,
-          note: publicNote(note, knowledge.linkFor),
+          sourceId: names.of(relationship.sourceId),
+          targetId: names.of(relationship.targetId),
+          typeId: nameOfKind.get(relationship.typeId) ?? '',
+          directed: relationship.directed,
+          label: shownWords === 'outgoing' ? relationship.label : '',
+          note: hasNote ? publicNote(relationship.note, knowledge.linkFor) : '',
         }) satisfies PublicLine,
     ),
     kinds: kinds.map(({ id, name, inverseName, color, line }) => ({
       id: nameOfKind.get(id)!,
-      name,
-      inverseName,
+      name: words.has(`name of ${id}`) ? name : '',
+      inverseName: words.has(`inverse name of ${id}`) ? inverseName : '',
       color,
       line,
     })),
@@ -217,9 +226,16 @@ interface Told {
   scene: Record<string, JsonValue | undefined>;
   files?: Record<string, Id>;
   /** The lines between concepts that are drawn on it. */
-  shown?: readonly ShownLine[];
-  /** Kinds of lines that only this drawing has. */
-  kindIds?: readonly Id[];
+  shown?: readonly VisibleLine[];
+  /** Arrows that only this drawing has. */
+  drawn?: readonly Pick<GraphArrow, 'text' | 'typeId'>[];
+}
+/** A line between concepts, and what somebody sees of it who cannot change the drawing. */
+interface VisibleLine {
+  relationship: Relationship;
+  /** Its own words or those of its kind, read from its source or from its target (`connectionPhrase`). */
+  words: 'outgoing' | 'incoming' | 'none';
+  hasNote: boolean;
 }
 type Teller = (
   content: DrawingContent,
@@ -236,8 +252,18 @@ function wordsOf(
   return (id && titleOf(id)) || text;
 }
 
+/** An arrow without one of its ends is not drawn. It can be left over in the data. */
+const withBothEnds = <T extends { from: string; to: string }>(
+  lines: readonly T[],
+  ends: readonly { id: string }[],
+): T[] => {
+  const ids = new Set(ends.map(({ id }) => id));
+  return lines.filter(({ from, to }) => ids.has(from) && ids.has(to));
+};
+
 const tellGraph: Teller = ({ scene }, knowledge, names) => {
   const graph = readGraph(scene);
+  const arrows = withBothEnds(graph.arrows, graph.nodes);
   return {
     scene: {
       nodes: graph.nodes.map((node) => ({
@@ -245,48 +271,73 @@ const tellGraph: Teller = ({ scene }, knowledge, names) => {
         text: wordsOf(node, knowledge),
         ...names.partsOf(node),
       })),
-      arrows: graph.arrows.map((arrow) => ({
+      arrows: arrows.map((arrow) => ({
         ...only(arrow, GRAPH_ARROW),
         ...(arrow.typeId && { typeId: arrow.typeId }),
         ...names.partsOf({ note: arrow.note }),
       })),
       frames: graph.frames.map((frame) => only(frame, GRAPH_FRAME)),
     },
-    shown: linesOn(graph, buildAdjacency(knowledge.relationships)),
-    kindIds: graph.arrows.flatMap(({ typeId }) => typeId ?? []),
+    shown: linesOn(graph, buildAdjacency(knowledge.relationships)).map(({ relationship }) => ({
+      relationship,
+      words: 'outgoing',
+      hasNote: true,
+    })),
+    drawn: arrows,
   };
 };
 
 const tellMindmap: Teller = ({ scene }, knowledge, names) => {
   const map = readMindmap(scene);
+  const branches = branchesIn(map.root);
   const parents = new Map(
-    branchesIn(map.root).flatMap(({ id, children }) =>
-      children.map((child) => [child.id, id] as const),
-    ),
+    branches.flatMap(({ id, children }) => children.map((child) => [child.id, id] as const)),
   );
+  const loose = new Set(branches.flatMap(({ id, isLoose }) => (isLoose ? [id] : [])));
+  const hangsOn = (id: string, parentId: string) => parents.get(id) === parentId && !loose.has(id);
+  const shown = map.hidesConnections
+    ? []
+    : linesBetween(conceptBranches(map), buildAdjacency(knowledge.relationships));
   return {
     scene: {
       ...only(map, MAP),
-      branches: branchesIn(map.root).map((branch) => ({
+      branches: branches.map((branch) => ({
         ...only(branch, BRANCH),
         ...(parents.has(branch.id) && { parent: parents.get(branch.id)! }),
         text: wordsOf(branch, knowledge),
         ...names.partsOf(branch),
       })),
-      lines: map.lines.map((line) => ({
+      lines: withBothEnds(map.lines, branches).map((line) => ({
         ...only(line, MAP_LINE),
         ...names.partsOf({ note: line.note }),
+        // Its words only appear with its note. On the canvas, they do when somebody chooses it.
+        text: line.note ? line.text : '',
       })),
     },
-    shown: map.hidesConnections
-      ? []
-      : linesBetween(conceptBranches(map), buildAdjacency(knowledge.relationships)),
+    shown: shown.map(({ relationship, from, to }): VisibleLine => {
+      // Between a branch and the one above it, its words stand on the line that is there anyway, and nothing shows its note.
+      if (hangsOn(to, from)) return { relationship, words: 'outgoing', hasNote: false };
+      if (hangsOn(from, to)) return { relationship, words: 'incoming', hasNote: false };
+      const hasNote = relationship.note !== '';
+      return { relationship, words: hasNote ? 'outgoing' : 'none', hasNote };
+    }),
   };
 };
 
-const tellExcalidraw: Teller = ({ scene, files }, _, names) => {
-  const shown = [...readElements(scene).values()].filter(({ type }) =>
-    ELEMENT_TYPES.includes(type),
+/** The words as they were written, when something in them is for him alone: with the line breaks that Excalidraw adds, nobody would find it. */
+function wordsIn(
+  element: object,
+  { clean }: ShownKnowledge,
+): { text: string; originalText: string } | null {
+  const { originalText } = element as { originalText?: string };
+  const text = originalText === undefined ? undefined : clean(originalText);
+  return text === undefined || text === originalText ? null : { text, originalText: text };
+}
+
+const tellExcalidraw: Teller = ({ scene, files }, knowledge, names) => {
+  const shown = [...readElements(scene).values()].filter(
+    (element) =>
+      ELEMENT_TYPES.includes(element.type) && !(element as { isDeleted?: boolean }).isDeleted,
   );
   const used = new Set(shown.flatMap((element) => (element as { fileId?: string }).fileId ?? []));
   const { appState } = scene as { appState?: object };
@@ -300,6 +351,7 @@ const tellExcalidraw: Teller = ({ scene, files }, _, names) => {
         );
         return {
           ...pick(element, ELEMENT),
+          ...wordsIn(element, knowledge),
           link: link ?? null,
           ...(Object.keys(note).length > 0 && { customData: note }),
         };

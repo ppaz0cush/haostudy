@@ -12,18 +12,11 @@ import { read } from '../../shared/read';
 import { all, allOf, belongsTo, isOneOf, select, withIds } from '../../shared/selection';
 import { databaseOf } from '../../workspaces/spaces';
 import { publicAddress } from '../address';
-
 import { findAllPublic } from '../links';
 import { PUBLIC_HEADERS } from '../notice';
 import type { PublicEnv, PublicRequest } from '../types';
 import { publicDrawing, type ShownKnowledge } from './drawing';
-import {
-  conceptMeant,
-  createLinkFor,
-  linksNamedIn,
-  withoutPrivate,
-  type PublicPlaces,
-} from './links';
+import { conceptMeant, createLinkFor, createNet, linksNamedIn, type PublicPlaces } from './links';
 import { publicText } from './text';
 
 /**
@@ -39,13 +32,7 @@ export async function sendConcept({
 }: PublicRequest): Promise<Response | null> {
   if (!space || more.length > 0) return null;
   const db = databaseOf(space, env.DB);
-  const page = await db
-    .prepare(
-      `SELECT c.title, c.workspace_id AS workspaceId, d.blocks FROM workspaces w CROSS JOIN concepts c ON c.workspace_id = w.id AND c.id = ?1
-       LEFT JOIN documents d ON d.workspace_id = c.workspace_id AND d.id = c.document_id WHERE w.status = 'current'`,
-    )
-    .bind(id)
-    .first<{ title: string; workspaceId: string; blocks: string | null }>();
+  const page = await findPage(db, id);
   if (!page) return null;
   const { title, workspaceId, blocks: stored } = page;
   const blocks = JSON.parse(stored ?? '[]') as DocBlock[];
@@ -76,6 +63,31 @@ export async function sendConcept({
   return files.includes(second) ? sendFile(env, workspaceId, second, request) : null;
 }
 
+const findPage = (db: D1Database, id: Id) =>
+  db
+    .prepare(
+      `SELECT c.title, c.workspace_id AS workspaceId, d.blocks FROM workspaces w CROSS JOIN concepts c ON c.workspace_id = w.id AND c.id = ?1
+       LEFT JOIN documents d ON d.workspace_id = c.workspace_id AND d.id = c.document_id WHERE w.status = 'current'`,
+    )
+    .bind(id)
+    .first<{ title: string; workspaceId: string; blocks: string | null }>();
+
+/** Whether a drawing on the page of this concept has a picture that is cropped. Null when there is no such concept. */
+export async function showsCropped(db: D1Database, id: Id): Promise<boolean | null> {
+  const page = await findPage(db, id);
+  if (!page) return null;
+  const { drawingIds } = publicText(JSON.parse(page.blocks ?? '[]') as DocBlock[], NOBODY(id));
+  if (drawingIds.size === 0) return false;
+  const found = await db
+    .prepare(
+      `SELECT 1 FROM json_each(?2) j CROSS JOIN drawings d ON d.workspace_id = ?1 AND d.id = j.value
+       WHERE instr(d.content, '"crop":{') > 0 LIMIT 1`,
+    )
+    .bind(page.workspaceId, JSON.stringify([...drawingIds]))
+    .first();
+  return found !== null;
+}
+
 /** Enough for finding out what a page or a drawing shows. */
 const NOBODY = (conceptId: Id) => ({ conceptId, linkFor: () => null, titleOf: () => undefined });
 const NOTHING_KNOWN: ShownKnowledge = {
@@ -83,6 +95,7 @@ const NOTHING_KNOWN: ShownKnowledge = {
   relationships: [],
   kinds: [],
   linkFor: () => null,
+  clean: (text) => text,
 };
 
 /** What is public of everything that a stored text or drawing names. */
@@ -120,12 +133,10 @@ async function readText(
     linkFor: createLinkFor(places),
     titleOf: (questionId) => titles.get(questionId),
   });
-  const known = new Set([id, ...drawingIds, ...fileIds]);
-  const toJson = (value: PublicConcept | string) =>
-    withoutPrivate(JSON.stringify(value), places, known);
+  const net = createNet(places, new Set([id, ...drawingIds, ...fileIds]));
   return {
-    name: JSON.parse(toJson(onOneLine(title))) as string,
-    json: toJson({ id, title, blocks }),
+    name: onOneLine(net.clean(title)),
+    json: net.toJson({ id, title, blocks } satisfies PublicConcept),
   };
 }
 
@@ -135,16 +146,16 @@ async function sendDrawing(
   conceptId: Id,
   places: PublicPlaces,
 ): Promise<Response | null> {
-  const linkFor = createLinkFor(places);
-  const knowledge: ShownKnowledge =
+  const net = createNet(places, new Set([conceptId, ...Object.values(drawing.files ?? {})]));
+  const shown: PublicDrawing | null = publicDrawing(drawing, {
+    ...NOTHING_KNOWN,
     // Nothing in Excalidraw changes with what its concepts are called or how they are connected.
-    drawing.format === EMPTY_DRAWING.format
-      ? { ...NOTHING_KNOWN, linkFor }
-      : { ...(await readKnowledge(db, drawing)), linkFor };
-  const shown: PublicDrawing | null = publicDrawing(drawing, knowledge);
+    ...(drawing.format !== EMPTY_DRAWING.format && (await readKnowledge(db, drawing))),
+    linkFor: createLinkFor(places),
+    clean: net.clean,
+  });
   if (!shown) return null;
-  const known = new Set([conceptId, ...Object.values(shown.content.files)]);
-  return new Response(withoutPrivate(JSON.stringify(shown), places, known), {
+  return new Response(net.toJson(shown), {
     headers: { ...PUBLIC_HEADERS, ...FRESH, 'Content-Type': 'application/json' },
   });
 }
@@ -152,7 +163,7 @@ async function sendDrawing(
 async function readKnowledge(
   db: D1Database,
   drawing: DrawingContent,
-): Promise<Omit<ShownKnowledge, 'linkFor'>> {
+): Promise<Omit<ShownKnowledge, 'linkFor' | 'clean'>> {
   const ids = [...new Set(nodesIn(drawing).flatMap(({ conceptId }) => conceptId ?? []))];
   const { concepts, lines, kinds } = await read(db, {
     concepts: withIds('concepts', ids),

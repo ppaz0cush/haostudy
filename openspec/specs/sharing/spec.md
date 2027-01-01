@@ -23,6 +23,11 @@ written there later. No AI and no program SHALL be able to share something, to s
 - **THEN** the link leads nowhere at once, and the message offers to share it again
 - **AND** the same link works when he does
 
+#### Scenario: A cropped picture
+
+- **WHEN** a drawing on the page has a picture of which only a part is shown
+- **THEN** the message about sharing says that others could see the rest as well
+
 #### Scenario: Something is not saved yet
 
 - **WHEN** the user presses "Share" while a change is not on the server, for example without a connection
@@ -77,6 +82,7 @@ Deleting a concept SHALL end that it is shared, and so SHALL data that take the 
 
 - **WHEN** the user deletes a shared concept and presses Ctrl+Z, also before anything was saved
 - **THEN** the concept is there and private, and the app says that it was shared before
+- **AND** it is private as well when another tab had shared it, or when the connection comes back only later
 
 #### Scenario: Earlier data
 

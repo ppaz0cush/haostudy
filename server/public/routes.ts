@@ -1,12 +1,13 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import type { SharedConcepts } from '@/contract';
+import type { SharedConcept, SharedConcepts } from '@/contract';
 import { isPageLink } from '@/domain';
 import { requireBrowser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { answers, createRouter, described } from '../http/router';
 import { notFound } from '../shared/references';
 import { publicAddress } from './address';
-import { makePrivate, makePublic } from './links';
+import { showsCropped } from './concept/send';
+import { makePrivate, shareConcept } from './links';
 
 const tags = ['Sharing'];
 const params = z.object({ id: z.string() });
@@ -41,22 +42,20 @@ sharingRoutes
       tags,
       summary: 'Lets everybody read the page of this concept who has its link',
       request: { params },
-      responses: answers(done, 'It is public, also when it was before'),
+      responses: answers(
+        described<SharedConcept>('What he has to know about it'),
+        'It is public, also when it was before',
+      ),
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const { DB } = c.env;
-      const workspaceId = await DB.prepare(
-        `SELECT c.workspace_id AS id FROM workspaces w CROSS JOIN concepts c ON c.workspace_id = w.id AND c.id = ?1
-         WHERE w.status = 'current'`,
-      )
-        .bind(id)
-        .first<string>('id');
-      if (!workspaceId) throw notFound('concepts', id);
       // Nobody can be found behind a link that is written in another way (`readAddress` in send.ts).
       if (!isPageLink(id)) throw new ApiError('refused', 'The id of this concept cannot be a link');
-      await makePublic(DB, { link: id, kind: 'concept', id, workspaceId }).run();
-      return c.json({ done: true as const }, 200);
+      await shareConcept(DB, id).run();
+      const hasCropped = await showsCropped(DB, id);
+      if (hasCropped === null) throw notFound('concepts', id);
+      return c.json({ link: `${publicAddress(c.env, c.req.url)}/${id}`, hasCropped }, 200);
     },
   )
   .openapi(

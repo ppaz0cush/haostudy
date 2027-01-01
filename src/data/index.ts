@@ -87,7 +87,6 @@ export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
 export {
-  endSharing,
   loadSharing,
   publicLinkOf,
   shareConcept,

@@ -34,21 +34,19 @@ export async function findAllPublic(
   return new Set(results.map(({ link }) => link));
 }
 
-interface NewLink {
-  link: string;
-  kind: KindName;
-  id: Id;
-  workspaceId?: string;
-}
-
-/** Does nothing when it is public already. Fails when something else has the link. */
-export const makePublic = (db: D1Database, { link, kind, id, workspaceId }: NewLink) =>
+/**
+ * Does nothing when it is public already. Fails when a page of Render has the link. One statement, so that a concept that is deleted at the same moment is not public when it comes back:
+ * `changes` is 0 when there is none, and when it is public already.
+ */
+export const shareConcept = (db: D1Database, id: Id) =>
   db
     .prepare(
-      `INSERT INTO public_links (link, kind, target_id, workspace_id, since) SELECT ?1, ?2, ?3, ?4, ?5
-       WHERE NOT EXISTS (SELECT 1 FROM public_links WHERE link = ?1 AND kind = ?2 AND target_id = ?3 AND workspace_id IS ?4)`,
+      `INSERT INTO public_links (link, kind, target_id, workspace_id, since)
+       SELECT c.id, 'concept', c.id, c.workspace_id, ?2 FROM workspaces w CROSS JOIN concepts c ON c.workspace_id = w.id AND c.id = ?1
+       WHERE w.status = 'current'
+         AND NOT EXISTS (SELECT 1 FROM public_links l WHERE l.link = c.id AND l.kind = 'concept' AND l.workspace_id = c.workspace_id)`,
     )
-    .bind(link, kind, id, workspaceId ?? null, nowIso());
+    .bind(id, nowIso());
 
 export const makePrivate = (db: D1Database, kind: KindName, link: string) =>
   db.prepare('DELETE FROM public_links WHERE link = ?1 AND kind = ?2').bind(link, kind);

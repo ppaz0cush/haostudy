@@ -111,7 +111,8 @@ describe('the user', () => {
   it('shares a concept, stops that, and gets the same link again', async () => {
     await program.store(withPage('cpt_a', [block('paragraph', {}, 'Words')], { title: 'Kafka' }));
     expect(await statusOf('/cpt_a')).toBe(404);
-    for (let time = 0; time < 2; time++) expect(await share('cpt_a')).toEqual({ done: true });
+    const answer = { link: 'http://render.localhost/cpt_a', hasCropped: false };
+    for (let time = 0; time < 2; time++) expect(await share('cpt_a')).toEqual(answer);
     expect(await user.ask('GET', '/sharing')).toEqual({
       address: 'http://render.localhost',
       conceptIds: ['cpt_a'],
@@ -134,6 +135,21 @@ describe('the user', () => {
     user = await signedInClient();
     expect(await shared()).toEqual([]);
     expect((await readPage('cpt_money')).page.title).toBe('cpt_money');
+  });
+
+  it('is told when a picture in a drawing is cropped, because strangers get the whole file', async () => {
+    const picture = (crop: object | null) => ({
+      elements: [{ id: 'p', type: 'image', fileId: 'f', crop }],
+    });
+    const page = [block('callout', {}), block('drawing', { drawingId: 'drw_x' })];
+    await program.store([
+      drawn('drw_x', 'excalidraw', picture({ x: 1, y: 1, width: 10, height: 10 })),
+      drawn('drw_y', 'excalidraw', picture(null)),
+      ...withPage('cpt_a', page),
+      ...withPage('cpt_b', [block('drawing', { drawingId: 'drw_y' })]),
+    ]);
+    expect(await share('cpt_a')).toMatchObject({ hasCropped: true });
+    expect(await share('cpt_b')).toMatchObject({ hasCropped: false });
   });
 
   it('is the only one who does that: a program with a key and an AI are refused', async () => {
@@ -388,7 +404,10 @@ describe('a page for strangers', () => {
     });
     expect(concepts).toEqual([]);
     expect(lines).toMatchObject([{ sourceId: 'concept0', targetId: 'concept1', typeId: 'kind1' }]);
-    expect(kinds.map(({ name }) => name)).toEqual(['rlt_boss', 'rlt_uses']);
+    expect(kinds).toMatchObject([
+      { name: 'rlt_boss', inverseName: '' },
+      { name: 'rlt_uses', inverseName: '' },
+    ]);
 
     for (const [what, words] of Object.entries(SECRETS)) {
       expect(html, what).not.toContain(words);
@@ -463,6 +482,70 @@ describe('a page for strangers', () => {
     expect(answer.lines).toMatchObject([{ sourceId: 'concept0', targetId: 'concept1' }]);
   });
 
+  it('has of each line only the words and the note that the picture shows', async () => {
+    const line = (id: string, sourceId: string, targetId: string, more: object) => {
+      const typeId = `rlt_${id}`;
+      const change = connection(`rel_${id}`, sourceId, targetId, typeId);
+      const value = { ...(change.value as object), directed: true, ...more };
+      const words = { name: `${id} name`, inverseName: `${id} inverse` };
+      const type = kind(typeId);
+      return [
+        { ...type, value: { ...(type.value as object), ...words } },
+        { ...change, value },
+      ] as RecordChange[];
+    };
+    const ids = ['a', 'b', 'c', 'd'];
+    const lines = [
+      ...line('down', 'cpt_a', 'cpt_b', { note: 'N1' }),
+      ...line('up', 'cpt_c', 'cpt_a', { label: 'L2', note: 'N2' }),
+      ...line('own', 'cpt_a', 'cpt_d', { label: 'L3' }),
+      ...line('beside', 'cpt_b', 'cpt_c', { label: 'L4' }),
+      ...line('noted', 'cpt_c', 'cpt_d', { note: 'N5' }),
+    ];
+    const at = { x: 0, y: 0, width: 9, height: 9, shape: 'rounded' };
+    await program.store([
+      ...ids.map((id) => concept(`cpt_${id}`)),
+      ...lines,
+      drawn('drw_map', MINDMAP_FORMAT, {
+        branches: ids.map((id) => ({
+          id,
+          text: id,
+          link: `/concepts/cpt_${id}`,
+          ...(id !== 'a' && { parent: 'a' }),
+        })),
+        lines: [
+          { id: 'l1', from: 'b', to: 'c', text: 'W1' },
+          { id: 'l2', from: 'b', to: 'gone', text: 'W2', note: 'N6' },
+        ],
+      }),
+      drawn('drw_graph', GRAPH_FORMAT, {
+        nodes: [
+          { ...at, id: 'a', text: 'a', link: '/concepts/cpt_a' },
+          { ...at, id: 'd', text: 'd', link: '/concepts/cpt_d' },
+        ],
+        arrows: [
+          { id: 'a1', from: 'a', to: 'gone', text: 'W3', note: 'N7', typeId: 'rlt_up' },
+          { id: 'a2', from: 'a', to: 'd', text: 'W4', typeId: 'rlt_beside' },
+        ],
+        frames: [],
+        hiddenLineIds: [],
+      }),
+      ...withPage('cpt_page', [
+        block('drawing', { drawingId: 'drw_map' }),
+        block('drawing', { drawingId: 'drw_graph' }),
+      ]),
+    ]);
+    await share('cpt_page');
+    const wordsIn = async (path: string) =>
+      [...(await (await visit(path)).text()).matchAll(/"((?:[NLW]\d)|\w+ (?:name|inverse))"/g)]
+        .map(([, word]) => word)
+        .toSorted();
+    expect(await wordsIn('/cpt_page/drw_map')).toEqual(
+      ['down name', 'up inverse', 'L3', 'noted name', 'N5'].toSorted(),
+    );
+    expect(await wordsIn('/cpt_page/drw_graph')).toEqual(['L3', 'W4']);
+  });
+
   it('has drawings of Excalidraw without what only the program stores, and with the pictures in them', async () => {
     const [used, removed] = [await upload('used.png'), await upload(SECRETS.fileName)];
     const { scene } = sceneOf([
@@ -491,6 +574,13 @@ describe('a page for strangers', () => {
         ...elements,
         image('c', 'file-used'),
         { ...elements[0], id: 'e', type: 'embeddable', link: 'https://example.org/secret' },
+        { ...elements[1], id: 'f', text: 'secret', originalText: 'secret', isDeleted: true },
+        {
+          ...elements[1],
+          id: 'g',
+          text: 'see cpt_0123\n456789ab',
+          originalText: 'see cpt_0123456789ab',
+        },
       ],
       appState: { ...appState, viewBackgroundColor: '#fff', name: SECRETS.conflict },
     };
@@ -510,7 +600,9 @@ describe('a page for strangers', () => {
       'rectangle',
       'text',
       'image',
+      'text',
     ]);
+    expect(shown[5]).toMatchObject({ text: 'see …', originalText: 'see …' });
     expect(shown[0]).toMatchObject({ link: null, customData: { note: 'Hi' } });
     expect(text).not.toMatch(/secret|haostudy|versionNonce|updated"|locked|cpt_b/i);
 
@@ -519,17 +611,21 @@ describe('a page for strangers', () => {
     expect(await statusOf(`/cpt_a/${used}`)).toBe(404);
     await share('cpt_b');
     expect((await readDrawing('/cpt_a/drw_x')).content.scene).toMatchObject({
-      elements: [{ link: '/concepts/cpt_b' }, {}, { link: null }, {}, {}],
+      elements: [{ link: '/concepts/cpt_b' }, {}, { link: null }, {}, {}, {}],
     });
   });
 
   it('has no drawing of a kind about which nobody has decided', async () => {
+    const formats = ['hologram', 'constructor'];
     await program.store([
-      drawn('drw_new', 'hologram', { secret: SECRETS.conflict }),
-      ...withPage('cpt_a', [block('drawing', { drawingId: 'drw_new' })]),
+      ...formats.map((format) => drawn(`drw_${format}`, format, { secret: SECRETS.conflict })),
+      ...withPage(
+        'cpt_a',
+        formats.map((format) => block('drawing', { drawingId: `drw_${format}` })),
+      ),
     ]);
     await share('cpt_a');
-    expect(await statusOf('/cpt_a/drw_new')).toBe(404);
+    for (const format of formats) expect(await statusOf(`/cpt_a/drw_${format}`)).toBe(404);
   });
 });
 

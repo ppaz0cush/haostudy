@@ -14,6 +14,13 @@ export interface SharedConcepts {
   conceptIds: Id[];
 }
 
+/** The answer to sharing one. */
+export interface SharedConcept {
+  link: string;
+  /** Whether a drawing on it has a picture of which only a part is shown. Strangers get the whole file, and the browser cuts it. */
+  hasCropped: boolean;
+}
+
 /** The page of a concept as strangers get it, with nothing in it that they must not see: `server/public/concept`. */
 export interface PublicConcept {
   id: Id;

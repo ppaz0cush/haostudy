@@ -162,7 +162,7 @@ export function publicText(blocks: readonly DocBlock[], surroundings: Surroundin
     return props;
   };
   const visit = (block: DocBlock): DocBlock[] => {
-    const names = PUBLIC_BLOCKS[block.type];
+    const names = Object.hasOwn(PUBLIC_BLOCKS, block.type) && PUBLIC_BLOCKS[block.type];
     const kind = BLOCK_KINDS[block.type];
     if (!names || !kind) return [];
     const props = resolve(block.type, look(block.props, [...names, 'note'], propertiesOf(kind)));

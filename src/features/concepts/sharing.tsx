@@ -18,24 +18,34 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { nameOf } from './concept-name';
 
+const nothing = () => {};
+
 const copy = (link: string): Promise<boolean> =>
   navigator.clipboard.writeText(link).then(
     () => true,
     () => false,
   );
 
+const IF_IT_WAS = 'If it was shared after all, “Shared” appears at the top of its page.';
+
 async function share(concept: Concept): Promise<void> {
   const name = `“${nameOf(concept)}”`;
   try {
-    const isCopied = await copy(await shareConcept(concept.id));
+    const { link, hasCropped } = await shareConcept(concept.id);
+    const isCopied = await copy(link);
     toast({
       id: 'sharing',
       title: isCopied ? `Link to ${name} copied` : `${name} is shared`,
-      description:
-        'Everybody who has the link can read this page without a password, also what you write there later.',
+      description: `Everybody who has the link can read this page without a password, also what you write there later.${hasCropped ? ' Of a picture that is cropped in a drawing, somebody who knows how can also see the rest.' : ''}`,
     });
   } catch (error) {
-    toast({ id: 'sharing', title: `${name} could not be shared`, description: reasonOf(error) });
+    // The answer can have been lost on its way back.
+    void loadSharing().catch(nothing);
+    toast({
+      id: 'sharing',
+      title: `${name} could not be shared`,
+      description: `${reasonOf(error)} ${IF_IT_WAS}`,
+    });
   }
 }
 
@@ -90,8 +100,6 @@ export function SharedButton({ concept }: { concept: Concept }) {
     </Button>
   );
 }
-
-const nothing = () => {};
 
 /** Knows what is shared as long as the app is open, and says when something is not any more that he has not ended himself. */
 export function SharingHost(): null {
