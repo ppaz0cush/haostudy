@@ -5,7 +5,7 @@ import {
   type TableName,
   type WireRecord,
 } from '@/contract';
-import type { Drawing, Id, RichDocument, Space } from '@/domain';
+import type { Drawing, Id, RichDocument } from '@/domain';
 import { unknownContent } from '@/domain/document/unknown-content';
 import { formatSize, plural } from '@/shared/lib/format';
 import { ApiError } from '../../server/http/errors.ts';
@@ -26,7 +26,6 @@ import {
 import { drawingsInBlocks, filesInBlocks, filesInDrawing } from './references.ts';
 import { readRenderPages } from './render-pages.ts';
 import type { Source } from './source.ts';
-import { findUnusedRecords } from './unused-files.ts';
 import { textOfVersion } from './versions.ts';
 
 export interface Finding {
@@ -57,17 +56,11 @@ export async function checkIntegrity(source: Source): Promise<Finding[]> {
   return findings.filter(({ items }) => items.length > 0);
 }
 
-/** Nothing for the present data of the main workspace, where almost everything is. */
-const PLACES: Readonly<Record<Space, { present: string; putAside: string }>> = {
-  main: { present: '', putAside: ' in the data' },
-  draft: { present: ' in Draft', putAside: ' in data of Draft' },
-  wiki: { present: ' in the Wiki', putAside: ' in data of the Wiki' },
-  tech: { present: ' in Tech', putAside: ' in data of Tech' },
-  life: { present: ' in Life', putAside: ' in data of Life' },
-};
 function placeOf(workspace: WorkspaceRow): string {
-  const { present, putAside } = PLACES[spaceOf(workspace)];
-  return isCurrent(workspace) ? present : `${putAside} that was put aside (${workspace.id})`;
+  const space = spaceOf(workspace);
+  return isCurrent(workspace)
+    ? ` in ${space}`
+    : ` in data of ${space} that was put aside (${workspace.id})`;
 }
 
 function checkDatabase({ db }: Source): Finding[] {
@@ -99,6 +92,13 @@ async function checkFiles(
     sha256: string;
     size: number;
   }[];
+  const sizes = new Map(known.map(({ sha256, size }) => [sha256, size]));
+  if (!source.hasFiles) {
+    return {
+      sizes,
+      files: [note('files', 'The files were not looked at', ['This is only a database'])],
+    };
+  }
   const missing: string[] = [];
   const damaged: string[] = [];
   const names = nameFiles(source);
@@ -108,7 +108,6 @@ async function checkFiles(
     if (!content) missing.push(label);
     else if (content.byteLength !== size || sha256Of(content) !== sha256) damaged.push(label);
   }
-  const sizes = new Map(known.map(({ sha256, size }) => [sha256, size]));
   const unknown = ((await source.listFiles()) ?? []).filter(({ sha256 }) => !sizes.has(sha256));
   return {
     sizes,
@@ -265,7 +264,7 @@ const findUnused = ({ db }: Source, workspaceId: string, records: WireTables): F
   ),
   note(
     'unused-files',
-    'Files are used by nothing. “clean-files” deletes them after 30 days',
-    findUnusedRecords(db, workspaceId).map(({ id, name }) => `${id}: ${name}`),
+    'Files are used by nothing. The app never deletes one',
+    withoutMention(db, workspaceId, records.attachments).map(({ id, name }) => `${id}: ${name}`),
   ),
 ];

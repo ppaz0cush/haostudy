@@ -48,9 +48,8 @@ it('says what to do before a command needs the first library', () => {
   for (const file of ['package.json', 'package-lock.json', 'tools']) {
     cpSync(file, join(project, file), { recursive: true });
   }
-  const { status, stderr } = spawnSync(process.execPath, ['tools/cli.ts', 'health'], {
+  const { status, stderr } = spawnSync(process.execPath, ['tools/cli.ts', 'stats'], {
     cwd: project,
-    env: { ...process.env, HAOSTUDY_DATA: join(project, 'data') },
     encoding: 'utf8',
   });
   expect(status).toBe(2);

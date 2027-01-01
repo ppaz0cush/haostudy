@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { useEntities } from '@/data';
 import {
   filterTable,
-  givenByFilter,
+  givenInTable,
   sortConcepts,
   type Concept,
   type Id,
@@ -22,9 +22,9 @@ import { AddExampleContent } from './AddExampleContent';
 import { ColumnsButton } from './ColumnsButton';
 import { changeable, factEntries } from './concept-menu';
 import { clearFilter, isFiltered, TableFilters } from './filters/TableFilters';
-import { layoutOf } from './layouts';
 import type { OpenTableView } from './open-view';
 import type { ShownTableView } from './table-actions';
+import { ConceptTable } from './table/ConceptTable';
 import { TableViewActions } from './TableViewActions';
 import { useTableContext } from './use-table-context';
 
@@ -32,11 +32,11 @@ const NONE: ReadonlySet<Id> = new Set();
 
 interface TableViewPaneProps {
   view: OpenTableView;
-  /** In front of the buttons: the table views of the folder, or the name of the only one. */
+  /** In front of the buttons: the table views of the folder. */
   tabs: ReactNode;
 }
 
-/** A table view with everything around it: its actions, its filters, what can be done with a selection, and its concepts as a table or in another way. */
+/** A table view with everything around it: its actions, its filters, what can be done with a selection, and its concepts. */
 export function TableViewPane({ view, tabs }: TableViewPaneProps) {
   const all = useEntities((state) => state.concepts);
   const facts = useFacts();
@@ -46,7 +46,11 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
     () => sortConcepts(filterTable(all.values(), filter, context), layout.sorting, context),
     [all, filter, layout.sorting, context],
   );
-  const given = useMemo(() => givenByFilter(filter, context), [filter, context]);
+  const { defaults } = view;
+  const given = useMemo(
+    () => givenInTable({ filter, defaults }, context),
+    [filter, defaults, context],
+  );
 
   // What is selected in one table view is not selected in the next one.
   const [chosen, setChosen] = useState({ viewId: id, ids: NONE });
@@ -68,7 +72,6 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
     practiceOrder: view.practiceOrder,
     setPracticeOrder: (practiceOrder) => view.change('Change order of practice', { practiceOrder }),
   };
-  const { Content } = layoutOf(layout.display);
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
@@ -134,7 +137,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
         onClickCapture={() => setPeekList('concept', shown.conceptIds)}
         onKeyDownCapture={() => setPeekList('concept', shown.conceptIds)}
       >
-        <Content
+        <ConceptTable
           key={id}
           handle={table}
           view={view}

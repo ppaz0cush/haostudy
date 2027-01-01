@@ -5,7 +5,7 @@ import type { Addresses, Page } from './page.ts';
 
 /** Links that copy the address of the browser have the name of a server and of a workspace in front. */
 const PAGE_OF_APP = new RegExp(
-  String.raw`^(?:https?:\/\/[^/?#]+)?(?:\/(?:${SPACES.join('|')}))?(\/(?:concepts|questions|documents|boards)\/[\w-]+)\/?(?:[?#].*)?$`,
+  String.raw`^(?:https?:\/\/[^/?#]+)?(?:\/(?:${SPACES.join('|')}))?(\/concepts\/[\w-]+)\/?(?:[?#].*)?$`,
 );
 /** Everything else, above all `javascript:`, must not run when somebody opens a backup. */
 const HARMLESS = /^(https?|mailto|tel):/i;

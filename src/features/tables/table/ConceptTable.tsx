@@ -1,8 +1,14 @@
 import { FileText, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { Concept, Id, TableLayout } from '@/domain';
-import { nameOf } from '@/features/concepts';
-import { changeConcepts, fieldMenu, useFacts, type ConceptFact } from '@/features/fields';
+import { useMemo, useState, type ReactNode, type Ref } from 'react';
+import type { Concept, Id, TableContext, TableLayout } from '@/domain';
+import { nameOf, type NewConceptGiven } from '@/features/concepts';
+import {
+  changeConcepts,
+  defaultEntry,
+  fieldMenu,
+  useFacts,
+  type ConceptFact,
+} from '@/features/fields';
 import { openConcept, PeekLink, usePeek } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { completesSequence, keyOf, SHORTCUTS } from '@/shared/shortcuts';
@@ -12,12 +18,13 @@ import {
   DataTable,
   type ArrangedRows,
   type DataTableColumn,
+  type DataTableHandle,
 } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMoreColumns } from '../ColumnsButton';
 import { setColumns, shownColumns, TITLE } from '../columns';
 import { rowMenu } from '../concept-menu';
-import type { LayoutProps } from '../layouts';
+import { liveDefaults, type OpenTableView } from '../open-view';
 import { NewRow } from './NewRow';
 
 /** The rows come sorted, so a column only has to say that it can be sorted by. */
@@ -67,7 +74,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
     ),
 });
 
-const columnOf = (fact: ConceptFact): DataTableColumn<Concept> => {
+const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
   const { name, label, width, align, text, render, isEmpty, edit, own } = fact;
   return {
     id: name,
@@ -80,10 +87,34 @@ const columnOf = (fact: ConceptFact): DataTableColumn<Concept> => {
     compare: SORTED_ALREADY,
     descendingFirst: DESCENDING_FIRST.includes(name),
     ...(edit && { edit: ({ id }, anchor) => edit(anchor, [id]) }),
-    ...(own && { menuEntries: (anchor) => fieldMenu(own, anchor) }),
+    menuEntries: (anchor) => [
+      ...defaultEntry(fact, {
+        anchor,
+        value: liveDefaults(view),
+        onChange: (defaults) => view.change('Change what new concepts get', { defaults }),
+      }),
+      ...(own ? fieldMenu(own, anchor) : []),
+    ],
   };
 };
 
+interface ConceptTableProps {
+  /** Lets the filters give the keyboard to the table. */
+  handle: Ref<DataTableHandle>;
+  /** With its columns, its sorting, and `change` for both. */
+  view: OpenTableView;
+  /** What is in it now: after its filter, in its order. */
+  concepts: readonly Concept[];
+  context: TableContext;
+  selection: ReadonlySet<Id>;
+  onSelectionChange: (selection: ReadonlySet<Id>) => void;
+  /** What a concept gets that is made here. */
+  given: NewConceptGiven;
+  /** What to show while there is no concept. */
+  empty: ReactNode;
+}
+
+/** The concepts of a table view as rows. It starts anew for each table view. */
 export function ConceptTable({
   handle,
   view,
@@ -93,7 +124,7 @@ export function ConceptTable({
   onSelectionChange,
   given,
   empty,
-}: LayoutProps) {
+}: ConceptTableProps) {
   const { target } = usePeek();
   const facts = useFacts();
   const [renamedId, setRenamedId] = useState<Id | null>(null);
@@ -105,9 +136,9 @@ export function ConceptTable({
         if (name === TITLE) return [titleColumn(renamedId, () => setRenamedId(null))];
         // One that was deleted stays in the table view, and comes back with its field.
         const fact = facts.find((candidate) => candidate.name === name);
-        return fact ? [columnOf(fact)] : [];
+        return fact ? [columnOf(fact, view)] : [];
       }),
-    [names, facts, renamedId],
+    [names, facts, renamedId, view],
   );
   const rows = useMemo(
     (): ArrangedRows<Concept> => ({
@@ -159,7 +190,7 @@ export function ConceptTable({
       columns={columns}
       layout={layout}
       onLayoutChange={change}
-      scrollKey={view.id ?? ''}
+      scrollKey={view.id}
       openId={target?.type === 'concept' ? target.id : null}
       onOpen={({ id }) => openConcept(id)}
       selection={selection}

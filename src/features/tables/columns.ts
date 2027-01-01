@@ -1,4 +1,4 @@
-import type { Id, TableField } from '@/domain';
+import type { TableField } from '@/domain';
 import type { OpenTableView } from './open-view';
 
 /** The name of a concept. It is always shown, because it is the only way to open one. */
@@ -20,6 +20,3 @@ export const hideColumn = (view: OpenTableView, name: string): void =>
     'Hide column',
     shownColumns(view.live.get()).filter((other) => other !== name),
   );
-
-/** A new field gets its column where it was made. A block on a page is no record, so nobody else can do that for it. */
-export const shownInOf = ({ id }: OpenTableView): Id | undefined => id ?? undefined;

@@ -7,9 +7,7 @@ export const isDamage = (error: unknown): boolean =>
 
 export class DamagedDatabase extends Refusal {
   constructor(which: string, reason: string) {
-    super(
-      `The database ${which} is damaged: ${reason}. Nothing was changed. docs/maintenance.md explains what to do, in “The database is damaged”.`,
-    );
+    super(`The database ${which} is damaged: ${reason}. Nothing was changed.`);
   }
 }
 

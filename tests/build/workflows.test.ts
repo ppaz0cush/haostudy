@@ -48,17 +48,15 @@ describe('the workflows on GitHub', () => {
 
   it('leave out no scenario when several computers share them', () => {
     const { jobs } = parse(workflows['check.yml']!) as {
-      jobs: { scenarios: { strategy: { matrix: { part: { tests: string }[] } } } };
+      jobs: {
+        scenarios: { strategy: { matrix: { part: number[] } }; steps: { run?: string }[] };
+      };
     };
-    const parts = jobs.scenarios.strategy.matrix.part.map(({ tests }) => tests);
-    const alone = parts.filter((tests) => !tests.includes('--shard'));
-    expect(alone).toHaveLength(1);
-    const count = parts.length - 1;
-    expect(parts.filter((tests) => tests.includes('--shard'))).toEqual(
-      Array.from(
-        { length: count },
-        (_, index) => `--grep-invert ${alone[0]} --shard=${index + 1}/${count}`,
-      ),
+    const { strategy, steps } = jobs.scenarios;
+    const { part: parts } = strategy.matrix;
+    expect(parts).toEqual(parts.map((_, index) => index + 1));
+    expect(steps.map(({ run }) => run)).toContain(
+      `npm run test:e2e -- --shard=\${{ matrix.part }}/${parts.length}`,
     );
   });
 

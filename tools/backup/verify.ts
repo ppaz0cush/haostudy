@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { tell } from '../command.ts';
-import { readDatabase } from '../data/check.ts';
+import { readDatabase } from '../data/database.ts';
 import { databaseIn, dataFolderAt, type DataFolder } from '../data/folder.ts';
 import { applyMigrations, readMigrations } from '../data/migrations.ts';
 import { compare, type Comparison } from '../stored/compare.ts';
