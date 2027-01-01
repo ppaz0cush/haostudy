@@ -3,6 +3,7 @@ import {
   type ContentTable,
   type Delta,
   type FoundPage,
+  type Leads,
   type Mention,
   type MentionPage,
   type Position,
@@ -212,6 +213,23 @@ export function createServerGateway(
     async findLeading(conceptIds) {
       const path = pathOf(currentId, 'links');
       return (await connection.send<{ links: Leading[] }>('POST', path, { conceptIds })).links;
+    },
+
+    readLeads(since) {
+      const query = since
+        ? `?${new URLSearchParams({ revision: String(since.revision), head: since.head })}`
+        : '';
+      return connection.get<Leads>(`${pathOf(currentId, 'uses')}${query}`);
+    },
+
+    async findParts(places) {
+      const path = pathOf(currentId, 'uses', 'parts');
+      return (await connection.send<{ parts: (Id | null)[] }>('POST', path, { places })).parts;
+    },
+
+    async findWritten(documentIds) {
+      const path = pathOf(currentId, 'uses', 'texts');
+      return (await connection.send<{ written: Id[] }>('POST', path, { documentIds })).written;
     },
 
     searchTexts(query, limit, { types, boardIds, topicIds, subpageIds }) {

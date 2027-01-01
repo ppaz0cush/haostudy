@@ -1,15 +1,19 @@
 import { create } from 'zustand';
 import type { Mention, TableName } from '@/contract';
 import {
+  conceptLinksIn,
+  conceptsOnDrawing,
   isSame,
   linksIn,
   linksInDrawing,
+  referencedDrawingIds,
   type Concept,
   type Drawing,
   type Id,
   type Question,
   type RichDocument,
 } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import type { UnsavedChange } from './gateway/types';
 import { getGateway, persistence, useSaveStatus } from './persistence';
 
@@ -45,11 +49,17 @@ const LINKING: readonly TableName[] = ['documents', 'drawings', 'concepts', 'que
 function linking(table: TableName, record: object | null | undefined): unknown {
   if (!record) return null;
   if (table === 'documents') {
-    const links = linksIn((record as RichDocument).blocks);
+    const { blocks } = record as RichDocument;
+    const links = IS_NEW
+      ? [...conceptLinksIn(blocks), ...referencedDrawingIds(blocks)]
+      : linksIn(blocks);
     return links.length > 0 ? links : null;
   }
   if (table === 'drawings') {
-    const links = linksInDrawing(JSON.stringify((record as Drawing).content.scene));
+    const { content } = record as Drawing;
+    // In Tech and Life, its page also says what kind of drawing it has, so a new one counts as well.
+    if (IS_NEW) return [content.format, ...conceptsOnDrawing(content)];
+    const links = linksInDrawing(JSON.stringify(content.scene));
     return links.length > 0 ? links : null;
   }
   // A board that is there or not makes a difference, whatever is drawn on it.

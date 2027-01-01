@@ -151,5 +151,6 @@ export function toConnection(
     label,
     createdAt,
     updatedAt,
-  } satisfies Complete<'relationships', 'sourceId' | 'targetId' | 'typeId'>;
+    // `note` is only in Tech and Life, and package E tells programs about it (docs/redesign/design.md).
+  } satisfies Complete<'relationships', 'sourceId' | 'targetId' | 'typeId' | 'note'>;
 }

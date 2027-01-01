@@ -1,7 +1,17 @@
-import { COLLECTION_NAMES, needingFieldsOf, type Id, type RecordRef, type Use } from '@/domain';
+import {
+  COLLECTION_NAMES,
+  isNewSpace,
+  needingFieldsOf,
+  type Id,
+  type RecordRef,
+  type Use,
+} from '@/domain';
 import type { RecordChange } from '@/contract';
 import { DRAWINGS_OF_LIVING, TEXT_FIELDS } from '../history/deleted';
 import { DEFINITIONS } from '../records/definitions';
+import { idAtStart } from '../uses/links';
+import { bringUpToDate } from '../uses/table';
+import { spaceIn } from '../workspaces/spaces';
 
 interface Row {
   of: Id;
@@ -25,30 +35,37 @@ const REFERRING = COLLECTION_NAMES.flatMap((collection) =>
   }),
 );
 
-const ADDRESSES = "('/concepts/'), ('/questions/')";
+/** In Tech and Life, a question, a board or a template has become a concept with the same id, and the addresses from before lead to it. */
+const addresses = (isNew: boolean) =>
+  (isNew ? ['concepts', 'questions', 'boards', 'templates'] : ['concepts', 'questions'])
+    .map((name) => `('/${name}/')`)
+    .join(', ');
 const behindAddress = (text: string) =>
   `substr(${text}, instr(${text}, a.address) + length(a.address))`;
-/** What is no part of an id ends it. */
-const ID_SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-export const idAtStart = (text: string): string =>
-  `substr(${text}, 1, length(${text}) - length(ltrim(${text}, '${ID_SIGNS}')))`;
+
+/** The drawings on the pages of concepts, as `DRAWINGS_OF_LIVING` has those of boards. Needs `bringUpToDate`. */
+const DRAWINGS_ON_PAGES = `
+  SELECT shown.value AS id, 'concepts' AS owner_table, c.id AS owner_id
+  FROM concepts c CROSS JOIN uses u ON u.workspace_id = ?1 AND u.table_name = 'documents' AND u.record_id = c.document_id
+  CROSS JOIN json_each(u.drawing_ids) shown WHERE c.workspace_id = ?1`;
 
 /**
  * Whose texts and drawings mention something created: those written since batch ?3, except the ones in ?4, and in addition the
- * pairs of text and id in ?5. What returns with its text or drawing is in ?6. A drawing in a text has no such links. The ids are cut out of a text one after the other, because
+ * pairs of text and id in ?5. What returns with its text or drawing is in ?6. Only in Tech and Life, a drawing in a text has such links. The ids are cut out of a text one after the other, because
  * taking all of them apart needs far more time.
  */
-const MENTIONING = `
-  WITH RECURSIVE addresses(address) AS (VALUES ${ADDRESSES}),
-  boards_drawn(id, owner_id) AS MATERIALIZED (SELECT id, owner_id FROM (${DRAWINGS_OF_LIVING})),
+const mentioning = (isNew: boolean) => `
+  WITH RECURSIVE addresses(address) AS (VALUES ${addresses(isNew)}),
+  drawn(id, owner_table, owner_id) AS MATERIALIZED (SELECT id, owner_table, owner_id FROM (${isNew ? DRAWINGS_ON_PAGES : DRAWINGS_OF_LIVING})),
   -- D1 joins at most five parts at once.
   others(collection, id, text) AS MATERIALIZED (
-    SELECT 'boards', owner_id, id FROM boards_drawn
+    SELECT owner_table, owner_id, id FROM drawn
     UNION ALL SELECT value->>0, value->>1, value->>2 FROM json_each(?6)
+    UNION ALL SELECT 'practiceResults', id, document_id FROM practice_results WHERE workspace_id = ?1 AND document_id IS NOT NULL
   ),
   written(id, revision, words) AS (
     SELECT id, revision, blocks FROM documents WHERE workspace_id = ?1 AND revision >= ?3
-    UNION ALL SELECT t.id, t.revision, t.content FROM boards_drawn b CROSS JOIN drawings t
+    UNION ALL SELECT t.id, t.revision, t.content FROM drawn b CROSS JOIN drawings t
       ON t.workspace_id = ?1 AND t.id = b.id WHERE t.revision >= ?3
   ),
   following(id, revision, address, rest) AS (
@@ -61,14 +78,19 @@ const MENTIONING = `
     SELECT DISTINCT id, revision, ${idAtStart('head')} FROM (SELECT id, revision, substr(rest, 1, 100) AS head FROM following)
     UNION SELECT value->>0, NULL, value->>1 FROM json_each(?5)
   )
-  SELECT m.of, m.revision, o.collection, o.id FROM mentions m JOIN (${TEXT_FIELDS.map(
-    ({ name, table, column }) =>
-      `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
-  ).join(' UNION ALL ')}
+  SELECT m.of, m.revision, o.collection, o.id FROM mentions m JOIN (${TEXT_FIELDS.filter(
+    ({ name }) => name !== 'practiceResults',
+  )
+    .map(
+      ({ name, table, column }) =>
+        `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
+    )
+    .join(' UNION ALL ')}
     UNION ALL SELECT collection, id, text FROM others) o ON o.text = m.text
   WHERE m.of IN (SELECT value FROM json_each(?2))`;
 
 const MENTION = /\/(?:concept|question)s\/([\w-]+)/g;
+const MENTION_IN_NEW = /\/(?:concept|question|board|template)s\/([\w-]+)/g;
 
 const wordsIn = (value: RecordChange['value']): string =>
   value && 'blocks' in value ? value.blocks : value && 'content' in value ? value.content : '';
@@ -93,18 +115,19 @@ export async function findUses(
   { workspaceId, created, untouchedTexts, texts, returning, loaded }: Created,
 ): Promise<Use[]> {
   if (created.size === 0) return [];
+  const isNew = isNewSpace(spaceIn(db));
   const since = new Map([...created].map(([{ id }, first]) => [id, first]));
   const kinds = Map.groupBy(created.keys(), ({ collection }) => collection);
   const isMentioned = kinds.has('concepts') || kinds.has('questions');
   const mentions = texts.flatMap(({ id, value }) =>
-    [...wordsIn(value).matchAll(MENTION)].map(([, of]) => [id, of]),
+    [...wordsIn(value).matchAll(isNew ? MENTION_IN_NEW : MENTION)].map(([, of]) => [id, of]),
   );
   const referring = REFERRING.flatMap(({ target, statement }) => {
     const ids = kinds.get(target)?.map(({ id }) => id);
     return ids ? [db.prepare(statement).bind(workspaceId, JSON.stringify(ids))] : [];
   });
-  const mentioning = db
-    .prepare(MENTIONING)
+  const mentioned = db
+    .prepare(mentioning(isNew))
     .bind(
       workspaceId,
       JSON.stringify([...since.keys()]),
@@ -113,9 +136,10 @@ export async function findUses(
       JSON.stringify(mentions),
       JSON.stringify(returning),
     );
-  const statements = [...referring, ...(isMentioned ? [mentioning] : [])];
+  const statements = [...referring, ...(isMentioned ? [mentioned] : [])];
   if (statements.length === 0) return [];
-  const results = await db.batch<Row>(statements);
+  const before = isMentioned && isNew ? bringUpToDate(db) : [];
+  const results = (await db.batch<Row>([...before, ...statements])).slice(before.length);
   return results.flatMap(({ results: rows }, index) =>
     rows
       .filter(({ id }) => index >= referring.length || !loaded.has(id))

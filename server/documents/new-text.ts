@@ -6,7 +6,11 @@ import { loadShown, referencesIn, toBlocks, writeText } from './text';
 
 interface FirstText {
   load: readonly Selection[];
-  write: (copy: WorkingCopy, table: Exclude<TextCollection, 'attempts'>, id: Id) => void;
+  write: (
+    copy: WorkingCopy,
+    table: Exclude<TextCollection, 'attempts' | 'practiceResults'>,
+    id: Id,
+  ) => void;
 }
 
 /** The text that a concept, question or template gets while it is created. */

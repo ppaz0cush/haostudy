@@ -12,8 +12,12 @@ import {
   type Board,
   type BoardFrame,
   type BoardNode,
+  type Choice,
   type Concept,
   type Confidence,
+  type Field,
+  type Folder,
+  type PracticeResult,
   type Preferences,
   type Question,
   type QuestionReview,
@@ -22,6 +26,7 @@ import {
   type SavedView,
   type SearchFilter,
   type Subpage,
+  type TableView,
   type Template,
   type Topic,
 } from '@/domain';
@@ -30,12 +35,26 @@ import { capitalize, formatDateTime } from '@/shared/lib/format';
 
 const DATES = { createdAt: 'Created', updatedAt: 'Modified', datesSetAt: 'Dates' };
 /** What nobody changes, but what follows from something else. */
-type Following = 'id' | 'reviewCount' | 'lastReviewedAt' | 'previousConfidence';
+type Following =
+  | 'id'
+  | 'reviewCount'
+  | 'lastReviewedAt'
+  | 'previousConfidence'
+  | 'lastResult'
+  | 'practicedAt'
+  | 'practiceCount'
+  | 'previousRating';
 type LabelsOf<T> = Record<Exclude<keyof T, Following | keyof typeof DATES>, string>;
 
 /** How the app calls what can be different. The compiler asks for the name of every new field. */
 const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = {
-  concept: { ...FIELD_LABELS, documentId: 'Text' } satisfies LabelsOf<Concept>,
+  concept: {
+    ...FIELD_LABELS,
+    documentId: 'Text',
+    typeId: 'Type',
+    missed: 'Missed',
+    values: 'Fields',
+  } satisfies LabelsOf<Concept>,
   question: {
     ...FIELD_LABELS,
     difficulty: 'Difficulty',
@@ -45,6 +64,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     name: 'Name',
     description: 'Description',
     color: 'Color',
+    parentId: 'Inside',
     fundamentalConceptIds: 'Fundamentals',
     order: 'Order',
   } satisfies LabelsOf<Topic>,
@@ -70,6 +90,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     typeId: 'Kind',
     directed: 'Has a direction',
     label: 'Label',
+    note: 'Note',
   } satisfies LabelsOf<Relationship>,
   'connection kind': {
     name: 'Name',
@@ -125,6 +146,34 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     topicIds: 'Topics',
     order: 'Order',
   } satisfies LabelsOf<Template>,
+  field: {
+    name: 'Name',
+    holds: 'Holds',
+    isMultiple: 'Can have several',
+    order: 'Order',
+  } satisfies LabelsOf<Field>,
+  choice: {
+    fieldId: 'Field',
+    name: 'Name',
+    color: 'Color',
+    order: 'Order',
+  } satisfies LabelsOf<Choice>,
+  folder: { name: 'Name', parentId: 'Inside', order: 'Order' } satisfies LabelsOf<Folder>,
+  'table view': {
+    folderId: 'Folder',
+    name: 'Name',
+    filter: 'Filter',
+    columns: 'Columns',
+    layout: 'Columns and sorting',
+    practiceOrder: 'Order of practice',
+    order: 'Order',
+  } satisfies LabelsOf<TableView>,
+  result: {
+    conceptId: 'Concept',
+    rating: 'Result',
+    documentId: 'Text',
+    seconds: 'Seconds',
+  } satisfies LabelsOf<PracticeResult>,
   /** Of a template of the search. Any other setting is one value, which needs no label. */
   setting: {
     name: 'Name',
@@ -171,7 +220,7 @@ const labelOf = (type: ActivityType, name: string): string =>
 /** What is no name after "its". */
 const IN_SENTENCES: Readonly<Record<string, string>> = {
   archivedAt: 'whether it is archived',
-  parentId: 'the page that it is in',
+  parentId: 'where it is',
   frameId: 'the frame that it is in',
   sourceId: 'where it begins',
   targetId: 'where it ends',

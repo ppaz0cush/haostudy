@@ -40,6 +40,11 @@ const LISTED: Record<TableName, ({ kind: ListKind } & Answer) | null> = {
   drawings: { kind: 'drawings' },
   attachments: { kind: 'files' },
   documents: null,
+  fields: null,
+  choices: null,
+  folders: null,
+  tableViews: null,
+  practiceResults: null,
 };
 
 /** Where the API changes each kind of record. Null: nowhere, and NOT_CHANGEABLE says why. */
@@ -60,6 +65,11 @@ const CHANGED_AT: Record<TableName, string | null> = {
   templates: '/templates',
   drawings: null,
   attachments: null,
+  fields: null,
+  choices: null,
+  folders: null,
+  tableViews: null,
+  practiceResults: null,
 };
 
 /** What an AI finds under another name than in the API. */

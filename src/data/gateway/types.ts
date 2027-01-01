@@ -2,7 +2,9 @@ import type {
   ContentTable,
   FoundPage,
   KeptWorkspace,
+  Leads,
   Mention,
+  PlaceToLookAt,
   Position,
   RefusedRecord,
   Settings,
@@ -183,6 +185,12 @@ export interface DataGateway {
   findMentions(id: Id): Promise<Mention[]>;
   /** The stored texts and drawings that lead to any of these concepts, by what they belong to. */
   findLeading(conceptIds: readonly Id[]): Promise<Leading[]>;
+  /** What the stored texts and drawings lead to: those that were stored since a position, or all of them. */
+  readLeads(since: Position | null): Promise<Leads>;
+  /** For each of these places the first block or node that leads to the concept, or null. */
+  findParts(places: readonly PlaceToLookAt[]): Promise<(Id | null)[]>;
+  /** Which of these texts have something besides drawings. */
+  findWritten(documentIds: readonly Id[]): Promise<Id[]>;
   /** What is in use, fits the filter and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */
   searchTexts(query: string, limit: number, filter: SearchFilter): Promise<FoundPage>;
   /** What the user has chosen. It does not belong to a workspace. */

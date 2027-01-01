@@ -14,13 +14,18 @@ type FieldWithIds<K extends CollectionName> = Extract<
  * exist, so whoever deletes, restores, merges or imports records asks here. The compiler reports a property that is
  * missing, as long as its name ends with `Id` or `Ids`, and a test compares all of them with the database.
  *
- * The filter of a saved view may name what is gone. A text names its drawings and files, and a drawing its files, in
+ * The values of a concept (`values`) and the filter of a view may name what is gone. A text names its drawings and files, and a drawing its files, in
  * their content.
  */
 export const REFERENCES = {
-  topics: { fundamentalConceptIds: 'concepts' },
+  topics: { fundamentalConceptIds: 'concepts', parentId: 'topics' },
   subpages: { parentId: 'subpages' },
-  concepts: { topicIds: 'topics', subpageIds: 'subpages', documentId: 'documents' },
+  concepts: {
+    topicIds: 'topics',
+    subpageIds: 'subpages',
+    documentId: 'documents',
+    typeId: 'choices',
+  },
   relationshipTypes: {},
   relationships: { sourceId: 'concepts', targetId: 'concepts', typeId: 'relationshipTypes' },
   boards: {
@@ -41,6 +46,11 @@ export const REFERENCES = {
   attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
   savedViews: { subpageIds: 'subpages' },
   templates: { documentId: 'documents', topicIds: 'topics' },
+  fields: {},
+  choices: { fieldId: 'fields' },
+  folders: { parentId: 'folders' },
+  tableViews: { folderId: 'folders' },
+  practiceResults: { conceptId: 'concepts', documentId: 'documents' },
 } as const satisfies {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | Content>>;
 };
