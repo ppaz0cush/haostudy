@@ -4,8 +4,6 @@ import {
   cellContent,
   groupByNote,
   readNote,
-  BOX_NOTE_BLOCK,
-  DIAGRAM_BLOCK,
   DRAWING_BLOCK,
   inlineToText,
   isFoldable,
@@ -65,7 +63,7 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
   function writeBlock(block: DocBlock): string {
     if (block.type === CALLOUT_BLOCK) return writeCallout(block);
     const own = writeOwn(block);
-    if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) return writeFoldable(block, own);
+    if (isFoldable(block)) return writeFoldable(block, own);
     if (block.children.length === 0) return own;
     return `<div>${own}<div class="nested">${writeBlocks(block.children)}</div></div>`;
   }
@@ -92,10 +90,7 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
         const tag = `h${Math.min(6, Math.max(1, Number(props.level) || 1) + 1)}`;
         return `<${tag}${look(props)}>${writeContent(content)}</${tag}>`;
       }
-      case DIAGRAM_BLOCK:
-        return `<p><strong>${escapeHtml(String(props.name ?? ''))}</strong></p>`;
       case 'toggleListItem':
-      case BOX_NOTE_BLOCK:
         return `<span${look(props)}>${writeContent(content)}</span>`;
       case 'quote':
         return `<blockquote${look(props)}>${writeContent(content)}</blockquote>`;
@@ -124,6 +119,10 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
             : missing,
           props,
         );
+      }
+      case 'question': {
+        const href = String(props.href ?? '');
+        return `<p>${link(addresses.resolve(href), href, escapeHtml(addresses.title(href)))}</p>`;
       }
       default:
         return `<div class="unknown"><p class="note">“${escapeHtml(type)}” is not known to the version that made this page</p><div>${writeContent(content)}</div>${

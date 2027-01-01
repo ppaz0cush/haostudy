@@ -19,19 +19,10 @@ export const DRAWING_IDS = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
   SELECT json_group_array(substr(blocks, 1, instr(blocks, '"') - 1)) FROM following
 ) END`;
 
-/** What the board `b` is, if it is a drawing. */
-const DRAWN = `(SELECT json_group_array(l.drawing_id) FROM board_drawings l
-  WHERE l.workspace_id = ?1 AND l.board_id = b.id HAVING count(*) > 0)`;
-
-/** What is searched, and what the text of it is. Only the old workspaces have descriptions, and only Tech has what was missed. */
+/** What is searched, and what the text of it is besides the name: what was missed, of a concept. */
 const SOURCES = {
-  c: {
-    table: 'concepts',
-    text: `iif(c.missed = '', c.description, trim(c.description || char(10) || c.missed, char(10)))`,
-  },
-  q: { table: 'questions', text: 'q.note' },
-  t: { table: 'topics', text: 't.description' },
-  b: { table: 'boards', text: 'b.description' },
+  c: { table: 'concepts', text: 'c.missed' },
+  t: { table: 'topics', text: `iif(t.id IS NULL, NULL, '')` },
   d: { table: 'documents', text: 'd.plain_text' },
   w: { table: 'drawings', text: 'w.plain_text' },
 } satisfies Record<string, { table: TableName; text: string }>;
@@ -77,8 +68,8 @@ interface Waiting {
  * has changed again has to be prepared once more after that.
  */
 export const note = (query: string) => `INSERT INTO search_texts
-    (workspace_id, table_name, record_id, title, is_archived, text)
-  SELECT ?1, 'waiting', printf('%012d %06d', (SELECT revision FROM workspaces WHERE id = ?1), part), '', 0,
+    (workspace_id, table_name, record_id, title, text)
+  SELECT ?1, 'waiting', printf('%012d %06d', (SELECT revision FROM workspaces WHERE id = ?1), part), '',
     json_object('records', json_group_array(json_array(name, id)), 'start', 0)
   FROM (SELECT name, id, (row_number() OVER (ORDER BY name, id) - 1) / ${PORTION.texts} AS part FROM (${query}))
   GROUP BY part`;
@@ -97,9 +88,8 @@ const ITS_RECORDS = `WITH listed AS (
   ), measured AS (
     SELECT r.*, sum(max(${SIZE} - start, 0) + ${SIZE_OF_FIELDS}) OVER (ORDER BY position) AS total FROM listed r ${JOINS}
   )
-  SELECT "table", r.id, start, iif(start = 0, coalesce(c.title, q.title, t.name, b.name, ''), '') AS title,
-    coalesce(c.archived_at, q.archived_at) IS NOT NULL AS isArchived,
-    coalesce(c.document_id, q.answer_document_id) AS documentId, coalesce(${DRAWING_IDS}, ${DRAWN}) AS drawingIds,
+  SELECT "table", r.id, start, iif(start = 0, coalesce(c.title, t.name, ''), '') AS title,
+    c.document_id AS documentId, ${DRAWING_IDS} AS drawingIds,
     iif(start = 0, c.missed, NULL) AS missed, iif(start = 0, c.field_values, NULL) AS fieldValues,
     substr(${TEXT}, start + 1, ${PORTION.size}) AS text, length(${TEXT}) - start > ${PORTION.size} AS isCut
   FROM measured r ${JOINS} WHERE total <= ${PORTION.size} OR position = 0 ORDER BY position`;
@@ -109,7 +99,6 @@ interface Source {
   id: string;
   start: number;
   title: string;
-  isArchived: number;
   documentId: string | null;
   drawingIds: string | null;
   /** Only of a concept, when it is begun. */
@@ -130,8 +119,8 @@ const REMOVE = `DELETE FROM search_texts WHERE workspace_id = ?1
   AND (table_name, record_id) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?4)) AND ${IS_THERE}`;
 
 const PUT = `INSERT INTO search_texts
-    (workspace_id, table_name, record_id, title, is_archived, document_id, drawing_ids, fields, text)
-  SELECT ?1, value ->> 'table', value ->> 'id', value ->> 'title', value ->> 'isArchived', value ->> 'documentId',
+    (workspace_id, table_name, record_id, title, document_id, drawing_ids, fields, text)
+  SELECT ?1, value ->> 'table', value ->> 'id', value ->> 'title', value ->> 'documentId',
     value ->> 'drawingIds', value ->> 'fields', value ->> 'text'
   FROM json_each(?4) WHERE ${IS_THERE}
   ON CONFLICT DO UPDATE SET text = text || char(10) || excluded.text`;
@@ -163,12 +152,11 @@ function foldFields({ missed, fieldValues }: Source): string | null {
 }
 
 const toRow = (source: Source) => {
-  const { table, id, title, text, isArchived, documentId, drawingIds } = source;
+  const { table, id, title, text, documentId, drawingIds } = source;
   return {
     table,
     id,
     title: withSingleSpaces(onOneLine(title)),
-    isArchived,
     documentId,
     drawingIds,
     fields: foldFields(source),

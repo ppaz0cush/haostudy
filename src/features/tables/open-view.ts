@@ -1,5 +1,11 @@
 import { transact, useEntities } from '@/data';
-import { updateTableView, type ConceptDefaults, type Id, type TableFilter, type TableView } from '@/domain';
+import {
+  updateTableView,
+  type ConceptDefaults,
+  type Id,
+  type TableFilter,
+  type TableView,
+} from '@/domain';
 import { live, type Live } from '@/shared/lib/live';
 
 /** What he can change in a table view. */

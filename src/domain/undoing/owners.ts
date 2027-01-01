@@ -7,13 +7,6 @@ const OWNERS: Partial<Record<CollectionName, readonly [field: string, owner: Col
     ['sourceId', 'concepts'],
     ['targetId', 'concepts'],
   ],
-  boardFrames: [['boardId', 'boards']],
-  boardNodes: [
-    ['boardId', 'boards'],
-    ['conceptId', 'concepts'],
-  ],
-  questionReviews: [['questionId', 'questions']],
-  attempts: [['questionId', 'questions']],
   choices: [['fieldId', 'fields']],
   tableViews: [['folderId', 'folders']],
   practiceResults: [['conceptId', 'concepts']],

@@ -63,11 +63,11 @@ export const trashActions = {
   async adopt(content: OwnerlessContent): Promise<void> {
     const what = nameOf(content);
     try {
-      const { collection, id } = await adoptOwnerless(content);
-      const title = useEntities.getState()[collection].get(id)?.title;
+      const conceptId = await adoptOwnerless(content);
+      const title = useEntities.getState().concepts.get(conceptId)?.title;
       toast({
         title: `Restored the ${what}`,
-        description: `It is in the ${collection === 'concepts' ? 'concept' : 'question'} “${title}” now.`,
+        description: `It is on the page of “${title}” now.`,
         action: { label: 'Undo', onClick: undoHandle() },
       });
     } catch (error) {

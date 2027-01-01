@@ -20,13 +20,12 @@ const problemsOf = async (folder: DataFolder) =>
 
 const CURRENT = "workspace_id = (SELECT id FROM workspaces WHERE status = 'current')";
 
-const OTHERS = ['draft-current', 'current-wiki', 'current-tech', 'current-life'];
-
 /** A record that every workspace can have. */
 const addTopic = (folder: DataFolder, status: string, color = 'blue') =>
   changeByHand(
     folder,
-    `INSERT INTO topics SELECT id, 'top_place', 'Caching', '', ?, 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
+    `INSERT INTO topics (workspace_id, id, name, color, sort_order, created_at, updated_at, revision)
+     SELECT id, 'top_place', 'Caching', ?, 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
     color,
     status,
   );
@@ -73,31 +72,19 @@ describe('integrity', () => {
     expect(await problemsOf(folder)).toContain(problem);
   });
 
-  it('looks into every other workspace as well, and says where it is', async () => {
+  it('looks into both workspaces, and says where something is', async () => {
     const folder = await filledData();
-    addTopic(folder, 'draft-current', 'odd');
-    addTopic(folder, 'current-wiki', 'odd');
-    addTopic(folder, 'current-tech', 'odd');
+    addTopic(folder, 'current', 'odd');
     addTopic(folder, 'current-life', 'odd');
-    changeByHand(
-      folder,
-      `INSERT INTO workspaces SELECT 'wsp_old_wiki', 'kept-wiki', revision, head, log_revision, log_head, source, created_at, created_at, tidied_at,
-         converted_from, start_revision
-       FROM workspaces WHERE status = 'current-wiki'`,
-    );
-    addTopic(folder, 'kept-wiki', 'odd');
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
     const title = 'Records do not have the form that the app expects';
     expect(problems.map((found) => found.title).toSorted()).toEqual([
-      `${title} in draft`,
       `${title} in life`,
       `${title} in tech`,
-      `${title} in data of wiki that was put aside (wsp_old_wiki)`,
-      `${title} in wiki`,
     ]);
   });
 
-  it('does not say that a text belongs to nothing when its question is in the trash', async () => {
+  it('does not say that a text belongs to nothing when its concept is in the trash', async () => {
     const folder = await filledData();
     await withRuntime(folder, (runtime) =>
       withServer(runtime, async (connection) => {
@@ -108,10 +95,8 @@ describe('integrity', () => {
           workspaceId: id,
           since: position,
           changes: [
-            { table: 'attempts', id: 'atm_1', value: null },
-            { table: 'attempts', id: 'atm_2', value: null },
-            { table: 'questionReviews', id: 'rev_1', value: null },
-            { table: 'questions', id: 'qst_1', value: null },
+            { table: 'practiceResults', id: 'res_1', value: null },
+            { table: 'concepts', id: 'cpt_question', value: null },
           ],
           lost: [],
         });
@@ -123,25 +108,12 @@ describe('integrity', () => {
     expect(lost?.items).toEqual(['doc_nobody: Belongs to nothing']);
   });
 
-  it('reads a copy from before an update, which does not have every column yet', async () => {
-    const folder = await filledData();
-    const before = await check(folder);
-    for (const sql of [
-      'DROP INDEX changes_by_step',
-      'DROP INDEX changes_deletions',
-      'ALTER TABLE changes DROP COLUMN step_id',
-    ]) {
-      changeByHand(folder, sql);
-    }
-    expect(await check(folder)).toEqual(before);
-  });
-
   it('names what lost something, and what it was', async () => {
     const folder = await filledData();
     changeByHand(folder, `DELETE FROM documents WHERE id = 'doc_answer' AND ${CURRENT}`);
     const lost = (await check(folder)).find(({ check: name }) => name === 'foreign-keys');
     expect(lost?.items).toEqual([
-      expect.stringMatching(/^questions \S+ \S+: documents \S+ doc_answer is missing$/),
+      expect.stringMatching(/^concepts \S+ \S+: documents \S+ doc_answer is missing$/),
     ]);
   });
 
@@ -207,39 +179,22 @@ describe('comparing', () => {
     });
   });
 
-  it('sees what is different in every other workspace, also when only the present data counts', async () => {
+  it('sees what is different in Life, also when only the present data counts', async () => {
     const [before, after] = [await filledData(), await filledData()];
     const compareNow = (scope: Scope) =>
       withSource(before.path, (old) =>
         withSource(after.path, (present) => compare(old, present, scope)),
       );
-    // On another server, the same data is in workspaces with other ids.
-    for (const folder of [before, after]) {
-      for (const status of ['current', ...OTHERS]) addTopic(folder, status);
-    }
     const lostIn = (result: Comparison) => result.tables.flatMap(({ missing }) => missing);
-    expect((await compareNow('content')).isSame).toBe(true);
+    for (const status of ['current', 'current-life']) addTopic(before, status);
+    addTopic(after, 'current');
+    expect(lostIn(await compareNow('content'))).toEqual(['top_place in life']);
+    expect(lostIn(await compareNow('everything'))).toHaveLength(1);
 
-    for (const status of OTHERS) {
-      const place = `workspace_id = (SELECT id FROM workspaces WHERE status = '${status}')`;
-      changeByHand(after, `DELETE FROM topics WHERE id = 'top_place' AND ${place}`);
-    }
-    expect(lostIn(await compareNow('content'))).toEqual([
-      'top_place in draft',
-      'top_place in wiki',
-      'top_place in tech',
-      'top_place in life',
-    ]);
-    expect(lostIn(await compareNow('everything'))).toHaveLength(4);
-
-    addTopic(after, 'draft-current');
-    addTopic(after, 'current-wiki', 'red');
-    addTopic(after, 'current-tech');
-    addTopic(after, 'current-life');
-    const { tables, isSame } = await compareNow('content');
-    expect(isSame).toBe(false);
+    addTopic(after, 'current-life', 'red');
+    const { tables } = await compareNow('content');
     expect(tables.flatMap(({ changed }) => changed)).toEqual([
-      { row: 'top_place in wiki', columns: ['color'] },
+      { row: 'top_place in life', columns: ['color'] },
     ]);
   });
 
@@ -249,18 +204,17 @@ describe('comparing', () => {
   });
 
   it.each([
-    ['a missing row', `DELETE FROM saved_views WHERE ${CURRENT}`, 'saved_views'],
+    ['a missing row', `DELETE FROM table_views WHERE ${CURRENT}`, 'table_views'],
     [
       'one blank more',
-      `UPDATE concepts SET description = description || ' ' WHERE id = 'cpt_1' AND ${CURRENT}`,
+      `UPDATE concepts SET missed = missed || ' ' WHERE id = 'cpt_1' AND ${CURRENT}`,
       'concepts',
     ],
     [
       'the last digit of a number',
-      `UPDATE board_nodes SET x = 1055.0833333333333 WHERE ${CURRENT}`,
-      'board_nodes',
+      `UPDATE topics SET sort_order = 0.5000000000000001 WHERE id = 'top_1' AND ${CURRENT}`,
+      'topics',
     ],
-    ['another type', `UPDATE board_nodes SET color = '' WHERE ${CURRENT}`, 'board_nodes'],
     [
       'another order of a list',
       `UPDATE concept_topics SET position = 1 - position + 5 WHERE concept_id = 'cpt_1' AND ${CURRENT}`,
@@ -288,9 +242,9 @@ describe('describing the database', () => {
     const { tables, largest, limits } = await withSource(folder.path, async ({ db }) =>
       readStatistics(db),
     );
-    expect(tables.find(({ table }) => table === 'concepts')?.rows).toBe(6);
+    expect(tables.find(({ table }) => table === 'concepts')?.rows).toBe(8);
     expect(tables.every(({ bytes }) => bytes > 0)).toBe(true);
-    expect(largest[0]).toMatchObject({ id: 'doc_everything', name: 'concept “Everything”' });
+    expect(largest[0]).toMatchObject({ id: 'doc_everything', name: '“Everything”' });
     expect(limits.every(({ used, limit }) => used < limit)).toBe(true);
   });
 

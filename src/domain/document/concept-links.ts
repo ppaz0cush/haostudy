@@ -30,12 +30,13 @@ const conceptsAt = (addresses: readonly string[]): Id[] => [
   ...new Set(addresses.flatMap((address) => conceptOfLink(address) ?? [])),
 ];
 
-/** The concepts to which a page leads in Tech and Life, in their order, each of them once for a block: by links in its words and notes, and by what a block has as `href`. */
-export const conceptLinksIn = (
-  blocks: readonly DocBlock[],
-): { conceptId: Id; blockId: Id }[] =>
+/** The concepts to which a page leads, in their order, each of them once for a block: by links in its words and notes, and by what a block has as `href`. */
+export const conceptLinksIn = (blocks: readonly DocBlock[]): { conceptId: Id; blockId: Id }[] =>
   blocks.flatMap(({ children, ...block }) => [
-    ...conceptsAt(addressesIn(block, 'href')).map((conceptId) => ({ conceptId, blockId: block.id })),
+    ...conceptsAt(addressesIn(block, 'href')).map((conceptId) => ({
+      conceptId,
+      blockId: block.id,
+    })),
     ...conceptLinksIn(children),
   ]);
 

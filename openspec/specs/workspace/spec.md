@@ -305,6 +305,16 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 - **WHEN** a page says "just now" or "5m ago" and stays open
 - **THEN** that goes on with the time, and pointing at it shows the exact time
 
+### Requirement: A window of its own
+
+The browser SHALL be able to install the app, with a name and an icon, so that it opens in a window without tabs and an address bar. The app SHALL NOT work differently there.
+
+#### Scenario: Installed
+
+- **WHEN** the user installs the app from the address bar of Edge or Chrome, and opens it from the start menu
+- **THEN** it has a window of its own whose frame has the color of the theme
+- **AND** the same data as in the browser, without signing in again
+
 ### Requirement: Errors
 
 The app SHALL tell the user when something did not work, and why. An error in one part SHALL NOT take the rest of the app away.

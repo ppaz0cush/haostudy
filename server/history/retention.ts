@@ -17,7 +17,7 @@ const names = (tables: readonly string[]) => tables.map((name) => `'${name}'`).j
 
 /**
  * Once a day, thins out changes that are older than that. What stays: the trash, edits that were overruled, how
- * concepts and questions were before the last change of each month, and how anything was before a program changed it.
+ * concepts were before the last change of each month, and how anything was before a program changed it.
  * Of what AIs did more than a year ago, only that they did it.
  *
  * Whoever looks for changes of a record names the index. Otherwise SQLite walks through all later changes for each of them, and a year of
@@ -49,7 +49,7 @@ export function tidyUp(
          AND (c.before IS NULL
            OR c.table_name NOT IN (${names(COLLECTION_NAMES)})
            OR (c.kind = 'update' AND c.step_id IS NULL AND c.actor NOT LIKE 'key: %' AND c.actor NOT LIKE 'AI: %' AND (
-             c.table_name NOT IN ('concepts', 'questions')
+             c.table_name <> 'concepts'
              OR EXISTS (SELECT 1 FROM changes later INDEXED BY changes_by_record
                WHERE later.workspace_id = c.workspace_id AND later.table_name = c.table_name AND later.record_id = c.record_id
                AND later.revision > c.revision AND later.kind = 'update' AND later.before IS NOT NULL

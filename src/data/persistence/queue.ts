@@ -1,6 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { PARENTS_FIRST, type TableName } from '@/contract';
-import type { Subpage } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { handOverInput, hasWaitingInput } from '@/shared/lib/waiting-input';
 import { letBrowserDraw } from '@/shared/lib/when-idle';
@@ -113,10 +112,8 @@ const sentIn = (change: UnsavedChange, batchId: string): UnsavedChange =>
     : { ...change, sent: [...(change.sent ?? []), batchId].slice(-MAX_SENT) };
 
 /** A record can only be stored after what it refers to, and deleted before that. */
-const placeOf = ({ table, value, base }: UnsavedChange) => {
-  const record: Partial<Subpage> = value ?? base ?? {};
-  // A subpage can be in another one.
-  const place = PARENTS_FIRST.indexOf(table) + (table === 'subpages' && record.parentId ? 0.5 : 0);
+const placeOf = ({ table, value }: UnsavedChange) => {
+  const place = PARENTS_FIRST.indexOf(table);
   return value ? place : 2 * PARENTS_FIRST.length - place;
 };
 

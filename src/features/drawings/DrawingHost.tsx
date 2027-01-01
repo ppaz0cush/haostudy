@@ -10,7 +10,6 @@ import { NavigationType, useBlocker } from 'react-router';
 import { retryDrawing, useDrawing } from '@/data';
 import { MINDMAP_FORMAT, type Id } from '@/domain';
 import { usePeek } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
 import { reasonOf } from '@/shared/lib/format';
 import { InFrontContext, isEditable } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
@@ -34,13 +33,8 @@ export function DrawingHost(props: HostProps) {
   const id = useOpenDrawing((state) => state.id);
   return (
     <>
-      {IS_NEW && <FollowAddress />}
-      {id &&
-        (IS_NEW ? (
-          <InFront key={id} id={id} {...props} />
-        ) : (
-          <FullScreen key={id} id={id} {...props} />
-        ))}
+      <FollowAddress />
+      {id && <InFront key={id} id={id} {...props} />}
     </>
   );
 }
@@ -54,8 +48,6 @@ interface HostProps {
   notice: ReactNode;
   /** What stays usable beside the drawing, such as the page of a concept that a node leads to. */
   beside?: ReactNode;
-  /** What a mindmap needs of other features. Only loaded for one. */
-  loadMapSupport: () => Promise<MapSupport>;
 }
 
 type Session =
@@ -65,23 +57,16 @@ type Session =
   | { status: 'ready'; engine: DrawingEngine; mapSupport: MapSupport | undefined };
 
 /** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
-function useSession(
-  id: Id,
-  format: string | null,
-  loadMapSupport: HostProps['loadMapSupport'],
-  pageOf: Id | null,
-): Session {
+function useSession(id: Id, format: string | null, pageOf: Id | null): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
-  const loadSupport = useEffectEvent(async () =>
-    IS_NEW ? createNodeSupport(pageOf) : loadMapSupport(),
-  );
+  const loadSupport = useEffectEvent(() => createNodeSupport(pageOf));
   useEffect(() => {
     if (!format) return;
     let isOpen = true;
     let release: (() => void) | null = null;
     const open = async (): Promise<Session> => {
       const engine = await loadEngine(format);
-      const mapSupport = format === MINDMAP_FORMAT ? await loadSupport() : undefined;
+      const mapSupport = format === MINDMAP_FORMAT ? loadSupport() : undefined;
       release = await reserve(id);
       return release ? { status: 'ready', engine, mapSupport } : { status: 'taken' };
     };
@@ -111,44 +96,11 @@ export function useCloseWithBack(close: () => void): void {
   }, [state, reset]);
 }
 
-function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
-  const [attempt, setAttempt] = useState(0);
-  useCloseWithBack(closeDrawing);
-  // While rendering, because the canvas and its buttons take the focus as soon as they appear.
-  const [restoreCursor] = useState(() => rememberCursor(id));
-  useEffect(() => restoreCursor, [restoreCursor]);
-
-  return (
-    <div
-      role="dialog"
-      aria-modal
-      aria-label="Drawing"
-      data-overlay="full"
-      className="fixed inset-0 z-30 flex bg-bg"
-    >
-      <div className="flex min-w-0 flex-1 flex-col">
-        {notice}
-        <ErrorBoundary onClose={closeDrawing}>
-          <OpenDrawing
-            key={attempt}
-            id={id}
-            loadMapSupport={loadMapSupport}
-            onRetry={() => {
-              retryDrawing(id);
-              setAttempt(attempt + 1);
-            }}
-          />
-        </ErrorBoundary>
-      </div>
-    </div>
-  );
-}
-
 /** What takes the keys of a drawing. */
 const CANVAS = '[role="application"], .excalidraw-container';
 
-/** In Tech and Life: the page of a concept can be open beside it, and everything there works as it does beside a page. */
-function InFront({ id, notice, beside, loadMapSupport }: HostProps & { id: Id }) {
+/** The page of a concept can be open beside it, and everything there works as it does beside a page. */
+function InFront({ id, notice, beside }: HostProps & { id: Id }) {
   const [attempt, setAttempt] = useState(0);
   const peek = usePeek();
   const [restoreCursor] = useState(() => rememberCursor(id));
@@ -195,7 +147,6 @@ function InFront({ id, notice, beside, loadMapSupport }: HostProps & { id: Id })
             <OpenDrawing
               key={attempt}
               id={id}
-              loadMapSupport={loadMapSupport}
               onRetry={() => {
                 retryDrawing(id);
                 setAttempt(attempt + 1);
@@ -230,15 +181,11 @@ function rememberCursor(id: Id): () => void {
   };
 }
 
-function OpenDrawing({
-  id,
-  loadMapSupport,
-  onRetry,
-}: Pick<HostProps, 'loadMapSupport'> & { id: Id; onRetry: () => void }) {
+function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
   const format = entry.status === 'ready' ? entry.value.content.format : undefined;
   const pageOf = useOpenDrawing((state) => state.pageOf);
-  const session = useSession(id, format ?? null, loadMapSupport, pageOf);
+  const session = useSession(id, format ?? null, pageOf);
   const isClosing = useOpenDrawing((state) => state.isClosing);
   const done = (
     // The canvas takes the focus itself. Everywhere else, Enter and Esc close.

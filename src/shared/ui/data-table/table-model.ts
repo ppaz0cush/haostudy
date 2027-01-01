@@ -1,13 +1,25 @@
 import type { ReactNode } from 'react';
-import {
-  orderColumns,
-  shownLines,
-  type ColorName,
-  type Id,
-  type TableLayout,
-  type Tx,
-} from '@/domain';
+import { shownLines } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
+
+/** How a table is presented, independent of what it filters. */
+export interface TableLayout {
+  sorting: { id: string; desc: boolean }[];
+  hiddenColumns: string[];
+  columnOrder: string[];
+  columnWidths: Record<string, number>;
+}
+
+/** Columns that the saved order does not know keep their default place. */
+function orderColumns<C extends { id: string }>(
+  columns: readonly C[],
+  { columnOrder }: Pick<TableLayout, 'columnOrder'>,
+): C[] {
+  const known = columns
+    .filter((column) => columnOrder.includes(column.id))
+    .toSorted((a, b) => columnOrder.indexOf(a.id) - columnOrder.indexOf(b.id));
+  return columns.map((column) => (columnOrder.includes(column.id) ? known.shift()! : column));
+}
 
 export interface DataTableColumn<T> {
   id: string;
@@ -19,18 +31,13 @@ export interface DataTableColumn<T> {
   align?: 'end';
   /** Set to false for the column that identifies the row. */
   hideable?: boolean;
-  /** `key` tells the places of a row apart that is listed in several groups. */
-  render: (row: T, key: string) => ReactNode;
+  render: (row: T) => ReactNode;
   /** What the user has written there. The row is as high as its line breaks need; `render` shows them with `CELL_TEXT`. */
   text?: (row: T) => string;
   /** Ascending order. A column without it cannot be sorted. */
   compare?: (a: T, b: T) => number;
   /** The first click sorts descending, as expected for dates and counts. */
   descendingFirst?: boolean;
-  /** Leaves the value out on a card. Text that is empty is left out anyway. */
-  isEmpty?: (row: T) => boolean;
-  /** For a value that says nothing without the header, such as a count: a card repeats it. */
-  needsHeader?: boolean;
   /** Opens an editor for the cell when it is clicked. */
   edit?: (row: T, anchor: HTMLElement) => void;
   /** The entry in the menu of the header that sets what new rows have here. */
@@ -39,34 +46,7 @@ export interface DataTableColumn<T> {
   menuEntries?: (anchor: PopupAnchor) => readonly MenuEntry[];
 }
 
-export interface GroupKey {
-  key: string;
-  label: string;
-  tone?: ColorName;
-  /** Position among the groups; ties are ordered by label. */
-  order: number;
-}
-
-export interface TableGrouping<T> {
-  id: string;
-  label: string;
-  /** A row with several values, such as topics, is listed in each of its groups. */
-  getGroups: (row: T) => readonly GroupKey[];
-  /** All that there can be: a board has a column for each, also without a row. */
-  groups: readonly GroupKey[];
-  /** For links: a row can be in several groups, or in the one with the key `NO_GROUP`. */
-  isLink?: boolean;
-  /** What dragging a card from one column to another does. */
-  move: (tx: Tx, ids: readonly Id[], from: string, to: string) => void;
-}
-
-/** The key of the group for rows without a link. */
-export const NO_GROUP = 'none';
-
-export type TableItem<T> =
-  | { kind: 'group'; key: string; group: GroupKey; count: number; collapsed: boolean }
-  | { kind: 'row'; key: string; row: T };
-
+/** The columns that are shown, in their order. */
 export function visibleColumns<T>(
   columns: readonly DataTableColumn<T>[],
   layout: TableLayout,
@@ -95,113 +75,16 @@ export function sortRows<T>(
   });
 }
 
-export interface ArrangedRows<T> {
-  items: TableItem<T>[];
-  /** Rows in display order without repeats; the side panel steps through these. */
-  orderedIds: string[];
-}
-
-interface Group<T> {
-  group: GroupKey;
-  rows: T[];
-}
-
-function groupRows<T>(
+/** How many lines each row needs in these columns. */
+export function linesOfRows<T>(
   rows: readonly T[],
-  { getGroups }: TableGrouping<T>,
-  empty: readonly GroupKey[] = [],
-): Group<T>[] {
-  const groups = new Map<string, Group<T>>(empty.map((group) => [group.key, { group, rows: [] }]));
-  for (const row of rows) {
-    for (const group of getGroups(row)) {
-      const existing = groups.get(group.key);
-      if (existing) existing.rows.push(row);
-      else groups.set(group.key, { group, rows: [row] });
-    }
-  }
-  return [...groups.values()].toSorted(
-    (a, b) => a.group.order - b.group.order || a.group.label.localeCompare(b.group.label),
-  );
-}
-
-export interface CardColumn<T> {
-  group: GroupKey;
-  /** The keys are those that the same places have in a grouped table. */
-  cards: { key: string; row: T }[];
-}
-
-export interface ArrangedCards<T> {
-  columns: CardColumn<T>[];
-  /** Column by column, without repeats. */
-  orderedIds: string[];
-}
-
-/** The rows as cards. There can be many topics and pages, so those without a card come last. */
-export function arrangeCards<T extends { id: string }>(
-  rows: readonly T[],
-  columns: readonly DataTableColumn<T>[],
-  layout: TableLayout,
-  grouping: TableGrouping<T>,
-): ArrangedCards<T> {
-  const all = groupRows(sortRows(rows, columns, layout.sorting), grouping, grouping.groups);
-  const isAside = ({ rows: members }: Group<T>) => grouping.isLink && members.length === 0;
-  const ordered = [...all.filter((group) => !isAside(group)), ...all.filter(isAside)];
-  return {
-    columns: ordered.map(({ group, rows: members }) => ({
-      group,
-      cards: members.map((row) => ({ key: `${group.key}:${row.id}`, row })),
-    })),
-    orderedIds: [...new Set(ordered.flatMap((column) => column.rows.map(({ id }) => id)))],
-  };
-}
-
-export function arrangeRows<T extends { id: string }>(
-  rows: readonly T[],
-  columns: readonly DataTableColumn<T>[],
-  layout: TableLayout,
-  groupings: readonly TableGrouping<T>[] = [],
-  collapsed: ReadonlySet<string> = new Set(),
-): ArrangedRows<T> {
-  const sorted = sortRows(rows, columns, layout.sorting);
-  const grouping = groupings.find((candidate) => candidate.id === layout.groupBy);
-  if (!grouping) {
-    return {
-      items: sorted.map((row) => ({ kind: 'row', key: row.id, row })),
-      orderedIds: sorted.map((row) => row.id),
-    };
-  }
-  const items: TableItem<T>[] = [];
-  const orderedIds = new Set<string>();
-  for (const { group, rows: members } of groupRows(sorted, grouping)) {
-    const isCollapsed = collapsed.has(group.key);
-    items.push({
-      kind: 'group',
-      key: `group:${group.key}`,
-      group,
-      count: members.length,
-      collapsed: isCollapsed,
-    });
-    if (isCollapsed) continue;
-    for (const row of members) {
-      items.push({ kind: 'row', key: `${group.key}:${row.id}`, row });
-      orderedIds.add(row.id);
-    }
-  }
-  return { items, orderedIds: [...orderedIds] };
-}
-
-/** How many lines each item needs in these columns. */
-export function linesOfItems<T>(
-  items: readonly TableItem<T>[],
   columns: readonly DataTableColumn<T>[],
 ): number[] {
   const texts = columns.flatMap(({ text }) => text ?? []);
-  return items.map((item) =>
-    item.kind === 'group' ? 1 : Math.max(1, ...texts.map((text) => shownLines(text(item.row)))),
-  );
+  return rows.map((row) => Math.max(1, ...texts.map((text) => shownLines(text(row)))));
 }
 
-/** The last item that fits into `room` when going on from `index`, but at least the next one. */
+/** The last row that fits into `room` when going on from `index`, but at least the next one. */
 export function pageEnd(
   heights: readonly number[],
   index: number,
@@ -217,29 +100,17 @@ export function pageEnd(
   return end;
 }
 
-/** The row at an index, or the next one in the direction of `step`, or else in the other one. */
-export function nearestRow<T>(items: readonly TableItem<T>[], index: number, step: 1 | -1): number {
-  const start = Math.max(0, Math.min(items.length - 1, index));
-  const find = (direction: 1 | -1) => {
-    let target = start;
-    while (items[target]?.kind === 'group') target += direction;
-    return items[target] ? target : -1;
-  };
-  const target = find(step);
-  return target >= 0 ? target : find(step === 1 ? -1 : 1);
-}
-
-/** Where an item that has disappeared would be: in front of what followed it `before` and still exists. */
-export function placeOf<T>(
-  key: string | null,
-  before: readonly TableItem<T>[],
-  items: readonly TableItem<T>[],
+/** Where a row that has disappeared would be: in front of what followed it `before` and still exists. */
+export function placeOf<T extends { id: string }>(
+  id: string | null,
+  before: readonly T[],
+  rows: readonly T[],
 ): number {
-  const indexes = new Map(items.map((item, index) => [item.key, index]));
-  const from = before.findIndex((item) => item.key === key);
+  const indexes = new Map(rows.map((row, index) => [row.id, index]));
+  const from = before.findIndex((row) => row.id === id);
   if (from < 0) return 0;
-  const follower = before.slice(from + 1).find((item) => indexes.has(item.key));
-  return follower ? indexes.get(follower.key)! : items.length;
+  const follower = before.slice(from + 1).find((row) => indexes.has(row.id));
+  return follower ? indexes.get(follower.id)! : rows.length;
 }
 
 /** Click cycles one column through its two directions and off; `additive` keeps other columns. */

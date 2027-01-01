@@ -125,23 +125,8 @@ export async function restoreDrawing(
     table: 'drawings',
     id,
     keepsVersion: true,
-    load: [
-      pictureOf([id]),
-      select(
-        'attempts',
-        isOneOf('t.document_id', {
-          select: `SELECT id FROM documents WHERE workspace_id = ${CURRENT_WORKSPACE} AND instr(blocks, ?) > 0`,
-          values: [`"${id}"`],
-        }),
-      ),
-    ],
+    load: [pictureOf([id])],
     change: (copy) => {
-      if (copy.list('attempts').length > 0) {
-        throw new ApiError(
-          'forbidden',
-          'This drawing is part of an attempt of the user, which shows what they knew that day. It can only be read',
-        );
-      }
       requireVersion(copy.found('drawings', id).version, seen);
       putDrawingBack(copy, { id, content, plainText });
       return { id, version: copy.found('drawings', id).version, owner: null };

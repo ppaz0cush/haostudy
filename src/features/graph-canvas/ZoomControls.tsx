@@ -35,7 +35,7 @@ export function ZoomControls() {
         icon={Maximize}
         size="sm"
         label="Fit to screen"
-        shortcut={SHORTCUTS.boardFit.keys}
+        shortcut={SHORTCUTS.graphFit.keys}
         onClick={() => void fitView(FIT_VIEW)}
       />
       <IconButton

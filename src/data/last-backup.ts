@@ -1,4 +1,5 @@
-import { nowIso, type IsoDateTime } from '@/domain';
+import { nowIso, type IsoDateTime, type Space } from '@/domain';
+import { SPACE } from '@/shared/config/space';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { useSaveStatus } from './persistence';
 
@@ -11,15 +12,17 @@ interface LastBackup {
   changedSince: IsoDateTime | null;
 }
 
-/** The same on all computers, see `settings.ts`. It is about the main workspace: Draft neither reminds of a backup, nor changes this. */
-export const useLastBackup = createPersistedStore<LastBackup>(
-  'last-backup',
-  {
-    at: z.iso.datetime().nullable().catch(null),
-    changedSince: z.iso.datetime().nullable().catch(null),
-  },
-  { isShared: true },
-);
+/** How the settings begin that are about the last backup of any workspace. */
+export const ABOUT_BACKUPS = 'backup-of-';
+export const aboutBackupOf = (space: Space) => `${ABOUT_BACKUPS}${space}.` as const;
+/** And those of this one. */
+export const LAST_BACKUP = aboutBackupOf(SPACE);
+
+/** The same on all computers, see `settings.ts`. Each workspace has its own, as it has backups of its own. */
+export const useLastBackup = createPersistedStore<LastBackup>('backup', {
+  at: z.iso.datetime().nullable().catch(null),
+  changedSince: z.iso.datetime().nullable().catch(null),
+});
 
 export const isLastBackup = (key: string, value: unknown): boolean =>
   (key === 'at' || key === 'changedSince') &&

@@ -1,7 +1,7 @@
-import { DEFAULT_NODE_SIZE, type BoardNode } from '../entities/board';
+import { DEFAULT_NODE_SIZE } from '../entities/node-box';
 
-type Size = Pick<BoardNode, 'width' | 'height'>;
-type Point = Pick<BoardNode, 'x' | 'y'>;
+type Size = { width: number; height: number };
+type Point = { x: number; y: number };
 type Box = Point & Size;
 
 const GAP = 28;

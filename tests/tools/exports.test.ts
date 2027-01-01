@@ -4,6 +4,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { writeDump } from '../../tools/backup/dump.ts';
 import { withSource } from '../../tools/places.ts';
 import { makeImportable } from '../../tools/release/importable.ts';
+import { readMigrationFiles } from '../../tools/release/try-migrations.ts';
 import { compare } from '../../tools/stored/compare.ts';
 import { filledData, temporaryFolder } from './temporary-data.ts';
 
@@ -33,7 +34,7 @@ it('reads what a release has stored, without a warning', async () => {
 
 it('warns about the usual export of Wrangler', async () => {
   const file = join(temporaryFolder().path, 'export.sql');
-  const tables = readFileSync('server/migrations/0001_initial.sql', 'utf8');
+  const tables = readMigrationFiles()[0]!.sql;
   const start = 'PRAGMA defer_foreign_keys=TRUE;\n';
   writeFileSync(file, start + tables.slice(tables.indexOf('CREATE TABLE')));
   const heard = listen();

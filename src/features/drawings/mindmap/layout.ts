@@ -14,8 +14,6 @@ import { breakLines, type Measure } from '../text-lines';
 export interface Look {
   measure: Measure;
   wordsOf: (branch: Branch) => string;
-  /** Whether it has a mark in front, because it leads somewhere. */
-  isMarked: (branch: Branch) => boolean;
   /** What stands on the line to a branch. */
   labels: ReadonlyMap<string, string>;
 }
@@ -40,7 +38,6 @@ const GAP = 52;
 const LABEL_SIZE = 10.5;
 const LABEL_ROOM = 26;
 export const LINE_HEIGHT = 1.4;
-export const MARK_WIDTH = 16;
 export const UNTITLED = 'New branch';
 
 const STYLES = [
@@ -57,8 +54,7 @@ const MOST_KNOWN = 5_000;
 
 function sizeOf(branch: Branch, depth: number, look: Look): Size {
   const words = look.wordsOf(branch) || UNTITLED;
-  const isMarked = look.isMarked(branch);
-  const key = `${Math.min(depth, 2)}${isMarked ? '+' : '-'}${words}`;
+  const key = `${Math.min(depth, 2)}-${words}`;
   const sizes = known.get(look.measure) ?? new Map<string, Size>();
   known.set(look.measure, sizes);
   const existing = sizes.get(key);
@@ -68,9 +64,7 @@ function sizeOf(branch: Branch, depth: number, look: Look): Size {
   const lines = breakLines(words, MAX_WIDTH, widthOf);
   const found = {
     lines,
-    width: Math.ceil(
-      Math.max(44, Math.max(...lines.map(widthOf)) + across + (isMarked ? MARK_WIDTH : 0)),
-    ),
+    width: Math.ceil(Math.max(44, Math.max(...lines.map(widthOf)) + across)),
     height: Math.ceil(lines.length * size * LINE_HEIGHT + down),
   };
   if (sizes.size > MOST_KNOWN) sizes.clear();

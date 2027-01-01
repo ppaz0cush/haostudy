@@ -3,7 +3,7 @@ import { IS_IN_LOG } from '../workspaces/delta';
 import { conceptsIn, drawingsIn } from './links';
 
 /** Raise it when something else is taken for a use (`links.ts`): all of them are found anew then. */
-const FORM = 1;
+const FORM = 2;
 
 const PROGRESS = `FROM uses_progress WHERE workspace_id = ${CURRENT_WORKSPACE}`;
 

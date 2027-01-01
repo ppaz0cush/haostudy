@@ -1,12 +1,6 @@
 import { PenTool } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  getCachedDrawing,
-  hasCurrentPreview,
-  retryDrawing,
-  saveDrawing,
-  useDrawing,
-} from '@/data';
+import { getCachedDrawing, hasCurrentPreview, retryDrawing, saveDrawing, useDrawing } from '@/data';
 import {
   arrowsIn,
   changeNote,

@@ -23,6 +23,8 @@ export interface Page {
 export interface Addresses {
   /** Null when nothing can be opened there. */
   resolve: (url: string) => string | null;
+  /** What the page there is called. */
+  title: (url: string) => string;
   /** The picture of a drawing, and its text in case there is none. */
   drawing: (id: Id) => { picture: string | null; text: string };
 }

@@ -34,7 +34,11 @@ function Words({ content, isNoted }: { content: readonly DocInline[]; isNoted?: 
               follow(item.href, event);
             }}
           >
-            {isNoted ? <Words content={item.content} isNoted /> : <InlineContent content={item.content} />}
+            {isNoted ? (
+              <Words content={item.content} isNoted />
+            ) : (
+              <InlineContent content={item.content} />
+            )}
           </a>
         );
       default:

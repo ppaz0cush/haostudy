@@ -3,7 +3,6 @@ import type {
   FoundPage,
   KeptWorkspace,
   Leads,
-  Mention,
   PlaceToLookAt,
   Position,
   RefusedRecord,
@@ -13,7 +12,7 @@ import type {
   WorkspaceCollections,
   WorkspaceSnapshot,
 } from '@/contract';
-import type { Attachment, Id, IsoDateTime, Leading, SearchFilter } from '@/domain';
+import type { Attachment, Id, IsoDateTime, SearchFilter } from '@/domain';
 import type { ActivityGateway } from './activity';
 import type { HistoryGateway } from './history';
 
@@ -181,10 +180,6 @@ export interface DataGateway {
   deleteKept(keptId: string): Promise<void>;
   history: HistoryGateway;
   activity: ActivityGateway;
-  /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
-  findMentions(id: Id): Promise<Mention[]>;
-  /** The stored texts and drawings that lead to any of these concepts, by what they belong to. */
-  findLeading(conceptIds: readonly Id[]): Promise<Leading[]>;
   /** What the stored texts and drawings lead to: those that were stored since a position, or all of them. */
   readLeads(since: Position | null): Promise<Leads>;
   /** For each of these places the first block or node that leads to the concept, or null. */

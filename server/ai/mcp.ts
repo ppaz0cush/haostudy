@@ -7,31 +7,20 @@ import {
 import { ApiError, explainDatabaseError, logFailure } from '../http/errors';
 import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
-import { describeIssues } from './issues';
+import { describeIssues } from '../http/issues';
 import { MAX_ANSWER } from './size';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';
-import { GONE, ONLY_THE_USER_DRAWS } from './tools/gone';
-import { OPEN_TAB_TOOLS } from './tools/open-tab';
+import { GONE } from './tools/gone';
 import { createTranslator } from './words';
 
 const inToolWords = createTranslator(TOOLS);
 
 /** Always the same, so it is made while the server starts, and not out of the time that a request has. */
-const prepare = (tools: readonly Tool[]) => ({
-  list: tools
-    .map(describeTool)
-    .map((tool) => JSON.parse(inToolWords(JSON.stringify(tool))) as typeof tool),
-  byName: new Map(tools.map((tool) => [tool.name, tool])),
-});
-const ON_WEBSITE = prepare(TOOLS);
-/** Only `npm run dev` has the one for drawing. When something is built, nothing of it is left. */
-const FOR_TESTING = import.meta.env.DEV ? [(await import('../testing/draw-tool')).drawTool] : [];
-const ONLY_ON_OWN_COMPUTER = prepare([...OPEN_TAB_TOOLS, ...FOR_TESTING]);
-const ON_OWN_COMPUTER: typeof ON_WEBSITE = {
-  list: [...ON_WEBSITE.list, ...ONLY_ON_OWN_COMPUTER.list],
-  byName: new Map([...ON_WEBSITE.byName, ...ONLY_ON_OWN_COMPUTER.byName]),
-};
+const LIST = TOOLS.map(describeTool).map(
+  (tool) => JSON.parse(inToolWords(JSON.stringify(tool))) as typeof tool,
+);
+const BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
 
 interface Result {
   content: Content[];
@@ -112,12 +101,11 @@ const handler = createMcpHandler(
       { name: 'haostudy', title: 'HaoStudy', version: '1.0.0' },
       { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
     );
-    const { list, byName } =
-      context.env.ENVIRONMENT === 'production' ? ON_WEBSITE : ON_OWN_COMPUTER;
-    server.setRequestHandler('tools/list', () => ({ tools: list }));
+    server.setRequestHandler('tools/list', () => ({ tools: LIST }));
     server.setRequestHandler('tools/call', ({ params }) => {
-      const tool = byName.get(params.name);
-      if (GONE.has(params.name)) return problem(`Nothing was done. ${ONLY_THE_USER_DRAWS}`);
+      const tool = BY_NAME.get(params.name);
+      const instead = GONE[params.name];
+      if (instead) return problem(`Nothing was done. ${instead}`);
       if (!tool) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
       }

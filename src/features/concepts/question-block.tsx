@@ -1,6 +1,7 @@
 import { MessageCircleQuestion } from 'lucide-react';
-import { copyText, createNewConcept, useConcept, useEntities } from '@/data';
+import { copyText, useConcept, useEntities } from '@/data';
 import {
+  createConcept,
   ASKS_ABOUT_ID,
   conceptOfLink,
   createRelationship,
@@ -63,7 +64,7 @@ export const questionBlock = definePageBlock<QuestionProps>({
 
 function createQuestionAbout(tx: Tx, pageOf: Id, title: string): Id {
   const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
-  const { id } = createNewConcept(tx, { title, topicIds, typeId: QUESTION_TYPE_ID });
+  const { id } = createConcept(tx, { title, topicIds, typeId: QUESTION_TYPE_ID });
   createRelationship(tx, { sourceId: id, targetId: pageOf, typeId: ASKS_ABOUT_ID });
   return id;
 }

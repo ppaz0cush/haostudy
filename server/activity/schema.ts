@@ -49,7 +49,7 @@ const thing = named(
   called.extend({
     of: called.nullable().meta({
       description:
-        'Where to find what has no page of its own: a text at its concept, a node on its board',
+        'Where to find what has no page of its own: a text at its concept, a choice at its field',
     }),
   }),
   exampleThing,
@@ -63,7 +63,7 @@ const counts = named('ActivityCounts', z.partialRecord(z.enum(ACTIVITY_TYPES), z
 const example: AiJob = {
   id: 'job_5b0f6a52-1f0e-4a3c-8a44-0a1de1d0c7b2',
   actor: 'AI: Claude',
-  title: 'Graph about Kafka',
+  title: 'Concepts about Kafka',
   startedAt: '2026-12-20T17:05:12.000Z',
   changedAt: '2026-12-20T17:06:40.000Z',
   undoneAt: null,
@@ -73,7 +73,7 @@ const example: AiJob = {
   state: 'done',
   canUndo: true,
   canBringBack: false,
-  created: { board: 1, concept: 12 },
+  created: { folder: 1, concept: 12 },
   changed: { concept: 1 },
   deleted: {},
   stayCount: 0,

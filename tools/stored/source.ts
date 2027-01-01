@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SPACES, type Space } from '@/domain';
 import { removeAtTheEnd } from '../unfinished.ts';
 
 export interface StoredFile {
@@ -17,6 +18,8 @@ export interface Source {
   description: string;
   /** Some places have only the present data, without history, kept data and the bookkeeping of the server. */
   contains: 'everything' | 'content';
+  /** The workspaces whose data it has. What Settings downloads has only one. */
+  spaces: readonly Space[];
   /** A copy of the database that belongs to this command alone, so nothing can change while it reads. */
   file: string;
   db: DatabaseSync;
@@ -46,6 +49,7 @@ export function sourceFrom(
   return {
     description,
     contains: 'everything',
+    spaces: SPACES,
     file,
     db,
     hasFiles,

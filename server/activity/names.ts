@@ -1,6 +1,5 @@
 import {
   isContentTable,
-  isSearchTemplate,
   TABLE_NAMES,
   type ActivityThing,
   type ActivityType,
@@ -11,7 +10,6 @@ import { DEFINITIONS } from '../records/definitions';
 import { NAMES } from '../shared/references';
 import { inShort } from './in-short';
 import { findOwners } from './owners';
-import { nameSearchTemplates } from './search-settings';
 
 export interface Ref {
   table: TableName | 'settings';
@@ -25,18 +23,11 @@ const isContent = ({ table }: Ref): boolean => table !== 'settings' && isContent
 /** What has no name of its own is called after something else. */
 const NAMED_AFTER: { readonly [K in Ref['table']]?: readonly string[] } = {
   relationships: ['sourceId', 'targetId'],
-  boardNodes: ['conceptId'],
-  questionReviews: ['questionId'],
-  attempts: ['questionId'],
   practiceResults: ['conceptId'],
 };
 /** Where the user finds what has no page of its own. */
 const FOUND_AT: { readonly [K in Ref['table']]?: string } = {
   relationships: 'sourceId',
-  boardFrames: 'boardId',
-  boardNodes: 'boardId',
-  questionReviews: 'questionId',
-  attempts: 'questionId',
   practiceResults: 'conceptId',
   choices: 'fieldId',
   tableViews: 'folderId',
@@ -86,7 +77,6 @@ export async function nameThings(
   const idsOf = (name: Ref['table']) =>
     refs.flatMap(({ table, id }) => (table === name ? [id] : []));
   const owners = await findOwners(db, workspaceId, idsOf('documents'), idsOf('drawings'));
-  const templates = await nameSearchTemplates(db, idsOf('settings'));
   const known = new Map<string, Known>();
 
   /** What a record refers to with one of its properties. */
@@ -103,7 +93,7 @@ export async function nameThings(
     return field ? linked(ref, field)[0] : undefined;
   };
 
-  // The text of an attempt is called after the attempt, and that after its question.
+  // A text is called after its concept.
   let wanted: Ref[] = [...refs, ...owners.values()].filter((ref) => !isContent(ref));
   while (wanted.length > 0) {
     const { results } = await db
@@ -122,10 +112,7 @@ export async function nameThings(
   }
 
   function titleOf(ref: Ref): string {
-    if (ref.table === 'settings') {
-      if (!isSearchTemplate(ref.id)) return ref.id;
-      return inShort(templates.get(ref.id) ?? 'a deleted search template', LENGTH);
-    }
+    if (ref.table === 'settings') return ref.id;
     if (isContent(ref)) {
       const owner = owners.get(ref.id);
       return owner ? titleOf(owner) : ref.table === 'documents' ? 'a text' : 'a drawing';
@@ -137,9 +124,8 @@ export async function nameThings(
     return inShort(String(naming.title ?? naming.name ?? ''), LENGTH) || 'Untitled';
   }
   const isThere = (ref: Ref): boolean =>
-    ref.table === 'settings'
-      ? !isSearchTemplate(ref.id) || templates.has(ref.id)
-      : (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
+    ref.table === 'settings' ||
+    (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
   const describe = (ref: Ref) => ({
     type: typeOf(ref.table),
     id: ref.id,

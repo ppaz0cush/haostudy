@@ -76,7 +76,7 @@ describe('a backup of the published app', () => {
     const data = await filledData();
     let saved = 0;
     const address = await published(data, async ({ pathname }, { db }) => {
-      if (!pathname.endsWith('/tables/questions') || saved > 0) return;
+      if (!pathname.endsWith('/tables/concepts') || saved > 0) return;
       saved++;
       await db.batch([
         db.prepare("UPDATE concepts SET title = 'Written meanwhile'"),
@@ -89,7 +89,7 @@ describe('a backup of the published app', () => {
 
   it('is refused when somebody saves all the time', async () => {
     const address = await published(await filledData(), async ({ pathname }, { db }) => {
-      if (!pathname.endsWith('/tables/questions')) return;
+      if (!pathname.endsWith('/tables/concepts')) return;
       await db.prepare('UPDATE workspaces SET revision = revision + 1').run();
     });
     await expect(backUp(address)).rejects.toThrow('again and again');

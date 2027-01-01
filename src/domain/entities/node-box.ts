@@ -1,0 +1,35 @@
+import { shownLines } from '../lines';
+
+export const NODE_SHAPES = [
+  'rounded',
+  'rectangle',
+  'pill',
+  'ellipse',
+  'diamond',
+  'hexagon',
+] as const;
+export type NodeShape = (typeof NODE_SHAPES)[number];
+
+export const DEFAULT_NODE_SIZE = { width: 160, height: 42 } as const;
+/** What the line breaks of a title need. Nothing without any: lines that are wrapped have always fitted somehow. */
+export const heightOfLines = (title: string): number => {
+  const lines = shownLines(title);
+  return lines > 1 ? 10 + lines * 17 : 0;
+};
+/** The box as it is drawn. Its name can come from a concept that is in many drawings, so its lines do not change what is stored for each of them. */
+export const withRoomForLines = <T extends { height: number }>(box: T, title: string): T => {
+  const height = heightOfLines(title);
+  return height > box.height ? { ...box, height } : box;
+};
+
+/** Wide enough for the longest line of the title, within reason, and as high as its lines. */
+export const suggestNodeSize = (title: string): { width: number; height: number } => {
+  const longest = Math.max(...title.split('\n').map(({ length }) => length));
+  const width = Math.min(230, Math.max(104, Math.round((longest * 7.3 + 36) / 4) * 4));
+  return withRoomForLines({ width, height: 42 }, title);
+};
+
+export const MIN_NODE_SIZE = { width: 72, height: 32 } as const;
+
+export const DEFAULT_FRAME_SIZE = { width: 480, height: 320 } as const;
+export const MIN_FRAME_SIZE = { width: 120, height: 80 } as const;

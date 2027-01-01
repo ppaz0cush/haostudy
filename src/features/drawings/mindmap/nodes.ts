@@ -61,7 +61,7 @@ function toNode(
   const { id } = branch;
   const isMoving = movingIds.has(id);
   const isWriting = writingId === id;
-  const title = target && (target.title ?? `This ${target.type} no longer exists`);
+  const title = target && (target.title ?? 'This concept no longer exists');
   return {
     id,
     type: 'branch',

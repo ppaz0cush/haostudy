@@ -10,7 +10,6 @@ import {
 } from '@/domain';
 import { inShort } from './in-short';
 import type { Ref } from './names';
-import { SEARCH_LINKS } from './search-settings';
 import { FOLLOWING } from './things';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -35,9 +34,7 @@ export function differencesIn(
   collection: CollectionName | null,
   changes: readonly { before: Fields; after: Fields }[],
 ): Difference[] {
-  const targets = new Map<string, Ref['table']>(
-    collection ? linkFieldsOf(collection) : SEARCH_LINKS,
-  );
+  const targets = new Map<string, Ref['table']>(collection ? linkFieldsOf(collection) : []);
   const found = new Map<string, Difference>();
   const targetOf = (name: string, value: unknown) =>
     ownFieldIn(name) !== null && Array.isArray(value) ? 'choices' : targets.get(name);

@@ -13,10 +13,8 @@ export function createTopic(
 ): Topic {
   const now = nowIso();
   const topic: Topic = {
-    description: '',
     color: 'gray',
     parentId: null,
-    fundamentalConceptIds: [],
     order: lastPlace(tx.list('topics')),
     ...draft,
     name: draft.name.trim(),
@@ -60,15 +58,6 @@ export function deleteTopic(tx: Tx, id: Id): void {
     tx.update('concepts', concept.id, {
       topicIds: topicIds.flatMap((topicId) => (topicId === id ? instead : [topicId])),
     });
-  }
-  for (const collection of ['questions', 'boards', 'templates'] as const) {
-    for (const entity of tx.list(collection)) {
-      if (entity.topicIds.includes(id)) {
-        tx.update(collection, entity.id, {
-          topicIds: entity.topicIds.filter((topicId) => topicId !== id),
-        });
-      }
-    }
   }
   for (const topic of tx.list('topics')) {
     if (topic.parentId !== id) continue;

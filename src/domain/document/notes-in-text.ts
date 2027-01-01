@@ -19,13 +19,12 @@ function mapTexts(
       if (item.type === 'text') return change(item);
       return item.content ? [{ ...item, content: item.content.flatMap(change) }] : [item];
     });
-  if (!isTable(content)) return Array.isArray(content) ? { ...block, content: inLine(content) } : block;
+  if (!isTable(content))
+    return Array.isArray(content) ? { ...block, content: inLine(content) } : block;
   const rows = content.rows.map((row) => ({
     ...row,
     cells: row.cells.map((cell) => {
-      const next = Array.isArray(cell)
-        ? inLine(cell)
-        : { ...cell, content: inLine(cell.content) };
+      const next = Array.isArray(cell) ? inLine(cell) : { ...cell, content: inLine(cell.content) };
       between();
       return next;
     }),
@@ -270,9 +269,7 @@ export const withLinkAt = (
 ): readonly DocBlock[] =>
   editBlock(blocks, blockId, (block) => {
     const { text } = lettersOf(block);
-    const start = text.startsWith(words.text, words.from)
-      ? words.from
-      : text.indexOf(words.text);
+    const start = text.startsWith(words.text, words.from) ? words.from : text.indexOf(words.text);
     if (start < 0) return block;
     let at = 0;
     const inLine = (items: readonly DocInline[]): DocInline[] => {
@@ -286,7 +283,10 @@ export const withLinkAt = (
           result.push(item);
           continue;
         }
-        const cut = (first: number, last: number) => ({ ...item, text: item.text.slice(first, last) });
+        const cut = (first: number, last: number) => ({
+          ...item,
+          text: item.text.slice(first, last),
+        });
         const { note: _, code: __, ...styles } = item.styles;
         const inside = { ...cut(Math.max(0, from), to), styles };
         if (from > 0) result.push(cut(0, from));

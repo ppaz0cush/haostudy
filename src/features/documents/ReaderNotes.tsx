@@ -1,11 +1,5 @@
 import { use, type ReactNode } from 'react';
-import {
-  cellContent,
-  groupByNote,
-  inlineToText,
-  isTable,
-  type DocBlock,
-} from '@/domain';
+import { cellContent, groupByNote, inlineToText, isTable, type DocBlock } from '@/domain';
 import { NoteText, openNote } from '@/features/notes';
 import { ShowsEverything } from './FoldedPart';
 
@@ -18,7 +12,13 @@ export function NotedText({ note, children }: { note: string; children: ReactNod
     show(currentTarget, note, `Note on “${currentTarget.textContent.slice(0, 60)}”`);
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <span data-style-type="note" data-value={note} tabIndex={0} onPointerEnter={open} onFocus={open}>
+    <span
+      data-style-type="note"
+      data-value={note}
+      tabIndex={0}
+      onPointerEnter={open}
+      onFocus={open}
+    >
       {children}
     </span>
   );

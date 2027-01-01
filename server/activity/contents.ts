@@ -102,13 +102,11 @@ export async function findWorkedOn(
   portion: readonly Thing[],
 ): Promise<WorkedOn> {
   const { workspace, notes, ownTexts } = outline;
-  const drawn = await findDrawn(db, workspace.id, portion);
-  const owners = new Map([
-    ...portion.flatMap((it): [Id, Id][] =>
+  const owners = new Map(
+    portion.flatMap((it): [Id, Id][] =>
       exists(it) && it.documentId ? [[it.documentId, it.id]] : [],
     ),
-    ...drawn,
-  ]);
+  );
   const ownDrawings = new Set(
     groupNotes(notes).flatMap((history) => {
       const { table, id, wasThere } = history.at(-1)!;
@@ -156,7 +154,7 @@ export async function findWorkedOn(
   };
   const changed = new Set(toCompare.filter(isChanged).map(([latest]) => latest!.id));
   const showsChanged = new Set(showing.flatMap((it) => (changed.has(it.drawing) ? it.text : [])));
-  const returned = await findReturned(db, outline, portion, drawn, isOwn);
+  const returned = await findReturned(db, outline, portion, isOwn);
   // Somebody else has begun those that are neither its own nor have returned.
   const isWorkedOn = (text: Id) =>
     showsChanged.has(text) || changed.has(text) || !(isOwn(text) || returned.has(text));
@@ -174,38 +172,18 @@ export async function findWorkedOn(
   };
 }
 
-/** The drawings that the created boards among these are, each with its board. */
-async function findDrawn(
-  db: D1Database,
-  workspaceId: Id,
-  portion: readonly Thing[],
-): Promise<[drawing: Id, board: Id][]> {
-  const boards = portion.flatMap((it) => (it.table === 'boards' && exists(it) ? it.id : []));
-  if (boards.length === 0) return [];
-  const { results } = await db
-    .prepare(
-      `SELECT l.drawing_id AS drawing, l.board_id AS board FROM json_each(?2) r
-       CROSS JOIN board_drawings l ON l.workspace_id = ?1 AND l.board_id = r.value`,
-    )
-    .bind(workspaceId, JSON.stringify(boards))
-    .all<{ drawing: Id; board: Id }>();
-  return results.map(({ drawing, board }) => [drawing, board]);
-}
-
 /** The texts and drawings with which something has come back, when nobody else has written in them or drawn in their drawings since. */
 async function findReturned(
   db: D1Database,
   { workspace, notes }: Outline,
   portion: readonly Thing[],
-  drawn: readonly [drawing: Id, board: Id][],
   isOwn: (id: Id) => boolean,
 ): Promise<ReadonlySet<Id>> {
   const histories = new Map(groupNotes(notes).map((history) => [history[0]!.id, history]));
-  const drawingOf = new Map(drawn.map(([drawing, board]) => [board, drawing]));
   const returned = new Map(
     portion.filter(exists).flatMap((thing) => {
       const { documentId, first } = thing.notes.at(-1)!;
-      const content = drawingOf.get(thing.id) ?? (documentId === thing.documentId && documentId);
+      const content = documentId === thing.documentId && documentId;
       return content && !isOwn(content) ? [[content, first]] : [];
     }),
   );

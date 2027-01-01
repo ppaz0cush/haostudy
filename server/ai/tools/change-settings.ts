@@ -25,7 +25,7 @@ export const changeSettingsTool = defineChange({
     'Changes how the app looks and behaves for the user, on all his computers: only what you send, everything else stays. Only when he asks for it, for example "make HaoStudy light". The answer has each setting with its value from `before`. His password, keys and connected AIs can only be changed by him in the app.',
   effect: 'changes',
   input: choices,
-  isOnlyForMain: true,
+  isForAll: true,
   covers: ['POST /settings'],
   async run({ editor }, given) {
     const chosen = NAMES.filter((name) => given[name] !== undefined);

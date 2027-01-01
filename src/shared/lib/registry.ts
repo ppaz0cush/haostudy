@@ -1,10 +1,10 @@
-import { isNewSpace, type Space } from '@/domain';
+import type { Space } from '@/domain';
 import { SPACE } from '../config/space';
 
 interface Entry {
   /** Different from all others in the same list, and always the same. */
   id: string;
-  /** In which workspaces it is there. In Tech and Life, if nothing is said. */
+  /** In which workspaces it is there. In both, if nothing is said. */
   spaces?: readonly Space[];
 }
 
@@ -29,9 +29,7 @@ export function createRegistry<T extends Entry>(): Registry<T> {
       const ids = entries.map(({ id }) => id);
       const twice = ids.find((id, index) => ids.indexOf(id) !== index);
       if (twice) throw new Error(`There are two entries with the id "${twice}"`);
-      present = entries.filter(({ spaces }) =>
-        spaces ? spaces.includes(SPACE) : isNewSpace(SPACE),
-      );
+      present = entries.filter(({ spaces }) => !spaces || spaces.includes(SPACE));
     },
   };
 }

@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { currentSchemaVersion } from '@/contract';
 import { writeBackup } from '@/data/backup';
-import { generateMockWorkspace } from '@/mock-data/generate';
+import { generateExample } from '@/mock-data/example/generate-example';
 import { openContents } from '../../tools/backup/contents.ts';
 import { makeBackup, type MadeBackup } from '../../tools/backup/make.ts';
 import { checkFiles, readManifest } from '../../tools/backup/manifest.ts';
@@ -118,9 +118,9 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
-    // The present data, what was put aside, and the four other workspaces.
+    // The present data, what was put aside, and Life.
     expect(manifest.counts).toMatchObject({
-      workspaces: 6,
+      workspaces: 3,
       settings: 1,
       content_versions: 3,
       ai_jobs: 1,
@@ -148,32 +148,24 @@ describe('a backup', () => {
     await runRestore(file, empty, 'without-history');
     const { tables, files } = await comparePlaces(data.path, empty.path, 'content');
     expect(files).toEqual({ checked: 4, missing: [], damaged: [] });
-    // Only Draft can be different, because it is not in there. Everything of the main workspace is the same.
-    const different = tables.flatMap(({ missing, added, changed }) => [
-      ...missing,
-      ...added,
-      ...changed.map(({ row }) => row),
-    ]);
-    expect(different.filter((row) => !row.endsWith(' in draft'))).toEqual([]);
+    expect(
+      tables.filter(
+        ({ missing, added, changed }) => missing.length + added.length + changed.length,
+      ),
+    ).toEqual([]);
     expect(valuesOf(empty, 'SELECT record_id FROM content_versions')).toEqual([]);
     expect(valuesOf(empty, "SELECT value FROM settings WHERE name = 'preferences.theme'")).toEqual([
       '"dark"',
     ]);
   });
 
-  it('brings back the demo content, which is much more', async () => {
+  it('brings back the example content, which is much more', async () => {
     const data = await temporaryData();
-    await importInto(data, generateMockWorkspace());
+    await importInto(data, generateExample('tech'));
     // Restores it in both ways and compares everything.
     const { verification } = await backUp(data);
     expect(verification).toMatchObject({ problems: [], findings: [] });
     expect(verification.passed).toHaveLength(5);
-  });
-
-  it('is not damaged because it still has links from before version 14, which no record has any more', async () => {
-    const { problems, passed } = await verify('src/data/earlier-versions/version-13-complete.zip');
-    expect(problems).toEqual([]);
-    expect(passed).toContain('Restoring data.json and comparing both');
   });
 
   it('says which files were lost before, and keeps everything else', async () => {
@@ -195,7 +187,7 @@ describe('a backup', () => {
     const { isFine, text } = await runRestore(file, empty, 'despite-damage');
     expect(isFine).toBe(false);
     expect(text).toContain('Notes – “final”.txt');
-    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(6);
+    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(8);
   });
 });
 
@@ -224,13 +216,13 @@ describe('a damaged backup', () => {
     ],
     [
       'one letter in the present data',
-      (path) => replaceIn(join(path, 'data.json'), 'Speling', 'spelinG'),
-      ['data.json is not what it was when the backup was made'],
+      (path) => replaceIn(join(path, 'tech/data.json'), 'Speling', 'spelinG'),
+      ['tech/data.json is not what it was when the backup was made'],
     ],
     [
       'a file that is missing',
-      (path) => rmSync(join(path, 'files/att_notes.txt')),
-      ['files/att_notes.txt is missing'],
+      (path) => rmSync(join(path, 'tech/files/att_notes.txt')),
+      ['tech/files/att_notes.txt is missing'],
     ],
   ])('is recognized: %s', async (_, damage, expected) => {
     const path = await unpacked();
@@ -257,7 +249,7 @@ describe('a damaged backup', () => {
     await expect(runRestore(path, empty)).rejects.toThrow('database.sql');
     expect(existsSync(empty.state)).toBe(false);
     expect(await runRestore(path, empty, 'without-history')).toMatchObject({ isFine: true });
-    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(3);
+    expect(valuesOf(empty, 'SELECT id FROM concepts')).toHaveLength(4);
   });
 
   it('is the only place that can be used without its history', async () => {
@@ -297,14 +289,12 @@ describe('what Settings downloads', () => {
     const result = await comparePlaces(data.path, empty.path, 'content');
     expect(describeComparison(result)).toContain('The same');
 
-    // It says nothing about what it does not have. The installation has it, so that one must not be compared with less.
-    for (const status of ['draft-current', 'current-wiki', 'current-tech', 'current-life']) {
-      changeByHand(
-        data,
-        `INSERT INTO topics SELECT id, 'top_place', 'Caching', '', 'blue', 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
-        status,
-      );
-    }
+    // It says nothing about Life, which it does not have.
+    changeByHand(
+      data,
+      `INSERT INTO topics (workspace_id, id, name, color, sort_order, created_at, updated_at, revision)
+       SELECT id, 'top_place', 'Caching', 'blue', 1, created_at, created_at, 1 FROM workspaces WHERE status = 'current-life'`,
+    );
     const words = (after: string) => ({
       words: [data.path, after],
       option: () => undefined,
@@ -312,10 +302,9 @@ describe('what Settings downloads', () => {
     });
     const withDownload = (await compareCommand.run(words(download))) as Report;
     expect(withDownload.isFine).toBe(true);
-    expect(withDownload.text).toContain('This says nothing about Draft, the Wiki, Tech and Life');
+    expect(withDownload.text).toContain('Only the present data is compared, in: tech');
     const withInstallation = (await compareCommand.run(words(empty.path))) as Report;
     expect(withInstallation.isFine).toBe(false);
-    expect(withInstallation.text).toContain('top_place in wiki');
-    expect(withInstallation.text).toContain('top_place in tech');
+    expect(withInstallation.text).toContain('top_place in life');
   });
 });

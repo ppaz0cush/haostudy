@@ -1,7 +1,6 @@
 import { adoptText, createConcept, createId, DRAWING_BLOCK, type Id } from '@/domain';
 import type { OwnerlessContent, OwnerlessList } from '@/contract';
 import { saveDocument } from './documents';
-import { useEntities } from './entity-store';
 import { getGateway, persistence } from './persistence';
 import { checkNow } from './sync';
 import { transact } from './transactions';
@@ -16,30 +15,21 @@ export async function readOwnerless(): Promise<OwnerlessList> {
 }
 
 /**
- * Gives a text or drawing an owner again: the one it was written for if that has no other text by now, and otherwise
- * a new concept. Returns the owner, or the question of an attempt, or the concept of a result.
+ * Gives a text or drawing an owner again: the concept that it was written for if that has no other page by now, and otherwise
+ * a new one. Returns the concept.
  */
 export async function adoptOwnerless({
   table,
   id,
-}: Pick<OwnerlessContent, 'table' | 'id'>): Promise<{
-  collection: 'concepts' | 'questions';
-  id: Id;
-}> {
+}: Pick<OwnerlessContent, 'table' | 'id'>): Promise<Id> {
   await checkNow();
   if (table === 'documents') {
-    const owner = transact({ label: 'Restore text' }, (tx) => adoptText(tx, id));
-    if (owner.collection === 'concepts') return { collection: 'concepts', id: owner.id };
-    const { attempts, practiceResults } = useEntities.getState();
-    const result = practiceResults.get(owner.id);
-    if (result) return { collection: 'concepts', id: result.conceptId };
-    return { collection: 'questions', id: attempts.get(owner.id)?.questionId ?? owner.id };
+    return transact({ label: 'Restore text' }, (tx) => adoptText(tx, id)).id;
   }
   const documentId = createDocumentWith(id);
-  const concept = transact({ label: 'Restore drawing' }, (tx) =>
+  return transact({ label: 'Restore drawing' }, (tx) =>
     createConcept(tx, { title: 'Restored drawing', documentId }),
-  );
-  return { collection: 'concepts', id: concept.id };
+  ).id;
 }
 
 function createDocumentWith(drawingId: Id): Id {

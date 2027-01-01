@@ -6,14 +6,10 @@ import { wordsIn } from './typed-words';
 
 export const TABLES = [
   'topics',
-  'subpages',
   'concepts',
   'relationships',
-  'boards',
-  'board_frames',
-  'questions',
-  'question_reviews',
-  'attempts',
+  'folders',
+  'table_views',
   'documents',
   'drawings',
 ];
