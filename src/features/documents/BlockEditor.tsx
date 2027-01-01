@@ -11,7 +11,6 @@ import {
   withStoredLinks,
   type DocBlock,
   type Id,
-  type Template,
 } from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
@@ -36,6 +35,7 @@ import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
+import type { StartingText } from './starting-texts';
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -53,7 +53,7 @@ export interface BlockEditorProps {
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
   /** After the text was started with a template. */
-  onStart?: ((template: Template) => void) | undefined;
+  onStart?: ((template: StartingText) => void) | undefined;
   /** The heading of the only section that is shown, and can be changed. */
   onlySection?: Id | null | undefined;
   /** Shows the text in the same way, but it cannot be changed. */
@@ -235,7 +235,7 @@ export function BlockEditor({
             // While Chinese is typed, for example, Enter chooses the characters.
             if (event.nativeEvent.isComposing) return;
             prepareEnter(editor);
-            if (!openSelectedDrawing(editor)) return;
+            if (!openSelectedDrawing(editor, ownerId)) return;
           }
           event.preventDefault();
           event.stopPropagation();

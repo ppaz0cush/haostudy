@@ -67,10 +67,10 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
 }
 
 /** Opens the drawing whose block is selected as a whole. Returns false when there is none. */
-export function openSelectedDrawing(editor: DocumentEditor): boolean {
+export function openSelectedDrawing(editor: DocumentEditor, pageOf: Id): boolean {
   if (!editor.isFocused()) return false;
   const { block } = editor.getTextCursorPosition();
   if (block.type !== DRAWING_BLOCK) return false;
-  openDrawing(block.props.drawingId);
+  openDrawing(block.props.drawingId, pageOf);
   return true;
 }

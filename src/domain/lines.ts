@@ -13,3 +13,6 @@ export function shownLines(text: string): number {
 /** For places with a single line, and to compare names: a line break is like a space there. Single spaces are
  * skipped, because thousands of titles are compared at once. */
 export const onOneLine = (text: string): string => text.replace(/\s\s+|[^\S ]/g, ' ').trim();
+
+/** Of a name with several lines, lists and drawings in Tech and Life show the first one. */
+export const firstLine = (text: string): string => onOneLine(/\S[^\n]*/.exec(text)?.[0] ?? '');

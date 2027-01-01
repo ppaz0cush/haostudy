@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -134,15 +135,17 @@ const DIAGRAM: BlockType = {
   aliases: ['layers', 'boxes', 'levels', 'drawing'],
 };
 
+const MINDMAP_TYPE: BlockType = {
+  label: 'Mindmap',
+  icon: Network,
+  type: MINDMAP,
+  hint: 'Branches and concepts',
+  aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
+};
+
 const MEDIA: readonly BlockType[] = [
-  DIAGRAM,
-  {
-    label: 'Mindmap',
-    icon: Network,
-    type: MINDMAP,
-    hint: 'Branches and concepts',
-    aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
-  },
+  // In Tech and Life, `BlockMenu.tsx` has an entry for each kind of drawing.
+  ...(IS_NEW ? [] : [DIAGRAM, MINDMAP_TYPE]),
   {
     label: 'Image',
     icon: Image,
