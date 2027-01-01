@@ -1,7 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { COLORS, connectionPhrase, LINE_STYLES, type RelationshipType } from '@/domain';
 import { dates, listOf, named, pageOf, pageQuery, versionField } from '../http/schemas';
-import { conceptRefSchema, parseConceptRef, selectConceptRef } from '../shared/concept-ref';
 import type { Complete, Found, Selection } from '../shared/selection';
 
 /*
@@ -63,6 +62,8 @@ export const toLineKind = ({ version, value }: Found<'relationshipTypes'>): Line
   } satisfies Complete<'relationshipTypes'>;
 };
 
+const end = z.object({ id: z.string(), title: z.string() });
+
 export const lineSchema = named(
   'Line',
   z
@@ -70,8 +71,8 @@ export const lineSchema = named(
       id: z.string(),
       version: versionField,
       reads: z.string().meta({ description: 'The line as a sentence' }),
-      source: conceptRefSchema,
-      target: conceptRefSchema,
+      source: end,
+      target: end,
       kindId: z.string().meta({ description: 'What the line says, see GET /line-kinds' }),
       directed: z.boolean().meta({
         description: 'Whether it matters which concept is the source',
@@ -112,9 +113,12 @@ export const lineQuery = z.strictObject({
 });
 export type LineFilter = z.output<typeof lineQuery>;
 
+const titleOf = (id: string): string =>
+  `(SELECT title FROM concepts c WHERE c.workspace_id = t.workspace_id AND c.id = ${id})`;
+/** The names of both concepts, because loading these would take longer. */
 export const ENDS: Selection['also'] = {
-  source: selectConceptRef('t.source_id'),
-  target: selectConceptRef('t.target_id'),
+  source: titleOf('t.source_id'),
+  target: titleOf('t.target_id'),
 };
 
 export function toLine(
@@ -122,8 +126,8 @@ export function toLine(
   kinds: readonly RelationshipType[],
 ): LineAnswer {
   const { id, sourceId, targetId, typeId, directed, label, note, createdAt, updatedAt } = value;
-  const source = parseConceptRef(sourceId, also.source);
-  const target = parseConceptRef(targetId, also.target);
+  const source = { id: sourceId, title: also.source ?? '' };
+  const target = { id: targetId, title: also.target ?? '' };
   const kind = kinds.find((type) => type.id === typeId);
   return {
     id,

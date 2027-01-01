@@ -16,7 +16,7 @@ export const resultSchema = named(
       version: versionField,
       conceptId: z.string(),
       practicedAt: z.iso.datetime(),
-      rating: rating.nullable(),
+      rating,
       previousRating: rating.nullable().meta({ description: 'What the last result was before' }),
     })
     .meta({
@@ -49,7 +49,4 @@ export const toResult = ({ version, value }: Found<'practiceResults'>): ResultAn
     practicedAt: value.practicedAt,
     rating: value.rating,
     previousRating: value.previousRating,
-  }) satisfies Complete<
-    'practiceResults',
-    'documentId' | 'seconds' | 'createdAt' | 'updatedAt'
-  >;
+  }) satisfies Complete<'practiceResults', 'createdAt' | 'updatedAt'>;
