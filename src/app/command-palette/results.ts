@@ -10,18 +10,21 @@ import {
 import { useEntities, type FoundItem } from '@/data';
 import {
   excerptOf,
+  foundAs,
   GRAPH_FORMAT,
-  isSameName,
+  isCalled,
   itemsIn,
   markHits,
   matchSearch,
   MINDMAP_FORMAT,
+  namesOf,
   narrowsSearch,
   normalizeText,
   onOneLine,
   QUESTION_TYPE_ID,
   queryWords,
   rankByText,
+  rankConcepts,
   TEMPLATE_TYPE_ID,
   WIKI_TYPE_ID,
   type Concept,
@@ -111,14 +114,19 @@ export function useTitleResults(search: TitleSearch): TitleResults {
   const fitting = [...concepts.values()].filter((concept) => fits('concept', concept));
   const words = queryWords(query);
   const toConcept = (concept: Concept): Result => {
-    const shown = look(concept);
+    const otherName = foundAs(query, concept.title, concept.otherNames);
+    const shown = { ...look(concept), ...(otherName !== undefined && { otherName }) };
     // The words can be in a line of the name that is not shown.
-    const isShown = words.every((word) => normalizeText(shown.label).includes(word));
+    const names = normalizeText(`${shown.label} ${otherName ?? ''}`);
+    const isShown = words.every((word) => names.includes(word));
     return {
       ...shown,
       group: 'Concepts',
       ...(!isShown && {
-        passage: markHits(excerptOf(onOneLine(concept.title), words, PASSAGE), words),
+        passage: markHits(
+          excerptOf(namesOf(concept).map(onOneLine).join(', '), words, PASSAGE),
+          words,
+        ),
       }),
       run: (newTab) => {
         if (newTab) openTab(routes.concept(concept.id));
@@ -132,8 +140,8 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     return { results: all.slice(0, MOST_LISTED).map(toConcept), total: all.length };
   }
   // A backup can have two concepts with the same name, and then he sees both.
-  const sameName = fitting.filter(({ title }) => isSameName(title, query)).length;
-  const found = rankByText(fitting, query, ({ title }) => title, Math.max(LIMIT, sameName));
+  const sameName = fitting.filter((concept) => isCalled(concept, query)).length;
+  const found = rankConcepts(fitting, query, Math.max(LIMIT, sameName));
   const views = [...tableViews.values()].filter(({ folderId }) => folders.has(folderId));
   return {
     results: [

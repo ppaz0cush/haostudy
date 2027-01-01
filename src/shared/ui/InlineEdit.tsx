@@ -21,6 +21,8 @@ interface InlineEditProps {
   required?: boolean;
   /** Why this cannot be taken, which is shown below the field. Nothing changes then, and what was typed stays in the field until it can be taken or is given up. */
   problemOf?: (value: string) => ReactNode;
+  /** What could be only the beginning, and would do more than change this text. It is not taken while he may still be typing. */
+  isRisky?: (value: string) => boolean;
   /** For a field that is only there while something is renamed. */
   autoFocus?: boolean;
   /** The field has lost the focus or has disappeared, for example together with its row in a table. */
@@ -42,6 +44,7 @@ export function InlineEdit({
   wrap,
   required,
   problemOf,
+  isRisky,
   autoFocus,
   onDone,
   className,
@@ -145,7 +148,7 @@ export function InlineEdit({
       onChange={(event) => {
         uncommitted.current = event.target.value;
         setDraft(event.target.value);
-        input.note();
+        input.note(!isRisky?.(event.target.value));
       }}
       onBlur={(event) => {
         input.commit();

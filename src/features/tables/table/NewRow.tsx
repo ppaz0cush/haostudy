@@ -2,8 +2,8 @@ import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { transact, useConcept } from '@/data';
 import { createConcept, filterTable, type Id, type TableContext } from '@/domain';
-import { nameOf, NameTaken, useConceptCalled, type NewConceptGiven } from '@/features/concepts';
-import { changeConcepts } from '@/features/fields';
+import { nameOf, type NewConceptGiven } from '@/features/concepts';
+import { changeConcepts, NameTaken, useConceptCalled } from '@/features/fields';
 import { openConcept } from '@/navigation';
 import { useUncommittedInput } from '@/shared/hooks/use-uncommitted-input';
 import { toast } from '@/shared/ui/toast';
@@ -99,7 +99,7 @@ export function NewRow({ view, context, given }: NewRowProps) {
         }}
         className="my-1 field-sizing-content min-h-6 w-100 resize-none rounded-sm bg-transparent px-2 py-0.5 outline-none placeholder:text-fg-faint"
       />
-      {taken && <NameTaken concept={taken} className="ml-2 leading-8" />}
+      {taken && <NameTaken concept={taken} name={draft} className="ml-2 leading-8" />}
     </form>
   );
 }

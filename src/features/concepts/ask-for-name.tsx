@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Concept } from '@/domain';
+import { NameButton, NameTaken, useConceptCalled } from '@/features/fields';
 import { LineInput } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
-import { NameButton, NameTaken, useConceptCalled } from './name-taken';
 
 /** A name for a new concept, or the one that is called like that already, if the user has chosen it. */
 type Answer = { title: string } | { existing: Concept };
@@ -76,7 +76,7 @@ function NameForm({
         className="w-80"
       />
       {taken && (
-        <NameTaken concept={taken} className="mt-1.5 max-w-80 px-1">
+        <NameTaken concept={taken} name={name} className="mt-1.5 max-w-80 px-1">
           {canTake(taken) && (
             <>
               <NameButton onClick={() => answer({ existing: taken })}>Use it here</NameButton>

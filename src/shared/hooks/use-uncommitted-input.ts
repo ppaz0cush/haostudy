@@ -25,15 +25,15 @@ export function useUncommittedInput(callback: () => void, pause?: number) {
   useWhenLeaving(commit);
 
   return {
-    /** Something was typed. */
-    note: () => {
+    /** Something was typed. Without `pauses`, it is only taken over when the field is left. */
+    note: (pauses = true) => {
       const run = () => {
         clear();
         latest.current();
       };
       addWaitingInput(latest, run);
       clearTimeout(timer.current);
-      if (pause !== undefined) timer.current = setTimeout(run, pause);
+      if (pause !== undefined && pauses) timer.current = setTimeout(run, pause);
     },
     /** The field is left. */
     commit,

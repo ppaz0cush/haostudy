@@ -1,12 +1,13 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import type { Concept, Id, TableContext } from '@/domain';
-import { nameOf, useNameProblem, type NewConceptGiven } from '@/features/concepts';
+import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import {
   changeConcepts,
   defaultEntry,
   fieldMenu,
   useFacts,
+  useNameProblem,
   type ConceptFact,
 } from '@/features/fields';
 import { openConcept, PeekLink, usePeek } from '@/navigation';

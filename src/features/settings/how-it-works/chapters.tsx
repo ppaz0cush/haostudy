@@ -145,6 +145,10 @@ const STATUSES: Readonly<Record<Status, string>> = {
 
 /** By `TableField.name`. */
 const FIELDS: Readonly<Record<string, { says: string; by: string }>> = {
+  otherNames: {
+    says: 'What it is called as well: “K8s” for “Kubernetes”. You find it by each of them.',
+    by: 'you or AI',
+  },
   type: { says: 'What it is. You can add your own, for example “book”.', by: 'you or AI' },
   topics: { says: 'What it is about.', by: 'you or AI' },
   status: { says: 'How good the page is.', by: 'you' },

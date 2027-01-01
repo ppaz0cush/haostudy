@@ -33,6 +33,8 @@ function keysOf(name: string, context: TableContext): ((concept: Concept) => Key
   switch (name) {
     case 'title':
       return ({ title }) => onOneLine(title);
+    case 'otherNames':
+      return ({ otherNames }) => otherNames.join(', ') || undefined;
     case 'type':
       return ({ typeId }) => choices.get(typeId ?? '')?.order;
     case 'topics':

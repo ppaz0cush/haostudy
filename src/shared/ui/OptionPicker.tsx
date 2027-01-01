@@ -1,7 +1,7 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
+import { foundAs, isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
@@ -11,6 +11,8 @@ import { Dot } from './Tag';
 export interface Option {
   value: string;
   label: string;
+  /** What it is called as well. It is found by each of them, and the list says by which. */
+  otherNames?: readonly string[];
   tone?: ColorName;
   hint?: string;
   /** Built in, so `renderEditor` does not apply to it. */
@@ -20,6 +22,7 @@ export interface Option {
 }
 
 const CREATE = '\0create';
+const namesOf = ({ label, otherNames = [] }: Option): string[] => [label, ...otherNames];
 /** The first entry is chosen before anything is typed. Base UI can do that in every list, but only the type of its `Autocomplete` says so. */
 const FROM_THE_BEGINNING = 'always' as unknown as true;
 
@@ -88,10 +91,10 @@ export function OptionPicker({
 
   const name = query.trim();
   const isGiven = given !== '' && query === given;
-  const isCalledSo = ({ label: one }: Option) => isSameName(one, name);
+  const isCalledSo = (option: Option) => namesOf(option).some((one) => isSameName(one, name));
   const isTree = name === '' && options.some(({ level }) => level !== undefined);
   const matches = name
-    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions).toSorted(
+    ? rankByText(options, query, namesOf, UI.picker.maxOptions).toSorted(
         (a, b) => Number(isCalledSo(b)) - Number(isCalledSo(a)),
       )
     : isTree || onReorder
@@ -194,6 +197,7 @@ export function OptionPicker({
                     {option.tone && <Dot tone={option.tone} />}
                     <span title={option.label} className="flex-1 truncate">
                       {option.label}
+                      <FoundAs query={query} name={option.label} otherNames={option.otherNames} />
                     </span>
                     {option.hint && !isTree && (
                       <span
@@ -263,4 +267,18 @@ export function OptionPicker({
       </div>
     </Combobox.Root>
   );
+}
+
+/** “ · K8s” behind “Kubernetes”, when that is why it is in the list. */
+function FoundAs({
+  query,
+  name,
+  otherNames = [],
+}: {
+  query: string;
+  name: string;
+  otherNames?: readonly string[] | undefined;
+}) {
+  const found = foundAs(query, name, otherNames);
+  return found !== undefined && <span className="text-fg-muted"> · {found}</span>;
 }

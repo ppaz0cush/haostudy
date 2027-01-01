@@ -1,4 +1,5 @@
-import type { Concept, Id } from '../entities';
+import type { Id } from '../entities/common';
+import type { Concept } from '../entities/concept';
 import { onOneLine } from '../lines';
 import { nameKey, rankByText } from './text';
 

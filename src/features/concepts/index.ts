@@ -1,6 +1,5 @@
 export { conceptActions, conceptMenu, type ConceptMenuOptions } from './concept-actions';
 export { nameOf } from './concept-name';
-export { NameTaken, useConceptCalled, useNameProblem } from './name-taken';
 export { DeletionHost } from './deleting/DeletionHost';
 export { removeConcepts } from './deleting/remove-concepts';
 export { CONCEPT_SECTIONS, type ConceptSection } from './concept-sections';

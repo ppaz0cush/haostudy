@@ -4,7 +4,7 @@ import {
   createConcept,
   createRelationship,
   FALLBACK_RELATIONSHIP_TYPE_ID,
-  isSameName,
+  isCalled,
   onOneLine,
   updateRelationship,
   type Id,
@@ -33,6 +33,11 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
   const topics = useEntities((state) => state.topics);
   const { typeId, isOutgoing } = useLastLine();
   const [words, setWords] = useState('');
+
+  const isItself = (name: string) => {
+    const concept = concepts.get(conceptId);
+    return concept !== undefined && isCalled(concept, name);
+  };
 
   const draw = (getOther: (tx: Tx) => Id) => {
     const existing = useEntities.getState().relationships;
@@ -88,11 +93,12 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
         multiple={false}
         options={[...concepts.values()]
           .filter(({ id }) => id !== conceptId)
-          .map(({ id, title, topicIds }) => {
+          .map(({ id, title, otherNames, topicIds }) => {
             const own = topicIds.flatMap((topicId) => topics.get(topicId) ?? []);
             return {
               value: id,
               label: onOneLine(title) || 'Untitled',
+              otherNames,
               ...(own[0] && { tone: own[0].color }),
               hint: own.map(({ name }) => name).join(', '),
             };
@@ -105,7 +111,7 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
             return createConcept(tx, { title, topicIds }).id;
           })
         }
-        canCreate={(title) => !isSameName(title, concepts.get(conceptId)?.title ?? '')}
+        canCreate={(title) => !isItself(title)}
         onDone={onDone}
       />
     </div>

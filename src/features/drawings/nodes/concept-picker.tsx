@@ -31,11 +31,12 @@ function ConceptPicker({
 }: PickerOptions & { onDone: () => void }) {
   const concepts = useEntities((state) => state.concepts);
   const topics = useEntities((state) => state.topics);
-  const options = [...concepts.values()].map(({ id, title, topicIds }) => {
+  const options = [...concepts.values()].map(({ id, title, otherNames, topicIds }) => {
     const own = topicIds.flatMap((topicId) => topics.get(topicId) ?? []);
     return {
       value: id,
       label: onOneLine(title) || 'Untitled',
+      otherNames,
       ...(own[0] && { tone: own[0].color }),
       hint: own.map(({ name }) => name).join(', '),
     };

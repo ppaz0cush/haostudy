@@ -9,6 +9,8 @@ export interface Result {
   id: string;
   group: string;
   label: string;
+  /** The other name of a concept by which it was found. */
+  otherName?: string;
   hint?: string | undefined;
   icon: LucideIcon;
   tone?: ColorName;
@@ -40,7 +42,7 @@ export function ResultRow({
   onChoose,
   onExplore,
 }: ResultRowProps) {
-  const { label, hint, icon: Icon, tone, shortcut, place, passage, explore } = result;
+  const { label, otherName, hint, icon: Icon, tone, shortcut, place, passage, explore } = result;
   const hasSecondLine = place !== undefined || passage !== undefined;
   const firstLine = hasSecondLine ? 'h-7' : 'h-8';
   return (
@@ -80,7 +82,10 @@ export function ResultRow({
           ) : (
             <Icon size={14} aria-hidden className="shrink-0 text-fg-muted" />
           )}
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {label}
+            {otherName && <span className="text-fg-muted"> · {otherName}</span>}
+          </span>
           {hint && <span className="max-w-52 truncate text-xs text-fg-faint">{hint}</span>}
           {shortcut && <span className="text-xs text-fg-faint">{formatShortcut(shortcut)}</span>}
         </div>

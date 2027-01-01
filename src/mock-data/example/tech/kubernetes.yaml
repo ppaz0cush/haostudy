@@ -9,6 +9,7 @@ topics:
 concepts:
   how-kubernetes-works:
     name: How Kubernetes works
+    other-names: [Kubernetes, K8s]
     type: wiki
     topics: [kubernetes]
     status: solid
