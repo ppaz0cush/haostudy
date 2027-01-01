@@ -1,159 +1,135 @@
 import {
   ArrowLeftRight,
+  BookOpen,
   Bot,
-  Globe,
-  Keyboard,
-  LayoutTemplate,
-  Moon,
-  PanelLeft,
-  Plus,
-  Sun,
+  Folder,
+  GraduationCap,
+  Settings,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { selectTemplates, useEntities } from '@/data';
-import type { Id, SubpageScope, Template } from '@/domain';
-import { DRAFT_ACTIONS } from '@/features/draft';
-import { openNewConcept, openNewQuestion } from '@/features/knowledge';
-import { routes, usePeek } from '@/navigation';
-import { CONCEPT_WORDS, HAS_QUESTIONS, IS_NEW, SPACE } from '@/shared/config/space';
-import { setPreferences, useResolvedTheme } from '@/shared/preferences';
+import { useMatch, useSearchParams } from 'react-router';
+import { currentUses, selectAdjacency, useEntities } from '@/data';
+import {
+  filterTable,
+  givenByFilter,
+  IDEA_TYPE_ID,
+  onOneLine,
+  QUESTION_TYPE_ID,
+  type TableContext,
+  type TableView,
+} from '@/domain';
+import { NEW_ENTRIES } from '@/features/concepts';
+import { startPractice } from '@/features/practice';
+import { goTo, routes } from '@/navigation';
+import { IS_PRACTICED } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
-import { useCommandsOfSpace } from './commands-in-new';
-import { MAIN_PAGES, OTHER_PAGES } from './pages';
-import { toggleSidebar, useDialogs } from './shell-store';
-import { useCurrentSubpage } from './SubpageLinks';
-import { switchWorkspace, VIA_DRAFT_KEYS, VIA_WIKI_KEYS, WORKSPACES } from './switch-workspace';
+import type { Command } from './commands';
+import {
+  OTHER_NEW_SPACE,
+  switchWorkspace,
+  VIA_WIKI_KEYS,
+  WORKSPACES,
+} from './switch-workspace';
 
-export interface Command {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  shortcut?: string;
-  /** The shortcut also works while something is being typed. */
-  whileTyping?: boolean;
-  /** Only found by its words, and not in the list of all commands. */
-  isHidden?: boolean;
-  run: () => void;
+/** The table view that is open: the one that the address names, or the first one of the folder. */
+function useOpenTableView(): TableView | undefined {
+  const folderId = useMatch('/folders/:id')?.params.id;
+  const viewId = useSearchParams()[0].get('view');
+  return useEntities(({ tableViews }) => {
+    if (!folderId) return undefined;
+    const views = [...tableViews.values()].filter((view) => view.folderId === folderId);
+    return (
+      views.find(({ id }) => id === viewId) ?? views.toSorted((a, b) => a.order - b.order).at(0)
+    );
+  });
 }
 
-/** What can be done in Main, Draft and the Wiki only. */
-function useCommandsOfOld(): Command[] {
-  const navigate = useNavigate();
-  const { open } = usePeek();
-  const subpage = useCurrentSubpage();
-  const templates = useEntities(selectTemplates);
-  /** What is created goes onto the page that is shown, if it can be there. */
-  const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
-  const newConcept = (template?: Template) =>
-    openNewConcept({
-      template,
-      subpageId: onPage('concepts'),
-      open: (id: Id) => open({ type: 'concept', id }),
-    });
-  return [
-    {
-      id: 'new-concept',
-      label: `New ${CONCEPT_WORDS.one}`,
-      icon: Plus,
-      shortcut: SHORTCUTS.newConcept.keys,
-      run: () => newConcept(),
-    },
-    ...templates.map((template) => ({
-      id: `new-from-${template.id}`,
-      isHidden: true,
-      label: `New ${CONCEPT_WORDS.one} from “${template.name}”`,
-      icon: LayoutTemplate,
-      run: () => newConcept(template),
-    })),
-    ...(HAS_QUESTIONS
-      ? [
-          {
-            id: 'new-question',
-            label: 'New question',
-            icon: Plus,
-            shortcut: SHORTCUTS.newQuestion.keys,
-            run: () =>
-              openNewQuestion({
-                subpageId: onPage('questions'),
-                open: (id) => open({ type: 'question', id }),
-              }),
-          },
-        ]
-      : []),
-    ...[...MAIN_PAGES, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
-      id: path,
-      label: command,
-      icon,
-      shortcut,
-      run: () => void navigate(path),
-    })),
-    {
-      id: 'switch-workspace',
-      label: `Go to ${WORKSPACES[VIA_DRAFT_KEYS].name}`,
-      icon: ArrowLeftRight,
-      shortcut: SHORTCUTS.switchWorkspace.keys,
-      run: () => void switchWorkspace(VIA_DRAFT_KEYS),
-    },
-    {
-      id: 'go-wiki',
-      label: `Go to ${WORKSPACES[VIA_WIKI_KEYS].name}`,
-      icon: ArrowLeftRight,
-      shortcut: SHORTCUTS.goWiki.keys,
-      run: () => void switchWorkspace(VIA_WIKI_KEYS),
-    },
-    ...(SPACE === 'draft'
-      ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({
-          id,
-          label,
-          icon,
-          run: () => void run(),
-        }))
-      : []),
-  ];
+/** What filters ask, as it is at this moment. */
+function tableContext(): TableContext {
+  const state = useEntities.getState();
+  const lines = selectAdjacency(state);
+  return {
+    ...state,
+    ...currentUses(),
+    connectedWith: (id) => (lines.get(id) ?? []).map(({ otherId }) => otherId),
+    now: Date.now(),
+  };
 }
 
-const useCommandsHere = IS_NEW ? useCommandsOfSpace : useCommandsOfOld;
+/** Where a popup stands that no button has opened: where the search was a moment ago. */
+const inTheMiddle = () => ({ x: window.innerWidth / 2 - 180, y: window.innerHeight * 0.16 });
 
-/** What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. */
-export function useCommands(): Command[] {
-  const navigate = useNavigate();
-  const theme = useResolvedTheme();
+const KEYS: Readonly<Record<string, string>> = {
+  [IDEA_TYPE_ID]: SHORTCUTS.newConcept.keys,
+  [QUESTION_TYPE_ID]: SHORTCUTS.newQuestion.keys,
+};
+
+/** “New knowledge graph”, but “New Excalidraw”, which is a name. */
+const nameOfEntry = (id: string, label: string): string => {
+  if (id === IDEA_TYPE_ID) return 'New concept';
+  return `New ${label === 'Excalidraw' ? label : label.toLowerCase()}`;
+};
+
+/** What can be done from everywhere in Tech and Life, in addition to what all workspaces have. Folders are found by their names like everything else. */
+export function useCommandsOfSpace(): Command[] {
+  const view = useOpenTableView();
+  const tableViews = useEntities((state) => state.tableViews);
+  /** A new concept appears in the table view that is open. */
+  const given = () => (view ? givenByFilter(view.filter, tableContext()) : {});
+  const create = NEW_ENTRIES.all().map(({ id, label, icon, start }) => ({
+    id: `new-${id}`,
+    label: nameOfEntry(id, label),
+    icon,
+    ...(KEYS[id] && { shortcut: KEYS[id] }),
+    run: () => start(inTheMiddle(), given()),
+  }));
+
+  const practice = (IS_PRACTICED ? [...tableViews.values()] : []).map((one) => ({
+    id: `practice-${one.id}`,
+    label: `Practice “${onOneLine(one.name)}”`,
+    icon: GraduationCap,
+    // That of every other table view is found by its name.
+    isHidden: one.id !== view?.id,
+    run: () => {
+      const context = tableContext();
+      const concepts = filterTable(useEntities.getState().concepts.values(), one.filter, context);
+      startPractice(
+        one.name,
+        concepts.map(({ id }) => id),
+        one.practiceOrder,
+      );
+    },
+  }));
+
+  const page = (path: string, label: string, icon: LucideIcon, shortcut?: string): Command => ({
+    id: path,
+    label,
+    icon,
+    ...(shortcut && { shortcut }),
+    run: () => goTo(path),
+  });
+  const workspace = (
+    space: keyof typeof WORKSPACES,
+    more: Pick<Command, 'shortcut' | 'isHidden'> = {},
+  ): Command => ({
+    id: `go-${space}`,
+    label: `Go to ${WORKSPACES[space].name}`,
+    icon: ArrowLeftRight,
+    ...more,
+    run: () => void switchWorkspace(space),
+  });
   return [
-    ...useCommandsHere(),
-    {
-      id: 'go-render',
-      label: `Go to ${WORKSPACES.render.name}`,
-      icon: Globe,
-      shortcut: SHORTCUTS.goRender.keys,
-      run: () => void switchWorkspace('render'),
-    },
-    {
-      id: 'ai-access',
-      label: 'Open AI access',
-      icon: Bot,
-      run: () => void navigate(routes.settings('ai')),
-    },
-    {
-      id: 'theme',
-      label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',
-      icon: theme === 'dark' ? Sun : Moon,
-      run: () => setPreferences({ theme: theme === 'dark' ? 'light' : 'dark' }),
-    },
-    {
-      id: 'sidebar',
-      label: 'Toggle sidebar',
-      icon: PanelLeft,
-      shortcut: SHORTCUTS.toggleSidebar.keys,
-      whileTyping: true,
-      run: toggleSidebar,
-    },
-    {
-      id: 'shortcuts',
-      label: 'Keyboard shortcuts',
-      icon: Keyboard,
-      shortcut: SHORTCUTS.help.keys,
-      run: () => useDialogs.setState({ open: 'shortcuts' }),
-    },
+    ...create,
+    ...practice,
+    page(routes.start, 'Go to the last folder', Folder),
+    page(routes.aiActivity(), 'Open AI activity', Bot),
+    page(routes.trash, 'Open trash', Trash2),
+    page(routes.settings(), 'Open settings', Settings, SHORTCUTS.goSettings.keys),
+    page(routes.settings('how-it-works'), 'How it works', BookOpen),
+    workspace(OTHER_NEW_SPACE, { shortcut: SHORTCUTS.switchWorkspace.keys }),
+    workspace(VIA_WIKI_KEYS, { shortcut: SHORTCUTS.goWiki.keys }),
+    workspace('main'),
+    workspace('draft'),
   ];
 }
