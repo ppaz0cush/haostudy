@@ -190,3 +190,25 @@ decided. He sets it; nothing else changes it.
 **Dates** are ISO strings in UTC. They sort correctly as text. Created and modified can be corrected by hand for concepts,
 questions and boards (`setDates`), but not into the future, and not modified before created. The next edit sets modified to
 now again. `datesSetAt` notes when that was done, because saving must know which version is really newer (`data/merge.ts`).
+
+## Tech and Life
+
+The two new workspaces ([what he wants](redesign/model.md), [design](redesign/design.md)) have everything in concepts. The rules above hold there as well, unless these say something else. Questions, attempts, boards, pages, views and templates are
+no records there: a question and a template are concepts of that type, and everything that is drawn is in a text.
+
+| Record           | Id     | What it is                                                                                                                                 |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Field`          | `fld_` | A property that the user has made for all concepts, which holds choices, a text, a number or a day. `fld_type` is the type                 |
+| `Choice`         | `cho_` | A value of a field with choices, or a type                                                                                                 |
+| `Folder`         | `fol_` | Where table views are, as deep as the user likes                                                                                           |
+| `TableView`      | `tbv_` | Filter, columns, layout and order of practice, in one folder                                                                               |
+| `PracticeResult` | `res_` | How well a concept was known once: no, partly or good. Only in Tech. Without a rating, it is the text of an attempt and counts for nothing |
+
+- **Values are in the concept** (`values`, by the id of the field), and `src/domain/field-values.ts` is the only place that takes them apart. Two tabs, undo and the history treat each field as a property of its own (`field:<id>`). What a field holds, and whether it takes
+  several choices, never changes.
+- **Deleting a field or choice leaves the values where they are,** and nobody shows them. So it is all there when the field comes back. Concepts of a type that is deleted have none. The types for questions and templates stay, because the app needs them.
+- **Topics are a tree.** Asking for one finds everything below it as well. When one is deleted, its concepts and the topics in it go to the one above. Deleting a folder takes along what is in it.
+- **Two computers can make a circle** of topics or folders. The one that was changed last goes to the first level (`restoring.ts`), and until then nothing that walks the tree runs forever (`queries/tree.ts`).
+- **The last result, its day and the number in a concept are only a summary** of its results (`summarizeResults`), made again after everything that changes them. Only the last result can be corrected. Practicing does not change when a concept was edited. Results
+  older than 90 days count as “never” (`FORGOTTEN_AFTER_DAYS`).
+- **What a filter means is written once** (`meaningOf` in `queries/table-filter.ts`), for the app and the server. What was deleted or is half chosen is left out. Templates only come when the filter asks for them.
