@@ -20,6 +20,17 @@ const START_OVER = '{"reload":true}';
 export const LOAD_AGAIN = `UPDATE workspaces SET head = ?1, log_head = ?1, log_revision = revision
   WHERE status NOT LIKE '%importing%'`;
 
+/**
+ * Whether the log says everything that has happened in the workspace `w` since the position in the row `p`. It does not when that is no part of the history, for example because the
+ * database was set back, or when it is too long ago.
+ */
+export const IS_IN_LOG = `(
+  (p.revision = w.log_revision AND p.head = w.log_head)
+  OR (p.revision > w.log_revision AND EXISTS (
+    SELECT 1 FROM changes c WHERE c.workspace_id = w.id AND c.revision = p.revision AND c.batch_id = p.head
+  ))
+)`;
+
 interface LogRow {
   table_name: TableName;
   record_id: Id;

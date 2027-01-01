@@ -33,6 +33,8 @@ const NOT_INCLUDED: Record<NotCopiedTable, string> = {
   remembered_answers: 'What programs were told about their changes, which is kept for a day',
   search_texts: 'What the search has prepared, which it makes again',
   search_progress: 'How far it has come with that',
+  uses: 'Where concepts are used, which the app finds out again',
+  uses_progress: 'How far it has come with that',
 };
 
 /**
