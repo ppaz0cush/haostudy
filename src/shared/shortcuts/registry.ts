@@ -79,6 +79,7 @@ export const SHORTCUTS = {
   mapNote: { keys: 'alt+n', label: 'Note', group: 'Mindmap' },
 
   explore: { keys: 'e', label: 'Explore from this concept', group: 'Exploring' },
+  exploreResult: { keys: 'alt+enter', label: 'Explore the result of a search', group: 'Exploring' },
   exploreLine: {
     keys: 'r',
     label: 'Draw a line to another concept',

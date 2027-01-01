@@ -1,5 +1,6 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ContextType } from 'react';
+import { selectAdjacency, useEntities } from '@/data';
 import type { Concept, Id } from '@/domain';
 import { openLinePicker } from '@/features/concepts';
 import { lineMenu, showLineNote, Signs } from '@/features/drawings';
@@ -65,6 +66,7 @@ export function Exploration({ center }: { center: Concept }) {
     topicId,
     selectedIds,
   });
+  const hasLines = useEntities((entities) => selectAdjacency(entities).has(centerId));
   const canvas = useCanvasState({ nodes, edges });
   const nextKey = canvas.nodes
     .filter((node) => node.selected)
@@ -231,9 +233,9 @@ export function Exploration({ center }: { center: Concept }) {
         )}
         {nodes.length === 1 && (
           <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-14 text-center text-fg-faint">
-            Nothing is connected in this way yet.
-            <br />
-            Right-click the concept to draw a line.
+            {hasLines
+              ? 'Its lines are hidden by what is chosen above.'
+              : 'No line leads to this concept yet: right-click it to draw one.'}
           </p>
         )}
       </div>
