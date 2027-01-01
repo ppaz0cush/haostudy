@@ -14,6 +14,7 @@ import { useResolvedTheme } from '@/shared/preferences';
 import { keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockActionsContext, BlockHandle, type BlockActions } from './BlockHandle';
 import { BlockMenu } from './BlockMenu';
+import { columnDropCursor } from './column-blocks';
 import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, renewCursor, typeInto } from './cursor';
@@ -134,6 +135,7 @@ export function BlockEditor({
       }
       return true;
     },
+    dropCursor: columnDropCursor,
     tables: { headers: true, cellBackgroundColor: true, cellTextColor: true, splitCells: true },
   });
 
@@ -262,8 +264,10 @@ export function BlockEditor({
             return;
           }
           // The editor would add an empty line with each click below the text.
-          if (!(event.target as Element).matches('.bn-trailing-block')) return;
-          if (!continueLastLine(editor)) return;
+          const target = event.target as Element;
+          if (!target.matches('.bn-trailing-block')) return;
+          const column = target.closest<HTMLElement>('.bn-block-column')?.dataset.id;
+          if (!continueLastLine(editor, column)) return;
           event.preventDefault();
           event.stopPropagation();
         }}

@@ -366,3 +366,94 @@ it('keeps a text as it was before each job of a program, however fast they follo
   expect(await Promise.all(plainTexts)).toEqual(['Two', 'One']);
   expect(earlier.map(({ writtenBy }) => writtenBy)).toEqual(['key: Copilot', 'key: Copilot']);
 });
+
+describe('columns', () => {
+  const MARKDOWN = `<columns>
+<column>
+
+Left
+
+</column>
+
+<column width="2">
+
+Right
+
+- One
+
+</column>
+</columns>`;
+  const sketch = async () =>
+    (await read('parts')).parts!.map(({ depth, markdown }) => '  '.repeat(depth) + markdown);
+  const idOf = async (text: string) =>
+    (await read('parts')).parts!.find(({ markdown }) => markdown === text)!.id;
+  beforeEach(async () => {
+    await change('POST', '/blocks', { markdown: MARKDOWN });
+  });
+
+  it('are read as they were written, and each block in them can be changed', async () => {
+    expect(await read('markdown')).toMatchObject({ markdown: `${MARKDOWN}\n`, isComplete: true });
+    expect(await sketch()).toEqual([
+      '<columns>',
+      '  <column>',
+      '    Left',
+      '  <column width="2">',
+      '    Right',
+      '    - One',
+    ]);
+    await change('POST', '/blocks', { markdown: 'New', after: await idOf('Left') });
+    await change('PUT', `/blocks/${await idOf('<column width="2">')}`, {
+      markdown: 'Other\n\nwords',
+    });
+    await change('POST', '/blocks', {
+      markdown: 'Third\n\ncolumn',
+      after: await idOf('<column>'),
+    });
+    // Without its children, they stay.
+    await change('PUT', `/blocks/${await idOf('<column width="2">')}`, {
+      blocks: [{ type: 'column', props: { width: 1.5 } }],
+    });
+    expect(await sketch()).toEqual([
+      '<columns>',
+      '  <column>',
+      '    Left',
+      '    New',
+      '  <column>',
+      '    Third',
+      '    column',
+      '  <column width="1.5">',
+      '    Other',
+      '    words',
+    ]);
+  });
+
+  it('are none any more when only one is left, and its blocks stay', async () => {
+    await change('DELETE', `/blocks/${await idOf('Left')}`);
+    expect(await sketch()).toEqual(['Right', '- One']);
+  });
+
+  it.each([
+    ['one column', [{ type: 'column', children: [{ type: 'paragraph' }] }]],
+    ['other blocks', [{ type: 'paragraph' }, { type: 'paragraph' }]],
+    [
+      'an empty column',
+      [
+        { type: 'column', children: [{ type: 'paragraph' }] },
+        { type: 'column', children: [] },
+      ],
+    ],
+    [
+      'columns in columns',
+      [
+        { type: 'column', children: [{ type: 'columnList', children: [] }] },
+        { type: 'column', children: [{ type: 'paragraph' }] },
+      ],
+    ],
+  ])('are refused with %s in the list', async (_, children) => {
+    const { error } = await change('POST', '/blocks', {
+      blocks: [{ type: 'columnList', children }],
+    });
+    expect(error?.code).toBe('bad_request');
+    expect(error?.message).toMatch(/column/);
+  });
+});

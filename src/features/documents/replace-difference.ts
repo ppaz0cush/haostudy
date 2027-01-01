@@ -1,5 +1,7 @@
 import type { Fragment, Node } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
+import { COLUMN_LIST } from '@/domain';
+import { holdsBlocks } from './block-place';
 
 /**
  * Turns `node`, which starts at `start`, into `next` and replaces only what differs. The cursor and
@@ -67,10 +69,12 @@ function distanceToWord(content: Fragment, from: number, to: number): number {
 function replaceChildren(tr: Transaction, start: number, node: Node, next: Node): void {
   const starts = [start];
   node.forEach((child, offset) => starts.push(start + offset + child.nodeSize));
-  const pairs =
-    node.type.name === 'blockGroup'
-      ? findCommonBlocks(node.children, next.children)
-      : pairInOrder(node.children, next.children);
+  const hasIds = holdsBlocks(node) && node.type.name !== 'blockContainer';
+  let pairs = hasIds
+    ? findCommonBlocks(node.children, next.children)
+    : pairInOrder(node.children, next.children);
+  // There is no moment in which a list has less than two columns.
+  if (node.type.name === COLUMN_LIST && pairs.length < 2) pairs = [];
 
   // From back to front, so that the positions of what comes before remain valid.
   let [end, nextEnd] = [node.childCount, next.childCount];

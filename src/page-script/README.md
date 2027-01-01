@@ -1,6 +1,6 @@
 # page-script
 
-The script that comes in front of every private page of Render, so that the page remembers on all computers what he ticks and writes ([why like this](../../docs/decisions/0029-private-pages-remember.md)). It runs inside of pages that somebody else has made, usually an AI, and that know nothing of it.
+The script that comes in front of every private page of Render, so that the page remembers on all computers what he ticks and writes ([why like this](../../docs/decisions/0030-private-pages-remember.md)). It runs inside of pages that somebody else has made, usually an AI, and that know nothing of it.
 
 | File          | Responsibility                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |

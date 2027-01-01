@@ -29,4 +29,5 @@ context, decision, consequences.
 | [0026](0026-shared-kinds.md)            | Tech and Life share the kinds of line                                              |
 | [0027](0027-sharing.md)                 | What is public stands in one list                                                  |
 | [0028](0028-private-pages.md)           | A private page of Render opens with a pass, and is a stranger for every other page |
-| [0029](0029-private-pages-remember.md)  | A private page of Render remembers what he ticks                                   |
+| [0029](0029-columns.md)                 | Columns are BlockNote's add-on, and the project has the license GPL-3.0            |
+| [0030](0030-private-pages-remember.md)  | A private page of Render remembers what he ticks                                   |

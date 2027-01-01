@@ -20,7 +20,7 @@ interface Given {
 }
 
 /**
- * Comes before everything else in a private page of Render, and lets it remember on every computer what the user ticks and writes: docs/decisions/0029-private-pages-remember.md. The page
+ * Comes before everything else in a private page of Render, and lets it remember on every computer what the user ticks and writes: docs/decisions/0030-private-pages-remember.md. The page
  * cannot know it, and may do anything. So nothing here relies on the page, and a mistake here must not stop it.
  */
 function begin(): void {

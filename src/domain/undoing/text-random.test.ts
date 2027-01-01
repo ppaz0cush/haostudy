@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { withFittingColumns } from '../document/columns';
 import { mergeBlocks } from '../document/merge-blocks';
 import type { DocBlock } from '../entities/document';
 import { takeBackText } from './text';
@@ -23,7 +24,9 @@ type Kind = 1 | 5 | 'sentences';
 /** What a story is made of: a word that exists once, or a sentence out of words that are everywhere. */
 const BETWEEN = / (?=(?:he|A|B|C)\d)|(?<=\.) /;
 const wordsOf = (block: DocBlock): string[] =>
-  (block.content as { text: string }[]).flatMap(({ text }) => text.split(BETWEEN).filter(Boolean));
+  ((block.content ?? []) as { text: string }[]).flatMap(({ text }) =>
+    text.split(BETWEEN).filter(Boolean),
+  );
 const allWords = (blocks: readonly DocBlock[]) => allOf(blocks).flatMap(wordsOf);
 const withWords = (block: DocBlock, words: readonly string[]): DocBlock => ({
   ...block,
@@ -31,6 +34,12 @@ const withWords = (block: DocBlock, words: readonly string[]): DocBlock => ({
 });
 const paragraph = (id: string, words: readonly string[], children: DocBlock[] = []): DocBlock =>
   withWords({ id, type: 'paragraph', props: {}, children }, words);
+const holder = (type: 'columnList' | 'column', id: string, children: DocBlock[]): DocBlock => ({
+  id,
+  type,
+  props: {},
+  children,
+});
 /** Puts something else in the place of a block, wherever it is. */
 const replace = (
   blocks: readonly DocBlock[],
@@ -56,7 +65,7 @@ const COMMON = ['TTL', 'cache', 'đọc', 'chậm', 'nhanh', 'database', 'không
  * Everything that people and AIs do to a text. A word says who has written it, and exists once. `size` words belong together
  * and are never separated. With "sentences", each one exists once, but its words are also in many others.
  */
-function startWriting({ below, oneOf }: Dice, kind: Kind) {
+function startWriting({ below, oneOf }: Dice, kind: Kind, hasColumns: boolean) {
   const size = kind === 'sentences' ? 1 : kind;
   let count = 0;
   const id = () => `b${(count += 1)}`;
@@ -87,8 +96,12 @@ function startWriting({ below, oneOf }: Dice, kind: Kind) {
     words.filter((_, index) => (index % size === 0 ? (isKept = below(100) < percent) : isKept));
   let isKept = true;
 
-  function change(blocks: DocBlock[], who: string, earlier: readonly DocBlock[]): DocBlock[] {
-    const all = allOf(blocks);
+  /** As in the editor, a column that is empty or alone is none. */
+  const change = (blocks: DocBlock[], who: string, earlier: readonly DocBlock[]): DocBlock[] => [
+    ...withFittingColumns(changeOne(blocks, who, earlier)),
+  ];
+  function changeOne(blocks: DocBlock[], who: string, earlier: readonly DocBlock[]): DocBlock[] {
+    const all = allOf(blocks).filter(({ content }) => content);
     if (all.length === 0) return [paragraph(id(), sayAs(who))];
     const block = oneOf(all);
     const words = wordsOf(block);
@@ -96,7 +109,7 @@ function startWriting({ below, oneOf }: Dice, kind: Kind) {
     const isInside = new Set(allOf([block]).map((one) => one.id));
     const others = all.filter((one) => !isInside.has(one.id));
     const put = (...by: DocBlock[]) => replace(blocks, block.id, () => by);
-    switch (below(16)) {
+    switch (below(hasColumns ? 22 : 16)) {
       case 0: {
         const place = cut(words);
         return put(withWords(block, words.toSpliced(place, 0, ...sayAs(who))));
@@ -152,6 +165,26 @@ function startWriting({ below, oneOf }: Dice, kind: Kind) {
         if (kind !== 'sentences' || words.length === 0) return blocks;
         const place = below(words.length);
         return put(withWords(block, words.with(place, correct(words[place]!, who))));
+      }
+      // Dragged beside another one, or into a column.
+      case 16:
+      case 17:
+      case 18: {
+        if (others.length === 0) return blocks;
+        return replace(without, oneOf(others).id, (one) => [
+          holder('columnList', id(), [
+            holder('column', id(), [one]),
+            holder('column', id(), [block, ...(below(2) ? [paragraph(id(), sayAs(who))] : [])]),
+          ]),
+        ]);
+      }
+      case 19:
+      case 20: {
+        const columns = allOf(without).filter(({ type }) => type === 'column');
+        if (columns.length === 0) return blocks;
+        return replace(without, oneOf(columns).id, (one) => [
+          { ...one, children: below(2) ? [...one.children, block] : [block, ...one.children] },
+        ]);
       }
       default: {
         if (below(4) > 0) return blocks;
@@ -227,11 +260,11 @@ function has(blocks: readonly DocBlock[]) {
 }
 const isPassage = (word: string): boolean => word.split(' ').length >= 5;
 
-function tell(seed: number, kind: Kind): void {
+function tell(seed: number, kind: Kind, hasColumns: boolean): void {
   const dice = startRolling(seed);
   const { below, oneOf } = dice;
-  const { change, isBy } = startWriting(dice, kind);
-  const story: string[] = [`seed ${seed}, told in ${kind}`];
+  const { change, isBy } = startWriting(dice, kind, hasColumns);
+  const story: string[] = [`seed ${seed}, told in ${kind}${hasColumns ? ', with columns' : ''}`];
   let text: DocBlock[] = [];
   for (let step = 0; step < 3 + below(5); step += 1) text = change(text, HIM, []);
   story.push(`${HIM}: ${show(text)}`);
@@ -369,5 +402,6 @@ function tell(seed: number, kind: Kind): void {
 it('never loses a word that somebody else has written, and says when it is not all undone', () => {
   const start = Number(process.env.FROM ?? 0);
   for (let seed = start; seed < start + SEEDS; seed += 1)
-    for (const kind of [1, 5, 'sentences'] as const) tell(seed, kind);
+    for (const kind of [1, 5, 'sentences'] as const)
+      for (const hasColumns of [false, true]) tell(seed, kind, hasColumns);
 });

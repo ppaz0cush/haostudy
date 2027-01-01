@@ -4,8 +4,9 @@ import {
   defaultBlockSpecs,
   type PartialBlock,
 } from '@blocknote/core';
-import type { DocBlock } from '@/domain';
+import { withFittingColumns, type DocBlock } from '@/domain';
 import { createCalloutBlock } from './CalloutBlock';
+import { columnBlocks } from './column-blocks';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 import { STYLE_SPECS, withNotes } from './note-schema';
@@ -39,6 +40,7 @@ export const schema = BlockNoteSchema.create({
       },
     },
     callout: createCalloutBlock(),
+    ...columnBlocks,
     drawing: createDrawingBlock(),
     // Only whoever brings them knows their types.
     ...(createPluggedBlocks() as object),
@@ -49,7 +51,7 @@ export type DocumentEditor = typeof schema.BlockNoteEditor;
 
 export type EditorBlock = DocumentEditor['document'][number];
 
-/** Our stored blocks have the same structure as BlockNote's. This is where the types meet. */
+/** Our stored blocks have the same structure as BlockNote's. This is where the types meet. The editor fails with columns that are none. */
 export const toEditor = (blocks: readonly DocBlock[]) =>
-  blocks as unknown as PartialBlock<typeof schema.blockSchema>[];
+  withFittingColumns(blocks) as unknown as PartialBlock<typeof schema.blockSchema>[];
 export const fromEditor = (blocks: unknown) => blocks as DocBlock[];

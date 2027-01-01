@@ -77,6 +77,9 @@ selecting some that have one opens it. A concept has none, because it has a page
 
 **A question on a page** is a block with the address of a concept of that type. Making one also makes the line "asks about".
 
+**Columns** (`src/domain/document/columns.ts`) are a block that has two or more columns in it, each with a width compared to the others and with ordinary blocks, but no columns. They only say where something stands: when two computers change them, the blocks in them are
+joined like all others. What is left with one column is none any more, and its blocks stand on the page.
+
 **A diagram in Mermaid** (`src/domain/mermaid`) is a block that stores the code, as the user has pasted it, and the name that he has given it. It is a text and no drawing: nothing in it leads to a concept, and AIs write and change it. What makes the code work is only done to the address that opens it.
 
 ## Drawings

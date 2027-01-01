@@ -1,4 +1,4 @@
-# 0029 A private page of Render remembers what he ticks, with a script that comes in front of it
+# 0030 A private page of Render remembers what he ticks, with a script that comes in front of it
 
 **Context.** ChatGPT makes roadmaps for him, each as one HTML file with check boxes and fields. He ticks what he has learned, and on another computer, or when the browser throws away what it has kept, everything is gone. He has many small ones, and deletes them when they are done (2027-01-02, [the model](../model.md#sharing)). Since
 private pages have [an origin of their own](0028-private-pages.md), they cannot even keep something in the browser any more.

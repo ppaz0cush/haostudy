@@ -1,6 +1,8 @@
 import {
   CALLOUT_BLOCK,
   calloutOfSign,
+  COLUMN,
+  COLUMN_LIST,
   createId,
   DEFAULT_CALLOUT,
   isTextColor,
@@ -20,6 +22,7 @@ interface NotionBlock {
   properties?: Record<string, NotionText | undefined>;
   format?: Record<string, unknown>;
   content?: string[];
+  parent_id?: string;
 }
 
 type Records = Record<string, { value?: NotionBlock } | undefined>;
@@ -115,8 +118,15 @@ function readBlock(id: string, records: Records): DocBlock[] {
     case 'table':
       return block('table', { content: readTable(source, records) });
     case 'column_list':
-    case 'column':
-      return children();
+      return block(COLUMN_LIST, { children: children() });
+    case 'column': {
+      const count = records[String(source.parent_id)]?.value?.content?.length ?? 0;
+      const ratio = Number(format.column_ratio);
+      return block(COLUMN, {
+        props: { width: ratio > 0 && count > 0 ? ratio * count : 1 },
+        children: children(),
+      });
+    }
     default:
       throw new NotReadable();
   }

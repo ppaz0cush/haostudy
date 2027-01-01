@@ -1,5 +1,6 @@
 import {
   CALLOUT_BLOCK,
+  COLUMN_LIST,
   MERMAID_BLOCK,
   calloutKind,
   cellContent,
@@ -9,6 +10,7 @@ import {
   inlineToText,
   isFoldable,
   isTable,
+  withFittingColumns,
   type DocBlock,
   type DocInline,
   type DocTable,
@@ -30,7 +32,7 @@ export const link = (address: string | null, original: string, content: string):
 
 /** The same structure as DocumentReader in the app, for a browser without the app. */
 export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses): string {
-  return writeBlocks(blocks);
+  return writeBlocks(withFittingColumns(blocks));
 
   function writeBlocks(list: readonly DocBlock[]): string {
     const result: string[] = [];
@@ -63,10 +65,20 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
 
   function writeBlock(block: DocBlock): string {
     if (block.type === CALLOUT_BLOCK) return writeCallout(block);
+    if (block.type === COLUMN_LIST) return writeColumns(block);
     const own = writeOwn(block);
     if (isFoldable(block)) return writeFoldable(block, own);
     if (block.children.length === 0) return own;
     return `<div>${own}<div class="nested">${writeBlocks(block.children)}</div></div>`;
+  }
+
+  /** Below each other where there is no room, as on a phone. */
+  function writeColumns({ children }: DocBlock): string {
+    const columns = children.map((column) => {
+      const width = Number(column.props.width) || 1;
+      return `<div style="flex-grow:${width}">${writeBlocks(column.children)}</div>`;
+    });
+    return `<div class="columns">${columns.join('\n')}</div>`;
   }
 
   /** Says its kind in a word, because nothing here has an icon and paper may have no color. */

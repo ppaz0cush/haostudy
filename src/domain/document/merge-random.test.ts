@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import type { DocBlock, DocInline } from '../entities/document';
+import { COLUMN, COLUMN_LIST, withFittingColumns } from './columns';
 import { mergeBlocks } from './merge-blocks';
 import { withLinkAt } from './notes-in-text';
 
 /**
- * Two computers that write on the same page without knowing of each other: words, notes on words and on blocks, links, bold words, and blocks that are added, moved and removed. Everything that
+ * Two computers that write on the same page without knowing of each other: words, notes on words and on blocks, links, bold words, and blocks that are added, moved, removed, and put beside each other. Everything that
  * either has written has to be there afterwards, and nothing twice that only one of them has touched.
  */
 
@@ -21,7 +22,7 @@ const placeOf = (blocks: readonly DocBlock[], id: string): string =>
     .filter((block) => allOf([block]).some((one) => one.id === id))
     .map((block) => `${block.id}/${placeOf(block.children, id)}`)
     .join('');
-const inlineOf = (block: DocBlock) => block.content as DocInline[];
+const inlineOf = (block: DocBlock) => (block.content ?? []) as DocInline[];
 const textOf = (item: DocInline): string =>
   item.type === 'text' ? item.text : item.content.map(textOf).join('');
 const wordsOf = (block: DocBlock) =>
@@ -35,12 +36,27 @@ const paragraph = (id: string, text: string): DocBlock => ({
   children: [],
 });
 
+const isPlace = ({ type }: DocBlock) => type === COLUMN || type === COLUMN_LIST;
+const column = (id: string, children: DocBlock[]): DocBlock => ({
+  id,
+  type: COLUMN,
+  props: { width: 1 },
+  children,
+});
+
 /** One thing that somebody does. Only `word` is new, and nobody else writes it. */
 function edit(blocks: readonly DocBlock[], word: string): readonly DocBlock[] {
-  const one = pick(allOf(blocks));
-  const change = (list: readonly DocBlock[], next: (block: DocBlock) => DocBlock[]): DocBlock[] =>
+  const one = pick(allOf(blocks).filter((block) => !isPlace(block)));
+  const columns = allOf(blocks).filter(({ type }) => type === COLUMN);
+  const change = (
+    list: readonly DocBlock[],
+    next: (block: DocBlock) => DocBlock[],
+    changed = one,
+  ): DocBlock[] =>
     list.flatMap((block) =>
-      block === one ? next(block) : [{ ...block, children: change(block.children, next) }],
+      block === changed
+        ? next(block)
+        : [{ ...block, children: change(block.children, next, changed) }],
     );
   /** Changes one piece of text, or a word of it. */
   const inText = (next: (text: string, styles: object) => DocInline[]) => {
@@ -92,10 +108,35 @@ function edit(blocks: readonly DocBlock[], word: string): readonly DocBlock[] {
     () => {
       const [first, second, ...rest] = blocks;
       if (!second) return blocks;
+      if (isPlace(first!)) return blocks;
       return [{ ...first!, children: [...first!.children, second] }, ...rest];
     },
+    () => {
+      const [first, second, ...rest] = blocks;
+      if (!second) return blocks;
+      const sides = [column(`left-${word}`, [first!]), column(`right-${word}`, [second])];
+      return [{ id: `list-${word}`, type: COLUMN_LIST, props: {}, children: sides }, ...rest];
+    },
+    ...(columns.length > 0 ? [inColumn, inColumn] : []),
   ];
-  return pick(actions)();
+  return withFittingColumns(pick(actions)());
+
+  function inColumn(): readonly DocBlock[] {
+    const given = pick(columns);
+    const [first, ...others] = given.children;
+    return pick<() => readonly DocBlock[]>([
+      () => change(blocks, (block) => [{ ...block, props: { width: 1 + below(9) / 10 } }], given),
+      // Out of it, or the last one of it away.
+      () => [...change(blocks, (block) => [{ ...block, children: others }], given), first!],
+      () => [...change(blocks, () => [], given), ...given.children],
+      () =>
+        change(
+          blocks,
+          (block) => [block, column(`next-${word}`, [paragraph(`in-${word}`, word)])],
+          given,
+        ),
+    ])();
+  }
 }
 
 /** Every word, and every note and link with the words that it is on. */
@@ -147,6 +188,7 @@ it('keeps every word, note and link of both, and repeats nothing that only one h
     }
     const ids = allOf(merged).map(({ id }) => id);
     expect(new Set(ids).size, where).toBe(ids.length);
+    expect(withFittingColumns(merged), where).toBe(merged);
 
     // A word of a block that only one of them has changed is there as often as he has it. A block that one has indented while the other one has changed it is there twice.
     const before = new Map(allOf(base).map((block) => [block.id, JSON.stringify(block.content)]));

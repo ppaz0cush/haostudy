@@ -1,4 +1,4 @@
--- What a private page of Render remembers: what the user has ticked and written there, apart from its HTML, which never changes by that (docs/decisions/0029-private-pages-remember.md).
+-- What a private page of Render remembers: what the user has ticked and written there, apart from its HTML, which never changes by that (docs/decisions/0030-private-pages-remember.md).
 -- It goes when he deletes the page (server/render/pages.ts). When an AI does that, it stays, because he can take that back.
 CREATE TABLE render_memory (
   page_id TEXT PRIMARY KEY,

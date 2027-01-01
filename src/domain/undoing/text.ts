@@ -1,11 +1,13 @@
 import type { Id } from '../entities';
 import type { DocBlock } from '../entities/document';
+import { withFittingColumns } from '../document/columns';
 import { referencedDrawingIds } from '../document/drawings';
 import { withUniqueIds } from '../document/merge-blocks';
 import { mergeNotes } from '../document/notes-in-text';
 import { isEmptyDocument, notesOf } from '../document/plain-text';
 import { isSameContent } from '../document/same-content';
 import { allOf, byId, isSameAlone } from './text-blocks';
+import { layOpen, listsInAll, putTogether } from './text-columns';
 import { outermost, withMissingWords, withWordsOfOthers, writtenBetween } from './text-remains';
 import { rescueWords } from './text-rescue';
 
@@ -64,6 +66,33 @@ export function takeBackText(
   to: readonly DocBlock[],
   now: readonly DocBlock[],
   options: Options = {},
+): TextTakenBack {
+  const lists = listsInAll([from, to, now]);
+  if (lists.size > 0) {
+    const [before, after, current] = [from, to, now].map((blocks) => layOpen(blocks, lists));
+    const { pressed } = options;
+    const open = takeBackInPieces(before!, after!, current!, {
+      ...options,
+      ...(pressed && { pressed: layOpen(pressed, lists) }),
+    });
+    const blocks = putTogether(open.blocks, lists, now);
+    if (blocks) return fitting({ ...open, blocks });
+  }
+  return fitting(takeBackInPieces(from, to, now, options));
+}
+
+/** What is left of columns can be none any more. */
+function fitting({ blocks, stayed, deleted }: TextTakenBack): TextTakenBack {
+  const fit = [...withFittingColumns(blocks)];
+  const present = new Set(idsOf(fit));
+  return { blocks: fit, stayed: stayed.filter((id) => present.has(id)), deleted };
+}
+
+function takeBackInPieces(
+  from: readonly DocBlock[],
+  to: readonly DocBlock[],
+  now: readonly DocBlock[],
+  options: Options,
 ): TextTakenBack {
   const { settled, stayed } = takeBackNotes(from, to, now, options);
   if (settled.size === 0) return takeBackBlocks(from, to, now, options);

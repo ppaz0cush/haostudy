@@ -109,7 +109,7 @@ const FROM_OFFICE =
 
 /** What the Markdown of the editor does not know, and ours does. For the editor, the stars in “5 * 3 * 2” are italics. */
 const OWN_MARKS =
-  /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>]|(?:`{3,}|~{3,})\s*mermaid\b)|\S \* \S.* \* \S/im;
+  /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>]|<columns>|(?:`{3,}|~{3,})\s*mermaid\b)|\S \* \S.* \* \S/im;
 
 const isInCode = (editor: DocumentEditor): boolean =>
   editor.getTextCursorPosition().block.type === 'codeBlock';

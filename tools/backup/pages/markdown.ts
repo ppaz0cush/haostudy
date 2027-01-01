@@ -3,9 +3,12 @@ import {
   CALLOUT_BLOCK,
   MERMAID_BLOCK,
   cellContent,
+  COLUMN,
+  COLUMN_LIST,
   DRAWING_BLOCK,
   isTable,
   onOneLine,
+  withFittingColumns,
   type DocBlock,
   type DocInline,
   type DocText,
@@ -30,7 +33,9 @@ export function pageToMarkdown(
       .map(({ name, items }) => `- ${plain(onOneLine(name))}: ${items.map(writeItem).join(', ')}`)
       .join('\n'),
     plain(text),
-    blocks.length > 0 ? blocksToMarkdown(prepare(blocks, addresses)).trim() : '',
+    blocks.length > 0
+      ? blocksToMarkdown(prepare(withFittingColumns(blocks), addresses)).trim()
+      : '',
     ...lists
       .filter(({ text: about, items }) => about || items.length > 0)
       .map(({ title: heading, text: about, items }) =>
@@ -87,6 +92,8 @@ const PLAIN = [
   CALLOUT_BLOCK,
 ];
 
+const AS_THEY_ARE: readonly string[] = ['codeBlock', MERMAID_BLOCK, COLUMN_LIST, COLUMN];
+
 /** Lets a document refer to the files and pages of the backup, and says what Markdown cannot show. */
 function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] {
   const items = (content: readonly DocInline[]): DocInline[] =>
@@ -109,7 +116,7 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
   return blocks.flatMap((block): DocBlock[] => {
     const { type, props } = block;
     const children = prepare(block.children, addresses);
-    if (type === 'codeBlock' || type === MERMAID_BLOCK) return [{ ...block, children }];
+    if (AS_THEY_ARE.includes(type)) return [{ ...block, children }];
     if (PLAIN.includes(type)) return [{ ...block, ...contentOf(block), children }];
     if (FILES.includes(type)) {
       const url = String(props.url ?? '');

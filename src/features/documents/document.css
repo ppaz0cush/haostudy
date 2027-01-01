@@ -286,6 +286,52 @@
     margin-block: 0.2em;
   }
 
+  /*
+   * Columns, in the editor as well. They stand below each other where the text is too narrow for so many, whatever the window is. The gap is as wide as BlockNote's, which has the handles of
+   * the blocks and the border that can be dragged in it.
+   */
+  .doc-columns-room,
+  .bn-block-group:has(> .bn-block-column-list) {
+    container: columns / inline-size;
+  }
+  .doc-columns {
+    display: flex;
+  }
+  .doc-columns > div {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 25px 15px;
+  }
+  .doc-columns > div:first-child {
+    padding-inline-start: 0;
+  }
+  .doc-columns > div:last-child {
+    padding-inline-end: 0;
+  }
+  @container columns (width < 25rem) {
+    .doc-columns {
+      flex-direction: column;
+    }
+    .doc-columns > div {
+      padding-inline: 0;
+    }
+  }
+  @container columns (width < 35rem) {
+    .doc-columns:has(> :nth-child(3)) {
+      flex-direction: column;
+    }
+    .doc-columns:has(> :nth-child(3)) > div {
+      padding-inline: 0;
+    }
+  }
+  @container columns (width < 42rem) {
+    .doc-columns:has(> :nth-child(4)) {
+      flex-direction: column;
+    }
+    .doc-columns:has(> :nth-child(4)) > div {
+      padding-inline: 0;
+    }
+  }
   /* ● is beside the block. */
   .doc :is([data-block], summary):has(> .note-dot) {
     position: relative;

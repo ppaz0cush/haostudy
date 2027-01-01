@@ -8,7 +8,7 @@ The page of a concept: rich text for explanations and answers, with pictures and
 
 ### Requirement: Rich-text editing
 
-The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, parts that can be folded, callouts, quotes, dividers, tables, code blocks with highlighting, links and images.
+The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, parts that can be folded, callouts, quotes, dividers, tables, code blocks with highlighting, links, images and columns.
 
 #### Scenario: Keyboard only
 
@@ -341,6 +341,50 @@ The app SHALL show documents in reading contexts, such as practice and earlier v
 
 - **WHEN** text, a whole block or a table cell has a color or an alignment
 - **THEN** the reader shows both like the editor, in both themes
+
+### Requirement: Columns
+
+The user SHALL be able to put blocks of every kind beside each other, in two or more columns. Everything that can be done with a block or a line SHALL be the same in a column. There SHALL be no columns in columns. What stands in them SHALL be shown wherever the page is, and beside each other where there is room.
+
+#### Scenario: Make them
+
+- **WHEN** the user types "/column" and chooses two or three, or drops a block at the right or left edge of another one
+- **THEN** they stand beside each other, and he goes on writing in the first one or where he was
+
+#### Scenario: Move a block
+
+- **WHEN** the user drags a block by its handle into a column, out of it, or straight up or down
+- **THEN** it stands where the line was shown, and only a line at the edge of a block makes a column
+
+#### Scenario: Change the width
+
+- **WHEN** the user drags the border between two columns
+- **THEN** both change, nothing is selected, and one Ctrl+Z takes it back
+
+#### Scenario: Nothing in it any more
+
+- **WHEN** the last block of a column is moved or removed, by the user, by another computer, by an AI or by taking a step back
+- **THEN** the column is gone, and one that is left alone becomes ordinary lines of the page with everything that stands in it
+
+#### Scenario: Copy a part
+
+- **WHEN** the user copies from the middle of one column to the middle of another one and pastes it
+- **THEN** exactly that is there in columns, or as ordinary lines if he pastes it into a column or if it is from only one
+
+#### Scenario: No room
+
+- **WHEN** the text is too narrow for so many columns, such as in the side panel
+- **THEN** they stand below each other, in their order, and become columns again with more room
+
+#### Scenario: Two computers
+
+- **WHEN** two computers change the same columns without knowing of each other
+- **THEN** every word of both is there, each block once unless both have changed it, and the shape is that of columns
+
+#### Scenario: From Notion
+
+- **WHEN** a part with columns is copied in Notion and pasted
+- **THEN** it has the same columns with the same widths
 
 ### Requirement: Colors
 

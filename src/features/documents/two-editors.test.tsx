@@ -1,6 +1,7 @@
 import { closeHistory } from '@tiptap/pm/history';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { DocumentEditor } from './editor-schema';
+import { COLUMN, COLUMN_LIST, type DocBlock } from '@/domain';
+import { toEditor, type DocumentEditor } from './editor-schema';
 import { showOutsideChange } from './outside-changes';
 import { openEditor, outline, paragraph, press, setCursor, shown } from './testing';
 
@@ -8,7 +9,7 @@ import { openEditor, outline, paragraph, press, setCursor, shown } from './testi
  * Two editors of one document, in which random things happen. Every word is there once, so it is known
  * who has written and who has removed it, and undo must only ever concern the own steps.
  */
-const ROUNDS = 100;
+const ROUNDS = Number(process.env.ROUNDS ?? 100);
 /** Rounds in which words were lost once. */
 const FORMER_FAILURES = [20_246, 20_630];
 const STEPS = 14;
@@ -40,8 +41,40 @@ const START = [
   paragraph('d', 'd1 d2'),
 ];
 
+const place = (type: string, id: string, children: DocBlock[]): DocBlock => ({
+  id,
+  type,
+  props: type === COLUMN ? { width: 1 } : {},
+  children,
+});
+const BESIDE = [
+  START[0]!,
+  place(COLUMN_LIST, 'list', [
+    place(COLUMN, 'left', [START[1]!, START[2]!]),
+    place(COLUMN, 'right', [START[3]!]),
+  ]),
+  paragraph('e', 'e1 e2'),
+];
+
+/** Puts the block with the cursor and the one behind it beside each other. */
+function putBeside(editor: DocumentEditor): void {
+  const { block, nextBlock, parentBlock } = editor.getTextCursorPosition();
+  if (!nextBlock || nextBlock.type === COLUMN_LIST || parentBlock) return;
+  const columns = [block, nextBlock].map((one) =>
+    place(COLUMN, `column-${one.id}`, [one as unknown as DocBlock]),
+  );
+  editor.replaceBlocks(
+    [block, nextBlock],
+    toEditor([place(COLUMN_LIST, `list-${block.id}`, columns)]),
+  );
+}
+
 /** Returns what went wrong, with the steps that led to it. */
-function play(editors: readonly [DocumentEditor, DocumentEditor], seed: number): string | null {
+function play(
+  editors: readonly [DocumentEditor, DocumentEditor],
+  seed: number,
+  start: readonly DocBlock[],
+): string | null {
   const { next, pick } = createRandom(seed);
   /** The words that each of them has written, or has removed at some time. */
   const own = [new Set<string>(), new Set<string>()] as const;
@@ -58,7 +91,8 @@ function play(editors: readonly [DocumentEditor, DocumentEditor], seed: number):
     type: atWord((editor) => editor.insertInlineContent(` w${++typed}`)),
     enter: atWord((editor) => press(editor, 'Enter')),
     join: (editor) => {
-      editor.setTextCursorPosition(pick(idsOf(editor)), 'start');
+      const ids = idsOf(editor).filter((id) => editor.getBlock(id)?.content);
+      editor.setTextCursorPosition(pick(ids), 'start');
       press(editor, 'Backspace');
     },
     up: atWord((editor) => editor.moveBlocksUp()),
@@ -74,10 +108,11 @@ function play(editors: readonly [DocumentEditor, DocumentEditor], seed: number):
     ),
     undo: (editor) => void editor.undo(),
     redo: (editor) => void editor.redo(),
+    ...(start === BESIDE && { beside: atWord(putBeside) }),
   };
   // Some are more likely than others.
   const names = [...Object.keys(steps), ...'type type up down undo undo undo redo'.split(' ')];
-  const log = [`Seed ${seed}`, ...outline(START)];
+  const log = [`Seed ${seed}`, ...outline(start)];
 
   for (let count = 0; count < STEPS; count++) {
     const index = next() < 0.5 ? 0 : 1;
@@ -115,14 +150,21 @@ function play(editors: readonly [DocumentEditor, DocumentEditor], seed: number):
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
-it('undo in one of two editors never reverses what was done in the other one', () => {
-  const seeds = [...Array.from({ length: ROUNDS }, (_, index) => index + 1), ...FORMER_FAILURES];
-  const failures = seeds.map((seed) => {
-    const editors = [openEditor(START), openEditor(START)] as const;
-    const failure = play(editors, seed);
-    for (const editor of editors) editor.unmount();
-    return failure;
-  });
-  expect(failures.filter(Boolean).join('\n\n')).toBe('');
-  // Many rounds take longer than usual on a busy computer.
-}, 60_000);
+it.each([
+  ['in lines below each other', START, FORMER_FAILURES],
+  ['in columns', BESIDE, []],
+])(
+  'undo in one of two editors never reverses what was done in the other one, %s',
+  (_, start, formerFailures) => {
+    const seeds = [...Array.from({ length: ROUNDS }, (__, index) => index + 1), ...formerFailures];
+    const failures = seeds.map((seed) => {
+      const editors = [openEditor(start), openEditor(start)] as const;
+      const failure = play(editors, seed, start);
+      for (const editor of editors) editor.unmount();
+      return failure;
+    });
+    expect(failures.filter(Boolean).join('\n\n')).toBe('');
+    // Many rounds take longer than usual on a busy computer.
+  },
+  60_000,
+);
