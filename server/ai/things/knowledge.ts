@@ -1,93 +1,170 @@
-import type { Id } from '@/domain';
-import { getConcept } from '../../concepts/concepts';
-import { getConnection, listConnections } from '../../connections/connections';
-import { getKind } from '../../connections/kinds';
-import type { ConnectionAnswer } from '../../connections/schema';
+import { itemsAbove, type Id } from '@/domain';
+import { getConcept, listConcepts } from '../../concepts/concepts';
+import { getField } from '../../fields/fields';
+import { getLine, getLineKind, listLines } from '../../lines/lines';
+import type { LineAnswer } from '../../lines/schema';
+import { listResults } from '../../practice/results';
+import { toResult } from '../../practice/schema';
+import { readRecord } from '../../shared/read';
+import { readNames } from '../../table-views/table-views';
+import { getTopic } from '../../topics/topics';
+import { spaceIn } from '../../workspaces/spaces';
 import { PATHS } from '../addresses';
-import { namesOf, paragraphs, textVersionOf, type Reader } from './thing';
+import { fieldsOf, listed, paragraphs, textVersionOf, type Reader } from './thing';
 
 /** As one of its two concepts sees it. */
-const seenFrom = (conceptId: Id, connection: ConnectionAnswer) => {
-  const { id, reads, source, target, directed, kindId, label } = connection;
+const seenFrom = (conceptId: Id, line: LineAnswer) => {
+  const { id, reads, source, target, directed, kindId, label, note } = line;
   const isSource = source.id === conceptId;
-  const other = isSource ? target : source;
   return {
     reads,
     direction: directed ? (isSource ? 'outgoing' : 'incoming') : 'both',
-    concept: {
-      id: other.id,
-      title: other.title,
-      ...(other.archivedAt && { archivedAt: other.archivedAt }),
-    },
+    concept: isSource ? target : source,
     id,
     kindId,
     ...(label && { label }),
+    ...(note && { note }),
   };
 };
 
-/** What mentions it is left to `list_records`: that looks through all texts, and an AI may read everything one after the other. */
+const SHOWN_RESULTS = 10;
+
 export const readConcept: Reader = async ({ DB: db }, id) => {
-  const parts = ['document', 'connections', 'boards', 'questions', 'topics'] as const;
-  const concept = await getConcept(db, id, [...parts]);
-  const { document, connections = [], boards = [], questions = [], ...rest } = concept;
-  const { title, topicIds: _, subpageIds, ...fields } = rest;
+  const parts = ['document', 'lines', 'appearsIn', 'topics'] as const;
+  const isPracticed = spaceIn(db) !== 'life';
+  const [concept, results] = await Promise.all([
+    getConcept(db, id, [...parts]),
+    isPracticed ? listResults(db, id, { limit: SHOWN_RESULTS, offset: 0 }) : null,
+  ]);
+  const { document, lines = [], appearsIn = [], title, topicIds: _, ...fields } = concept;
   return {
     title,
-    text: paragraphs(fields.description, document?.markdown),
+    text: document?.markdown ?? '',
     path: PATHS.concept(id),
-    fields: {
-      ...fields,
-      ...textVersionOf(document),
-      subpages: await namesOf(db, 'subpages', subpageIds),
-    },
+    fields: { ...fields, ...textVersionOf(document) },
     lists: {
-      connections: {
-        items: connections.map((connection) => seenFrom(id, connection)),
-        rest: 'list_records with `kind` connections and `conceptIds`',
+      lines: {
+        items: lines.map((line) => seenFrom(id, line)),
+        rest: 'list_records with `kind` lines and `conceptIds`',
       },
-      questions: {
-        items: questions.map((question) => ({
-          id: question.id,
-          title: question.title,
-          confidence: question.confidence,
-        })),
-        rest: 'list_records with `kind` questions and `conceptIds`',
-      },
-      boards: { items: boards, rest: 'list_records with `kind` boards and `conceptIds`' },
+      appearsIn: { items: appearsIn, rest: 'list_records with `kind` mentions and `of`' },
+      ...(results && {
+        results: {
+          items: results.items.map(({ practicedAt, rating }) => ({ practicedAt, rating })),
+          total: results.total,
+          rest: 'list_records with `kind` results and `conceptId`',
+        },
+      }),
     },
   };
 };
 
-export const readConnection: Reader = async ({ DB: db }, id) => {
-  const connection = await getConnection(db, id);
+/** The first concepts that a filter finds. */
+export async function firstOf(db: D1Database, filter: Parameters<typeof listConcepts>[1]) {
+  const { items, total } = await listConcepts(db, { sort: 'title', ...filter });
+  const { limit: _, offset: __, ...given } = filter;
   return {
-    title: connection.reads,
-    text: connection.reads,
-    // It has no page. Both of its concepts show it.
-    path: PATHS.concept(connection.source.id),
-    fields: { ...connection },
+    items: items.map(({ id, title, type, status }) => ({ id, title, type, status })),
+    total,
+    rest: `list_records with ${JSON.stringify({ kind: 'concepts', ...given })}`,
+  };
+}
+const FIRST = { limit: 100, offset: 0 };
+
+export const readTopic: Reader = async ({ DB: db }, id) => {
+  const [{ name, ...fields }, { topics }, concepts] = await Promise.all([
+    getTopic(db, id),
+    readNames(db),
+    firstOf(db, { topicIds: [id], ...FIRST }),
+  ]);
+  const above = itemsAbove(topics, id).map((topic) => topic.name);
+  const below = [...topics.values()].filter(({ parentId }) => parentId === id);
+  return {
+    title: name,
+    text: paragraphs(
+      above.length > 0 ? `A topic below ${above.join(', which is below ')}.` : 'A topic.',
+      listed(
+        'The topics directly below it:',
+        below.map((topic) => `${topic.name} (${topic.id})`),
+      ),
+      'Its concepts are in `metadata`, also those of the topics below it.',
+    ),
+    path: PATHS.topic(id),
+    fields,
+    lists: { concepts },
   };
 };
 
-export const readKind: Reader = async ({ DB: db }, id) => {
+export const readField: Reader = async ({ DB: db }, id) => {
+  const { name, ...fields } = await getField(db, id);
+  return {
+    title: name,
+    text:
+      fields.id === 'fld_type'
+        ? 'What a concept is. Every concept has one of these choices as its `type`.'
+        : `A field that the user has made. It holds ${fields.holds === 'choices' ? `choices, of which a concept can have ${fields.isMultiple ? 'several' : 'one'}` : `a ${fields.holds}`}.`,
+    path: PATHS.field(id),
+    fields,
+  };
+};
+
+export const readChoice: Reader = async ({ DB: db }, id) => {
+  const { value, version } = await readRecord(db, 'choices', id);
+  const field = await getField(db, value.fieldId);
+  const filter =
+    field.id === 'fld_type'
+      ? { type: [id] }
+      : { where: [{ field: field.id, operator: 'any' as const, value: [id] }] };
+  return {
+    title: value.name,
+    text: field.id === 'fld_type' ? 'A type of concepts.' : `A choice of the field "${field.name}".`,
+    path: PATHS.field(field.id),
+    fields: { ...value, version },
+    lists: { concepts: await firstOf(db, { ...filter, ...FIRST }) },
+  };
+};
+
+export const readLine: Reader = async ({ DB: db }, id) => {
+  const line = await getLine(db, id);
+  return {
+    title: line.reads,
+    text: paragraphs(line.reads, line.note),
+    // It has no page. Both of its concepts show it.
+    path: PATHS.concept(line.source.id),
+    fields: fieldsOf(line),
+  };
+};
+
+export const readLineKind: Reader = async ({ DB: db }, id) => {
   const [kind, { items, total }] = await Promise.all([
-    getKind(db, id),
-    listConnections(db, { kindIds: [id], limit: 50, offset: 0 }),
+    getLineKind(db, id),
+    listLines(db, { kindIds: [id], limit: 50, offset: 0 }),
   ]);
   const { name, inverseName, directed } = kind;
   return {
     title: name,
     text: directed
-      ? `A connection of this kind reads "A ${name} B", and from the other side "B ${inverseName} A".`
-      : `A connection of this kind reads "A ${name} B", which says the same from both sides.`,
-    path: PATHS.kind(id),
-    fields: { ...kind },
+      ? `A line of this kind reads "A ${name} B", and from the other side "B ${inverseName} A".`
+      : `A line of this kind reads "A ${name} B", which says the same from both sides.`,
+    path: PATHS.lineKind(id),
+    fields: fieldsOf(kind),
     lists: {
-      connections: {
-        items: items.map(({ id: connectionId, reads }) => ({ id: connectionId, reads })),
+      lines: {
+        items: items.map(({ id: lineId, reads }) => ({ id: lineId, reads })),
         total,
-        rest: 'list_records with `kind` connections and `kindIds`',
+        rest: 'list_records with `kind` lines and `kindIds`',
       },
     },
+  };
+};
+
+export const readResult: Reader = async ({ DB: db }, id) => {
+  const result = fieldsOf(toResult(await readRecord(db, 'practiceResults', id)));
+  const { value } = await readRecord(db, 'concepts', result.conceptId);
+  return {
+    title: value.title,
+    text: `The user has practiced this on ${result.practicedAt}, with the result: ${result.rating}.`,
+    path: PATHS.concept(result.conceptId),
+    fields: result,
   };
 };
