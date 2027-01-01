@@ -19,3 +19,9 @@ export function useSameActions<T extends Actions>(actions: T): T {
   );
   return same;
 }
+
+/** The same for what a component gets: every function in it stays the same one. Which of them there are must not change. */
+export function useSameHandlers<T extends object>(props: T): T {
+  const handlers = Object.entries(props).filter(([, value]) => typeof value === 'function');
+  return { ...props, ...useSameActions(Object.fromEntries(handlers) as Actions) };
+}

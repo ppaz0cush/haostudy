@@ -10,6 +10,7 @@ import {
   useViewportStore,
   type ReactFlowProps,
 } from '@xyflow/react';
+import { useSameHandlers } from '@/shared/hooks/use-same-actions';
 import { cn } from '@/shared/lib/cn';
 import { usePreferences } from '@/shared/preferences';
 import { FIRST_VIEW } from './fit-view';
@@ -30,6 +31,8 @@ export function GraphCanvas<N extends Node, E extends Edge>({
   children,
   ...props
 }: GraphCanvasProps<N, E>) {
+  // Otherwise each node and arrow would be drawn again whenever whoever uses this is.
+  const same = useSameHandlers(props);
   const { boardGrid, boardSnap, boardMinimap } = usePreferences();
   const selecting = tool === 'select';
   const isFar = useViewportStore((state) => state.transform[2] < LABEL_ZOOM);
@@ -57,7 +60,7 @@ export function GraphCanvas<N extends Node, E extends Edge>({
       // Frames stay behind concepts, also when they are selected. The rest is in canvas.css.
       zIndexMode="manual"
       className={cn('graph-canvas', selecting && 'tool-select', isFar && 'is-far', className)}
-      {...props}
+      {...same}
     >
       {boardGrid && <Background gap={24} size={1.2} />}
       {boardMinimap && (
