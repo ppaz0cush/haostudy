@@ -21,14 +21,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useEntities } from '@/data';
-import {
-  ALIGNMENTS,
-  findFrame,
-  findNode,
-  moveIntoFrame,
-  NODE_SHAPES,
-  type Point,
-} from '@/domain';
+import { ALIGNMENTS, findFrame, findNode, moveIntoFrame, NODE_SHAPES, type Point } from '@/domain';
 import { openConcept, openInNewTab, routes } from '@/navigation';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
@@ -83,10 +76,7 @@ export function looksMenu(ids: readonly string[], { editing }: MenuContext): Men
             items: NODE_SHAPES.map((shape) => ({
               label: capitalize(shape),
               checked: shapes.size === 1 && shapes.has(shape),
-              onSelect: () => {
-                editing.restyle(ids, { shape });
-                setPreferences({ newNodeShape: shape });
-              },
+              onSelect: () => editing.restyle(ids, { shape }),
             })),
           },
         ]
@@ -186,7 +176,12 @@ export function nodeMenu(id: string, anchor: PopupAnchor, context: MenuContext):
   return [
     ...(conceptId
       ? [
-          { label: 'Open', icon: ArrowUpRight, shortcut: 'o', onSelect: () => openConcept(conceptId) },
+          {
+            label: 'Open',
+            icon: ArrowUpRight,
+            shortcut: 'o',
+            onSelect: () => openConcept(conceptId),
+          },
           openInNewTab(routes.concept(conceptId)),
         ]
       : commands.canMakeConcepts

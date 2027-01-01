@@ -20,7 +20,10 @@ export function readPasted(data: DataTransfer): Graph | 'too much' | null {
   } catch {
     // As if it came from another program.
   }
-  const lines = data.getData('text/plain').split(/\r?\n/).filter((line) => line.trim());
+  const lines = data
+    .getData('text/plain')
+    .split(/\r?\n/)
+    .filter((line) => line.trim());
   if (lines.length > MOST_PASTED) return 'too much';
   if (lines.length === 0) return null;
   let y = 0;

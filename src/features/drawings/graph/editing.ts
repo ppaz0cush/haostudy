@@ -44,7 +44,7 @@ interface Surroundings {
 }
 
 /** How long a key can be held down, or pressed again, for one step. */
-const ONE_STEP = 1_200;
+const ONE_STEP = 3_000;
 
 /** What an open text changes, as if it was finished. */
 function withWriting(
@@ -173,6 +173,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
   }
 
   function showStep(graph: Graph | null): void {
+    last = null;
     if (graph) report();
   }
 
@@ -221,6 +222,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
     receive(next: JsonValue): void {
       const isWriting = get().writing !== null;
       steps.forget();
+      last = null;
       set({ graph: readGraph(next), past: [], future: [], writing: null });
       if (isWriting) around.onWriting(false);
     },
@@ -237,10 +239,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
         const sized = style.shape ? copy.nodes.filter(({ id }) => ids.includes(id)) : [];
         const change = () => restyle(copy, ids, style);
         // All of them are changed by the innermost one.
-        sized.reduce(
-          (inner, node) => () => resizing(node, around.wordsOf(node), inner),
-          change,
-        )();
+        sized.reduce((inner, node) => () => resizing(node, around.wordsOf(node), inner), change)();
       });
     },
   };

@@ -52,7 +52,10 @@ export function asStored<T extends Linked>(element: T): T {
 function cornerOf(element: SceneElement): { x: number; y: number } {
   const { x, y, width, height, angle, points } = element;
   if (isSceneArrow(element) && points && points.length > 0) {
-    const [before, after] = [points[Math.floor((points.length - 1) / 2)]!, points[Math.ceil((points.length - 1) / 2)]!];
+    const [before, after] = [
+      points[Math.floor((points.length - 1) / 2)]!,
+      points[Math.ceil((points.length - 1) / 2)]!,
+    ];
     return { x: x + (before[0] + after[0]) / 2 + 8, y: y + (before[1] + after[1]) / 2 - 14 };
   }
   const [right, up] = [width / 2, -height / 2];

@@ -1,11 +1,8 @@
 import './signs.css';
-import { useEffect, useRef } from 'react';
 import { onOneLine, type Id } from '@/domain';
 import { openConcept, openTab, routes } from '@/navigation';
 import { PAGE_COLORS, type Colors } from '../colors';
 
-/** Whoever only passes with the mouse does not want to read. */
-const HOVER = 140;
 const RADIUS = 8;
 const STEP = 2 * RADIUS + 2;
 const ARROW = 'M-2.8,2.8 L2.8,-2.8 M-1.8,-2.8 H2.8 V1.8';
@@ -98,8 +95,6 @@ function NoteSign({
   colors: Colors;
   onNote: ShowNote | undefined;
 }) {
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <g
       transform={`translate(${x},${y})`}
@@ -107,14 +102,9 @@ function NoteSign({
         role: 'button',
         'aria-label': `Note on ${label}`,
         className: 'drawing-sign nodrag nopan',
-        onPointerEnter: ({ currentTarget }) => {
-          clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => onNote(currentTarget, false), HOVER);
-        },
-        onPointerLeave: () => clearTimeout(timer.current),
+        onPointerEnter: ({ currentTarget }) => onNote(currentTarget, false),
         onClick: (event) => {
           event.stopPropagation();
-          clearTimeout(timer.current);
           onNote(event.currentTarget, true);
         },
         onDoubleClick: (event) => event.stopPropagation(),

@@ -55,7 +55,6 @@ import { PAGE_COLORS } from '../colors';
 import { createEditing, shownMap } from './editing';
 import {
   connectionsOn,
-
   lookOf,
   relatedTo,
   targetOf,
@@ -418,9 +417,7 @@ function Canvas({
     editing.choose(id);
     if (isReadOnly) return;
     const isOwn = map.lines.some((line) => line.id === id);
-    const note = IS_NEW
-      ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true)
-      : undefined;
+    const note = IS_NEW ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true) : undefined;
     const entries = isOwn
       ? lineMenu(editing, id, at, note)
       : (mapSupport?.connectionMenu(id, at) ?? []);
