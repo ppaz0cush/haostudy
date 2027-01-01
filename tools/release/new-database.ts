@@ -83,7 +83,13 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
     const { table, what } = one;
     const rows = await from.readRows(table, 'condition' in one ? one.condition : undefined);
     await to.addRows(table, rows);
-    if (!isDeepStrictEqual(await to.readRows(table), rows)) {
+    const present = await to.readRows(table);
+    // Notes that were moved into the new database have files as well.
+    const taken =
+      table === 'files'
+        ? present.filter(({ sha256 }) => rows.some((row) => row.sha256 === sha256))
+        : present;
+    if (!isDeepStrictEqual(taken, rows)) {
       throw new Error(
         `The table ${table} is not the same in both databases. Probably something was changed after the first attempt. Delete the new database, create another one, and begin again.`,
       );
