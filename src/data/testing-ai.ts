@@ -14,11 +14,7 @@ const numbers = (count: number) => Array.from({ length: count }, (_, index) => i
 /** What AIs ask for and write, mostly the largest that a tool gives or takes at once. */
 export function aiActions(
   call: Call,
-  {
-    collections: { concepts },
-    documents,
-    fileId,
-  }: WorkspaceSnapshot & { fileId: string },
+  { collections: { concepts }, documents, fileId }: WorkspaceSnapshot & { fileId: string },
 ): [string, (run: number) => Promise<unknown>][] {
   const longest = documents
     .filter(({ id }) => id !== 'doc_stress')

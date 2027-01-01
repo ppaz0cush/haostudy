@@ -5,7 +5,7 @@ const STEP = 2;
 const set = (value: number) =>
   useReader.setState({ divider: Math.max(DIVIDER.min, Math.min(DIVIDER.max, value)) });
 
-/** Between text and diagram. Can be dragged, moved with the arrow keys, and reset with a double click. */
+/** Between outline and text. Can be dragged, moved with the arrow keys, and reset with a double click. */
 export function Divider() {
   const divider = useReader((state) => state.divider);
   const isDragging = useRef(false);

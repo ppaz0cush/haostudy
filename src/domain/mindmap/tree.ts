@@ -1,4 +1,5 @@
-import type { ColorName } from '../entities';
+import { conceptOfLink } from '../document/links';
+import type { ColorName, Id } from '../entities';
 
 export type Side = 'left' | 'right';
 
@@ -83,6 +84,16 @@ export const findBranch = (root: Branch, id: string | null): Branch | undefined 
 
 export const parentOf = (root: Branch, id: string): Branch | undefined =>
   branchesIn(root).find(({ children }) => children.some((child) => child.id === id));
+
+/** The branches that lead to concepts, the first one for each concept. */
+export function conceptBranches({ root }: Mindmap): Map<Id, Branch> {
+  const found = new Map<Id, Branch>();
+  walkBranches(root, (branch) => {
+    const id = branch.link ? conceptOfLink(branch.link) : null;
+    if (id && !found.has(id)) found.set(id, branch);
+  });
+  return found;
+}
 
 /** Works on a copy, so that every earlier state stays for undo. */
 export function changeMap(map: Mindmap, change: (copy: Mindmap) => void): Mindmap {

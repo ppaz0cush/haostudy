@@ -1,8 +1,4 @@
-import {
-  COLLECTION_NAMES,
-  type CollectionName,
-  type RichDocument,
-} from '@/domain';
+import { COLLECTION_NAMES, type CollectionName, type RichDocument } from '@/domain';
 import type { TableName, WorkspaceCollections, WorkspaceSnapshot } from './stored';
 
 interface Added {

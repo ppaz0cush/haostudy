@@ -6,7 +6,6 @@ import type { Look } from './layout';
 const look: Look = {
   measure: (text, size) => text.length * size * 0.55,
   wordsOf: ({ text }) => text,
-  isMarked: () => false,
   labels: new Map(),
 };
 

@@ -59,7 +59,10 @@ export function SettingsPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-240 items-start gap-10 px-6 pt-10 pb-20">
-        <nav aria-label="Settings" className="sticky top-10 -m-1 flex max-h-[calc(100dvh-5rem)] w-46 shrink-0 flex-col gap-px overflow-y-auto p-1">
+        <nav
+          aria-label="Settings"
+          className="sticky top-10 -m-1 flex max-h-[calc(100dvh-5rem)] w-46 shrink-0 flex-col gap-px overflow-y-auto p-1"
+        >
           <h1 className="mb-2 px-2 text-lg font-semibold">Settings</h1>
           {LIST.map(([id, { label, icon: Icon, Chapters }]) => (
             <Fragment key={id}>

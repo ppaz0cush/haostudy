@@ -7,35 +7,20 @@ import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { use } from 'react';
 import { createDrawing, useEntities } from '@/data';
-import {
-  createDiagramBlock,
-  DIAGRAM_BLOCK,
-  diagramsIn,
-  DRAWING_BLOCK,
-  freeName,
-  readDiagram,
-  type DrawingContent,
-  type Id,
-} from '@/domain';
-import {
-  createEmptyDrawing,
-  createMindmap,
-  OFFERED_DRAWINGS,
-  openDrawing,
-} from '@/features/drawings';
-import { IS_NEW } from '@/shared/config/space';
+import { DRAWING_BLOCK, type DrawingContent, type Id } from '@/domain';
+import { OFFERED_DRAWINGS, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { isEditable } from '@/shared/shortcuts';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { toast } from '@/shared/ui/toast';
-import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
-import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
+import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
+import type { DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
-import { openDiagram, TextPlaceContext } from './open-diagram';
 import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
 import { selectStartingTexts, type StartingText } from './starting-texts';
+import { TextPlaceContext } from './text-place';
 import type { TextSteps } from './text-steps';
 
 interface Entry extends BlockType {
@@ -48,15 +33,13 @@ interface Entry extends BlockType {
 const pluggedTypes = (): BlockType[] =>
   PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
 
-/** In Tech and Life, each kind of drawing has an entry of its own, and there are no diagrams any more. */
-const DRAWN: readonly BlockType[] = IS_NEW
-  ? OFFERED_DRAWINGS.map(({ format, label, icon, aliases }) => ({
-      type: `${DRAWING_BLOCK}:${format}`,
-      label,
-      icon,
-      aliases: ['drawing', ...aliases],
-    }))
-  : [];
+/** Each kind of drawing has an entry of its own. */
+const DRAWN: readonly BlockType[] = OFFERED_DRAWINGS.map(({ format, label, icon, aliases }) => ({
+  type: `${DRAWING_BLOCK}:${format}`,
+  label,
+  icon,
+  aliases: ['drawing', ...aliases],
+}));
 
 /** All of them, in groups. */
 const allGroups = (templates: readonly Entry[]) =>
@@ -70,12 +53,6 @@ const allGroups = (templates: readonly Entry[]) =>
           : types,
   }));
 
-/** It begins with one empty layer. */
-function newDiagram(editor: DocumentEditor) {
-  const taken = diagramsIn(fromEditor(editor.document)).map(({ name }) => name);
-  return createDiagramBlock(freeName('Diagram', taken), createEmptyDrawing());
-}
-
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({
   editor,
@@ -88,16 +65,6 @@ export function BlockMenu({
   onInserted: () => void;
 }) {
   const place = use(TextPlaceContext);
-  const addDiagram = () => {
-    const diagram = newDiagram(editor);
-    const [packed] = toEditor([diagram]);
-    const { id } = insertOrUpdateBlockForSlashMenu(editor, {
-      type: packed!.type,
-      props: packed!.props,
-    } as never);
-    onInserted();
-    openDiagram(place, readDiagram({ ...diagram, id }));
-  };
   const addDrawing = (empty: DrawingContent) => {
     const drawingId = createDrawing(empty);
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
@@ -128,7 +95,7 @@ export function BlockMenu({
           ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
         );
         if (kind) addDrawing(kind.empty);
-        else insert(editor, entry, { steps, pageOf: place?.ownerId ?? null, addDiagram });
+        else insert(editor, entry, { steps, pageOf: place?.ownerId ?? null });
       }}
     />
   );
@@ -144,7 +111,7 @@ const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
-  { steps, pageOf, addDiagram }: { steps: TextSteps; pageOf: Id | null; addDiagram: () => void },
+  { steps, pageOf }: { steps: TextSteps; pageOf: Id | null },
 ): void {
   const plugged = PAGE_BLOCKS.find(type);
   if (plugged) {
@@ -155,12 +122,6 @@ function insert(
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
       ?.onItemClick();
-  } else if (type === MINDMAP) {
-    const drawingId = createMindmap();
-    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
-    openDrawing(drawingId);
-  } else if (type === DIAGRAM_BLOCK) {
-    addDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
   }

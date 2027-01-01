@@ -2,14 +2,7 @@ export interface Shortcut {
   /** "mod" is Ctrl on Windows and Linux, Cmd on macOS. A space separates keys pressed in turn. */
   keys: string;
   label: string;
-  group:
-    | 'General'
-    | 'Go to'
-    | 'Tables'
-    | 'Knowledge graph'
-    | 'Mindmap'
-    | 'Exploring'
-    | 'Practice';
+  group: 'General' | 'Go to' | 'Tables' | 'Knowledge graph' | 'Mindmap' | 'Exploring' | 'Practice';
   /** Only Tech has what it is for. The same goes for the whole group "Practice". */
   isAboutPractice?: true;
 }

@@ -188,10 +188,11 @@ export function ConceptTable({
       selection={selection}
       onSelectionChange={onSelectionChange}
       getMenu={(row, anchor) =>
-        rowMenu(
-          selection.has(row.id) ? concepts.filter(({ id }) => selection.has(id)) : [row],
-          { anchor, facts, rename: () => setRenamedId(row.id) },
-        )
+        rowMenu(selection.has(row.id) ? concepts.filter(({ id }) => selection.has(id)) : [row], {
+          anchor,
+          facts,
+          rename: () => setRenamedId(row.id),
+        })
       }
       onRowKey={(event, { id }, cell) => {
         if (completesSequence(event.nativeEvent)) return;

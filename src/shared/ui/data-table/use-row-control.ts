@@ -11,11 +11,7 @@ export interface RowControlProps<T extends { id: string }> {
   /** Actions for the row that was clicked. */
   getMenu?: (row: T, anchor: PopupAnchor) => MenuEntry[];
   /** Extra keys for the active row. `cell` finds the element an editor should attach to. */
-  onRowKey?: (
-    event: KeyboardEvent,
-    row: T,
-    cell: (columnId: string) => HTMLElement,
-  ) => void;
+  onRowKey?: (event: KeyboardEvent, row: T, cell: (columnId: string) => HTMLElement) => void;
 }
 
 interface RowControlOptions<T extends { id: string }> extends RowControlProps<T> {

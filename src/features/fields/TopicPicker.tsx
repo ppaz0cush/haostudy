@@ -145,7 +145,13 @@ function TopicEditor({ topicId, onDone, onCreated }: TopicEditorProps) {
 const TOP = 'top';
 
 /** Chooses the topic above another one. What is below it cannot be, and goes along. */
-function ParentPicker({ topic: { id, name, parentId }, onBack }: { topic: Topic; onBack: () => void }) {
+function ParentPicker({
+  topic: { id, name, parentId },
+  onBack,
+}: {
+  topic: Topic;
+  onBack: () => void;
+}) {
   const topics = useEntities((state) => state.topics);
   return (
     <div>

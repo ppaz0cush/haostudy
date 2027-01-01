@@ -53,7 +53,9 @@ export function placeOfNote(anchor: NoteRequest['anchor']): NotePlace {
     },
     element: () => elements()[0] ?? null,
     hasFocus: () =>
-      elements().some((element) => element === document.activeElement && element.matches(':focus-visible')),
+      elements().some(
+        (element) => element === document.activeElement && element.matches(':focus-visible'),
+      ),
   };
   place.rects();
   return place;

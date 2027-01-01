@@ -44,9 +44,7 @@ export async function importSnapshot(
     }),
   );
   const tables = PARENTS_FIRST.map((table) => {
-    const records = recordsOf(table).map((it) =>
-      toWire(table, it, checksums.get(it.id)),
-    );
+    const records = recordsOf(table).map((it) => toWire(table, it, checksums.get(it.id)));
     const text = records.length === 0 ? '' : JSON.stringify(records);
     return { table, records, lists: records.filter(hasList), text, size: text.length };
   });

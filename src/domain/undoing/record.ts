@@ -8,12 +8,7 @@ type AnyRecord = Collections[CollectionName];
 type Fields = Record<string, unknown>;
 
 /** They change with something else, so they tell nothing about somebody having worked on the record itself. */
-const UNSEEN = [
-  ...Object.keys(NO_DATES),
-  'order',
-  'previousRating',
-  ...SUMMARY,
-];
+const UNSEEN = [...Object.keys(NO_DATES), 'order', 'previousRating', ...SUMMARY];
 
 interface Change {
   before: AnyRecord;

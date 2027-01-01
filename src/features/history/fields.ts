@@ -1,11 +1,5 @@
 import type { EntityState } from '@/data';
-import {
-  ownFieldIn,
-  valueOf,
-  type Concept,
-  type FieldValue,
-  type Id,
-} from '@/domain';
+import { ownFieldIn, valueOf, type Concept, type FieldValue, type Id } from '@/domain';
 import { capitalize, formatDateTime } from '@/shared/lib/format';
 
 /** A field that the user has made, as `spreadValues` in the domain calls it. */
@@ -79,7 +73,8 @@ function describeOwn(name: OwnField, details: Details, { fields, choices }: Name
   const value = details[name];
   if (!field || value === undefined) return '';
   const present = valueOf({ values: { [field.id]: value } }, field, choices);
-  if (Array.isArray(value)) return listOf(value, (id) => choices.get(id)?.name ?? 'a deleted choice');
+  if (Array.isArray(value))
+    return listOf(value, (id) => choices.get(id)?.name ?? 'a deleted choice');
   return String(present ?? '');
 }
 

@@ -3,7 +3,6 @@ import type {
   FoundPage,
   KeptWorkspace,
   Leads,
-  Mention,
   PlaceToLookAt,
   Position,
   RefusedRecord,
@@ -181,8 +180,6 @@ export interface DataGateway {
   deleteKept(keptId: string): Promise<void>;
   history: HistoryGateway;
   activity: ActivityGateway;
-  /** The concepts whose stored pages lead to this one. Nothing when it is not stored itself. */
-  findMentions(id: Id): Promise<Mention[]>;
   /** What the stored texts and drawings lead to: those that were stored since a position, or all of them. */
   readLeads(since: Position | null): Promise<Leads>;
   /** For each of these places the first block or node that leads to the concept, or null. */

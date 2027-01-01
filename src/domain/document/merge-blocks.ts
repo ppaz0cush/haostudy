@@ -38,8 +38,7 @@ export const mergeBlocks = (
   base: readonly DocBlock[],
   mine: readonly DocBlock[],
   theirs: readonly DocBlock[],
-): DocBlock[] =>
-  withUniqueIds(combine(base, mine, theirs), [base, mine, theirs].flatMap(allIds));
+): DocBlock[] => withUniqueIds(combine(base, mine, theirs), [base, mine, theirs].flatMap(allIds));
 
 function combine(
   base: readonly DocBlock[],

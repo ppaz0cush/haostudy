@@ -54,16 +54,7 @@ type Stays = Map<RecordRef, Stay>;
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  {
-    notes,
-    incomplete,
-    created,
-    deleted,
-    rewritten,
-    uses,
-    undecided,
-    parentOf,
-  }: JobChanges,
+  { notes, incomplete, created, deleted, rewritten, uses, undecided, parentOf }: JobChanges,
 ): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[]; unclear: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
