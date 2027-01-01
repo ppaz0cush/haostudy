@@ -1,3 +1,4 @@
+import { IS_IN_LOG } from '../workspaces/delta';
 import { FIRST_PORTION, note, preparePortion, TABLES, WAITING } from './waiting';
 
 /**
@@ -10,12 +11,7 @@ const FORM = 3;
  * Whether the log reaches back to where the texts are, for the workspace `w` with the progress `p`. The form is negative while
  * some of them are waiting. The version of the app before this one takes that for another form, and prepares all of them.
  */
-const IS_KNOWN = `abs(p.form) = ${FORM} AND (
-  (p.revision = w.log_revision AND p.head = w.log_head)
-  OR (p.revision > w.log_revision AND EXISTS (
-    SELECT 1 FROM changes c WHERE c.workspace_id = w.id AND c.revision = p.revision AND c.batch_id = p.head
-  ))
-)`;
+const IS_KNOWN = `abs(p.form) = ${FORM} AND ${IS_IN_LOG}`;
 
 /** How far the texts are. */
 export interface State {

@@ -15,4 +15,5 @@ export * from './schemas';
 export * from './search';
 export * from './search-templates';
 export * from './stored';
+export * from './uses';
 export * from './wire';

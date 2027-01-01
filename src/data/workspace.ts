@@ -5,6 +5,7 @@ import { IS_WIKI } from '@/shared/config/space';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
+import { startLeads } from './leads';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
 import { recoverUnsavedChanges } from './recovery';
 import { restoreSettings } from './settings';
@@ -32,6 +33,7 @@ export async function startWorkspace(gateway: DataGateway): Promise<boolean> {
   secureChangesWhenLeaving();
   // Other tabs may have saved something while this one was not listening yet.
   void checkNow();
+  startLeads();
   return true;
 }
 

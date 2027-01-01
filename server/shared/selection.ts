@@ -104,6 +104,7 @@ const INDEXES = {
   board_frames_by_board: { table: 'board_frames', column: 'board_id' },
   question_reviews_by_question: { table: 'question_reviews', column: 'question_id' },
   attempts_by_question: { table: 'attempts', column: 'question_id' },
+  practice_results_by_concept: { table: 'practice_results', column: 'concept_id' },
 } as const;
 
 /**

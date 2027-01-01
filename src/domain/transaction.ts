@@ -3,14 +3,19 @@ import type {
   Board,
   BoardFrame,
   BoardNode,
+  Choice,
   Concept,
+  Field,
+  Folder,
   Id,
+  PracticeResult,
   Question,
   QuestionReview,
   Relationship,
   RelationshipType,
   SavedView,
   Subpage,
+  TableView,
   Template,
   Topic,
 } from './entities';
@@ -30,6 +35,11 @@ export interface Collections {
   attempts: Attempt;
   savedViews: SavedView;
   templates: Template;
+  fields: Field;
+  choices: Choice;
+  folders: Folder;
+  tableViews: TableView;
+  practiceResults: PracticeResult;
 }
 
 export type CollectionName = keyof Collections;
@@ -48,6 +58,11 @@ export const COLLECTION_NAMES = [
   'attempts',
   'savedViews',
   'templates',
+  'fields',
+  'choices',
+  'folders',
+  'tableViews',
+  'practiceResults',
 ] as const satisfies readonly CollectionName[];
 
 /** What has become of a record. */

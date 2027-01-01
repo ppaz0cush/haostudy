@@ -1,4 +1,4 @@
-import type { Concept, Id, ManagedFields } from '../entities';
+import { IDEA_TYPE_ID, type Concept, type Id, type ManagedFields } from '../entities';
 import { createId, nowIso } from '../ids';
 import type { Tx } from '../transaction';
 import { deleteRelationships } from './relationships';
@@ -7,6 +7,7 @@ export type ConceptDraft = Pick<Concept, 'title'> & Partial<Omit<Concept, Manage
 
 export type ConceptPatch = Partial<Omit<Concept, ManagedFields>>;
 
+/** In Tech and Life, it is an idea unless something else is said. The other workspaces have no types. */
 export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
   const now = nowIso();
   const concept: Concept = {
@@ -17,6 +18,12 @@ export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
     priority: 'low',
     documentId: null,
     archivedAt: null,
+    typeId: tx.get('choices', IDEA_TYPE_ID)?.id ?? null,
+    missed: '',
+    lastResult: null,
+    practicedAt: null,
+    practiceCount: 0,
+    values: {},
     ...draft,
     title: draft.title.trim(),
     id: createId('cpt'),
@@ -38,7 +45,7 @@ export function setConceptsArchived(tx: Tx, ids: readonly Id[], archived: boolea
 }
 
 /**
- * Deletes concepts everywhere: their board nodes and relationships disappear, while questions
+ * Deletes concepts everywhere: their board nodes, relationships and results disappear, while questions
  * and topics survive and only lose the reference.
  */
 export function deleteConcepts(tx: Tx, ids: readonly Id[]): void {
@@ -53,6 +60,9 @@ export function deleteConcepts(tx: Tx, ids: readonly Id[]): void {
   );
   for (const node of tx.list('boardNodes')) {
     if (doomed.has(node.conceptId)) tx.remove('boardNodes', node.id);
+  }
+  for (const result of tx.list('practiceResults')) {
+    if (doomed.has(result.conceptId)) tx.remove('practiceResults', result.id);
   }
   for (const { id, conceptIds } of tx.list('questions')) {
     if (!conceptIds.every(survives)) {

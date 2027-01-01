@@ -7,6 +7,16 @@ import { startWorkspace } from './database';
 const T = '2026-01-02T03:04:05.678Z';
 const stamps = { createdAt: T, updatedAt: T };
 
+/** What a concept has only in Tech and Life. */
+export const NO_TYPE = {
+  typeId: null,
+  missed: '',
+  lastResult: null,
+  practicedAt: null,
+  practiceCount: 0,
+  values: {},
+} as const;
+
 export const concept = (
   id: string,
   patch: Partial<WireRecords['concepts']> = {},
@@ -23,6 +33,7 @@ export const concept = (
     priority: 'medium',
     documentId: null,
     archivedAt: null,
+    ...NO_TYPE,
     datesSetAt: null,
     ...stamps,
     ...patch,
@@ -87,6 +98,7 @@ export const topic = (id: string): RecordChange => ({
     name: id,
     description: '',
     color: 'gray',
+    parentId: null,
     fundamentalConceptIds: [],
     order: 0,
     ...stamps,
@@ -159,6 +171,7 @@ export const connection = (
     typeId,
     directed: true,
     label: '',
+    note: '',
     ...stamps,
   },
 });
