@@ -196,10 +196,10 @@ Tech and Life were built on 2027-01-01 without writing or running tests, because
 
 - **Everything new has hardly any tests:** folders, table views, filters, fields, topics as a tree, the page of a concept, lines, notes, knowledge graphs, joining drawings, practice, deleting with what is only used there, "How it works", and the tools of AIs for all of that. App and server have the same rules for
   filters and for where a concept is used, and nothing compares them.
-- **Unit tests of the core that did not compile any more were taken out,** 38 files. They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and
+- **Unit tests of the core that did not compile any more were taken out,** 38 files. They are in Git as of `2cc90536^`, in the branch and pull request `ppaz0cush/one-model`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and
   in `src/domain/undoing` job-random.
 - **Scenarios that were taken out** because what they used is different now. Something like them is worth having again:
-  - copying a part of one drawing into another, also in another workspace (the scenarios "copying", deleted with the commit that wrote this)
+  - copying a part of one drawing into another, also in another workspace (the scenarios "copying", in Git as of `c221c3dc^`)
   - a mindmap that is written in one tab and looked at in another (`mindmaps.spec.ts`)
   - a link in a note that leads to a place without revealing the answer of a question in practice (`links.spec.ts`)
   - a template with a part that is closed, and the headings of a long page (`notes.spec.ts`)
