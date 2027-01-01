@@ -52,16 +52,6 @@ export async function temporaryData(): Promise<DataFolder> {
   return folder;
 }
 
-/** The least that counts as data of the user. */
-export const addWorkspace = (folder: DataFolder): Promise<unknown> =>
-  withRuntime(folder, ({ db }) =>
-    db
-      .prepare(
-        "INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at) VALUES ('w', 'current', 0, 'h', 0, 'h', '2026-12-25T10:00:00.000Z')",
-      )
-      .run(),
-  );
-
 /** Stores content in the same way as the app. What was there before is put aside. */
 export const importInto = (folder: DataFolder, snapshot: WorkspaceSnapshot): Promise<unknown> =>
   withRuntime(folder, (runtime) =>
