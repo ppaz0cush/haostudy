@@ -1,10 +1,8 @@
-import { Network } from 'lucide-react';
 import { useParams } from 'react-router';
 import { useConcept } from '@/data';
 import { onOneLine, type Concept } from '@/domain';
-import { BackButton, routes, usePageDrawing, usePagePassage } from '@/navigation';
+import { BackButton, routes, usePagePassage } from '@/navigation';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
-import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/feedback';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { ConceptSections } from './ConceptSections';
@@ -15,19 +13,11 @@ export function ConceptPage() {
   const concept = useConcept(conceptId);
   useDocumentTitle(concept && onOneLine(concept.title));
   const passage = usePagePassage();
-  const { drawingId, close } = usePageDrawing();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader title={<BackButton fallback={routes.start} />} />
       <div className="mx-auto w-full max-w-(--doc-width) min-w-0 flex-1 overflow-y-auto px-6 pb-20">
         {concept ? <ConceptContent concept={concept} blockId={passage?.blockId} /> : <NoConcept />}
-        {concept && drawingId && (
-          <EmptyState
-            icon={Network}
-            title={`The drawing ${drawingId} opens here`}
-            action={<Button onClick={close}>Done</Button>}
-          />
-        )}
       </div>
     </div>
   );

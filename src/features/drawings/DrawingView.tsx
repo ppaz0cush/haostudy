@@ -194,7 +194,7 @@ function OpenButton({
     );
   }
   return (
-    <div className="group relative max-w-full" style={{ width }}>
+    <div className="relative w-fit max-w-full" style={{ width }}>
       <button {...button} className={cn(look, 'absolute inset-0 size-full')} />
       <div className="pointer-events-none relative">
         {children}

@@ -6,7 +6,7 @@ import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/r
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { use } from 'react';
-import { selectTemplates, useEntities } from '@/data';
+import { createDrawing, selectTemplates, useEntities } from '@/data';
 import {
   createDiagramBlock,
   DIAGRAM_BLOCK,
@@ -17,12 +17,24 @@ import {
   type Id,
   type Template,
 } from '@/domain';
-import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
+import {
+  createEmptyDrawing,
+  createMindmap,
+  OFFERED_DRAWINGS,
+  openDrawing,
+} from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
 import { toast } from '@/shared/ui/toast';
-import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
+import {
+  BLOCK_GROUPS,
+  EMOJI,
+  findBlockTypes,
+  MINDMAP,
+  NEW_DRAWING,
+  type BlockType,
+} from './block-types';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
@@ -122,6 +134,12 @@ function insert(
     const drawingId = createMindmap();
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
+  } else if (type === NEW_DRAWING) {
+    const kind = OFFERED_DRAWINGS.find(({ format }) => format === props?.format);
+    if (!kind) return;
+    const drawingId = createDrawing(kind.empty);
+    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
+    openDrawing(drawingId, pageOf);
   } else if (type === DIAGRAM_BLOCK) {
     onDiagram();
   } else {
