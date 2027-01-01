@@ -1,12 +1,12 @@
 import { Ellipsis, Plus } from 'lucide-react';
 import { selectAdjacency, useEntities } from '@/data';
 import { connectionPhrase, onOneLine, type ColorName, type Concept, type Connection } from '@/domain';
+import { lineMenu, showLineNote } from '@/features/drawings';
 import { PeekLink } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { FoldingSection } from '@/shared/ui/FoldingSection';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
-import { lineMenu, showLineNote } from './line-actions';
 import { openLinePicker } from './LinePicker';
 
 const NONE: readonly Connection[] = [];

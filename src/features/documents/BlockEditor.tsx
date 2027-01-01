@@ -235,7 +235,7 @@ export function BlockEditor({
             // While Chinese is typed, for example, Enter chooses the characters.
             if (event.nativeEvent.isComposing) return;
             prepareEnter(editor);
-            if (!openSelectedDrawing(editor)) return;
+            if (!openSelectedDrawing(editor, ownerId)) return;
           }
           event.preventDefault();
           event.stopPropagation();

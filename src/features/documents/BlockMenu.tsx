@@ -98,7 +98,7 @@ export function BlockMenu({
     const drawingId = createDrawing(empty);
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     onInserted();
-    openDrawing(drawingId);
+    openDrawing(drawingId, place?.ownerId);
   };
   const templates = useEntities(selectStartingTexts).map((template) => ({
     label: template.name,
