@@ -506,3 +506,136 @@ test('notes are remembered as well when a page has made a field of an ordinary e
   await expect(notes.getByRole('checkbox')).toBeChecked();
   await expect(notes.getByText('Completed')).toBeVisible();
 });
+
+/** As ChatGPT writes it when it keeps every step by its number. */
+const numbered = (steps: readonly string[]) => `<!doctype html><title>Steps</title>
+  <div id="list"></div><p id="count"></p>
+  <script>
+    const steps = ${JSON.stringify(steps)};
+    const state = JSON.parse(localStorage.getItem('steps') || '{}');
+    document.getElementById('list').innerHTML = steps.map((step, i) =>
+      '<div><input type="checkbox" id="step' + (i + 1) + '"> <label for="step' + (i + 1) + '">' + step + '</label></div>').join('');
+    const update = () => (document.getElementById('count').textContent = document.querySelectorAll(':checked').length + ' done');
+    for (const box of document.querySelectorAll('input')) {
+      box.checked = !!state[box.id];
+      box.addEventListener('change', () => {
+        state[box.id] = box.checked;
+        localStorage.setItem('steps', JSON.stringify(state));
+        update();
+      });
+    }
+    update();
+  </script>`;
+
+test('a longer version that counts its steps anew has the ticks where he has set them', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await add(page, 'steps', numbered(['Pods', 'Services', 'Probes', 'Jobs']));
+  const roadmap = await open(context, baseURL!, 'steps');
+  await roadmap.getByLabel('Pods').check();
+  await untilSaved(roadmap, () => roadmap.getByLabel('Probes').check());
+  await roadmap.waitForTimeout(500);
+  await replace(page, 'steps', numbered(['Containers', 'Pods', 'Namespaces', 'Services', 'Probes', 'Jobs'])); // prettier-ignore
+  for (let time = 0; time < 2; time++) {
+    await roadmap.reload();
+    await expect.poll(() => ticked(roadmap)).toEqual(['Pods', 'Probes']);
+    await expect(roadmap.getByText('2 done')).toBeVisible();
+    await roadmap.waitForTimeout(700);
+  }
+  // From now on, that is what the page itself has kept.
+  await untilSaved(roadmap, () => roadmap.getByLabel('Pods').uncheck());
+  await roadmap.reload();
+  await roadmap.waitForTimeout(700);
+  expect(await ticked(roadmap)).toEqual(['Probes']);
+});
+
+test('a tab that was open for long takes nothing away when he clicks there once and closes it', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const steps = ['Pods', 'Services', 'Probes'];
+  await add(page, 'steps', numbered(steps));
+  const other = await onAnotherComputer(browser, context, baseURL!);
+  const old = await open(context, baseURL!, 'steps');
+  const fresh = await open(other, baseURL!, 'steps');
+  await untilSaved(fresh, () => fresh.getByLabel('Services').check());
+  await old.getByLabel('Pods').check();
+  await old.close();
+  await expect
+    .poll(async () => {
+      await fresh.reload();
+      await fresh.waitForTimeout(700);
+      return ticked(fresh);
+    })
+    .toEqual(['Pods', 'Services']);
+  await other.close();
+});
+
+test('a choice that loads the page again is not filled in for ever', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const html = `<!doctype html><title>Languages</title>
+    <label>Language <select onchange="location.reload()"><option>English</option><option>Tiếng Việt</option></select></label>
+    <label><input type="checkbox"> Pods</label>`;
+  await add(page, 'languages', html);
+  const roadmap = await open(context, baseURL!, 'languages');
+  let loads = 0;
+  roadmap.on('load', () => loads++);
+  await roadmap.getByRole('checkbox').check();
+  await roadmap.waitForTimeout(600);
+  await roadmap
+    .getByLabel('Language')
+    .selectOption('Tiếng Việt')
+    .catch(() => {});
+  await roadmap.waitForTimeout(6_000);
+  expect(loads).toBeLessThan(10);
+  const before = loads;
+  await roadmap.waitForTimeout(3_000);
+  expect(loads).toBe(before);
+});
+
+test('a page with a clock does not save every second', async ({ page, context, baseURL }) => {
+  const html = `<!doctype html><title>Clock</title><p id="time"></p><label><input type="checkbox"> Pods</label>
+    <script>let seconds = Number(localStorage.seconds ?? 0);
+    setInterval(() => { localStorage.seconds = ++seconds; time.textContent = seconds; }, 300);</script>`;
+  await add(page, 'clock', html);
+  const roadmap = await open(context, baseURL!, 'clock');
+  let saves = 0;
+  roadmap.on('request', (request) => {
+    if (request.postData()?.includes('"changes"')) saves++;
+  });
+  await roadmap.waitForTimeout(6_000);
+  expect(saves).toBeLessThan(2);
+  // What he does himself is saved at once, and the clock along with it.
+  await untilSaved(roadmap, () => roadmap.getByRole('checkbox').check());
+  await roadmap.reload();
+  await expect(roadmap.getByRole('checkbox')).toBeChecked();
+  expect(Number(await roadmap.locator('#time').textContent())).toBeGreaterThan(10);
+});
+
+test('a page can have names of its own for everything, and ask before it is closed, and long notes are saved', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const html = `<!doctype html><title>Names</title>
+    <label>Notes <textarea></textarea></label><label><input type="checkbox"> Pods</label>
+    <script>const Text = 1, Map = 2, Element = 3; class Storage {} ; const fetch = null, setTimeout = null;
+    window.onbeforeunload = () => 'Really?';</script>`;
+  await add(page, 'names', html);
+  const notes = await open(context, baseURL!, 'names');
+  notes.on('dialog', (dialog) => void dialog.accept());
+  const long = 'Đồng bộ dữ liệu 🎯 giữa các phân vùng. '.repeat(1_500);
+  await notes.getByRole('checkbox').check();
+  await untilSaved(notes, () => notes.getByLabel('Notes').fill(long));
+  await notes.waitForTimeout(1_000);
+  await notes.reload();
+  await expect(notes.getByLabel('Notes')).toHaveValue(long);
+  await expect(notes.getByRole('checkbox')).toBeChecked();
+});

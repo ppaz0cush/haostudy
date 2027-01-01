@@ -1,4 +1,4 @@
-import { mergeTexts } from './merge';
+import { isAlmostSame, mergeTexts } from '@/domain/remembered';
 import type { Memory } from './memory';
 
 /** What is behind a `Storage`. */
@@ -51,54 +51,45 @@ function createStorage({ get, set, names }: Shelf): Storage {
 
 const LOCAL = 'l:';
 
-/** What the page has done with its `localStorage`, for `fields.ts`. */
+/** A page that keeps each day in a place of its own asks for another one each day, and it is the same page that keeps it. */
+const DAY =
+  /\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{2} \d{4}/g;
+const withoutDay = (name: string): string => name.replace(DAY, '…');
+
 export interface LocalStorage {
   storage: Storage;
-  /** Whether it has asked for this. */
+  /** Whether the page has asked for this, or for the same of another day. */
   hasRead: (name: string) => boolean;
-  /** Whether it has found anything there. */
-  hasFound: () => boolean;
-  /** What it has changed since this was asked the last time. A note of the time alone does not count. */
-  takeWritten: () => string[];
 }
 
-/** When something happened. Many pages note that with each click, also those that keep nothing else. */
-const TIMES = /\d{10,}|\d{4}-\d\d-\d\d[T\d:.Z+-]*/g;
-
-export function createLocalStorage(memory: Memory): LocalStorage {
+/** `onWrite` hears of each change that the page makes, unless it only notes another time. */
+export function createLocalStorage(
+  memory: Memory,
+  onWrite: (name: string, text: string | undefined) => void,
+): LocalStorage {
   /**
    * What the page has read or written last. Most pages read everything once, and write all of it with each click. What came from another computer in between is not in there, and must not be
    * lost because of that.
    */
   const known = new Map<string, string | undefined>();
-  const written = new Set<string>();
-  let hasFound = false;
+  const read = new Set<string>();
   const storage = createStorage({
     get: (name) => {
       const text = memory.get(LOCAL + name);
       known.set(name, text);
-      if (text !== undefined) hasFound = true;
+      read.add(withoutDay(name));
       return text;
     },
     set: (name, text) => {
       const before = memory.get(LOCAL + name);
       const base = known.has(name) ? known.get(name) : before;
       known.set(name, text);
-      if (before?.replace(TIMES, '') !== text?.replace(TIMES, '')) written.add(name);
+      if (!isAlmostSame(before, text)) onWrite(name, text);
       memory.set(LOCAL + name, mergeTexts(base, text, before));
     },
     names: () => memory.names(LOCAL).map((name) => name.slice(LOCAL.length)),
   });
-  return {
-    storage,
-    hasRead: (name) => known.has(name),
-    hasFound: () => hasFound,
-    takeWritten: () => {
-      const names = [...written];
-      written.clear();
-      return names;
-    },
-  };
+  return { storage, hasRead: (name) => read.has(withoutDay(name)) };
 }
 
 /** Only for as long as the page is open: there is no place for it that other pages could not read. */

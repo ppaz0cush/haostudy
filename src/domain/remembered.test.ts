@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTexts } from './merge';
+import { mergeTexts } from './remembered';
 
 const merged = (base: unknown, mine: unknown, theirs: unknown): unknown => {
   const result = mergeTexts(...([base, mine, theirs].map((value) => JSON.stringify(value)) as [string, string, string])); // prettier-ignore
@@ -21,10 +21,47 @@ describe('what was ticked on two computers', () => {
 
   it('the last one counts for what both have changed, and for what nobody can take apart', () => {
     expect(merged({ level: 'mid' }, { level: 'senior' }, { level: 'junior' })).toEqual({ level: 'senior' }); // prettier-ignore
-    expect(merged([[1], [2]], [[1]], [[1], [2], [3]])).toEqual([[1]]);
     expect(merged([true], [true, true], [false, false, false])).toEqual([true, true]);
     expect(mergeTexts('light', 'dark', 'blue')).toBe('dark');
     expect(mergeTexts('{"a":1}', 'no JSON', '{"a":2}')).toBe('no JSON');
+  });
+
+  it('no step of a list is lost that has no id', () => {
+    const [a, b, c] = ['Pods', 'Probes', 'Jobs'].map((text) => ({ text, done: false }));
+    const done = { ...a, done: true };
+    expect(merged([a], [done], [a, b])).toEqual([done, b]);
+    expect(merged([a], [a, c], [a, b, b])).toEqual([a, b, b, c]);
+    expect(
+      merged(
+        [['a', 1]],
+        [
+          ['a', 1],
+          ['b', 2],
+        ],
+        [
+          ['a', 1],
+          ['c', 3],
+          ['d', 4],
+        ],
+      ),
+    ).toEqual([
+      ['a', 1],
+      ['c', 3],
+      ['d', 4],
+      ['b', 2],
+    ]);
+  });
+
+  it('notes that were written in both places are both there', () => {
+    expect(mergeTexts('Kafka', 'Kafka\nacks=all', 'Kafka\nĐã hiểu 🎯')).toBe(
+      'Kafka\nacks=all\nĐã hiểu 🎯',
+    );
+    expect(merged({ note: '' }, { note: 'from here' }, { note: 'from there', x: 1 })).toEqual({
+      note: 'from here / from there',
+      x: 1,
+    });
+    // Once, also when one of them has it already.
+    expect(mergeTexts('a', 'a\nb c', 'a\nb c\nd e')).toBe('a\nb c\nd e');
   });
 
   it('what only one of them has changed stays as he has written it, to the letter', () => {

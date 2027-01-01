@@ -1,4 +1,4 @@
-import { mergeTexts } from './merge';
+import { isAlmostSame, mergeTexts } from '@/domain/remembered';
 
 /** What a page remembers: texts with names. Those of its `localStorage` begin with "l:", those of its fields with "f:" (`fields.ts`). */
 export type Texts = Record<string, string>;
@@ -11,25 +11,31 @@ export interface Memory {
   set: (name: string, text: string | undefined) => void;
   names: (beginning: string) => string[];
   changes: () => Changes;
+  /** What the server had in the place of these, as far as the page has heard. */
+  basesOf: (changes: Changes) => Texts;
+  /** These are on their way, and nobody knows yet whether they arrive. */
+  noteSent: (changes: Changes) => void;
   /** The server has these now. */
   noteSaved: (changes: Changes) => void;
-  /** Takes in what the server has, and returns the names of what is different here after that. What was changed here and there is brought together. */
+  /** Takes in what the server has, and returns the names of what is different here after that, unless it is only another time. What was changed here and there is brought together. */
   takeIn: (texts: Texts) => string[];
 }
 
-export function createMemory(given: Texts, onChange: () => void): Memory {
+export function createMemory(given: Texts, onChange: (name: string) => void): Memory {
   let saved = new Map(Object.entries(given));
   const now = new Map(saved);
-  const put = (name: string, text: string | undefined): void => {
-    if (text === undefined) now.delete(name);
-    else now.set(name, text);
+  /** What was sent without an answer. When the server has exactly that, it is from here, and not from somebody else. */
+  const sent = new Map<string, (string | null)[]>();
+  const put = (into: Map<string, string>, name: string, text: string | null | undefined): void => {
+    if (text === undefined || text === null) into.delete(name);
+    else into.set(name, text);
   };
   return {
     get: (name) => now.get(name),
     set: (name, text) => {
       if (now.get(name) === text) return;
-      put(name, text);
-      onChange();
+      put(now, name, text);
+      onChange(name);
     },
     names: (beginning) => [...now.keys()].filter((name) => name.startsWith(beginning)),
     changes: () =>
@@ -39,20 +45,35 @@ export function createMemory(given: Texts, onChange: () => void): Memory {
           return text === saved.get(name) ? [] : [[name, text ?? null]];
         }),
       ),
-    noteSaved: (changes) => {
+    basesOf: (changes) =>
+      Object.fromEntries(
+        Object.keys(changes).flatMap((name) => {
+          const text = saved.get(name);
+          return text === undefined ? [] : [[name, text]];
+        }),
+      ),
+    noteSent: (changes) => {
       for (const [name, text] of Object.entries(changes)) {
-        if (text === null) saved.delete(name);
-        else saved.set(name, text);
+        sent.set(name, [...(sent.get(name) ?? []), text]);
       }
+    },
+    noteSaved: (changes) => {
+      sent.clear();
+      for (const [name, text] of Object.entries(changes)) put(saved, name, text);
     },
     takeIn: (texts) => {
       const theirs = new Map(Object.entries(texts));
+      for (const [name, mine] of sent) {
+        const text = theirs.get(name) ?? null;
+        if (mine.includes(text)) put(saved, name, text);
+      }
+      sent.clear();
       const names = new Set([...now.keys(), ...saved.keys(), ...theirs.keys()]);
       const changed = [...names].filter((name) => {
         const before = now.get(name);
         const merged = mergeTexts(saved.get(name), before, theirs.get(name));
-        put(name, merged);
-        return merged !== before;
+        put(now, name, merged);
+        return !isAlmostSame(before, merged);
       });
       saved = theirs;
       return changed;

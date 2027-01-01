@@ -35,12 +35,18 @@ export async function createTicket(
   sessionId: string,
 ): Promise<string | null> {
   const ticket = random();
-  const [, made] = await db.batch([
+  const results = await db.batch([
     db
       .prepare(
         `DELETE FROM render_passes WHERE expires_at < ?1 OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = session_id)`,
       )
       .bind(nowIso()),
+    // What an AI has deleted can be taken back for a while, with everything that he has ticked there. After a year, nobody can do that any more.
+    db
+      .prepare(
+        `DELETE FROM render_memory WHERE updated_at < ?1 AND NOT EXISTS (SELECT 1 FROM render_pages p WHERE p.id = page_id)`,
+      )
+      .bind(inFuture(-365 * DAY)),
     db
       .prepare(
         `INSERT INTO render_passes (token_hash, page_id, session_id, kind, expires_at)
@@ -48,7 +54,7 @@ export async function createTicket(
       )
       .bind(await hashSecret(ticket), link, sessionId, inFuture(TICKET)),
   ]);
-  return made!.meta.changes > 0 ? ticket : null;
+  return results.at(-1)!.meta.changes > 0 ? ticket : null;
 }
 
 /** Takes the ticket for the page at this link, and returns the pass. Null when it is not valid, for whatever reason. */

@@ -503,6 +503,42 @@ describe('what a private page remembers', () => {
     expect(await stored()).toEqual({ ...rest, 'l:b': '2', 'l:c': '3' });
   });
 
+  it('brings together what a page sends that is being closed with what it has not heard of', async () => {
+    await addPrivate();
+    const { token } = (await openFirst()).given;
+    const plan = (steps: object) => ({ 'l:plan': JSON.stringify(steps) });
+    await send({
+      token,
+      version: 0,
+      changes: { ...plan({ a: true }), 'l:old': 'x', 'f:note': 'one' },
+    });
+    // Another computer has gone on meanwhile.
+    await send({
+      token,
+      version: 1,
+      changes: { ...plan({ a: true, b: true }), 'f:note': 'one\ntwo' },
+    });
+    const last = {
+      token,
+      version: 1,
+      changes: { ...plan({ c: true }), 'l:old': null, 'f:note': 'one\nthree' },
+      bases: { ...plan({ a: true }), 'l:old': 'x', 'f:note': 'one' },
+      isLast: true,
+    };
+    expect(await send(last)).toEqual({ status: 200, version: 3 });
+    expect(await stored()).toEqual({ ...plan({ b: true, c: true }), 'f:note': 'one\nthree\ntwo' });
+    // Many at the same moment, and none of them is lost.
+    const answers = await Promise.all(
+      Array.from({ length: 4 }, (_, index) =>
+        send({ token, version: 3, changes: { [`l:${index}`]: 'x' }, isLast: true }),
+      ),
+    );
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+    expect(Object.keys(await stored())).toEqual(
+      expect.arrayContaining(['l:0', 'l:1', 'l:2', 'l:3']),
+    );
+  });
+
   it('stays when the HTML is replaced, renamed, archived or public for a while, and goes with the page', async () => {
     const { id, sha256 } = await addPrivate();
     const { given } = await openFirst();
@@ -560,6 +596,19 @@ describe('what a private page remembers', () => {
     expect(await send({ token: given.token, version: 1 })).toEqual({ status: 404 });
   });
 
+  it('reads no more than it needs of what somebody sends', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        sent++;
+        controller.enqueue(new Uint8Array(64 * 1024).fill(97));
+      },
+    });
+    const init = { method: 'POST', body: endless, duplex: 'half' };
+    expect((await visit('/.memory', init)).status).toBe(413);
+    expect(sent).toBeLessThan(40);
+  });
+
   it('has room for 200,000 letters, and keeps what is there when it is more', async () => {
     await addPrivate();
     const { token } = (await openFirst()).given;
@@ -585,6 +634,7 @@ describe('what a private page remembers', () => {
       '\n<!-- a --> <!-- <!doctype x> -->\n<!doctype html>',
       '<title>x</title>',
     ],
+    ['also after a line for XML', '<?xml version="1.0"?>\n<!DOCTYPE html>', '<p>x'],
     ['at the beginning when there is none', '', '<!-- a --><html><p>x</p></html>'],
     ['behind the mark for the order of bytes', '\uFEFF<!doctype html>', '<p>đ'],
     ['in an empty page', '', ''],

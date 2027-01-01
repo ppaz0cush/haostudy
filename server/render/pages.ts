@@ -101,7 +101,10 @@ export function changePage(
 
 /** For good. Its HTML stays in the storage like every file that nothing uses any more, and nobody can open it there. */
 export async function removePage(db: D1Database, id: string): Promise<void> {
-  await db.prepare('DELETE FROM render_pages WHERE id = ?1').bind(id).run();
+  await db.batch([
+    db.prepare('DELETE FROM render_pages WHERE id = ?1').bind(id),
+    db.prepare('DELETE FROM render_memory WHERE page_id = ?1').bind(id),
+  ]);
 }
 
 /** The checksum of its HTML. */

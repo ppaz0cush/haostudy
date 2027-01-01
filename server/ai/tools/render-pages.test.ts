@@ -1,4 +1,4 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RenderPage, RenderPages } from '@/contract';
 import { startWriter, type Writer } from '../../testing/ai-writer';
@@ -159,6 +159,28 @@ describe('its job is taken back', () => {
 
     await undo(gone.job, true);
     expect((await pages()).map(({ title }) => title).toSorted()).toEqual(['Khác', 'Mới']);
+  });
+
+  it('with what he has ticked there, when an AI has deleted the page', async () => {
+    const page = await add();
+    await env.DB.prepare(
+      `INSERT INTO render_memory VALUES (?1, '{"l:plan":"{}"}', 1, '2027-01-02')`,
+    )
+      .bind(page.id)
+      .run();
+    const { job } = await ai.use<{ job: string }>('delete_render_page', {
+      id: page.id,
+      job: 'Tidy up',
+    });
+    expect(await pages()).toEqual([]);
+    await undo(job);
+    expect(await pages()).toHaveLength(1);
+    const count = () =>
+      env.DB.prepare('SELECT count(*) AS count FROM render_memory').first('count');
+    expect(await count()).toBe(1);
+    // When he does it himself, in the app, it is gone for good.
+    await user.ask('DELETE', `/render/pages/${page.id}`);
+    expect(await count()).toBe(0);
   });
 
   it('also when two pages have got the links of each other, or one is taken by now', async () => {
