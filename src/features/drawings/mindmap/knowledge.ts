@@ -5,7 +5,6 @@ import {
   conceptOfLink,
   connectionPhrase,
   linkedItem,
-  noteOfLine,
   type Branch,
   type ColorName,
   type Id,
@@ -136,7 +135,7 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
         style: type?.line ?? 'solid',
         isDirected: directed,
         isOwn: false,
-        note: noteOfLine(relationship),
+        note: relationship.note,
         bend: BEND + count * APART,
       });
     }

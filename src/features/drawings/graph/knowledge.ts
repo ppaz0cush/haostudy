@@ -3,7 +3,6 @@ import {
   changeGraph,
   conceptOfNode,
   linesOn,
-  noteOfLine,
   writeGraph,
   wordsOnGraph,
   type ColorName,
@@ -82,7 +81,7 @@ export function arrowsOn(graph: Graph, knowledge: Knowledge): ShownArrow[] {
       return {
         ...{ id, from, to, words: label || (type?.name ?? 'related to'), isOwnWords: label !== '' },
         ...{ color: type?.color ?? ('gray' as const), isDrawn: false, isDirected: directed },
-        note: noteOfLine(relationship),
+        note: relationship.note,
       };
     }),
     ...graph.arrows

@@ -64,8 +64,15 @@ export interface MapSupport {
   pickLink: (
     anchor: PopupAnchor,
     words: string,
-    options: { onChosen: (link: string) => void; onCreated: (link: string) => void },
+    options: {
+      onChosen: (link: string) => void;
+      onCreated: (link: string) => void;
+      /** In Tech and Life, instead of `onCreated`: the branch becomes a concept with this name. */
+      onNamed?: (title: string) => void;
+    },
   ) => void;
+  /** The concept on whose page it is, in Tech and Life. */
+  pageOf?: Id | null;
   /** Returns the link to it. */
   createConcept: (title: string) => string;
   /** Returns the id of the connection. Null where concepts have none. */
@@ -126,6 +133,17 @@ export interface DrawingEditorProps {
   mapSupport?: MapSupport | undefined;
 }
 
+/** What stands at the corner of something drawn: ↗ for a concept, ● for a note. */
+export interface PlacedSigns {
+  id: string;
+  /** Where they end, in the coordinates of the drawing. */
+  x: number;
+  y: number;
+  name: string;
+  note: string;
+  conceptId: Id | null;
+}
+
 /** Of a picture on a page that is drawn anew from what is stored and from the knowledge. */
 export interface LivePictureProps {
   content: DrawingContent;
@@ -161,6 +179,8 @@ export interface DrawingKind {
    * app, so it is small.
    */
   Picture?: ComponentType<LivePictureProps>;
+  /** For a stored picture: where on the drawing the signs of its nodes and arrows belong. */
+  signsOn?: (content: DrawingContent) => readonly PlacedSigns[];
   /** Where new ones are offered, if not everywhere. One that exists is opened in every workspace. */
   spaces?: readonly Space[];
 }

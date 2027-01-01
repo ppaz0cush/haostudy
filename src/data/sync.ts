@@ -29,6 +29,7 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from './gateway/types';
+import { noteContact } from './leads';
 import { noteReceived, noteSaved } from './mentions';
 import { recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
@@ -200,6 +201,7 @@ async function catchUp(delta: RemoteDelta | null): Promise<void> {
   if (!isAlone) fitTogether([...persistence.pending(), ...found]);
   ({ position } = delta);
   noteReceived(delta.changes);
+  noteContact();
 }
 
 /** Documents and drawings that this tab shows or has changed. The others are loaded when they are opened. */

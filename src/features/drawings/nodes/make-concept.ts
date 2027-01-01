@@ -1,5 +1,11 @@
 import { createNewConcept, saveDocument } from '@/data';
-import { documentIdFor, documentToPlainText, markdownToBlocks, type MakeConcept, type RichDocument } from '@/domain';
+import {
+  documentIdFor,
+  documentToPlainText,
+  noteToBlocks,
+  type MakeConcept,
+  type RichDocument,
+} from '@/domain';
 import { routes } from '@/navigation';
 
 // Package F3 writes this rule for all places that need it (src/domain/operations/make-concept.ts). Then this function goes, and that one takes its place.
@@ -9,7 +15,7 @@ export const makeConcept: MakeConcept = (tx, { text, note, pageOf }) => {
   const link = routes.concept(concept.id);
   if (!note.trim()) return { concept, link, document: null };
   const id = documentIdFor(concept.id);
-  const blocks = markdownToBlocks(note);
+  const blocks = noteToBlocks(note);
   tx.update('concepts', concept.id, { documentId: id });
   const { createdAt, updatedAt } = concept;
   const document: RichDocument = {

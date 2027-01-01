@@ -8,14 +8,17 @@ import {
   type JsonValue,
 } from './entities';
 import {
+  changeElements,
   isInElement,
   isSceneArrow,
   noteOfElement,
   readElements,
+  withNote,
   wordsOfElement,
+  wordsOnScene,
 } from './excalidraw';
-import { readGraph } from './graph';
-import { branchesIn, readMindmap } from './mindmap';
+import { changeGraph, readGraph, setNoteOn, wordsOnGraph, writeGraph } from './graph';
+import { branchesIn, changeMap, readMindmap, wordsOnMindmap, writeMindmap } from './mindmap';
 
 /** One thing on a drawing, whichever kind of drawing it is. */
 export interface DrawnNode {
@@ -82,3 +85,30 @@ export const arrowsIn = (
   content: Pick<DrawingContent, 'format' | 'scene'>,
 ): Omit<DrawnNode, 'conceptId'>[] =>
   asNodes(read(content)?.arrows).map(({ id, text, note }) => ({ id, text, note }));
+
+/** The drawing with another note on one of its nodes or arrows, as if it had been written on its canvas. An empty one takes it away. */
+export function changeNote(content: DrawingContent, id: string, note: string): DrawingContent {
+  const { format, scene } = content;
+  switch (format) {
+    case GRAPH_FORMAT: {
+      const graph = changeGraph(readGraph(scene), (copy) => setNoteOn(copy, id, note));
+      return { ...content, scene: writeGraph(graph), plainText: wordsOnGraph(graph) };
+    }
+    case MINDMAP_FORMAT: {
+      const map = changeMap(readMindmap(scene), ({ root, lines }) => {
+        for (const one of [...branchesIn(root), ...lines]) {
+          if (one.id !== id) continue;
+          if (note.trim()) one.note = note;
+          else delete one.note;
+        }
+      });
+      return { ...content, scene: writeMindmap(map), plainText: wordsOnMindmap(map) };
+    }
+    case EMPTY_DRAWING.format: {
+      const next = changeElements(scene, (one) => (one.id === id ? withNote(one, note) : one));
+      return { ...content, scene: next, plainText: wordsOnScene(readElements(next)) };
+    }
+    default:
+      return content;
+  }
+}

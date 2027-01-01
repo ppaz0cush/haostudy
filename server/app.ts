@@ -42,6 +42,7 @@ import { templateRoutes } from './templates/routes';
 import { subpageRoutes } from './subpages/routes';
 import { topicRoutes } from './topics/routes';
 import { viewRoutes } from './views/routes';
+import { usesRoutes } from './uses/routes';
 import { inSpace } from './workspaces/spaces';
 import { workspaceRoutes } from './workspaces/routes';
 
@@ -123,6 +124,7 @@ export function createApp() {
   // Whatever is added below needs somebody who has signed in.
   api.use(requireSession, requireCurrentApp);
   api.route('/', workspaceRoutes);
+  api.route('/', usesRoutes);
   api.route('/', historyRoutes);
   api.route('/', restoringRoutes);
   api.route('/', fileRoutes);

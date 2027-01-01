@@ -19,6 +19,9 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
     : longDate.format(date);
 }
 
+/** A day without a time, as it is stored: “2027-01-31” becomes “Jan 31, 2027”. */
+export const formatDay = (day: string): string => longDate.format(new Date(`${day}T00:00`));
+
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>

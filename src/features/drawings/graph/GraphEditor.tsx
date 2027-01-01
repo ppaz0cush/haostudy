@@ -234,11 +234,10 @@ function Canvas({
       // What is in a frame that was moved goes along with it.
       .filter(({ parentId }) => !parentId || !movedIds.has(parentId))
       .map((node) => ({ id: node.id, ...positionOf(node, (id) => flow.getNode(id)) }));
-    const isMoved = ({ id, x, y }: Box | (Point & { id: string })) => {
-      const stored = findNode(graph, id as string) ?? findFrame(graph, id as string);
-      return stored && (Math.round(stored.x) !== Math.round(x) || Math.round(stored.y) !== Math.round(y));
-    };
-    const wanted = places.filter((place) => isMoved(place));
+    const wanted = places.filter(({ id, x, y }) => {
+      const stored = findNode(graph, id) ?? findFrame(graph, id);
+      return stored && (stored.x !== Math.round(x) || stored.y !== Math.round(y));
+    });
     if (wanted.length > 0) commands.place(wanted);
   };
 

@@ -5,8 +5,6 @@ import {
   createRelationship,
   deleteRelationships,
   FALLBACK_RELATIONSHIP_TYPE_ID,
-  lineNotePatch,
-  noteOfLine,
   reverseRelationship,
   updateRelationship,
   type Id,
@@ -81,9 +79,9 @@ export function showLineNote(id: Id, anchor: Element | DOMRect, isWriting: boole
   showNoteOn(wordsOfLine(id), {
     anchor,
     isWriting,
-    value: noteOfLine(line),
+    value: line.note,
     onChange: (note) =>
-      transact({ label: 'Change note' }, (tx) => updateRelationship(tx, id, lineNotePatch(note))),
+      transact({ label: 'Change note' }, (tx) => updateRelationship(tx, id, { note })),
   });
 }
 
@@ -106,7 +104,7 @@ export function lineMenu(id: Id, anchor: PopupAnchor, extra: readonly MenuEntry[
     { type: 'submenu', label: 'Kind', icon: Shapes, items: lineKindMenu(id, anchor) },
     { label: 'Words of your own…', icon: Pencil, onSelect: () => editLineWords(id, anchor) },
     {
-      label: noteOfLine(line) ? 'Edit note' : 'Add a note',
+      label: line.note ? 'Edit note' : 'Add a note',
       icon: MessageSquareText,
       onSelect: () => showLineNote(id, at, true),
     },
