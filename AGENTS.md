@@ -30,9 +30,8 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
   what was forgotten. "Nobody has made a tool yet" is no reason for an exception.
 - It holds with two tabs and two computers, without a connection, when something stops in the middle, after undo, and with Vietnamese, emojis, code, very long
   and empty texts.
-- `npm run check` and `npm run test:e2e` pass. So do `npx vitest run --project tools` when stored data, tools or libraries have changed, and `npm run test:perf`
-  when something could have become slower. What is new or repaired has a test that fails without it.
-  For all scenarios together and the tools, a green "Check" at GitHub is enough.
+- **Do not waste time with tests** (his rule since 2027-01-02). While working, run only those of the part that you change ([which ones](docs/testing.md#which-tests-belong-to-what)). Everything runs once, at GitHub, after the push and before the merge into `main`. Only who changes saving, undo, several tabs or the database also runs their
+  tests before he is finished. `npm run test:perf` only when something could have become slower. What is new or repaired has a test that fails without it, where his writing could be lost or a stranger could see something.
 - Every backup made since Tech and Life (January 2027) still opens with everything in it, and the website can go back to the version from before without losing anything, as far back as to the first one with them
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
@@ -67,8 +66,7 @@ as "can we go back?" is not an order yet.
   ([limits](docs/deployment.md#costs-and-limits)).
 - **His computer** is Windows with WSL. Too many tests at once have brought it down: with several agents, each one needs a worktree with its own `npm ci`,
   and `VITEST_MAX_WORKERS=4 E2E_WORKERS=2`. Its clock can jump back, and `/tmp` is empty after a restart.
-- **A commit takes up to four minutes,** because a hook runs `npm run check` first, except for a rebase, cherry-pick or revert. It does not run the scenarios. Only unfinished work may
-  contain what does not pass yet (`--no-verify`).
+- **A commit runs only the quick checks** (`npm run check:quick`: types, lint, format, module boundaries), and no test. Only unfinished work may contain what does not pass them (`--no-verify`).
 
 ## Where it is written down
 
