@@ -13,6 +13,15 @@ What is unfinished or untested, by package, for the agent who tests and cleans u
   clicked; Life not opened. A hit in a drawing does not say which node. The search finds notes in Excalidraw only when its `plainText` has them.
 - **N (notes):** old tests need changes (`NoteHost.test.tsx`, `unknown-content.test.tsx`, perhaps the writer of Markdown). Not tried: what an AI sends and reads, readable backups, Firefox, reduced motion.
   `src/data/simulation` writes no notes.
+- **C (drawings):** no tests except those of `src/domain/graph` and `drawn-nodes`. Not measured: a graph with 300 nodes. Not tried: two tabs or computers in one drawing, no connection, Life, Firefox, images in
+  Excalidraw while going back, groups and turned shapes with signs, pasting between graphs and into Excalidraw, a drawing that is opened from the panel beside another one, the stored SVG in a backup. An AI cannot read
+  what is on a graph: `server/drawings/describe.ts` refuses it, and has no notes of the other two kinds. In Excalidraw, Ctrl+Z takes a concept off again, and the page that was made for it stays. A note that
+  is changed on the page is no step for Ctrl+Z. A concept is on a graph only once. Arrows and lines of a mindmap get their note from the menu. Keys are on the canvas, and not in the list of shortcuts. Will fail:
+  `open-concept.test.tsx` perhaps, `DrawingView.test.tsx` perhaps, formatting, unused exports.
+- **B (page of a concept):** no tests. Not tried: without a connection, two computers, Firefox, only the keyboard, very long names and texts, "Only this section", a field of his own added with "+" on the page,
+  the other entries in the menu of a line, another type from the menu, going to the passage from "Appears in", pages in Life. A question in a template is the same one on every page that starts with it, and has no
+  line to these pages; the same in a copy. A question made in a text, or a concept made with "@", is a step of its own for Ctrl+Z outside of the text. "Used in" counts a question that is on a page twice, as a line and as a place.
+  Will fail: `plugged-in.test.tsx` and the tests of `vocabulary.ts` and of the editor's blocks, because of the block `question`; formatting; unused exports.
 - **F1 (records):** never run: repair of circles and leftovers from two computers, restoring one earlier value, backup and restore of the new records, sorting and practice with many concepts. Not measured:
   10,000 concepts with 20 fields. After a reload, a concept that is restored loses a topic that was deleted meanwhile, instead of getting the one above. Will fail: the checksum of `0022`, the missing
   `version-21` example, raw INSERTs in tests.

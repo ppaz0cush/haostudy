@@ -1,7 +1,7 @@
 import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
 import { IS_NEW } from '@/shared/config/space';
 import { PAGE_COLORS, type Colors } from '../colors';
-import { FITS_PAGE, type LivePictureProps } from '../engine';
+import type { LivePictureProps } from '../engine';
 import { Signs } from '../nodes/Signs';
 import { FONT } from '../text-lines';
 import { lookOf, targetOf, useKnowledge, type Knowledge } from './knowledge';
@@ -59,7 +59,8 @@ export function MapPicture({
       height={height}
       viewBox={`${bounds.x - PADDING} ${bounds.y - PADDING} ${width} ${height}`}
       fontFamily={FONT}
-      {...(!isForFile && { style: FITS_PAGE })}
+      // In a text, BlockNote takes the width away from every picture like this one.
+      className="h-auto! w-full!"
     >
       <MapLines map={map} placed={placed} knowledge={knowledge} colors={colors} onNote={onNote} />
       {placed.map((item) => (
