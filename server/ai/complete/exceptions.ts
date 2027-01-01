@@ -80,6 +80,7 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'POST /documents/{id}/blocks after': 'edit_text has `blockId` for everything that it does',
   'POST /files sha256': 'Only for more than an AI can send',
   'POST /settings settings': 'change_settings has an input for each of them',
+  'POST /documents/{id}/restore drawings': 'Only the user brings back how something was drawn',
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
 };
@@ -118,6 +119,9 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   neededBy: STAYED,
   needs: NOT_BACK,
   missing: NOT_BACK,
+  undo: 'restore says it about an earlier text',
+  drawings: 'Of `undo`, and only for the user',
+  drawnAt: 'Of `undo`, and only for the user',
 };
 
 /** The test looks into the code whether this is true. */

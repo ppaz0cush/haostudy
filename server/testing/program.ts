@@ -66,10 +66,6 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
 export async function startProgram(name = 'Copilot') {
   const { id } = await startWorkspace();
   const { token: key, session } = await createSession(env.DB, 'key', name);
-  // As if it was made before there was a choice, because these keys can do the most.
-  await env.DB.prepare("UPDATE sessions SET permission = 'before' WHERE id = ?1")
-    .bind(session.id)
-    .run();
   const startIn = async (space: Space) =>
     programIn(space, (await startSpace(space)).id, createClient({ key, base: BASES[space].api }));
   return {

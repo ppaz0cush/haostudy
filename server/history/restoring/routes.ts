@@ -59,10 +59,7 @@ export const restoringRoutes = createRouter()
       const choice = c.req.valid('json');
       const editor = await editorOf(c, choice);
       const restore = isUser(editor.actor) ? restorePage : restoreText;
-      return c.json(
-        withVersion(c, await restore(editor, c.req.valid('param').id, choice)),
-        200,
-      );
+      return c.json(withVersion(c, await restore(editor, c.req.valid('param').id, choice)), 200);
     },
   )
   .openapi(
