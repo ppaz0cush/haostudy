@@ -1,5 +1,5 @@
 import { NODE_SHAPES, type NodeShape, type Preferences } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
+import { IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { Segmented, Stepper, Switch } from '@/shared/ui/controls';
@@ -96,11 +96,15 @@ export function AppearanceSettings() {
         />
       </SettingGroup>
       {!IS_WIKI && (
-        <SettingGroup title="Boards and exploration">
+        <SettingGroup title={IS_NEW ? 'Drawings and exploration' : 'Boards and exploration'}>
           <ChoiceRow
             name="boardLabels"
-            label="Connection labels"
-            description="“When needed” shows custom labels, and the others on hover or selection."
+            label={IS_NEW ? 'Words of lines' : 'Connection labels'}
+            description={
+              IS_NEW
+                ? '“When needed” shows your own words, and the kinds on hover or selection.'
+                : '“When needed” shows custom labels, and the others on hover or selection.'
+            }
             options={[
               { value: 'auto', label: 'When needed' },
               { value: 'always', label: 'Always' },

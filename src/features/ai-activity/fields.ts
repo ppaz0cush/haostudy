@@ -31,6 +31,7 @@ import {
   type Topic,
 } from '@/domain';
 import { FIELD_LABELS } from '@/features/history';
+import { IS_NEW } from '@/shared/config/space';
 import { capitalize, formatDateTime } from '@/shared/lib/format';
 
 const DATES = { createdAt: 'Created', updatedAt: 'Modified', datesSetAt: 'Dates' };
@@ -198,7 +199,7 @@ const SETTINGS: Record<keyof Preferences, string> = {
   boardGrid: 'Show grid',
   boardSnap: 'Snap to grid',
   boardMinimap: 'Show overview map',
-  boardLabels: 'Connection labels',
+  boardLabels: IS_NEW ? 'Words of lines' : 'Connection labels',
   boardTool: 'Tool on boards',
   newNodeShape: 'Shape of new concepts',
   explorationDepth: 'Exploration starts with',

@@ -1,6 +1,7 @@
 import { useReactFlow } from '@xyflow/react';
 import { ListTree, Maximize, Redo2, Undo2, Waypoints } from 'lucide-react';
 import { useStore } from 'zustand';
+import { LINE_WORDS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import type { MapEditing } from './editing';
@@ -62,7 +63,7 @@ export function MapToolbar({ editing, isReadOnly, hasConnections, onDone }: MapT
               <IconButton
                 size="sm"
                 icon={Waypoints}
-                label="Connections between concepts"
+                label={`${LINE_WORDS.title} between concepts`}
                 active={!hidesConnections}
                 onClick={then(editing.toggleConnections)}
               />

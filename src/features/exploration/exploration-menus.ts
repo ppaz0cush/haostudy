@@ -14,7 +14,7 @@ import {
 import { selectNodesByConcept, selectQuestionsByConcept, useEntities } from '@/data';
 import type { Id } from '@/domain';
 import { openInNewTab, routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
+import { HAS_QUESTIONS, LINE_WORDS } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { MenuEntry } from '@/shared/ui/menu-types';
 
@@ -67,12 +67,12 @@ export function conceptNodeMenu(
     },
     isExpanded
       ? {
-          label: 'Collapse connections',
+          label: `Collapse ${LINE_WORDS.many}`,
           icon: Network,
           onSelect: () => commands.collapse(conceptId),
         }
       : {
-          label: 'Expand connections',
+          label: `Expand ${LINE_WORDS.many}`,
           icon: Network,
           hint: hiddenCount > 0 ? `${hiddenCount} more` : 'none hidden',
           disabled: hiddenCount === 0,

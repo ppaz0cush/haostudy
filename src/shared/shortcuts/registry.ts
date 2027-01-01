@@ -2,8 +2,8 @@ export interface Shortcut {
   /** "mod" is Ctrl on Windows and Linux, Cmd on macOS. A space separates keys pressed in turn. */
   keys: string;
   label: string;
-  group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
-  /** Only the main workspace has questions, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
+  group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Knowledge graph' | 'Mindmap' | 'Practice';
+  /** Only the main workspace has questions, see `HAS_QUESTIONS`. The group "Practice" is only where something is practiced: in the main one and in Tech. */
   isAboutQuestions?: true;
   /** Only Tech and Life have what it is for. */
   isNew?: true;
@@ -82,6 +82,32 @@ export const SHORTCUTS = {
   boardSelect: { keys: 'v', label: 'Drag selects', group: 'Boards' },
   boardExplore: { keys: 'e', label: 'Explore selected concept', group: 'Boards' },
 
+  // What the canvases themselves do with a key (`press` in `GraphEditor.tsx` and `MindmapEditor.tsx`). These are for the help, without what every program has.
+  graphAdd: { keys: 'n', label: 'New node', group: 'Knowledge graph', isNew: true },
+  graphAddConnected: {
+    keys: 'tab',
+    label: 'New node, connected with this one',
+    group: 'Knowledge graph',
+    isNew: true,
+  },
+  graphEdit: { keys: 'enter', label: 'Edit its words', group: 'Knowledge graph', isNew: true },
+  graphConcept: { keys: 'c', label: 'Make it a concept', group: 'Knowledge graph', isNew: true },
+  graphPoint: { keys: '@', label: 'Point to a concept', group: 'Knowledge graph', isNew: true },
+  graphNote: { keys: 'm', label: 'Note', group: 'Knowledge graph', isNew: true },
+  graphOpen: { keys: 'o', label: 'Open its page', group: 'Knowledge graph', isNew: true },
+  graphFrame: { keys: 'f', label: 'New frame', group: 'Knowledge graph', isNew: true },
+  graphFind: { keys: 'mod+f', label: 'Find', group: 'Knowledge graph', isNew: true },
+  graphFit: { keys: 'shift+1', label: 'Fit to screen', group: 'Knowledge graph', isNew: true },
+  graphHand: { keys: 'h', label: 'Drag moves the canvas', group: 'Knowledge graph', isNew: true },
+  graphSelect: { keys: 'v', label: 'Drag selects', group: 'Knowledge graph', isNew: true },
+
+  mapChild: { keys: 'tab', label: 'New branch below this one', group: 'Mindmap', isNew: true },
+  mapSibling: { keys: 'enter', label: 'New branch beside it', group: 'Mindmap', isNew: true },
+  mapEdit: { keys: 'f2', label: 'Edit its words', group: 'Mindmap', isNew: true },
+  mapFold: { keys: 'space', label: 'Fold or unfold it', group: 'Mindmap', isNew: true },
+  mapPoint: { keys: '@', label: 'Point to a concept', group: 'Mindmap', isNew: true },
+  mapNote: { keys: 'alt+n', label: 'Note', group: 'Mindmap', isNew: true },
+
   reveal: {
     keys: 'space',
     label: 'Reveal answer, as long as nothing is written',
@@ -93,6 +119,7 @@ export const SHORTCUTS = {
     group: 'Practice',
   },
   rate: { keys: '1 … 5', label: 'Rate recall and continue', group: 'Practice' },
+  rateResult: { keys: '1 … 3', label: 'No, Partly, Good', group: 'Practice', isNew: true },
   leaveAttempt: { keys: 'escape', label: 'Leave the field for your attempt', group: 'Practice' },
   skip: { keys: 's', label: 'Skip question', group: 'Practice' },
   back: { keys: 'arrowleft', label: 'Previous question', group: 'Practice' },

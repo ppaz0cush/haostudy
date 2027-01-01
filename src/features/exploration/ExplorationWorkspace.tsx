@@ -21,6 +21,7 @@ import {
 } from '@/features/knowledge';
 import { questionActions } from '@/features/questions';
 import { routes, usePeek } from '@/navigation';
+import { LINE_WORDS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { usePreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -116,9 +117,9 @@ export function ExplorationWorkspace({ center }: { center: ExplorationCenter }) 
     exploreFrom: (id) => {
       if (id !== centerId) url.exploreFrom(id);
     },
-    expand: (id) => change('Expand connections', { expandedIds: [...expandedIds, id] }),
+    expand: (id) => change(`Expand ${LINE_WORDS.many}`, { expandedIds: [...expandedIds, id] }),
     collapse: (id) =>
-      change('Collapse connections', {
+      change(`Collapse ${LINE_WORDS.many}`, {
         expandedIds: expandedIds.filter((expanded) => expanded !== id),
       }),
     hide: (ids) => {

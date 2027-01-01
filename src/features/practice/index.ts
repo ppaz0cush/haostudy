@@ -5,6 +5,7 @@ import { PracticeButton } from './PracticeButton';
 
 export { COMES_AGAIN, ORDER_LABELS } from './labels';
 export { startPractice } from './running-practice';
+export { RunningPracticeLink } from './RunningPracticeLink';
 
 /** Nothing is practiced in Life. */
 const spaces = ['tech'] as const;
