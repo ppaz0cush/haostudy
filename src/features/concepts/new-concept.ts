@@ -8,6 +8,7 @@ import {
   TEMPLATE_TYPE_ID,
   updateConcepts,
   WIKI_TYPE_ID,
+  type DocBlock,
   type Id,
   type Space,
 } from '@/domain';
@@ -63,7 +64,15 @@ function createWithDrawing(title: string, kind: DrawingKind, given: NewConceptGi
     updateConcepts(tx, [concept.id], { documentId: documentIdFor(concept.id) });
     return concept;
   });
-  createDocument(id, [drawingBlock(drawingId)]);
+  // With a line to write in below it.
+  const line: DocBlock = {
+    id: crypto.randomUUID(),
+    type: 'paragraph',
+    props: {},
+    content: [],
+    children: [],
+  };
+  createDocument(id, [drawingBlock(drawingId), line]);
   return [id, drawingId];
 }
 
