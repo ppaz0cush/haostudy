@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BookOpen,
   Bot,
   Folder,
   GraduationCap,
@@ -125,6 +126,7 @@ export function useCommandsOfSpace(): Command[] {
     page(routes.aiActivity(), 'Open AI activity', Bot),
     page(routes.trash, 'Open trash', Trash2),
     page(routes.settings(), 'Open settings', Settings, SHORTCUTS.goSettings.keys),
+    page(routes.settings('how-it-works'), 'How it works', BookOpen),
     workspace(OTHER_NEW_SPACE, { shortcut: SHORTCUTS.switchWorkspace.keys }),
     workspace(VIA_WIKI_KEYS, { shortcut: SHORTCUTS.goWiki.keys }),
     workspace('main'),

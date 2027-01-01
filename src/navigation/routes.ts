@@ -102,6 +102,7 @@ export const TOPIC_TABS = ['fundamentals', 'graph', 'questions', 'concepts'] as 
 export type TopicTab = (typeof TOPIC_TABS)[number];
 
 export type SettingsSection =
+  | 'how-it-works'
   | 'appearance'
   | 'topics'
   | 'fields'

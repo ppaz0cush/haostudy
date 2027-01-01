@@ -7,7 +7,7 @@ import { shuffle } from './practice';
 import { forgottenSince, resultOf, type ResultFilterValue } from './table-filter';
 
 /** After how many days a concept comes again when everything is mixed. Tomorrow is the first of them, however late it is. */
-const COMES_AGAIN_AFTER: Readonly<Record<Rating, number>> = { no: 1, partly: 3, good: 7 };
+export const COMES_AGAIN_AFTER: Readonly<Record<Rating, number>> = { no: 1, partly: 3, good: 7 };
 
 /** From the weakest to the best. What was never practiced is better than what the user did not know. */
 const STRENGTH: Readonly<Record<ResultFilterValue, number>> = {

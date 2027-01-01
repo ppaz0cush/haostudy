@@ -40,6 +40,9 @@ const ASKED: Readonly<Record<FieldHolds, readonly TableOperator[]>> = {
   number: ['equal', 'more', 'less', ...PRESENCE],
   date: ['before', 'after', 'within', ...PRESENCE],
 };
+/** What can be asked of a field that the user has made. */
+export const operatorsFor = (holds: FieldHolds): readonly TableOperator[] => ASKED[holds];
+
 /** Of what every concept has. */
 const ALWAYS: Readonly<Record<FieldHolds, readonly TableOperator[]>> = {
   choices: ['any', 'none'],
