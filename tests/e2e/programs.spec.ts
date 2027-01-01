@@ -73,3 +73,45 @@ test('a program corrects a paragraph while the user writes in the same document'
   await reload(page);
   await expectBoth();
 });
+
+test('a program corrects one point of an indented list while the user writes in another one, and nothing is there twice', async ({
+  page,
+  server,
+}) => {
+  const { id } = await server.request<{ id: string }>('POST', '/concepts', {
+    title: 'Khoá phân tán',
+    document: { markdown: '- Redis\n  - SET NX\n  - hết hạn\n    - watchdog\n- Zookeeper' },
+  });
+  await page.goto(`/concepts/${id}`);
+  const editor = pageEditor(page);
+  await editor.getByText('SET NX').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' với TTL');
+
+  const text = `/documents/${id}`;
+  const { parts } = await server.request<{ parts: { id: string; markdown: string }[] }>(
+    'GET',
+    `${text}?format=parts`,
+  );
+  const old = parts.find(({ markdown }) => /watchdog/.test(markdown) && !/Redis/.test(markdown))!;
+  await server.request('PUT', `${text}/blocks/${old.id}`, { markdown: '- watchdog gia hạn 🔁' });
+  await page.keyboard.type(', và');
+  await comeBack(page);
+  await page.keyboard.type(' Lua');
+
+  const expectOnce = async () => {
+    for (const point of [
+      'Redis',
+      'SET NX với TTL, và Lua',
+      'hết hạn',
+      'watchdog gia hạn 🔁',
+      'Zookeeper',
+    ]) {
+      await expect(editor.getByText(point, { exact: true })).toHaveCount(1);
+    }
+    await expect(editor.locator('[data-content-type="bulletListItem"]')).toHaveCount(5);
+  };
+  await expectOnce();
+  await reload(page);
+  await expectOnce();
+});

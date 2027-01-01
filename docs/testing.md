@@ -1,7 +1,5 @@
 # Testing
 
-**Where the tests are behind: [at the end](#what-is-behind-since-tech-and-life).** Read that first.
-
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
 | `npm run check:quick`            | types, lint, format, module boundaries. At each commit                                                | 10 s  |
@@ -194,20 +192,24 @@ paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may g
 **What an AI reads.** Which pages lead to a concept is found among all pages with links or drawings (`server/uses`). Reading one concept with everything read 2,200 rows with the 2,232 concepts of "Stress", so an AI that reads
 all of them one by one needs nearly the 5 million rows of a day. The app itself never asks for it. An index by the concept that is led to would solve it, and would cost written rows.
 
-## What is behind since Tech and Life
+## Random tests
 
-Tech and Life were built on 2027-01-01 without writing or running tests, because the user wanted to see them first. All tests that exist are about Tech and Life now, and pass. Before much is built on them, these are to be done:
+They find what nobody thinks of: each of them lets several computers, tabs, AIs and the user do anything, and then checks a promise. Whoever changes one of these parts lets its test run with many more. Every one says in its failure how to repeat it.
 
-- **Everything new has hardly any tests:** folders, table views, filters, fields, topics as a tree, the page of a concept, lines, notes, knowledge graphs, joining drawings, practice, deleting with what is only used there, "How it works", and the tools of AIs for all of that. App and server have the same rules for
-  filters and for where a concept is used, and nothing compares them.
-- **Unit tests of the core that did not compile any more were taken out,** 38 files. They are in Git as of `2cc90536^`, in the branch and pull request `ppaz0cush/one-model`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and
-  in `src/domain/undoing` job-random.
-- **Scenarios that were taken out** because what they used is different now. Something like them is worth having again:
-  - copying a part of one drawing into another, also in another workspace (the scenarios "copying", in Git as of `c221c3dc^`)
-  - a mindmap that is written in one tab and looked at in another (`mindmaps.spec.ts`)
-  - a link in a note that leads to a place without revealing the answer of a question in practice (`links.spec.ts`)
-  - a template with a part that is closed, and the headings of a long page (`notes.spec.ts`)
-  - writing in a note: five tests of `NoteHost.test.tsx`
-  - restoring a backup in an empty app, and a tab that still offers to begin after another has begun (`start.spec.ts`)
-  - the performance of a graph: making a concept, opening it, dragging (`tests/perf/interactions.ts`)
-- **Hardly or never tried by hand:** everything at once in two tabs or on two computers, working without a connection and a reload then, Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.
+| Test                                 | Promise                                                                                                                       | Many more                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `src/data/simulation`                | Nothing that was typed is lost, whatever happens to tabs, connections and the server. For something new: a line in `steps.ts` | `HISTORIES=500`                             |
+| `src/domain/document/merge-random`   | A page that two change has every word, note and link of both, and nothing twice                                               | `ROUNDS=100000`                             |
+| `src/domain/join-drawings`           | The same of a drawing, and no arrow leads nowhere                                                                             | `ROUNDS=10000`                              |
+| `src/domain/undoing/job-random`      | "Undo all" of an AI leaves everything that somebody else has done                                                             | `SEEDS=10000`, and `FROM` for the first one |
+| `src/domain/undoing/text-random`     | The same for the words of a page                                                                                              | `SEEDS=100000`                              |
+| `src/features/documents/two-editors` | Undo in one editor leaves what was written in the other                                                                       | see there                                   |
+| `src/data/same-rules`                | Filters, and the order of practice, have the same answer in the app and for programs                                          | `ROUNDS=1000`                               |
+| `server/uses/links`                  | App and database find the same links in a page and a drawing                                                                  | the number in it                            |
+
+## What is missing
+
+- **Scenarios** that were taken out with Main and Draft, and are worth having again when somebody works there: a part of one drawing that is pasted into one of the other workspace (in Git as of `c221c3dc^`), and a mindmap that is written in one tab and looked at in another.
+- **Tables:** choosing rows and moving with the keyboard have only the scenarios. The unit tests from before are in Git: `git show 2cc90536^:src/shared/ui/data-table/table-model.test.ts`.
+- **The performance of a knowledge graph:** making a concept, opening it, dragging (`tests/perf/interactions.ts`).
+- **Hardly or never tried by hand:** Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.

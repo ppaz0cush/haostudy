@@ -164,6 +164,7 @@ Only one tab SHALL draw in a drawing at a time. What two computers have drawn wi
 
 - **WHEN** one computer adds a node or a shape and the other one moves another one
 - **THEN** the drawing has both changes as soon as both are online, and nobody is asked
+- **AND** when one has removed a node and the other one has written on an arrow at it, the node is there again with the arrow
 
 #### Scenario: The same node
 
