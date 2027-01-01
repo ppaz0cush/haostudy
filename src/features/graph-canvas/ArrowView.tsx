@@ -1,4 +1,10 @@
-import { useInternalNode, type Edge, type EdgeProps, type InternalNode, type Node } from '@xyflow/react';
+import {
+  useInternalNode,
+  type Edge,
+  type EdgeProps,
+  type InternalNode,
+  type Node,
+} from '@xyflow/react';
 import { createContext, use, type ReactNode } from 'react';
 import type { ColorName, NodeShape } from '@/domain';
 import { cn } from '@/shared/lib/cn';
@@ -21,7 +27,13 @@ export type ArrowData = {
 export type ArrowEdge = Edge<ArrowData, 'arrow'>;
 
 /** Shows that an arrow has a note, at this place of the canvas. It is a part of an SVG. */
-type ShowSign = (sign: { id: string; x: number; y: number; name: string; note: string }) => ReactNode;
+type ShowSign = (sign: {
+  id: string;
+  x: number;
+  y: number;
+  name: string;
+  note: string;
+}) => ReactNode;
 export const ArrowSignContext = createContext<ShowSign>(() => null);
 
 type ShapedNode = Node<{ shape: NodeShape }>;

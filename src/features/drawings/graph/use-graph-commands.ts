@@ -152,25 +152,29 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           (given?.title || !existingConcept(node, knowledgeNow())),
       );
       if (nodes.length === 0) return;
-      transact({ label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' }, (tx, contents) => {
-        for (const node of nodes) {
-          const text = (given?.title ?? node.text).trim();
-          const note = given?.note ?? node.note ?? '';
-          const made = makeConcept(tx, { text, note, pageOf });
-          resizing(node, node.text, () => {
-            delete node.link;
-            pointTo(node, made.link, made.concept.title);
-          });
-          // Its page begins with it.
-          delete node.note;
-          if (made.document) contents.addText(made.document);
-        }
-        turnIntoLines(tx, copy);
-      });
+      transact(
+        { label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' },
+        (tx, contents) => {
+          for (const node of nodes) {
+            const text = (given?.title ?? node.text).trim();
+            const note = given?.note ?? node.note ?? '';
+            const made = makeConcept(tx, { text, note, pageOf });
+            resizing(node, node.text, () => {
+              delete node.link;
+              pointTo(node, made.link, made.concept.title);
+            });
+            // Its page begins with it.
+            delete node.note;
+            if (made.document) contents.addText(made.document);
+          }
+          turnIntoLines(tx, copy);
+        },
+      );
     });
   };
 
-  const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);
+  const setNote = (id: string, note: string) =>
+    editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);
 
   /** On a node, an arrow or a line. */
   const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {

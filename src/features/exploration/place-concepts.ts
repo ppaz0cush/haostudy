@@ -1,7 +1,6 @@
 import { forceLayout, suggestNodeSize, type Id, type LayoutLink } from '@/domain';
 import { centerOf, type Box } from '@/features/graph-canvas';
 
-type Size = Pick<Box, 'width' | 'height'>;
 export type Placement = ReadonlyMap<Id, Box>;
 
 /**
@@ -10,7 +9,7 @@ export type Placement = ReadonlyMap<Id, Box>;
  * new is everything arranged again.
  */
 export function placeConcepts(
-  concepts: readonly { id: Id; title: string; distance: number; size?: Size }[],
+  concepts: readonly { id: Id; title: string; distance: number }[],
   links: readonly LayoutLink[],
   current: Placement,
 ): Placement {
@@ -23,11 +22,11 @@ export function placeConcepts(
   }
   const keepInPlace = known.length > added;
   return forceLayout(
-    concepts.map(({ id, title, distance, size }) => {
+    concepts.map(({ id, title, distance }) => {
       const box = keepInPlace ? current.get(id) : undefined;
       return {
         id,
-        ...(box ? { ...box, ...centerOf(box) } : (size ?? suggestNodeSize(title))),
+        ...(box ? { ...box, ...centerOf(box) } : suggestNodeSize(title)),
         ...(keepInPlace ? { fixed: box !== undefined } : { fixed: distance === 0, ring: distance }),
       };
     }),

@@ -55,7 +55,7 @@ export function GraphToolbar({
           size="sm"
           icon={Hand}
           label="Drag to move the canvas"
-          shortcut={SHORTCUTS.boardHand.keys}
+          shortcut={SHORTCUTS.graphHand.keys}
           active={tool === 'hand'}
           onClick={() => setPreferences({ boardTool: 'hand' })}
         />
@@ -63,7 +63,7 @@ export function GraphToolbar({
           size="sm"
           icon={MousePointer2}
           label="Drag to select"
-          shortcut={SHORTCUTS.boardSelect.keys}
+          shortcut={SHORTCUTS.graphSelect.keys}
           active={tool === 'select'}
           onClick={() => setPreferences({ boardTool: 'select' })}
         />

@@ -27,8 +27,8 @@ import {
   CanvasActionsContext,
   centerOf,
   GraphCanvas,
+  keepVisible,
   positionOf,
-  revealBoxes,
   useCanvasState,
   ZoomControls,
   FrameView,
@@ -84,8 +84,6 @@ const NUDGES: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-/** What opens beside the canvas may have to be loaded first. */
-const UNTIL_LAID_OUT = 1_500;
 /** Dropping an arrow nearer than this to where it began means nothing. */
 const NEAR = 30;
 
@@ -209,19 +207,11 @@ function Canvas({
   };
   const atPointer = () => (pointer.current ? flow.screenToFlowPosition(pointer.current) : middle());
 
-  /** The page beside the canvas takes some of its room, and must not cover what it is about. */
   const stayVisible = (id: string) => {
-    const canvasArea = area.current;
     const node = onCanvas.nodes.find((one) => one.id === id);
-    if (!canvasArea || !node) return;
-    const box = {
-      ...positionOf(node, (other) => onCanvas.nodes.find((one) => one.id === other)),
-      width: node.width ?? 0,
-      height: node.height ?? 0,
-    };
-    const observer = new ResizeObserver(() => revealBoxes(flow, [box]));
-    observer.observe(canvasArea);
-    setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
+    if (!node) return;
+    const { x, y } = positionOf(node, (other) => onCanvas.nodes.find((one) => one.id === other));
+    keepVisible(flow, { x, y, width: node.width ?? 0, height: node.height ?? 0 });
   };
   const openPage = (id: string) => {
     const conceptId = existingConcept(findNode(graph, id) ?? {}, knowledge);

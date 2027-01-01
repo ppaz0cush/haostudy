@@ -21,7 +21,6 @@ export function useExplorationUrl(centerId: Id) {
   const types = params.get('types') ?? '';
   const typeIds = useMemo(() => types.split('.').filter(Boolean), [types]);
   const labels = useMemo(() => params.getAll('label'), [params]);
-  const fromBoardId = params.get('from') ?? undefined;
   const trail = parseTrail(location.state);
 
   const change = (edit: (query: URLSearchParams) => void) =>
@@ -38,7 +37,6 @@ export function useExplorationUrl(centerId: Id) {
     direction,
     typeIds,
     labels,
-    fromBoardId,
     trail,
     setDepth: (next: number) => change((query) => put(query, 'depth', String(next))),
     setDirection: (next: Direction) =>
@@ -57,7 +55,7 @@ export function useExplorationUrl(centerId: Id) {
     /** Makes another concept the center and remembers how it was reached. */
     exploreFrom: (conceptId: Id) => {
       const visitedAt = trail.indexOf(conceptId);
-      void navigate(routes.explore(conceptId, { depth, direction, typeIds, labels, fromBoardId }), {
+      void navigate(routes.explore(conceptId, { depth, direction, typeIds, labels }), {
         state: { trail: visitedAt >= 0 ? trail.slice(0, visitedAt) : [...trail, centerId] },
       });
     },

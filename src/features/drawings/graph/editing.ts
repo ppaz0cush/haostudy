@@ -92,8 +92,7 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
   let beforeAdding: Pick<EditingState, 'future' | 'changedAt'> = { future: [], changedAt: 0 };
   let last: { key: string; at: number; changedAt: number } | null = null;
 
-  const step = (edit: (copy: Graph) => void): void =>
-    steps.step(changeGraph(get().graph, edit));
+  const step = (edit: (copy: Graph) => void): void => steps.step(changeGraph(get().graph, edit));
   const report = () => around.onChange(get().graph);
 
   /** `key` puts what is done several times in a row into one step, such as moving with the arrow keys. */
