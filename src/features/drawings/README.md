@@ -54,7 +54,9 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 - **↗ and ● are ours in all three kinds** (`nodes/Signs.tsx`), and a part of an SVG, so they look the same on the canvas, on the page and in a stored picture. They are never a color or a border.
 - On a page, the picture is the button, and the signs lie on it. A kind that depends on names and lines brings a `Picture` that is drawn anew; the others say with `signsOn` where the signs belong on the
   stored one.
-- **"Make it a concept" is one step** with the line that an arrow becomes (`both` in `editing.ts`, `along` in `steps.ts`). Excalidraw has a history of its own, so `excalidraw/made-concepts.ts` looks what undo
+- **One button leads to a concept, new or not** (`nodes/concept-picker.tsx`), for all kinds and for the words of a text. The note goes to the page only with a new one. There is no second button
+  ([why](../../../docs/model.md#drawings)).
+- **Making a concept is one step** with the line that an arrow becomes (`both` in `editing.ts`, `along` in `steps.ts`). Excalidraw has a history of its own, so `excalidraw/made-concepts.ts` looks what undo
   and redo have done to the pointer, and does the same with the page. A page on which somebody has written since always stays. Such a step is only taken back on the canvas (`say-undo.ts`): after the drawing was closed, Ctrl+Z on the page would only take the page away, and
   the node would point to nothing.
 - **A note that is changed on the page is a step of the general history.** The text around it learns of it by `StepInTextContext`, because its editor gets the keys.

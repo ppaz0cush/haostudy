@@ -17,8 +17,10 @@ export interface NoteRequest {
    * back, so this can be called once more afterwards.
    */
   onChange?: (value: string) => void;
-  /** Offers “Make it a concept”, and gets the note as it is now. `onChange` is not called any more then, and the note closes. */
-  onMakeConcept?: (value: string) => void;
+  /** Offers “Point to a concept”. By then, `onChange` has been called with everything that was written, and the note has closed. */
+  onPoint?: () => void;
+  /** It points to one already. */
+  isPointing?: boolean;
   /** After it has closed, however that was. */
   onClose?: () => void;
 }

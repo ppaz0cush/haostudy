@@ -51,7 +51,7 @@ export const noteWords = (note: string): string =>
     .join('\n')
     .trim();
 
-/** A note as the beginning of a page, for “Make it a concept”. */
+/** A note as the beginning of the page of a new concept. */
 export const noteToBlocks = (note: string): DocBlock[] =>
   readNote(note).map(({ kind, number, content }, index, lines): DocBlock => {
     const isFirst = kind === 'number' && lines[index - 1]?.kind !== 'number';

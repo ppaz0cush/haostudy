@@ -5,7 +5,6 @@ import {
   EyeOff,
   Eye,
   Frame,
-  Lightbulb,
   Link2,
   Maximize,
   MessageSquareText,
@@ -184,21 +183,11 @@ export function nodeMenu(id: string, anchor: PopupAnchor, context: MenuContext):
           },
           openInNewTab(routes.concept(conceptId)),
         ]
-      : commands.canMakeConcepts
-        ? [
-            {
-              label: 'Make it a concept',
-              icon: Lightbulb,
-              shortcut: 'c',
-              disabled: !node.text.trim(),
-              onSelect: () => commands.makeConcepts([id]),
-            },
-          ]
-        : []),
+      : []),
     {
       label: conceptId ? 'Point to another concept…' : 'Point to a concept…',
       icon: Link2,
-      shortcut: '@',
+      shortcut: 'c',
       onSelect: afterMenu(() => commands.choosePointer(id, at)),
     },
     ...(node.link
@@ -264,10 +253,11 @@ export function selectionMenu(ids: readonly string[], context: MenuContext): Men
     ...(texts.length > 0 && commands.canMakeConcepts
       ? [
           {
-            label: `Make ${plural(texts.length, 'concept')}`,
-            icon: Lightbulb,
+            label: `Point ${plural(texts.length, 'node')} to ${texts.length === 1 ? 'a concept' : 'concepts'}`,
+            icon: Link2,
+            hint: 'by name',
             shortcut: 'c',
-            onSelect: () => commands.makeConcepts(texts),
+            onSelect: () => commands.pointByName(texts),
           },
         ]
       : []),

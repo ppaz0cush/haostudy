@@ -12,8 +12,6 @@ interface ConceptButtonsProps {
   /** Whether it points to something, also when that is gone. */
   isPointing: boolean;
   hasNote: boolean;
-  /** Null when nobody knows on whose page the drawing is. */
-  onMakeConcept: (() => void) | null;
   onPoint: (anchor: Element) => void;
   onTakeOff: () => void;
   onNote: (anchor: Element) => void;
@@ -26,7 +24,6 @@ export function ConceptButtons({
   conceptId,
   isPointing,
   hasNote,
-  onMakeConcept,
   onPoint,
   onTakeOff,
   onNote,
@@ -36,31 +33,36 @@ export function ConceptButtons({
   return (
     <>
       {conceptId ? (
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ArrowUpRight}
+            className="min-w-0 shrink"
+            onClick={() => openConcept(conceptId)}
+          >
+            <span className="max-w-56 truncate">
+              {title === undefined || title === words ? 'Open' : onOneLine(title)}
+            </span>
+          </Button>
+          <IconButton
+            size="sm"
+            icon={Link2}
+            label="Point to another concept"
+            shortcut="@"
+            onClick={({ currentTarget }) => onPoint(currentTarget)}
+          />
+        </>
+      ) : (
         <Button
           size="sm"
           variant="ghost"
-          icon={ArrowUpRight}
-          className="min-w-0 shrink"
-          onClick={() => openConcept(conceptId)}
+          icon={Link2}
+          onClick={({ currentTarget }) => onPoint(currentTarget)}
         >
-          <span className="max-w-56 truncate">
-            {title === undefined || title === words ? 'Open' : onOneLine(title)}
-          </span>
+          Point to a concept
         </Button>
-      ) : (
-        onMakeConcept && (
-          <Button size="sm" variant="ghost" disabled={!words.trim()} onClick={onMakeConcept}>
-            Make it a concept
-          </Button>
-        )
       )}
-      <IconButton
-        size="sm"
-        icon={Link2}
-        label={conceptId ? 'Point to another concept' : 'Point to a concept'}
-        shortcut="@"
-        onClick={({ currentTarget }) => onPoint(currentTarget)}
-      />
       {isPointing && (
         <IconButton size="sm" icon={Unlink} label="Take off the concept" onClick={onTakeOff} />
       )}

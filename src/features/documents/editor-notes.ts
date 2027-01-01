@@ -12,6 +12,7 @@ import {
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { undoHandle } from '@/data';
 import { bothNotes, onOneLine, type Id, type NotePlace } from '@/domain';
+import { openConceptPicker } from '@/features/drawings';
 import { openNote } from '@/features/notes';
 import { toast } from '@/shared/ui/toast';
 import { findContents } from './block-place';
@@ -267,7 +268,7 @@ export const noteLabel = (editor: DocumentEditor): string | null => {
 interface Options {
   /** Saves the text at once, also when the editor is gone. */
   save: () => void;
-  makeConcept: TextSteps['makeConcept'];
+  steps: Pick<TextSteps, 'linkWords' | 'makeConcept'>;
 }
 
 let nextId = 0;
@@ -304,9 +305,7 @@ export function createNotes(editor: DocumentEditor, options: Options) {
       isWriting,
       readOnly: !editor.isEditable,
       onChange: (value) => write(id, value),
-      ...(words &&
-        !isInLink &&
-        editor.isEditable && { onMakeConcept: (value: string) => becomeConcept(id, value) }),
+      ...(words && !isInLink && editor.isEditable && { onPoint: () => point(id) }),
       onClose: () =>
         change((opened) => {
           const one = opened.get(id);
@@ -345,14 +344,47 @@ export function createNotes(editor: DocumentEditor, options: Options) {
     options.save();
   };
 
-  /** The words lead to their concept, which has the note now. */
-  const becomeConcept = (id: number, value: string) => {
-    // So that the words have all of it again when this is taken back.
-    if (value !== key.getState(editor.prosemirrorState)?.opened.get(id)?.last) write(id, value);
+  /** The words of a note and what it says, as the text is right now. */
+  const wordsNow = (id: number): (Target & { words: object }) | null => {
     const { doc } = editor.prosemirrorState;
     const note = key.getState(editor.prosemirrorState)?.opened.get(id);
-    const place = note?.words && placeOf(doc, note);
-    if (!note || !place) return;
+    const words = note && placeOf(doc, note);
+    return words ? { blockId: note.blockId, words, note: noteAt(doc.nodeAt(words.from)) } : null;
+  };
+
+  /** Asks for the concept to which the words of a note lead from now on. */
+  const point = (id: number) => {
+    const target = wordsNow(id);
+    if (!target) return;
+    const { from, to } = target.words;
+    const { left, bottom } = view().coordsAtPos(from);
+    openConceptPicker(
+      { x: left, y: bottom },
+      {
+        words: lettersIn(editor.prosemirrorState.doc, from, to),
+        onChosen: (conceptId) => lead(id, (words) => options.steps.linkWords(words, conceptId)),
+        onNew: (name) =>
+          lead(id, (words, note) => {
+            options.steps.makeConcept(words, name, note);
+            toast({
+              title: `Made the concept “${onOneLine(name).slice(0, 60)}”`,
+              action: { label: 'Undo', onClick: undoHandle() },
+            });
+          }),
+        onEscape: () => {
+          const now = wordsNow(id);
+          if (now) open(now, true);
+        },
+      },
+    );
+  };
+
+  /** Makes a link of the words of a note. They are looked for in the text as it is stored. */
+  const lead = (id: number, run: (words: Required<NotePlace>, note: string) => void) => {
+    const target = wordsNow(id);
+    if (!target) return;
+    const { words: place, note } = target;
+    const { doc } = editor.prosemirrorState;
     editor.transact((tr) => {
       // Within the link, the editor would offer to change it, in a bar above the text.
       const $end = tr.doc.resolve(place.to);
@@ -360,15 +392,9 @@ export function createNotes(editor: DocumentEditor, options: Options) {
       const beside = isLast ? Math.max($end.start(), place.from - 1) : place.to + 1;
       tr.setSelection(TextSelection.create(tr.doc, beside));
     });
-    // The words are looked for in the text as it is stored.
     options.save();
     const words = wordsAt(doc, place);
-    if (!words) return;
-    options.makeConcept(words, value);
-    toast({
-      title: `Made a concept of “${onOneLine(words.words.text).slice(0, 60)}”`,
-      action: { label: 'Undo', onClick: undoHandle() },
-    });
+    if (words) run(words, note);
     editor.focus();
   };
 

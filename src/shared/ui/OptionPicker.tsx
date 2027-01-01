@@ -1,7 +1,7 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
-import { onOneLine, rankByText, type ColorName } from '@/domain';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
@@ -20,6 +20,8 @@ export interface Option {
 }
 
 const CREATE = '\0create';
+/** The first entry is chosen before anything is typed. Base UI can do that in every list, but only the type of its `Autocomplete` says so. */
+const FROM_THE_BEGINNING = 'always' as unknown as true;
 
 interface OptionPickerProps {
   label: string;
@@ -30,6 +32,12 @@ interface OptionPickerProps {
   multiple?: boolean;
   onDone?: () => void;
   onCreate?: (name: string) => void;
+  /** What creating is called. */
+  createLabel?: string;
+  /**
+   * The field begins with this, selected, so that typing replaces it. Until something else is typed, this is what he means: creating it comes first, with all of its lines, and Enter takes the first entry.
+   */
+  words?: string;
   /**
    * Changes an option itself, on a second page that takes the place of the list until `onDone` is
    * called. Usually an OptionEditor.
@@ -51,16 +59,20 @@ export function OptionPicker({
   multiple = true,
   onDone,
   onCreate,
+  createLabel = 'Create',
+  words = '',
   renderEditor,
   onReorder,
   placeholder = 'Search…',
 }: OptionPickerProps) {
-  const [query, setQuery] = useState('');
+  const given = onOneLine(words);
+  const [query, setQuery] = useState(given);
   // Of several options, the selected ones come first, in the order they had at the beginning.
   const [pinned] = useState(() => new Set(multiple ? value : []));
   const [edited, setEdited] = useState<{ value: string; isOpen: boolean } | null>(null);
   const highlighted = useRef<string>(undefined);
   const field = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => field.current?.select(), []);
   const byValue = new Map(options.map((option) => [option.value, option]));
   const drag = useRowDrag(
     options.map((option) => option.value),
@@ -72,26 +84,26 @@ export function OptionPicker({
   }
 
   const name = query.trim();
+  const isGiven = given !== '' && query === given;
+  const isCalledSo = ({ label: one }: Option) => isSameName(one, name);
   const isTree = name === '' && options.some(({ level }) => level !== undefined);
   const matches = name
-    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
+    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions).toSorted(
+        (a, b) => Number(isCalledSo(b)) - Number(isCalledSo(a)),
+      )
     : isTree || onReorder
       ? options
       : [
           ...options.filter((option) => pinned.has(option.value)),
           ...options.filter((option) => !pinned.has(option.value)),
         ].slice(0, UI.picker.maxOptions);
-  const canCreate =
-    onCreate &&
-    name !== '' &&
-    !options.some(
-      (option) => onOneLine(option.label).toLowerCase() === onOneLine(name).toLowerCase(),
-    );
-  const items = [...matches.map((option) => option.value), ...(canCreate ? [CREATE] : [])];
+  const created = onCreate && name !== '' && !options.some(isCalledSo) ? [CREATE] : [];
+  const found = matches.map((option) => option.value);
+  const items = isGiven ? [...created, ...found] : [...found, ...created];
 
   const select = (next: string[]) => {
     if (next.includes(CREATE)) {
-      onCreate?.(name);
+      onCreate?.(isGiven ? words.trim() : name);
       setQuery('');
     } else if (multiple) {
       onChange(next);
@@ -116,7 +128,7 @@ export function OptionPicker({
       inline
       open
       multiple
-      autoHighlight
+      autoHighlight={given ? FROM_THE_BEGINNING : true}
       filter={null}
       items={items}
       value={[...value]}
@@ -236,7 +248,7 @@ export function OptionPicker({
                   <>
                     <Plus size={14} aria-hidden className="text-fg-muted" />
                     <span className="truncate">
-                      Create “<strong className="font-medium">{name}</strong>”
+                      {createLabel} “<strong className="font-medium">{name}</strong>”
                     </span>
                   </>
                 )}
