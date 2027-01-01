@@ -21,7 +21,7 @@ import {
 import { NEW_ENTRIES } from '@/features/concepts';
 import { startPractice } from '@/features/practice';
 import { goTo, routes } from '@/navigation';
-import { SPACE } from '@/shared/config/space';
+import { IS_PRACTICED } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { Command } from './commands';
 import {
@@ -86,7 +86,7 @@ export function useCommandsOfSpace(): Command[] {
     run: () => start(inTheMiddle(), given()),
   }));
 
-  const practice = (SPACE === 'tech' ? [...tableViews.values()] : []).map((one) => ({
+  const practice = (IS_PRACTICED ? [...tableViews.values()] : []).map((one) => ({
     id: `practice-${one.id}`,
     label: `Practice “${onOneLine(one.name)}”`,
     icon: GraduationCap,
