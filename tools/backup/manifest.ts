@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sha256Of } from '../checksum.ts';
 import { Refusal } from '../command.ts';
-import { MANIFEST_PATH, parseOrEmpty, readText, type Contents } from './contents.ts';
+import { MANIFEST_PATH, parseOrEmpty, readText, TOO_OLD, type Contents } from './contents.ts';
 
 const manifestSchema = z.object({
   app: z.literal('haostudy'),
@@ -35,7 +35,7 @@ export async function readManifest(contents: Contents): Promise<Manifest | null>
       throw new Refusal(
         format > 2
           ? 'This backup was made by a newer version of HaoStudy. Use that version.'
-          : 'This backup is from before Tech and Life, and cannot be opened any more. Its texts can still be read: unpack it and open index.html.',
+          : TOO_OLD,
       );
     }
     throw new Refusal(`${MANIFEST_PATH} is damaged: ${(error as Error).message}`);

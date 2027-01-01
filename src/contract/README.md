@@ -12,8 +12,6 @@ What the app, the server and backup files have to agree on. Both sides import it
 | `activity.ts`                | What AIs have changed for the user, and what became of it when that was undone              |
 | `ai.ts`                      | What an AI may do, and the addresses for it                                                 |
 | `connect.ts`, `ai-client.ts` | What an AI asks for before it is let in, whether that is possible, and who it is            |
-| `computer.ts`                | What the program around the app says on the user's computer: backups and versions           |
-| `open-tab.ts`                | What an open tab and the server on the user's own computer say to each other for an AI      |
 | `mentions.ts`                | What links to a concept or question                                                         |
 | `search.ts`                  | What a search finds, and how much it can look for at once                                   |
 | `password.ts`                | Derives the proof of a password. The browser, the tools and the tests use the same function |

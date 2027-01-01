@@ -80,7 +80,9 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
     return `<details open><summary>${title}</summary><div class="nested">${writeBlocks(children)}</div></details>`;
   }
 
-  const writeOwn = (block: DocBlock): string => writeWords(block) + writeNote(block.props);
+  function writeOwn(block: DocBlock): string {
+    return writeWords(block) + writeNote(block.props);
+  }
 
   function writeWords({ type, props, content }: DocBlock): string {
     switch (type) {
@@ -110,15 +112,16 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
       case 'file':
         return figure(writeFile(type, props), props);
       case DRAWING_BLOCK: {
-        const { picture, text } = addresses.drawing(String(props.drawingId ?? ''));
+        const { picture, text, notes } = addresses.drawing(String(props.drawingId ?? ''));
         const missing = `<p class="note">This drawing has no picture. Its text:</p><p>${escapeHtml(text)}</p>`;
         const caption = escapeHtml(String(props.caption || 'Drawing'));
-        return figure(
-          picture
-            ? `<img class="drawing" src="${picture}" alt="${caption}"${widthOf(props.width)}>`
-            : missing,
-          props,
+        const shown = picture
+          ? `<img class="drawing" src="${picture}" alt="${caption}"${widthOf(props.width)}>`
+          : missing;
+        const list = notes.map(
+          ({ on, note }) => `<li>${escapeHtml(on)}${writeNote({ note })}</li>`,
         );
+        return figure(shown, props) + (list.length > 0 ? `<ul>${list.join('\n')}</ul>` : '');
       }
       case 'question': {
         const href = String(props.href ?? '');

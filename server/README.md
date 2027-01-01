@@ -132,7 +132,7 @@ programs need it as well, it is a route in addition, and a test compares both.
 
 Every error has the same form (`ErrorBody` in `src/contract/api.ts`), with a message that says what to do differently. Throw an `ApiError`
 for it. Whatever else is thrown becomes `internal`: the caller only gets the `requestId`, and the log has the reason with the stack under the
-same id (`handleError` in `app.ts`). On the user's computer the log is `errors.log` in the folder of the data (`docs/maintenance.md`).
+same id (`handleError` in `app.ts`).
 
 ## The search
 
