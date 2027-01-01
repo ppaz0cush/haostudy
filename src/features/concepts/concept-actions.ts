@@ -61,6 +61,8 @@ export interface ConceptMenuOptions {
   anchor: PopupAnchor;
   /** Whether it fills the window already. */
   isPage?: boolean;
+  /** Whether it is explored already, which has an entry of its own for going on from it. */
+  isExplored?: boolean;
   /** Called after it has disappeared, where it is open. */
   onDeleted?: () => void;
 }
@@ -68,7 +70,7 @@ export interface ConceptMenuOptions {
 /** What can be done with one concept, wherever it is shown. */
 export const conceptMenu = (
   concept: Concept,
-  { anchor, isPage, onDeleted }: ConceptMenuOptions,
+  { anchor, isPage, isExplored, onDeleted }: ConceptMenuOptions,
 ): MenuEntry[] => {
   const { id } = concept;
   const path = routes.concept(id);
@@ -104,7 +106,9 @@ export const conceptMenu = (
             }),
         ),
     },
-    { label: 'Explore', icon: Compass, onSelect: () => goTo(routes.explore(id)) },
+    ...(isExplored
+      ? []
+      : [{ label: 'Explore', icon: Compass, onSelect: () => goTo(routes.explore(id)) }]),
     {
       label: 'Version history…',
       icon: History,

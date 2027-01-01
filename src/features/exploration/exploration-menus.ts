@@ -73,7 +73,7 @@ export function exploredMenu(
       onSelect: () => commands.drawLine(conceptId),
     },
     { type: 'separator' },
-    ...conceptMenu(concept, { anchor }),
+    ...conceptMenu(concept, { anchor, isExplored: true }),
   ];
 }
 
