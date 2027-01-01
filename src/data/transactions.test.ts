@@ -19,6 +19,7 @@ import {
   deleteTopic,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   markdownToBlocks,
+  moveTableView,
   recordResult,
   setDates,
   setValue,
@@ -26,6 +27,7 @@ import {
   takeBackResult,
   updateConcepts,
   updateRelationship,
+  updateTableView,
   type Concept,
   type Id,
   type Rating,
@@ -424,6 +426,22 @@ describe('a record that returns', () => {
     expect(undoDeletion()?.done).toBe(true);
     expect(concept(id)).toMatchObject({ topicIds: [], typeId: null });
     expect(state().tableViews.get(view.id)).toEqual(view);
+  });
+
+  it('stays where it is when it cannot go back to where it was', () => {
+    const [from, to] = transact({ label: 'Add' }, (tx) =>
+      (['From', 'To'] as const).map((name) => createFolder(tx, { name })!),
+    );
+    const view = transact({ label: 'Add' }, (tx) =>
+      createTableView(tx, { folderId: from!.id, name: 'Khó 🔥' }),
+    )!;
+    const undoMove = step((tx) => {
+      moveTableView(tx, view.id, to!.id);
+      updateTableView(tx, view.id, { name: 'Moved' });
+    });
+    elsewhere((tx) => deleteFolder(tx, from!.id));
+    undoMove();
+    expect(state().tableViews.get(view.id)).toMatchObject({ folderId: to!.id, name: 'Khó 🔥' });
   });
 
   it('has the values again that it had in a field that was deleted', () => {
