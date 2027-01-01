@@ -11,7 +11,7 @@ import {
 import { ApiError } from '../http/errors';
 import { within } from '../shared/steps';
 import type { WorkingCopy } from '../shared/working-copy';
-import { findChoice, findOwnField, type KnownNames } from './names';
+import { findChoice, findOwnField, nameOfChoice, type KnownNames } from './names';
 
 /** Always a list of texts, whatever the field holds, because not every AI understands a choice between types. */
 const value = z.array(z.string()).max(100).meta({
@@ -43,15 +43,17 @@ export const valuesAnswer = z
 /** What a concept has in the fields of the user, in their order, with names instead of ids. */
 export const toValues = (
   concept: Pick<Concept, 'values'>,
-  { fields, choices }: KnownNames,
+  known: KnownNames,
 ): z.output<typeof valuesAnswer> =>
-  [...fields.values()]
+  [...known.fields.values()]
     .toSorted((a, b) => a.order - b.order || a.name.localeCompare(b.name))
     .flatMap((field) => {
-      const found = valueOf(concept, field, choices);
+      const found = valueOf(concept, field, known.choices);
       if (found === undefined) return [];
       const texts =
-        typeof found === 'object' ? found.map((id) => choices.get(id)!.name) : [String(found)];
+        typeof found === 'object'
+          ? found.map((id) => nameOfChoice(known, known.choices.get(id)!))
+          : [String(found)];
       return [{ field: field.id, name: field.name, value: texts }];
     });
 
@@ -82,14 +84,23 @@ function toValue(
   }
 }
 
+/** What these values are in the records, by the ids of their fields. Undefined takes one away. `list` is where they are in the request. */
+export const readValues = (
+  given: GivenValues,
+  known: KnownNames,
+  list = 'fields',
+): [fieldId: Id, value: FieldValue | undefined][] =>
+  given.map(({ field: named, value: texts }, index) =>
+    within(`body.${list}.${index}`, () => {
+      const field = findOwnField(known, named, 'body.field');
+      return [field.id, toValue(field, texts, known)];
+    }),
+  );
+
 /** Gives a concept these values. Its fields and choices have to be loaded. */
 export function writeValues(copy: WorkingCopy, conceptId: Id, given: GivenValues = []): void {
-  const known = namesIn(copy);
-  for (const [index, { field: named, value: texts }] of given.entries()) {
-    within(`body.fields.${index}`, () => {
-      const field = findOwnField(known, named, 'body.field');
-      setValue(copy, [conceptId], field.id, toValue(field, texts, known));
-    });
+  for (const [fieldId, next] of readValues(given, namesIn(copy))) {
+    setValue(copy, [conceptId], fieldId, next);
   }
 }
 

@@ -25,7 +25,7 @@ import { listTopics } from '../topics/topics';
 import type { ViewAnswer } from '../views/schema';
 import { listViews } from '../views/views';
 import { PATHS } from './addresses';
-import { describeIssues } from './issues';
+import { describeIssues } from '../http/issues';
 
 /** What an AI gives: lists instead of texts with commas, and true instead of "true". */
 export type Filter = Readonly<Record<string, unknown>>;

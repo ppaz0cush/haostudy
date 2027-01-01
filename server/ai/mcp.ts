@@ -7,7 +7,7 @@ import {
 import { ApiError, explainDatabaseError, logFailure } from '../http/errors';
 import { describeTool } from './describe';
 import { INSTRUCTIONS } from './instructions';
-import { describeIssues } from './issues';
+import { describeIssues } from '../http/issues';
 import { MAX_ANSWER } from './size';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';

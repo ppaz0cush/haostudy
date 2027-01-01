@@ -51,5 +51,11 @@ export const findOwnField = ({ fields }: KnownNames, given: string, place: strin
     'field of the user',
   );
 
+/** A choice as an answer names it: by its name, unless another one of its field has the same. */
+export function nameOfChoice(known: KnownNames, { id, fieldId, name }: Choice): string {
+  const same = choicesIn(known, fieldId).filter((other) => fold(other.name) === fold(name));
+  return same.length > 1 ? id : name;
+}
+
 /** How programs name a field of the user wherever ready-made ones can be as well: by its id, which cannot be mistaken for one of them. */
 export const publicName = (name: string): string => ownFieldIn(name) ?? name;
