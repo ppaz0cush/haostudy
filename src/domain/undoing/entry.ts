@@ -35,7 +35,7 @@ export function restoreEntry(
   now: Pick<Tx, 'get'>,
   records: readonly TrashedEntity[],
 ): RestoredEntry {
-  const changes = toChanges(records, tx.parentOfDeleted);
+  const changes = toChanges(records, (topicId) => tx.parentOfDeleted?.(topicId));
   takeBackStep(tx, now, { changes });
   const entry: RestoredEntry = { restored: [], incomplete: [], replaced: [], unlinked: [] };
   for (const { collection, id, before, after } of changes) {
@@ -56,7 +56,7 @@ export function restoreEntry(
 
 function toChanges(
   records: readonly TrashedEntity[],
-  parentElsewhere: Tx['parentOfDeleted'],
+  parentElsewhere: NonNullable<Tx['parentOfDeleted']>,
 ): EntityChange[] {
   const nameOf = (collection: CollectionName, id: Id) => `${collection} ${id}`;
   const deleted = new Set(
@@ -68,7 +68,7 @@ function toChanges(
   const parents = new Map(
     records.flatMap((it) => (it.collection === 'topics' ? [[it.id, it.value.parentId]] : [])),
   );
-  const parentOf = (id: Id) => parents.get(id) ?? parentElsewhere?.(id);
+  const parentOf = (id: Id) => (parents.has(id) ? parents.get(id) : parentElsewhere(id));
   return records.map(
     ({ kind, collection, id, value: before }) =>
       ({
