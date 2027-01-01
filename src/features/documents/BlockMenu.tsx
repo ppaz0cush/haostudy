@@ -36,6 +36,7 @@ import { isMentioning, startsWord } from './MentionMenu';
 import { openDiagram, TextPlaceContext } from './open-diagram';
 import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
 import { selectStartingTexts, type StartingText } from './starting-texts';
+import type { TextSteps } from './text-steps';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
@@ -78,9 +79,11 @@ function newDiagram(editor: DocumentEditor) {
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({
   editor,
+  steps,
   onInserted,
 }: {
   editor: DocumentEditor;
+  steps: TextSteps;
   /** Stores the text, before something opens that is a part of it. */
   onInserted: () => void;
 }) {
@@ -125,7 +128,7 @@ export function BlockMenu({
           ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
         );
         if (kind) addDrawing(kind.empty);
-        else insert(editor, entry, addDiagram, place?.ownerId ?? null);
+        else insert(editor, entry, { steps, pageOf: place?.ownerId ?? null, addDiagram });
       }}
     />
   );
@@ -141,14 +144,13 @@ const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
-  onDiagram: () => void,
-  pageOf: Id | null,
+  { steps, pageOf, addDiagram }: { steps: TextSteps; pageOf: Id | null; addDiagram: () => void },
 ): void {
   const plugged = PAGE_BLOCKS.find(type);
   if (plugged) {
-    void insertPlugged(editor, plugged, pageOf);
+    if (pageOf) void insertPlugged(editor, plugged, { steps, pageOf });
   } else if (template) {
-    void insertTemplate(editor, template);
+    void insertTemplate(editor, template, { steps, pageOf });
   } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
@@ -158,7 +160,7 @@ function insert(
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     openDrawing(drawingId);
   } else if (type === DIAGRAM_BLOCK) {
-    onDiagram();
+    addDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
   }
@@ -166,17 +168,22 @@ function insert(
 
 async function insertPlugged(
   editor: DocumentEditor,
-  { id, label, begin }: PageBlock,
-  pageOf: Id | null,
+  { id: type, label, begin, props: nothing }: PageBlock,
+  { steps, pageOf }: { steps: TextSteps; pageOf: Id },
 ): Promise<void> {
   try {
-    const props = begin ? await begin(pageOf) : {};
+    const beginning = await begin(pageOf);
     // The user may have left the page meanwhile.
     if (!editor.domElement) return;
-    if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+    if (beginning) {
+      steps.putBlock(beginning.label, (tx, contents) => {
+        const props = { ...nothing, ...beginning.make(tx, contents) };
+        return { id: crypto.randomUUID(), type, props, children: [] };
+      });
+    }
     // A popup that has asked for something gives the keyboard back to what had it before the text. Whoever has clicked into another field instead wants to write there.
     setTimeout(() => {
-      if (editor.domElement && (props || !isEditable(document.activeElement))) editor.focus();
+      if (editor.domElement && (beginning || !isEditable(document.activeElement))) editor.focus();
     });
   } catch (error) {
     toast({ title: `“${label}” could not be added`, description: reasonOf(error) });

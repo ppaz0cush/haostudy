@@ -21,6 +21,17 @@ export interface ContentVersions {
   earlier: ContentVersion[];
 }
 
+/** How a drawing was when an earlier text was on its page. */
+export interface DrawingThen {
+  id: Id;
+  /** The version that it was. Null when it is still like that, or is not stored any more. */
+  revision: number | null;
+  /** When that was drawn. Null when the drawing is not stored any more. */
+  writtenAt: IsoDateTime | null;
+  /** False when what it was at that time is not kept: then this is the nearest one that is. */
+  isExact: boolean;
+}
+
 /** A record from the history. It is still in the data format of its time (`migrateRecord`). */
 export interface PastRecord {
   value: WireRecord;

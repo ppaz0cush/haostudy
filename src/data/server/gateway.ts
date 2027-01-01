@@ -17,7 +17,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceInfo,
 } from '@/contract';
-import { COLLECTION_NAMES, type Attachment, type Id, type Leading } from '@/domain';
+import { COLLECTION_NAMES, type Attachment, type Id } from '@/domain';
 import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
@@ -210,11 +210,6 @@ export function createServerGateway(
       return mentions;
     },
 
-    async findLeading(conceptIds) {
-      const path = pathOf(currentId, 'links');
-      return (await connection.send<{ links: Leading[] }>('POST', path, { conceptIds })).links;
-    },
-
     readLeads(since) {
       const query = since
         ? `?${new URLSearchParams({ revision: String(since.revision), head: since.head })}`
@@ -232,14 +227,13 @@ export function createServerGateway(
       return (await connection.send<{ written: Id[] }>('POST', path, { documentIds })).written;
     },
 
-    searchTexts(query, limit, { types, boardIds, topicIds, subpageIds }) {
-      const lists = Object.entries({ types, boardIds, topicIds, subpageIds })
+    searchTexts(query, limit, { types, topicIds }) {
+      const lists = Object.entries({ types, topicIds })
         .filter(([, values]) => values.length > 0)
         .map(([name, values]) => [name, values.join(',')]);
       const parameters = {
         query,
         limit: String(limit),
-        archived: 'no',
         titles: 'no',
         partial: 'no',
         ...(Object.fromEntries(lists) as Record<string, string>),

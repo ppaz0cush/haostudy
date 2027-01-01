@@ -9,13 +9,18 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
-import type { TableLayout } from '@/domain';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../controls';
 import type { MenuEntry } from '../menu-types';
 import { openMenu } from '../overlays';
-import { cellStyle, widthVariables } from './cell-style';
-import { moveColumn, placeColumn, toggleSort, type DataTableColumn } from './table-model';
+import { cellStyle, PINNED, PINNED_COLUMN, widthVariables } from './cell-style';
+import {
+  moveColumn,
+  placeColumn,
+  toggleSort,
+  type DataTableColumn,
+  type TableLayout,
+} from './table-model';
 
 interface DataTableHeaderProps<T> {
   columns: readonly DataTableColumn<T>[];
@@ -27,6 +32,9 @@ interface DataTableHeaderProps<T> {
   /** Behind the last column. */
   end?: ReactNode;
 }
+
+/** The borders between the headers, with which he changes their width, are above everything else there. */
+const ABOVE_BORDERS = '@md:z-11';
 
 interface Resize {
   id: string;
@@ -186,7 +194,10 @@ export function DataTableHeader<T>({
       role="row"
       className="sticky top-0 z-10 flex h-7.5 border-b border-line bg-bg text-xs font-medium text-fg-muted select-none"
     >
-      <div role="columnheader" className="flex w-9 shrink-0 items-center justify-center">
+      <div
+        role="columnheader"
+        className={cn(PINNED, ABOVE_BORDERS, 'left-0 flex w-9 shrink-0 items-center justify-center')}
+      >
         <Checkbox
           label="Select all rows"
           checked={selectionState === 'all'}
@@ -207,6 +218,7 @@ export function DataTableHeader<T>({
             style={cellStyle(column)}
             className={cn(
               'group/header relative flex min-w-0',
+              column.hideable === false && [PINNED, PINNED_COLUMN, ABOVE_BORDERS],
               draggedId === column.id && 'opacity-50',
               target?.id === column.id &&
                 target.id !== draggedId &&

@@ -3,18 +3,9 @@ import type { Id, IsoDateTime } from '@/domain';
 /** Everything that an AI can have changed, as programs call it. */
 export const ACTIVITY_TYPES = [
   'concept',
-  'question',
   'topic',
-  'subpage',
-  'board',
   'connection',
   'connection kind',
-  'frame',
-  'node',
-  'review',
-  'attempt',
-  'view',
-  'template',
   'field',
   'choice',
   'folder',
@@ -38,7 +29,7 @@ interface Named {
 
 /** Something that an AI has changed. */
 export interface ActivityThing extends Named {
-  /** What has no page of its own is found here: a text at its concept, a node on its board. */
+  /** What has no page of its own is found here: a text at its concept, a table view at its folder. */
   of: Named | null;
 }
 

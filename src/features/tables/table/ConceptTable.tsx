@@ -1,6 +1,6 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
-import type { Concept, Id, TableContext, TableLayout } from '@/domain';
+import type { Concept, Id, TableContext } from '@/domain';
 import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import {
   changeConcepts,
@@ -16,14 +16,15 @@ import { IconButton } from '@/shared/ui/Button';
 import {
   CELL_TEXT,
   DataTable,
-  type ArrangedRows,
   type DataTableColumn,
   type DataTableHandle,
+  type TableLayout,
 } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
+import { openMenu } from '@/shared/ui/overlays';
 import { openMoreColumns } from '../ColumnsButton';
 import { setColumns, shownColumns, TITLE } from '../columns';
-import { rowMenu } from '../concept-menu';
+import { factEntries, rowMenu } from '../concept-menu';
 import { liveDefaults, type OpenTableView } from '../open-view';
 import { NewRow } from './NewRow';
 
@@ -37,6 +38,7 @@ const KEYS: Readonly<Record<string, string>> = {
   [SHORTCUTS.tableStatus.keys]: 'status',
   [SHORTCUTS.tablePriority.keys]: 'priority',
   [SHORTCUTS.tableTopics.keys]: 'topics',
+  [SHORTCUTS.tableType.keys]: 'type',
 };
 
 const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColumn<Concept> => ({
@@ -75,7 +77,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
-  const { name, label, width, align, text, render, isEmpty, edit, own } = fact;
+  const { name, label, width, align, text, render, edit, own } = fact;
   return {
     id: name,
     header: label,
@@ -83,7 +85,6 @@ const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Conce
     align,
     text,
     render,
-    isEmpty,
     compare: SORTED_ALREADY,
     descendingFirst: DESCENDING_FIRST.includes(name),
     ...(edit && { edit: ({ id }, anchor) => edit(anchor, [id]) }),
@@ -140,23 +141,14 @@ export function ConceptTable({
       }),
     [names, facts, renamedId, view],
   );
-  const rows = useMemo(
-    (): ArrangedRows<Concept> => ({
-      items: concepts.map((row) => ({ kind: 'row', key: row.id, row })),
-      orderedIds: concepts.map(({ id }) => id),
-    }),
-    [concepts],
-  );
   const { sorting, columnWidths } = view.layout;
   const layout = useMemo(
     (): TableLayout => ({
-      display: 'table',
       sorting: [...sorting],
       columnWidths: { ...columnWidths },
       // The columns are only those that are shown, and in their order.
       hiddenColumns: [],
       columnOrder: [],
-      groupBy: null,
     }),
     [sorting, columnWidths],
   );
@@ -186,7 +178,7 @@ export function ConceptTable({
     <DataTable<Concept>
       ref={handle}
       label={view.name}
-      rows={rows}
+      rows={concepts}
       columns={columns}
       layout={layout}
       onLayoutChange={change}
@@ -207,6 +199,12 @@ export function ConceptTable({
         if (key === SHORTCUTS.tableRename.keys) {
           event.preventDefault();
           setRenamedId(id);
+        }
+        if (key === SHORTCUTS.tableFields.keys) {
+          const own = facts.filter((fact) => fact.own);
+          if (own.length === 0) return;
+          event.preventDefault();
+          openMenu(cell(TITLE), factEntries(own, [id], cell(TITLE)));
         }
         const fact = facts.find(({ name }) => name === KEYS[key]);
         if (!fact?.edit) return;

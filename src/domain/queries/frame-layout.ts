@@ -1,9 +1,8 @@
-import type { BoardFrame, BoardNode } from '../entities/board';
 import type { Id } from '../entities/common';
 import { FRAME_PADDING, FRAME_TITLE_HEIGHT, frameAround } from './frames';
 
-type Point = Pick<BoardNode, 'x' | 'y'>;
-type Frame = Pick<BoardFrame, 'id' | 'x' | 'y' | 'width' | 'height'>;
+type Point = { x: number; y: number };
+type Frame = Point & Box;
 type Places = ReadonlyMap<string, Point>;
 
 interface Box {
@@ -34,7 +33,7 @@ export interface Arrangement {
 }
 
 /**
- * Arranges a board with frames: first what is in each of them, then the frames and everything else as if each frame was one
+ * Arranges a graph with frames: first what is in each of them, then the frames and everything else as if each frame was one
  * large node. Which layout does it is up to the caller, and one of them loads its code first. So this is done in three steps:
  *
  * 1. lay out every part of `inside`

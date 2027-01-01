@@ -17,7 +17,7 @@ export const drawingBlock = (drawingId: Id, caption = ''): DocBlock => ({
   children: [],
 });
 
-/** The drawings that a document shows, also those in its diagrams. */
+/** The drawings that a document shows. */
 export function referencedDrawingIds(blocks: readonly DocBlock[]): Id[] {
   return blocks.flatMap((block) => [
     ...(block.type === DRAWING_BLOCK && block.props.drawingId

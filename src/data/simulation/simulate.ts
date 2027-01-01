@@ -3,7 +3,7 @@ import { simulateTime } from '../testing-clock';
 import { resetBrowser } from '../testing-tabs';
 import { findProblems } from './checks';
 import { follow } from './follow';
-import { addBoard, addConcept, addQuestion, addTopic } from './records';
+import { addConcept, addFolder, addTableView, addTopic } from './records';
 import { makeRepeatable } from './repeatable';
 import { takeStep } from './steps';
 import { COMPUTERS, World } from './world';
@@ -50,7 +50,7 @@ export async function simulate(seed: number, wordToFollow?: string): Promise<Res
 async function begin(world: World): Promise<void> {
   for (const computer of [1, 1, 2]) await world.open(computer);
   const [tab] = world.tabs;
-  for (const add of [addTopic, addConcept, addConcept, addQuestion, addBoard]) add(world, tab!);
+  for (const add of [addTopic, addConcept, addConcept, addFolder, addTableView]) add(world, tab!);
 }
 
 /**

@@ -1,24 +1,18 @@
 import { create } from 'zustand';
 import { persistence } from '@/data';
-import { BASES } from '@/domain';
+import { BASES, type Space } from '@/domain';
 import { RENDER_PATH, TAB, type Tab } from '@/shared/config/space';
 import { whenFinished } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 
 /** The workspaces, and Render, which is none but lies beside them. */
 export const WORKSPACES: Readonly<Record<Tab, { name: string; path: string }>> = {
-  main: { name: 'Main', path: BASES.main.pages },
-  draft: { name: 'Draft', path: BASES.draft.pages },
-  wiki: { name: 'Wiki', path: BASES.wiki.pages },
   tech: { name: 'Tech', path: BASES.tech.pages },
   life: { name: 'Life', path: BASES.life.pages },
   render: { name: 'Render', path: RENDER_PATH },
 };
-/** Where the keys lead: to Draft or the Wiki, and from there back to the main workspace. */
-export const VIA_DRAFT_KEYS: Tab = TAB === 'draft' ? 'main' : 'draft';
-/** Tech and Life are two of a pair, so the keys for Draft lead from one to the other there. */
-export const OTHER_NEW_SPACE: Tab = TAB === 'tech' ? 'life' : 'tech';
-export const VIA_WIKI_KEYS: Tab = TAB === 'wiki' ? 'main' : 'wiki';
+/** Where the keys lead. */
+export const OTHER_SPACE: Space = TAB === 'tech' ? 'life' : 'tech';
 
 /** The one that the user has chosen last. Already the other one while this page is still being left, so that he sees that it was heard. */
 export const useChosenWorkspace = create<{ space: Tab }>()(() => ({ space: TAB }));

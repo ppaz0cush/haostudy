@@ -1,52 +1,17 @@
-import {
-  CalendarCheck,
-  CalendarPlus,
-  CircleDashed,
-  Clock,
-  FilterX,
-  Flag,
-  ListFilter,
-  Shapes,
-  Tags,
-  Target,
-} from 'lucide-react';
+import { FilterX, ListFilter, Plus } from 'lucide-react';
 import { useRef } from 'react';
-import { useEntities } from '@/data';
-import {
-  choicesOf,
-  countTableConditions,
-  EMPTY_TABLE_FILTER,
-  isSame,
-  NO_TABLE_CONDITIONS,
-  onOneLine,
-  TYPE_FIELD_ID,
-  type Id,
-  type TableContext,
-  type TableFilter,
-} from '@/domain';
-import { PRIORITY_CHOICES, RESULT_CHOICES, STATUS_CHOICES, TopicPicker } from '@/features/fields';
-import { IS_PRACTICED } from '@/shared/config/space';
+import { EMPTY_TABLE_FILTER, isSame, type TableContext } from '@/domain';
 import { cn } from '@/shared/lib/cn';
-import { plural } from '@/shared/lib/format';
-import { useLive, type Live } from '@/shared/lib/live';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
-import { DateFilterButton } from '@/shared/ui/DateFilterButton';
-import { ChoiceFilter, FilterButton } from '@/shared/ui/FilterButton';
+import { FilterButton } from '@/shared/ui/FilterButton';
 import { SearchInput } from '@/shared/ui/Input';
-import { LinkFilter } from '@/shared/ui/LinkFilter';
-import { openPopover } from '@/shared/ui/overlays';
-import { changeFilter, liveFilter, type OpenTableView } from '../open-view';
-import { ConditionEditor } from './ConditionEditor';
-import { FieldFilters } from './FieldFilters';
-
-const DATES = [
-  { key: 'updated', label: 'Modified', icon: Clock },
-  { key: 'created', label: 'Created', icon: CalendarPlus },
-  ...(IS_PRACTICED
-    ? ([{ key: 'practiced', label: 'Practiced', icon: CalendarCheck }] as const)
-    : []),
-] as const;
+import type { MenuEntry } from '@/shared/ui/menu-types';
+import { openMenu } from '@/shared/ui/overlays';
+import { changeFilter, type OpenTableView } from '../open-view';
+import { useFieldFilters } from './field-filters';
+import { useReadyMadeFilters } from './ready-made-filters';
+import type { SimpleFilter } from './simple-filter';
 
 export const isFiltered = ({ filter }: OpenTableView): boolean =>
   !isSame(filter, EMPTY_TABLE_FILTER);
@@ -59,128 +24,104 @@ interface TableFiltersProps {
   context: TableContext;
 }
 
-/** The buttons for every day, those of all other fields behind “More”, and “Advanced” for and, or and not. Everything that is chosen is stored in the table view at once. */
+/**
+ * The buttons for every day, those of all other fields behind “More”, and “Advanced” for and, or and not. Beside the side panel in a small window, all of them are in the menu of a single button. Everything that
+ * is chosen is stored in the table view at once.
+ */
 export function TableFilters({ view, context }: TableFiltersProps) {
-  const set = (patch: Partial<TableFilter>) => changeFilter(view, patch);
-  const choices = useEntities((state) => state.choices);
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
-  const { active, all } = countTableConditions(view.filter.advanced, context);
-  const count = plural(all, 'condition');
+  const { everyDay, dates } = useReadyMadeFilters(view, context);
+  const fields = useFieldFilters(view);
+  const all = [...everyDay, ...dates, ...fields];
+  const used = all.filter(({ summary }) => summary !== '').length;
 
   return (
     <>
       <SearchInput
         ref={search}
         value={view.filter.text}
-        onValueChange={(text) => set({ text })}
+        onValueChange={(text) => changeFilter(view, { text })}
         placeholder="Filter by name"
         aria-label="Filter by name"
-        className="w-52 @max-[72rem]:w-40 @max-xl:w-32"
+        className="w-52 @max-[72rem]:w-40 @max-xl:w-32 @max-md:w-auto @max-md:min-w-0 @max-md:flex-1"
       />
-      <TopicFilter view={view} />
-      <ChoiceFilter
-        icon={Shapes}
-        label="Type"
-        options={choicesOf(choices.values(), TYPE_FIELD_ID).map(({ id, name, color }) => ({
-          value: id,
-          label: name,
-          tone: color,
-        }))}
-        value={liveFilter(view, 'typeIds')}
-        onChange={(typeIds) => set({ typeIds })}
-      />
-      <ChoiceFilter
-        icon={CircleDashed}
-        label="Status"
-        options={STATUS_CHOICES}
-        value={liveFilter(view, 'statuses')}
-        onChange={(statuses) => set({ statuses })}
-      />
-      <ChoiceFilter
-        icon={Flag}
-        label="Priority"
-        options={PRIORITY_CHOICES}
-        value={liveFilter(view, 'priorities')}
-        onChange={(priorities) => set({ priorities })}
-      />
-      {IS_PRACTICED && (
-        <ChoiceFilter
-          icon={Target}
-          label="Last result"
-          options={RESULT_CHOICES}
-          value={liveFilter(view, 'results')}
-          onChange={(results) => set({ results })}
+      <div className="@md:hidden">
+        <FilterButton
+          icon={ListFilter}
+          label="Filters"
+          title="Filters"
+          summary={used > 0 ? String(used) : ''}
+          onOpen={(anchor) => openMenu(anchor, filterMenu([...everyDay, ...dates], fields, anchor))}
+          onClear={() => clearFilter(view)}
         />
-      )}
-      <FilterButton
-        icon={ListFilter}
-        label="Advanced"
-        title="Advanced filter with “and”, “or” and “not”"
-        // Also when none of them applies, so that nobody forgets those that are switched off.
-        summary={all === 0 ? '' : active === all ? count : `${active} of ${count}`}
-        onOpen={(anchor) =>
-          openPopover(anchor, () => (
-            <ConditionEditor
-              value={liveFilter(view, 'advanced')}
-              onChange={(advanced) => set({ advanced })}
-            />
-          ))
-        }
-        onClear={() => set({ advanced: NO_TABLE_CONDITIONS })}
-      />
-      {DATES.map(({ key, label, icon }) => (
-        // Beside the side panel, one row has to be enough. “Advanced” asks for the same dates.
-        <span key={key} className={cn(view.filter[key].type === 'any' && '@max-3xl:hidden')}>
-          <DateFilterButton
-            icon={icon}
-            label={label}
-            value={liveFilter(view, key)}
-            onChange={(dates) => set({ [key]: dates })}
-          />
-        </span>
-      ))}
-      <FieldFilters view={view} />
-      {isFiltered(view) && (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={FilterX}
-          title="Clear filters"
-          onClick={() => clearFilter(view)}
-        >
-          <span className="@max-[72rem]:sr-only">Clear filters</span>
-        </Button>
-      )}
+      </div>
+      <div className="contents @max-md:hidden">
+        {everyDay.map((filter) => (
+          <Filter key={filter.name} filter={filter} />
+        ))}
+        {dates.map((filter) => (
+          // In a narrow table, one row has to be enough. “Advanced” asks for the same dates.
+          <span key={filter.name} className={cn(!filter.summary && '@max-3xl:hidden')}>
+            <Filter filter={filter} isMinor />
+          </span>
+        ))}
+        <FilterButton
+          icon={Plus}
+          label="More"
+          title="Filter by another field"
+          summary=""
+          onOpen={(anchor) => openMenu(anchor, fieldEntries(fields, anchor))}
+          onClear={() => {}}
+        />
+        {/* Behind “More”, which would move away with its popover otherwise when a button appears. */}
+        {fields.map(
+          (filter) => filter.summary !== '' && <Filter key={filter.name} filter={filter} />,
+        )}
+        {isFiltered(view) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={FilterX}
+            title="Clear filters"
+            onClick={() => clearFilter(view)}
+          >
+            <span className="@max-[72rem]:sr-only">Clear filters</span>
+          </Button>
+        )}
+      </div>
     </>
   );
 }
 
-function TopicFilter({ view }: { view: OpenTableView }) {
-  const topics = useEntities((state) => state.topics);
-  const chosen = liveFilter(view, 'topicIds');
-  const onChange = (topicIds: readonly Id[]) => changeFilter(view, { topicIds });
-  return (
-    <LinkFilter
-      icon={Tags}
-      label="Topic"
-      value={chosen}
-      match={liveFilter(view, 'topicMatch')}
-      onChange={onChange}
-      onMatchChange={(topicMatch) => changeFilter(view, { topicMatch })}
-      onClear={() => changeFilter(view, { topicIds: [], topicMatch: 'any' })}
-      // One that was deleted says nothing, so it is not shown either. It comes back with it.
-      nameOf={(id) => onOneLine(topics.get(id)?.name ?? '')}
-      picker={<LiveTopicPicker value={chosen} onChange={onChange} />}
-    />
-  );
+const Filter = ({ filter, isMinor }: { filter: SimpleFilter; isMinor?: boolean }) => {
+  const { label, title, icon, summary, open, clear } = filter;
+  const look = { label, title, icon, summary, isMinor };
+  return <FilterButton {...look} onOpen={open} onClear={clear} />;
+};
+
+const toEntry = ({ label, icon, summary, open }: SimpleFilter, anchor: HTMLElement): MenuEntry => ({
+  label,
+  icon,
+  hint: summary,
+  checked: summary !== '',
+  onSelect: () => open(anchor),
+});
+
+/** First the fields that the user has made. */
+function fieldEntries(fields: readonly SimpleFilter[], anchor: HTMLElement): MenuEntry[] {
+  const [own, others] = [true, false].map((isOwn) =>
+    fields.filter((field) => field.isOwn === isOwn).map((field) => toEntry(field, anchor)),
+  ) as [MenuEntry[], MenuEntry[]];
+  return [...own, ...(own.length > 0 ? [{ type: 'separator' as const }] : []), ...others];
 }
 
-/** The popover stays open for several topics. */
-const LiveTopicPicker = ({
-  value,
-  onChange,
-}: {
-  value: Live<readonly Id[]>;
-  onChange: (ids: readonly Id[]) => void;
-}) => <TopicPicker value={useLive(value)} onChange={onChange} canCreate={false} />;
+const filterMenu = (
+  readyMade: readonly SimpleFilter[],
+  fields: readonly SimpleFilter[],
+  anchor: HTMLElement,
+): MenuEntry[] => [
+  ...readyMade.map((filter) => toEntry(filter, anchor)),
+  { type: 'separator' },
+  ...fieldEntries(fields, anchor),
+];

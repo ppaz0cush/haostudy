@@ -4,22 +4,20 @@ import {
   setDates,
   setValue,
   updateConcepts,
-  updateQuestions,
   type Concept,
   type FieldValue,
   type Id,
-  type Question,
   type Tx,
 } from '@/domain';
 import { toast } from '@/shared/ui/toast';
-import { labelOf, type DetailOwner, type Details, type FieldName } from './fields';
+import { labelOf, type Details, type FieldName } from './fields';
 
 /** Gives a field the value that it had, as an ordinary change with its own undo. */
-export function putBack(owner: DetailOwner, field: FieldName, earlier: Details): void {
+export function putBack(conceptId: Id, field: FieldName, earlier: Details): void {
   const name = labelOf(field, useEntities.getState());
   const { isDone, missing } = transact(
     { label: `Restore ${name.toLowerCase()}`, restoresDates: field === 'createdAt' },
-    (tx) => change(tx, owner, field, earlier),
+    (tx) => change(tx, conceptId, field, earlier),
   );
   if (!isDone) {
     toast({
@@ -41,19 +39,17 @@ export function putBack(owner: DetailOwner, field: FieldName, earlier: Details):
   });
 }
 
-const LINKED = { topicIds: 'topics', subpageIds: 'subpages', conceptIds: 'concepts' } as const;
-
 /** `missing` counts the links that cannot come back, because they lead to something that is deleted. */
 function change(
   tx: Tx,
-  { collection, id }: DetailOwner,
+  id: Id,
   field: FieldName,
   earlier: Details,
 ): { isDone: boolean; missing: number } {
   if (field === 'createdAt') {
     const { createdAt } = earlier;
     return {
-      isDone: createdAt !== undefined && setDates(tx, collection, id, { createdAt }),
+      isDone: createdAt !== undefined && setDates(tx, 'concepts', id, { createdAt }),
       missing: 0,
     };
   }
@@ -62,18 +58,16 @@ function change(
   if (field === 'typeId' && earlier.typeId && !tx.get('choices', earlier.typeId)) {
     return { isDone: false, missing: 1 };
   }
-  let patch: Partial<Concept & Question> = { [field]: earlier[field] };
+  let patch: Partial<Concept> = { [field]: earlier[field] };
   let missing = 0;
-  if (field in LINKED) {
-    const target = LINKED[field as keyof typeof LINKED];
-    const ids: readonly Id[] = earlier[field as keyof typeof LINKED] ?? [];
-    const existing = ids.filter((linked) => tx.get(target, linked));
-    missing = ids.length - existing.length;
+  if (field === 'topicIds') {
+    const { topicIds = [] } = earlier;
+    const existing = topicIds.filter((topicId) => tx.get('topics', topicId));
+    missing = topicIds.length - existing.length;
     if (missing > 0 && existing.length === 0) return { isDone: false, missing };
-    patch = { [field]: existing };
+    patch = { topicIds: existing };
   }
-  if (collection === 'concepts') updateConcepts(tx, [id], patch);
-  else updateQuestions(tx, [id], patch);
+  updateConcepts(tx, [id], patch);
   return { isDone: true, missing };
 }
 

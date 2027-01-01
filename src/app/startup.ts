@@ -8,14 +8,12 @@ import {
   startWorkspace,
   useAccess,
   useUnreadable,
-  watchComputer,
   watchForChanges,
-  withSimulation,
 } from '@/data';
-import { MINDMAP_FORMAT } from '@/domain';
+import { GRAPH_FORMAT, MINDMAP_FORMAT } from '@/domain';
 import { loadEngine } from '@/features/drawings';
 import { downloadUnreadable } from '@/features/settings';
-import { HAS_BOARDS, IS_NEW, SPACE } from '@/shared/config/space';
+import { SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { toast } from '@/shared/ui/toast';
@@ -25,22 +23,19 @@ import { reportFailures } from './report-failures';
 export type StartState =
   | { step: 'opening' }
   | { step: 'ready' }
-  /** The server has no data yet. */
-  | { step: 'welcome' }
   | { step: 'sign-in' }
   /** There is no password yet. In production, only the owner's tools can set it. */
   | { step: 'set-up'; isPossible: boolean }
   | { step: 'error'; error: unknown };
 
-const gateway = withSimulation(createServerGateway(connection, browserCopy));
+const gateway = createServerGateway(connection, browserCopy);
 
 /** Loads the workspace into memory, or finds out what is missing for that. */
 export async function startApp(): Promise<StartState> {
   try {
+    // Both are there from the beginning (`server/migrations`).
     if (!(await startWorkspace(gateway))) {
-      // The others are there from the beginning (server/migrations/0016_draft.sql, 0019_wiki.sql, 0022_one_model.sql), and nobody has to choose what is in them.
-      if (SPACE !== 'main') throw new Error(`The workspace “${SPACE}” is missing on the server.`);
-      return { step: 'welcome' };
+      throw new Error(`The workspace “${SPACE}” is missing on the server.`);
     }
   } catch (error) {
     if (!(error instanceof SignedOutError)) return { step: 'error', error };
@@ -53,10 +48,8 @@ export async function startApp(): Promise<StartState> {
       return { step: 'error', error: reason };
     }
   }
-  // The backup that it reminds of does not contain the others.
-  if (SPACE === 'main') watchForChanges();
+  watchForChanges();
   startSettings();
-  void watchComputer();
   reportFailures();
   window.addEventListener('vite:preloadError', () => void askToReload().catch(console.warn));
   return { step: 'ready' };
@@ -101,23 +94,13 @@ export function preloadFeatures(): void {
       import('./shell/ShortcutsDialog'),
       import('@/features/history/pages'),
       import('@/features/ai-activity/pages'),
-      // For mindmaps, which are in the texts of every workspace.
       loadEngine(MINDMAP_FORMAT),
-      import('@/features/boards/pages'),
-      ...(IS_NEW ? loadNew() : [import('@/features/knowledge/pages')]),
-      ...(HAS_BOARDS ? loadOthers() : []),
+      loadEngine(GRAPH_FORMAT),
+      import('@/features/tables/pages'),
+      import('@/features/concepts/pages'),
+      import('@/features/practice/pages'),
+      import('@/features/exploration/pages'),
+      import('@/features/notes').then(({ loadNoteView }) => loadNoteView()),
     ]);
-  const loadNew = () => [
-    import('@/features/tables/pages'),
-    import('@/features/concepts/pages'),
-    import('@/features/practice/pages'),
-    import('@/features/exploration/pages'),
-    import('@/features/notes').then(({ loadNoteView }) => loadNoteView()),
-  ];
-  const loadOthers = () => [
-    import('@/features/questions/pages'),
-    import('@/features/revision/pages'),
-    import('@/features/exploration/pages'),
-  ];
   whenIdle(load, 4000);
 }

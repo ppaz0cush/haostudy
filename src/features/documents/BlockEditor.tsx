@@ -25,7 +25,7 @@ import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
 import { createAppSteps } from './app-steps';
-import { createNotes, showNotes, type WordsToConcept } from './editor-notes';
+import { createNotes, showNotes } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
@@ -38,6 +38,7 @@ import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 import type { StartingText } from './starting-texts';
+import { createTextSteps } from './text-steps';
 
 /** Ctrl+Z and its opposite, when it is the turn of a step that has also changed something else. */
 const takesStep = (event: KeyboardEvent, steps: ReturnType<typeof createAppSteps>): boolean => {
@@ -69,8 +70,8 @@ export interface BlockEditorProps {
   isReadOnly?: boolean | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
-  /** Offers to make a concept of words with a note. */
-  makeConcept?: WordsToConcept | undefined;
+  /** Stores the text, also while nothing is in it, and says where. Without it, nothing can be made here together with records. */
+  onStore?: ((blocks: DocBlock[], basedOn: readonly DocBlock[]) => Id) | undefined;
   placeholder: string;
   /** Ends typing before the editor is there, and returns what was typed. */
   takeTyped: () => string;
@@ -88,7 +89,7 @@ export function BlockEditor({
   onlySection = null,
   isReadOnly = false,
   blockActions,
-  makeConcept,
+  onStore,
   placeholder,
   takeTyped,
 }: BlockEditorProps) {
@@ -171,19 +172,23 @@ export function BlockEditor({
     return change;
   });
 
-  const noteOptions = useRef({ makeConcept });
+  const store = (): Id => {
+    if (!onStore) throw new Error('This text is only a part of another one');
+    save.cancel();
+    const basedOn = synced.current;
+    const blocks = readEditor();
+    synced.current = blocks;
+    return onStore(blocks, basedOn);
+  };
+  const owning = useRef({ ownerId, store });
   useEffect(() => {
-    noteOptions.current = { makeConcept };
+    owning.current = { ownerId, store };
   });
   const [appSteps] = useState(() => createAppSteps(editor));
+  const [steps] = useState(() => createTextSteps(editor, appSteps, () => owning.current));
   const [notes] = useState(() =>
     createNotes(editor, () => ({
-      makeConcept:
-        noteOptions.current.makeConcept &&
-        ((place, note) => {
-          noteOptions.current.makeConcept?.(place, note);
-          appSteps.add();
-        }),
+      makeConcept: IS_NEW && onStore ? steps.makeConcept : undefined,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.current.save();
@@ -301,8 +306,8 @@ export function BlockEditor({
       >
         {!isReadOnly && (
           <>
-            <BlockMenu editor={editor} onInserted={save.flush} />
-            <MentionMenu editor={editor} ownerId={ownerId} />
+            <BlockMenu editor={editor} steps={steps} onInserted={save.flush} />
+            <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
             <EditorToolbar notes={IS_NEW ? notes : null} />
             <LinkBar />
           </>
@@ -313,7 +318,13 @@ export function BlockEditor({
           </BlockActionsContext>
         )}
         {offersTemplates && !isReadOnly && (
-          <StartLine editor={editor} onStart={onStart} ref={startLine} />
+          <StartLine
+            editor={editor}
+            steps={steps}
+            pageOf={ownerId}
+            onStart={onStart}
+            ref={startLine}
+          />
         )}
       </BlockNoteView>
     </ChangeDiagramContext>

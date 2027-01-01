@@ -2,7 +2,6 @@ import {
   documentIdFor,
   documentToPlainText,
   isSame,
-  losesDiagrams,
   mergeBlocks,
   nowIso,
   type DocBlock,
@@ -27,20 +26,6 @@ export const retryDocument = (id: Id): void => void cache.load(id);
  * tab, both changes are combined, so that saving never deletes what somebody else wrote.
  */
 export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): void {
-  save(id, blocks, basedOn);
-}
-
-/** Exchanges the whole text. What it was before becomes a version, even if somebody has just written it. */
-export function replaceDocument(id: Id, blocks: DocBlock[]): void {
-  save(id, blocks, undefined, true);
-}
-
-function save(
-  id: Id,
-  blocks: DocBlock[],
-  basedOn?: readonly DocBlock[],
-  keepsVersion?: boolean,
-): void {
   // What a closed tab has left may wait to be saved without being shown, if its concept does not know of it.
   const unsaved = persistence.get('documents', id)?.value as RichDocument | null | undefined;
   const base = cache.get(id) ?? unsaved ?? undefined;
@@ -61,7 +46,6 @@ function save(
     updatedAt: now,
   };
   cache.put(id, document);
-  const isLosing = base !== undefined && losesDiagrams(base.blocks, content);
   persistence.enqueue([
     // Undefined, and not false: what was typed since is put together with this, and must not take the mark away.
     {
@@ -69,14 +53,11 @@ function save(
       id,
       value: document,
       base,
-      keepsVersion: keepsVersion || isLosing || undefined,
     },
   ]);
 }
 
-/**
- * Creates the document of a concept or question; the caller stores the returned id there.
- */
+/** Creates the page of a concept; the caller stores the returned id there. */
 export function createDocument(ownerId: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): Id {
   const id = documentIdFor(ownerId);
   saveDocument(id, blocks, basedOn);

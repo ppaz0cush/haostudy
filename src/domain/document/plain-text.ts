@@ -21,9 +21,9 @@ export function textLinesOf(block: DocBlock): string[] {
     );
   }
   if (inlineContent(block).length > 0) return [inlineToText(inlineContent(block))];
-  // A diagram has a name instead. That of a file is in its caption, if it means something.
-  const title = block.type === 'diagram' ? block.props.name : block.props.caption;
-  return typeof title === 'string' && title ? [title] : [];
+  // The name of a file is in its caption, if it means something.
+  const { caption } = block.props;
+  return typeof caption === 'string' && caption ? [caption] : [];
 }
 
 /** Every note on the words of a block, and on the block itself, with what it is on. */

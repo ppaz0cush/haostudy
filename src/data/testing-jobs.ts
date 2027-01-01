@@ -9,7 +9,6 @@ import {
   type JobNote,
   type RecordRef,
   type Stay,
-  type Topic,
   type Tx,
   type Use,
 } from '@/domain';
@@ -76,9 +75,6 @@ const nameOf = ({ collection, id }: RecordRef): string => {
     const [from, to] = [record.sourceId!, record.targetId!].map((it) => get('concepts', it).title);
     return `${from} → ${to}`;
   }
-  if (collection === 'boardNodes') {
-    return `${get('concepts', record.conceptId!).title} on ${get('boards', record.boardId!).name}`;
-  }
   return record.title ?? record.name ?? collection;
 };
 
@@ -99,11 +95,7 @@ export function takeBack(
   const stays = new Map<RecordRef, Stay>();
   const histories = [...Map.groupBy(notesOf(job).toReversed(), ({ id }) => id).values()];
   let left = histories.map((history): Noted => ({ ...describe(history), history }));
-  // What undoing has restored was there before the job, so arranging it is work like any other.
-  const isNewBoard = ({ isCreated, table }: Noted) =>
-    isCreated && table === 'boards' && !job.endsWith('/undo');
   const isNew = new Set(left.flatMap(({ isCreated, id }) => (isCreated ? id : [])));
-  const newBoards = new Set(left.filter(isNewBoard).map(({ id }) => id));
   const deletions = histories.flat().filter(({ before, after }) => before && !after);
   const isCreation = ({ isCreated, table, id }: Noted) => isCreated && has(table, id);
   let size = limit;
@@ -111,13 +103,13 @@ export function takeBack(
     const { portion, left: later } = nextPortion(left, size);
     const isUntouched = (it: Noted) =>
       isCreation(it) && it.history.length === 1 && get(it.table, it.id) === it.history[0]!.after;
-    // Topics return before their fundamental concepts, and somebody can have restored something else.
+    // Somebody can have restored something whose turn comes later.
     const incomplete = histories.filter((history) => {
       const { collection, id } = history[0]!;
       return (
         has(collection, id) &&
         !portion.some((it) => it.id === id) &&
-        (collection === 'topics' || later.some((it) => it.id === id)) &&
+        later.some((it) => it.id === id) &&
         history.some(({ before, after }) => before && !after)
       );
     });
@@ -133,7 +125,6 @@ export function takeBack(
           notes: portion.flatMap((it) => (isUntouched(it) ? [] : it.history)),
           incomplete: incomplete.flat(),
           created: [...created.values()],
-          newBoards,
           deleted: new Set(deletions.map(({ id }) => id)),
           rewritten: new Set(rewritten),
           // What the job has written itself in something new is no reason to keep what it mentions.
@@ -167,10 +158,7 @@ function describe(history: readonly JobNote[]) {
     id,
     isCreated: !history.at(-1)!.before,
     isDeleted: !after,
-    questionId: states.flatMap((it) => ('questionId' in it ? it.questionId : []))[0],
-    fundamentalConceptIds: states.flatMap(
-      (it) => (it as Partial<Topic>).fundamentalConceptIds ?? [],
-    ),
+    conceptId: states.flatMap((it) => ('conceptId' in it ? it.conceptId : []))[0],
     cost: 1,
   };
 }

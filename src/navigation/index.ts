@@ -13,11 +13,4 @@ export {
   type OpenConceptOptions,
 } from './open-concept';
 export { PeekLink } from './PeekLink';
-export {
-  isPage,
-  routes,
-  TOPIC_TABS,
-  type PassageView,
-  type SettingsSection,
-  type TopicTab,
-} from './routes';
+export { isPage, routes, type PassageView, type SettingsSection } from './routes';

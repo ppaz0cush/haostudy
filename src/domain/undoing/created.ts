@@ -1,6 +1,5 @@
 import type { Id } from '../entities';
 import { takeBackResult } from '../operations/practice-results';
-import { removeReview } from '../operations/questions';
 import { deleteRelationships } from '../operations/relationships';
 import { spreadValues } from '../field-values';
 import { afterDeletion, type ParentOf } from '../operations/restoring';
@@ -25,12 +24,11 @@ type Field = Record<string, unknown>;
 
 /**
  * The fields in which somebody else has worked on what was created: since then, or between two of its notes (the latest
- * first). Null when nobody has. Moving things around on a new board is part of having the board, and is no work of its own.
+ * first). Null when nobody has.
  */
 export function workedOnSince(
   now: Pick<Tx, 'get'>,
   history: readonly EntityChange[],
-  newBoards: ReadonlySet<Id>,
   deleted: ReadonlySet<Id>,
   parentOf: ParentOf = () => null,
 ): string[] | null {
@@ -40,8 +38,7 @@ export function workedOnSince(
   for (const { before, after } of history) {
     if (found && !after) return [...fields]; // It was deleted, and somebody has restored it.
     if (found && after) {
-      const boardId = 'boardId' in after ? after.boardId : id;
-      const worked = workedOnFields(after, found, newBoards.has(boardId));
+      const worked = workedOnFields(after, found);
       if (worked.length > 0) {
         // That something else was deleted has changed it as well, which nobody has done here. What the job has deleted was
         // there in between, and may be back already.
@@ -110,7 +107,7 @@ export function neededOf(
   };
 }
 
-/** Deletes what was created. A review leaves its question as if it had never been made, and a result its concept. */
+/** Deletes what was created. A result leaves its concept as if it had never been. */
 export function removeCreated(tx: Tx, created: readonly RecordRef[]): void {
   const ids = new Set(created.map(({ id }) => id));
   deleteRelationships(
@@ -118,10 +115,8 @@ export function removeCreated(tx: Tx, created: readonly RecordRef[]): void {
     created.flatMap(({ collection, id }) => (collection === 'relationships' ? id : [])),
   );
   for (const { collection, id } of created) {
-    const review = collection === 'questionReviews' ? tx.get(collection, id) : undefined;
     const result = collection === 'practiceResults' ? tx.get(collection, id) : undefined;
-    if (review && !ids.has(review.questionId)) removeReview(tx, id);
-    else if (result && !ids.has(result.conceptId)) takeBackResult(tx, id);
+    if (result && !ids.has(result.conceptId)) takeBackResult(tx, id);
     else tx.remove(collection, id);
   }
 }

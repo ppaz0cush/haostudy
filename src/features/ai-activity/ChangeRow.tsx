@@ -28,7 +28,7 @@ export function ChangeRow({ change }: { change: ActivityChange }) {
         <p className="wrap-anywhere">
           <ThingLink thing={change} className={cn('font-medium', isUndone && 'text-fg-muted')} />{' '}
           <span className="text-fg-faint">
-            · {type === 'node' && of ? `place on the board “${of.title}”` : nouns[0]} · {DONE[did]}
+            · {nouns[0]} · {DONE[did]}
             {sinceThen(change)}
           </span>
           {isText && (

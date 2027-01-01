@@ -1,4 +1,4 @@
-import { BASES, isNewSpace, spaceAt, type Space } from '@/domain';
+import { BASES, spaceAt, type Space } from '@/domain';
 
 /** The workspace that this page shows. Going to another one loads the page anew, so it never changes. */
 export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
@@ -6,30 +6,19 @@ export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
 export const PAGES_BASE = BASES[SPACE].pages;
 /** What comes before every path of the API. */
 export const API_BASE = BASES[SPACE].api;
-/** Only the main workspace has the questions of old, with revision. Whatever is about them asks this before it shows itself. */
-export const HAS_QUESTIONS = SPACE === 'main';
-/** The Wiki has nothing but texts with their diagrams. */
-export const IS_WIKI = SPACE === 'wiki';
-/** Tech and Life: everything is a concept, in folders with table views (docs/redesign/model.md). What only the others have, or only these two, asks this. */
-export const IS_NEW = isNewSpace(SPACE);
 /** Only Tech is practiced: whatever is about results, and the fields that practice fills in, asks this. */
 export const IS_PRACTICED = SPACE === 'tech';
-/** In Tech and Life, a drawing lives on the page of a concept. */
-export const HAS_BOARDS = !IS_WIKI && !IS_NEW;
-/** What groups things: the same records are called tags in the Wiki. */
-export const TOPIC_WORDS = IS_WIKI
-  ? { one: 'tag', many: 'tags', title: 'Tags' }
-  : { one: 'topic', many: 'topics', title: 'Topics' };
 
-/** The same record is called a wiki there. */
-export const CONCEPT_WORDS = IS_WIKI
-  ? ({ one: 'wiki', title: 'Wiki' } as const)
-  : ({ one: 'concept', title: 'Concept' } as const);
-
-/** What connects two concepts is called a line in Tech and Life. */
-export const LINE_WORDS = IS_NEW
-  ? ({ one: 'line', many: 'lines', title: 'Lines' } as const)
-  : ({ one: 'connection', many: 'connections', title: 'Connections' } as const);
+/*
+ * These say the same everywhere since there are only Tech and Life. They go as soon as nobody asks them any more.
+ */
+export const HAS_QUESTIONS: boolean = false;
+export const IS_WIKI: boolean = false;
+export const IS_NEW: boolean = true;
+export const HAS_BOARDS: boolean = false;
+export const TOPIC_WORDS = { one: 'topic', many: 'topics', title: 'Topics' } as const;
+export const CONCEPT_WORDS = { one: 'concept', title: 'Concept' } as const;
+export const LINE_WORDS = { one: 'line', many: 'lines', title: 'Lines' } as const;
 
 /** Render has a page of its own (`render.html`) and belongs to no workspace: docs/decisions/0020-render.md */
 export const RENDER_PATH = '/render';

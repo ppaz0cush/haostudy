@@ -66,7 +66,7 @@ function VersionsOfDrawing({ id }: { id: Id }) {
   );
 }
 
-function EarlierDrawing({ id, revision }: { id: Id; revision: number }) {
+export function EarlierDrawing({ id, revision }: { id: Id; revision: number }) {
   const { value, problem, reload } = useLoaded(revision, () =>
     readVersion('drawings', id, revision),
   );

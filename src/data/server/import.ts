@@ -44,7 +44,7 @@ export async function importSnapshot(
     }),
   );
   const tables = PARENTS_FIRST.map((table) => {
-    const records = inOrder(table, recordsOf(table)).map((it) =>
+    const records = recordsOf(table).map((it) =>
       toWire(table, it, checksums.get(it.id)),
     );
     const text = records.length === 0 ? '' : JSON.stringify(records);
@@ -102,8 +102,7 @@ export async function importSnapshot(
         if (part === 'records') advance(sizeOfFiles(found.map((record) => record.id)));
         const isFile = table === 'attachments';
         // Files are noted as soon as they are there, or all of them would be sent again after an interruption.
-        // And a subpage can be in another one, which has to be there before.
-        const parallel = isFile || table === 'subpages' ? 1 : PARALLEL_REQUESTS;
+        const parallel = isFile ? 1 : PARALLEL_REQUESTS;
         await mapInParallel(portionsOf(missing), parallel, async (records) => {
           if (isFile) {
             await mapInParallel(records, PARALLEL_FILES, async (record) => {
@@ -165,14 +164,6 @@ async function persistently<T>(task: () => Promise<T>, repeatsFailures = true): 
 }
 
 type Part = 'records' | 'lists';
-
-/** Records that others of the same table refer to come first. */
-const inOrder = <T extends { id: string }>(
-  table: TableName,
-  records: readonly T[],
-): readonly T[] =>
-  table === 'subpages' ? records.toSorted((a, b) => depthOf(a) - depthOf(b)) : records;
-const depthOf = (record: object) => ('parentId' in record && record.parentId ? 1 : 0);
 
 /** Lists are stored on their own, after all records that they can refer to. */
 const hasList = (record: WireRecord): boolean =>

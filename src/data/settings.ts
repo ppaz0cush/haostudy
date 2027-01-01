@@ -1,10 +1,9 @@
 import type { StoreApi } from 'zustand';
-import { isSearchSetting, type Settings } from '@/contract';
+import type { Settings } from '@/contract';
 import { isPreference, isSame } from '@/domain';
 import { usePreferences } from '@/shared/preferences';
-import { isLastBackup, useLastBackup } from './last-backup';
+import { isLastBackup, LAST_BACKUP, useLastBackup } from './last-backup';
 import { getGateway } from './persistence';
-import { SEARCH_SETTINGS } from './search-templates';
 
 /**
  * What the user has chosen is the same on all computers. Each browser has a copy, so that the app starts without
@@ -22,8 +21,7 @@ interface SharedStore {
 }
 const STORES: readonly SharedStore[] = [
   { prefix: 'preferences.', store: usePreferences, isKnown: isPreference },
-  { prefix: 'last-backup.', store: useLastBackup, isKnown: isLastBackup },
-  { prefix: '', store: SEARCH_SETTINGS, isKnown: isSearchSetting },
+  { prefix: LAST_BACKUP, store: useLastBackup, isKnown: isLastBackup },
 ];
 
 /** What the server does not know yet. All tabs share it, and it survives closing the browser. */
