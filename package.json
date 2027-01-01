@@ -69,7 +69,7 @@
   "devDependencies": {
     "@babel/core": "7.29.21",
     "@cloudflare/vite-plugin": "1.72.4",
-    "@cloudflare/vitest-plugin": "1.13.1",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "5.20261223.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "1.66.1",
@@ -95,7 +95,7 @@
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2",
-    "wrangler": "4.176.1",
+    "wrangler": "4.177.0",
     "yaml": "2.9.1"
   },
   "overrides": {
