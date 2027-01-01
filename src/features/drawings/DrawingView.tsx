@@ -1,12 +1,6 @@
 import { PenTool } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
-import {
-  getCachedDrawing,
-  hasCurrentPreview,
-  retryDrawing,
-  saveDrawing,
-  useDrawing,
-} from '@/data';
+import { use, useEffect, useState, type ReactNode } from 'react';
+import { hasCurrentPreview, retryDrawing, transact, useDrawing } from '@/data';
 import {
   arrowsIn,
   changeNote,
@@ -30,6 +24,7 @@ import { showLineNote } from './nodes/lines';
 import { showNoteOn } from './nodes/note';
 import { Signs } from './nodes/Signs';
 import { pictureUrl, updatePicture, type ShownPicture } from './picture';
+import { StepInTextContext } from './step-in-text';
 import { loadFont } from './text-lines';
 import { Unavailable } from './Unavailable';
 
@@ -140,12 +135,13 @@ const describe = ({ caption, drawing: { content } }: PictureProps): string =>
   caption || content.plainText.replaceAll('\n', ', ').slice(0, 200);
 
 /** Shows and changes notes on a page, without opening the drawing. */
-function notesOn({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['onNote'] {
+function useNotes({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['onNote'] {
+  const addStep = use(StepInTextContext);
   if (!IS_NEW) return undefined;
   const { content } = drawing;
   return (drawnId, anchor, isWriting) => {
     const drawn = [...nodesIn(content), ...arrowsIn(content)].find((one) => one.id === drawnId);
-    if (!drawn) return showLineNote(drawnId, anchor, isWriting);
+    if (!drawn) return showLineNote(drawnId, anchor, isWriting, addStep);
     showNoteOn(drawn.text, {
       anchor,
       value: drawn.note,
@@ -154,10 +150,11 @@ function notesOn({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['o
         ? { readOnly: true }
         : {
             isWriting,
-            // It is called while he writes, and something else can have changed the drawing since.
             onChange: (note) => {
-              const now = getCachedDrawing(id)?.content ?? content;
-              saveDrawing(id, changeNote(now, drawnId, note), { basedOn: now, newFiles: [] });
+              transact({ label: 'Change note', mergeKey: `note ${id} ${drawnId}` }, (_, contents) =>
+                contents.draw(id, (now) => changeNote(now, drawnId, note)),
+              );
+              addStep();
             },
           }),
     });
@@ -233,7 +230,7 @@ function StoredPicture(props: PictureProps) {
   );
   const isEmpty = content.scene === null;
   const size = isEmpty ? null : (preview ?? last);
-  const onNote = notesOn(props);
+  const onNote = useNotes(props);
   const origin = picture?.origin;
   return (
     <OpenButton
@@ -310,6 +307,7 @@ function LivePicture({
 }: PictureProps & { Picture: NonNullable<DrawingKind['Picture']> }) {
   const { drawing, width, kind } = props;
   const { id, content } = drawing;
+  const onNote = useNotes(props);
   const { value: hasFont } = useLoaded(null, () =>
     loadFont().then(
       () => true,
@@ -334,7 +332,7 @@ function LivePicture({
       {isEmpty ? (
         <Empty kind={kind} />
       ) : hasFont ? (
-        <Picture content={content} onNote={notesOn(props)} />
+        <Picture content={content} onNote={onNote} />
       ) : (
         <div className="h-40 w-80 max-w-full rounded-md bg-hover" />
       )}

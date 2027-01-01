@@ -196,14 +196,14 @@ export function transact<T>(
   // Undo goes back step by step, so nothing may have happened in between, in no history.
   const isExtension =
     last &&
-    last.contents.length + contents.length === 0 &&
     mergeKey &&
     last.mergeKey === mergeKey &&
     last.turn === turn - 1 &&
     at - last.at < MERGE_WINDOW;
-  const merged = isExtension ? mergeChanges(last.changes, changes) : null;
+  const mergedContents = isExtension ? mergeContents(last.contents, contents) : null;
+  const merged = mergedContents && mergeChanges(last!.changes, changes);
   const entry = merged
-    ? { ...last!, changes: merged, at, turn }
+    ? { ...last!, changes: merged, contents: mergedContents, at, turn }
     : { id: nextEntryId++, label, changes, contents, mergeKey, restoresDates, at, turn };
   const earlier = merged ? undo.slice(0, -1) : undo;
   setStacks(scope, {
@@ -334,6 +334,22 @@ function mergeChanges(
     merged.set(change.id, { ...change, before: (first ?? change).before } as EntityChange);
   }
   return [...merged.values()];
+}
+
+/** Only a drawing that goes on from where the step before has left it, such as with a note that is being written. Null for everything else. */
+function mergeContents(
+  earlier: readonly ContentStep[],
+  later: readonly ContentStep[],
+): readonly ContentStep[] | null {
+  if (earlier.length + later.length === 0) return later;
+  const [[first, ...more], [next, ...others]] = [earlier, later];
+  const goesOn =
+    first?.kind === 'drawing' &&
+    next?.kind === 'drawing' &&
+    first.id === next.id &&
+    more.length + others.length === 0 &&
+    isSame(first.after, next.before);
+  return goesOn ? [{ ...next, before: first.before }] : null;
 }
 
 type Direction = 'undo' | 'redo';
