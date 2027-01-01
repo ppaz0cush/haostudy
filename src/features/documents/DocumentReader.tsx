@@ -1,4 +1,4 @@
-import { use, type ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import {
   BOX_NOTE_BLOCK,
   CALLOUT_BLOCK,
@@ -36,20 +36,28 @@ export function DocumentReader({
   blocks,
   className,
   showsEverything = false,
+  drawingAsItWas,
 }: {
   blocks: readonly DocBlock[];
   className?: string;
   /** Opens what is folded, for places where a text is looked through. */
   showsEverything?: boolean;
+  /** For an earlier version: a drawing that has looked different then. */
+  drawingAsItWas?: DrawingAsItWas;
 }) {
   return (
     <ShowsEverything value={showsEverything}>
-      <div className={cn('doc', className)}>
-        <Blocks blocks={blocks} />
-      </div>
+      <AsItWasContext value={drawingAsItWas}>
+        <div className={cn('doc', className)}>
+          <Blocks blocks={blocks} />
+        </div>
+      </AsItWasContext>
     </ShowsEverything>
   );
 }
+
+type DrawingAsItWas = (id: Id) => ReactNode | undefined;
+const AsItWasContext = createContext<DrawingAsItWas | undefined>(undefined);
 
 const LISTS: Record<string, 'ul' | 'ol'> = {
   bulletListItem: 'ul',
@@ -245,5 +253,6 @@ function BlockContent({ block }: { block: DocBlock }) {
 /** An earlier version of a page belongs to nobody, so nothing of it can be changed. */
 function ReadDrawing(props: { id: Id; caption: string; width: number | undefined }) {
   const pageOf = use(TextPlaceContext)?.ownerId;
-  return <DrawingView {...props} pageOf={pageOf} isReadOnly={!pageOf} />;
+  const asItWas = use(AsItWasContext)?.(props.id);
+  return asItWas ?? <DrawingView {...props} pageOf={pageOf} isReadOnly={!pageOf} />;
 }

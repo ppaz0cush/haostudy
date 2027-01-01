@@ -5,6 +5,7 @@ import {
   linesOfConcept,
   onlyUsedHere,
   pageLeads,
+  withoutAsked,
   type Adjacency,
   type Concept,
   type DrawingLead,
@@ -73,7 +74,10 @@ const usesIn = memoizeLatest(
     lines: Adjacency,
     isComplete: boolean,
   ): Uses => ({
-    countOf: (id) => (places.get(id)?.length ?? 0) + (lines.get(id)?.length ?? 0),
+    countOf: (id) => {
+      const [own, others] = [lines.get(id) ?? [], places.get(id) ?? []];
+      return withoutAsked(others, own).length + own.length;
+    },
     hasGraph: (id) =>
       pages.get(id)?.drawings.some(({ format }) => format === GRAPH_FORMAT) ?? false,
     hasDrawing: (id) => (pages.get(id)?.drawings.length ?? 0) > 0,

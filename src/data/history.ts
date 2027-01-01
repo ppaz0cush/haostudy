@@ -1,20 +1,16 @@
-import type { ContentTable, ContentVersions, StoredRecords } from '@/contract';
+import type { ContentTable, ContentVersions, DrawingThen, StoredRecords } from '@/contract';
 import {
   documentIdFor,
-  updateConcepts,
   type CollectionName,
   type DrawingContent,
   type Id,
   type TextCollection,
 } from '@/domain';
-import { getCachedDocument, loadDocument, replaceDocument, saveDocument } from './documents';
 import { getCachedDrawing, reserveDrawing, restoreDrawing } from './drawings';
 import { useEntities } from './entity-store';
 import type { RecordStates } from './gateway/history';
 import { getGateway, persistence } from './persistence';
-import { readContent } from './read-content';
 import { checkNow } from './sync';
-import { transact } from './transactions';
 
 const history = () => getGateway().history;
 
@@ -52,24 +48,52 @@ export async function readHistory<K extends CollectionName>(
   return history().readHistory(collection, id, before);
 }
 
+/** How the drawings of a page were when it had this earlier text. */
+export const readDrawingsThen = (owner: TextOwner, revision: number): Promise<DrawingThen[]> =>
+  history().readDrawingsThen(textIdOf(owner), revision);
+
 /**
- * Puts an earlier text in the place of the present one, which becomes a version itself. Fails when the present text
- * cannot be loaded or saved, because then there would be no way back. Returns how to undo it.
+ * Brings back an earlier text with its drawings as they were at that time. The server does it in one step, and what was there becomes a version. Fails when something of it is not saved yet, or while
+ * somebody has one of the drawings open, because a drawing is only saved as a whole. Returns how to undo it; undefined when there was no text before, or the same one.
  */
-export async function restoreText(owner: TextOwner, revision: number): Promise<() => void> {
+export async function restorePage(
+  owner: TextOwner,
+  revision: number,
+): Promise<(() => Promise<void>) | undefined> {
   const id = textIdOf(owner);
-  const { blocks } = await readVersion('documents', id, revision);
-  await secure('documents', id);
-  const stored = await readContent('documents', id);
-  await loadDocument(id);
-  const present = getCachedDocument(id);
-  if (stored && !present) throw new Error('The present text could not be loaded.');
-  replaceDocument(id, blocks);
-  link(owner, id);
-  return () => saveDocument(id, present?.blocks ?? [], blocks);
+  const goTo = async (wanted: number): Promise<number | null> => {
+    const drawings = await readDrawingsThen(owner, wanted);
+    const changing = drawings.flatMap((drawing) => (drawing.revision === null ? [] : drawing.id));
+    return withReserved(changing, async () => {
+      await secure('documents', id);
+      for (const drawingId of changing) await secure('drawings', drawingId);
+      const { before } = await history().restorePage(id, wanted);
+      await checkNow();
+      return before;
+    });
+  };
+  const before = await goTo(revision);
+  return before === null ? undefined : async () => void (await goTo(before));
 }
 
-/** Like `restoreText`. Fails also while somebody has the drawing open, because a drawing is only saved as a whole. */
+/** Runs something while nobody can draw in these. */
+async function withReserved<T>(ids: readonly Id[], run: () => Promise<T>): Promise<T> {
+  const releases: (() => void)[] = [];
+  try {
+    for (const id of ids) {
+      const release = await reserveDrawing(id);
+      if (!release) throw new Error(OPEN_ELSEWHERE);
+      releases.push(release);
+    }
+    return await run();
+  } finally {
+    for (const release of releases) release();
+  }
+}
+
+const OPEN_ELSEWHERE = 'One of its drawings is open in another tab. Close it there first.';
+
+/** The same for a single drawing. */
 export async function restoreDrawingVersion(
   id: Id,
   revision: number,
@@ -105,12 +129,4 @@ async function secure(table: ContentTable, id: Id): Promise<void> {
       'Your latest changes are not saved yet and would be lost. Try again when they are.',
     );
   }
-}
-
-/** A concept that lost its text, for example because its last undo came too late, gets it back this way. */
-function link({ collection, id }: TextOwner, documentId: Id): void {
-  if (useEntities.getState()[collection].get(id)?.documentId !== null) return;
-  transact({ label: 'Write document', undoable: false }, (tx) =>
-    updateConcepts(tx, [id], { documentId }),
-  );
 }

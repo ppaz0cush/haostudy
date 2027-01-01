@@ -1,5 +1,6 @@
 import type { Choice, Field, Folder, RelationshipType, TableView } from './entities';
 import {
+  ASKS_ABOUT_ID,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   IDEA_TYPE_ID,
   QUESTION_TYPE_ID,
@@ -81,9 +82,6 @@ const questions: TableView = {
   filter: { ...EMPTY_TABLE_FILTER, typeIds: [QUESTION_TYPE_ID] },
   columns: ['title', 'topics', 'priority', 'result', 'practiced', 'missed'],
 };
-
-/** A question asks about a concept. Only Tech has it, and only the user makes lines of it. */
-export const ASKS_ABOUT_ID = 'rlt_asks-about';
 
 const kind = (
   id: string,

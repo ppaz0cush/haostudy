@@ -21,6 +21,7 @@ const COUNTER = definePageBlock({
       </button>
     );
   },
+  begin: () => Promise.resolve(null),
   inWords: ({ name }) => `Counter ${name}`,
 });
 const block = (props: DocBlock['props']): DocBlock => ({

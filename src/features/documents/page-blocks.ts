@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { BLOCK_KINDS, type DocBlock, type Id, type Space } from '@/domain';
+import type { Contents } from '@/data';
+import { BLOCK_KINDS, type DocBlock, type Id, type Space, type Tx } from '@/domain';
 import { createRegistry } from '@/shared/lib/registry';
 
 /** Each property with the value that means “not set”, and no other types: this is what a block can store. */
@@ -13,6 +14,14 @@ export interface PageBlockProps<P extends BlockProps = BlockProps> {
   pageOf: Id | null;
   /** One step of Ctrl+Z in the text. Null where it can only be read. */
   onChange: ((props: Partial<P>) => void) | null;
+}
+
+/** What a new block has from the beginning. */
+export interface Beginning<P extends BlockProps = BlockProps> {
+  /** What undoing it is called, such as “Create question”. */
+  label: string;
+  /** Makes the records for it, in the same step as the block itself: one Ctrl+Z takes back both, in the text and everywhere else. */
+  make: (tx: Tx, contents: Contents) => Partial<P>;
 }
 
 /**
@@ -29,11 +38,10 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
   aliases: readonly string[];
   /** What a block has that says nothing. */
   props: P;
-  /**
-   * What a new one begins with. It may ask for something, and make records for it in one `transact`. Null: no block is added after all. Without it, the block is empty.
-   * The block itself is a step of the text: Ctrl+Z there takes only the block away, and never the records.
-   */
-  begin?: (pageOf: Id | null) => Partial<P> | null | Promise<Partial<P> | null>;
+  /** It may ask for something first. Null: no block is added after all. */
+  begin: (pageOf: Id) => Promise<Beginning<P> | null>;
+  /** What its copy on a page has that begins with a template. Null, or without this: the same. */
+  renew?: (props: P, pageOf: Id) => Promise<Beginning<P> | null>;
   /** Shows it, in the editor and where the page is only read. An error in it stays in the block. */
   Content: ComponentType<PageBlockProps<P>>;
   /** What another program gets when the block is copied. */
