@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startAi } from '../../testing/ai';
+import { signedInClient } from '../../testing/client';
 import { startProgram, type Program } from '../../testing/program';
 import { concept, connection, drawing, kind, removal, text } from '../../testing/records';
 
@@ -90,6 +91,25 @@ describe('an earlier version', () => {
     expect(await read()).not.toContain('x < 1;');
     await undo(answer.job);
     expect(await read()).toContain('x < 1;');
+  });
+
+  it('of a page that is shared comes back with the word that others can read it, and so does undoing', async () => {
+    const edited = await ai.ask('edit_text', {
+      job: 'Viết',
+      id: 'cpt_kafka',
+      changes: [{ action: 'add_at_end', markdown: 'Thêm' }],
+    });
+    const earlier = async () => {
+      const { versions } = await ai.ask('get_history', { id: 'cpt_kafka' });
+      const { revision } = versions.earlier[0];
+      return { job, id: 'cpt_kafka', revision, version: versions.current.version };
+    };
+    expect(await ai.ask('restore', await earlier())).not.toHaveProperty('isPublic');
+    await (await signedInClient()).ask('PUT', '/sharing/cpt_kafka');
+    expect(await ai.ask('restore', await earlier())).toMatchObject({
+      isPublic: expect.stringContaining('everybody who has its link'),
+    });
+    expect(await undo(edited.job)).toMatchObject({ readByOthers: ['Hàng đợi'] });
   });
 
   it('of a page brings back its drawings, also those that are not on it now, and one of them alone', async () => {

@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { MINDMAP_FORMAT, type DocBlock } from '@/domain';
+import { connectAi, press } from './ai';
 import { pageEditor } from './editors';
 import { expect, panel, test, visit, waitUntilSaved } from './fixtures';
 import type { TestServer } from './server';
@@ -306,6 +307,54 @@ test('strangers see everything that a page can have, and can follow only what is
     expect(problems).toEqual([]);
     await context.close();
   }
+});
+
+test('a shared graph shows a line that he draws on a private page, and he was told so', async ({
+  page,
+  browser,
+  server,
+}) => {
+  await visit(page, '/tech/concepts/cpt_how-kubernetes-works');
+  const address = await share(page);
+  await expect(message(page, /^Link to .* copied$/)).toContainText(
+    'every line between its concepts, with its note, wherever you draw it',
+  );
+  const { page: reader, context } = await openStranger(browser);
+  await reader.goto(address);
+  const graph = reader.getByRole('figure').first();
+  await expect(graph.getByText('Scheduler', { exact: true })).toBeVisible();
+  await expect(graph.getByText('hỏi trước')).toHaveCount(0);
+  const line = { directed: true, typeId: 'rlt_uses', note: '', ...DATES };
+  await createElsewhere(server, 'relationships', {
+    ...line,
+    id: 'rel_private',
+    sourceId: 'cpt_scheduler',
+    targetId: 'cpt_kubelet',
+    label: 'hỏi trước',
+  });
+  await reader.reload();
+  await expect(graph.getByText('hỏi trước')).toBeVisible();
+  await context.close();
+});
+
+test('when "Undo all" puts words back into a shared page, the message says that others see them', async ({
+  page,
+  server,
+}) => {
+  const ai = await connectAi(server, 'ChatGPT');
+  const job = 'Take out what is private';
+  await ai('edit_text', {
+    job,
+    id: 'cpt_raft',
+    changes: [{ action: 'add_at_end', markdown: 'One more line' }],
+  });
+  await visit(page, '/tech/concepts/cpt_raft');
+  await share(page);
+  await page.goto('/ai-activity');
+  await press(page, 'Undo all', job);
+  await expect(message(page, `Undone: “${job}”`)).toContainText(
+    '“Raft” is shared: others see how it is now.',
+  );
 });
 
 test.describe('without a connection', () => {

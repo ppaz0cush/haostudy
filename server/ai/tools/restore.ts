@@ -7,12 +7,14 @@ import type { RestoredPage } from '../../history/restoring/schema';
 import { restoreValues } from '../../history/restoring/values';
 import { restorePage } from '../../history/restoring/version';
 import { ApiError } from '../../http/errors';
+import { findAllPublic } from '../../public/links';
 import { countTypes } from '../../shared/deletion';
 import type { Editor } from '../../shared/edit';
 import { PATHS, urlOf } from '../addresses';
 import { readAddress } from '../pages';
 import { fitting } from '../size';
 import { tableOf } from '../things';
+import { READ_BY_OTHERS } from '../things/knowledge';
 import { defineChange } from '../tool';
 
 const ROOM_FOR_LIST = 10_000;
@@ -84,7 +86,12 @@ Only bring back what the user wants back. To take back what you have just done y
         table === 'drawings'
           ? await restoreDrawing(editor, { id, revision, drawnAt: version! })
           : await restorePage(editor, id, { revision, version });
-      return describeVersion(restored, { origin, space });
+      const isShared =
+        restored.owner && (await findAllPublic(editor.db, [restored.owner.id])).size > 0;
+      return {
+        ...describeVersion(restored, { origin, space }),
+        ...(isShared && { isPublic: READ_BY_OTHERS }),
+      };
     }
     if (table !== 'documents' && table !== 'drawings') {
       throw new ApiError(

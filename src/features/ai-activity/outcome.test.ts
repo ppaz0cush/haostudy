@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityStay, ActivityThing, AiJob, UndoProgress } from '@/contract';
-import { causeOf, describeOutcome } from './outcome';
+import { causeOf, describeOutcome, sayWhoReads } from './outcome';
 
 const job: AiJob = {
   id: 'job_1',
@@ -111,6 +111,30 @@ describe('what is said after undoing', () => {
     const { title } = outcome([], {}, { ...job, title: '👩‍💻'.repeat(80) });
     expect(title).toBe(`Undone: “${'👩‍💻'.repeat(59)}…”`);
   });
+});
+
+it('says which pages others can read as they are now, each of them once', () => {
+  const concept = (id: string, title: string) => ({
+    type: 'concept' as const,
+    id,
+    title,
+    exists: true,
+    of: null,
+  });
+  const page = (of: ActivityThing): ActivityThing => ({ ...of, type: 'document', id: 'doc', of });
+  const [plan, privateOne, raft] = [
+    concept('a', 'Plan'),
+    concept('b', 'Other'),
+    concept('c', 'Raft'),
+  ];
+  const isShared = (id: string) => id !== 'b';
+  expect(sayWhoReads([page(plan), plan, privateOne], isShared)).toBe(
+    ' “Plan” is shared: others see how it is now.',
+  );
+  expect(sayWhoReads([plan, page(raft)], isShared)).toBe(
+    ' “Plan” and “Raft” are shared: others see how they are now.',
+  );
+  expect(sayWhoReads([privateOne], isShared)).toBe('');
 });
 
 describe('why something stays', () => {

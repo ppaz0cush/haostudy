@@ -16,14 +16,19 @@ never costs money. A repair that costs him a step every day has to prevent somet
 **Accepted:**
 
 - What he has undone, an AI can bring back, and it can change what he has practiced. It is told to do that only when he asks, he sees it in "AI activity", and takes it back there (38).
-- One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests, also to a link of Render: limits for that need a domain of one's own.
+- One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests, also to a link of Render: limits for that need a domain of one's own. **With the link of a shared graph, he needs far fewer** (46, measured on 2027-01-02): each time that somebody
+  opens it, the database reads every line of its concepts, about 300 rows for 15 concepts with 45 lines and 6,000 for 120 with 1,560. Of the 5 million that are free in a day, that is enough for 17,000 or 850 times. Nothing is lost or costs money then, and "Stop sharing" on that page ends it.
 - A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
 - A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
 - A page of Render is a neighbor of HaoStudy for the browser, so it can set cookies for both: enough of them push the session out, and he has to sign in again, or are so large that Cloudflare refuses every request of this browser until they are deleted
   ([how](deployment.md#investigating-problems)). Public pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted. A private page has an origin of its own, which none of them can look into ([decision 0028](decisions/0028-private-pages.md)).
-- **A private page can send everywhere what stands in it,** also what he ticks and writes there: it is a program of somebody else. It gets nothing else of his. A page at that address can find out whether he has opened a private page at a link that it guesses, when that page has frames in it.
+- **A private page can send everywhere what stands in it,** also what he ticks and writes there: it is a program of somebody else. It can give away the key with which its script saves as well. Whoever has that reads and changes what this one page remembers, also later, until he signs out or deletes the page; it opens neither the page nor anything else. It gets nothing else of his. A page at that address can find out whether he has opened a private page at a link that it guesses, when that page has frames in it.
 - **Whoever uses his browser** while he is signed in can open his private pages there, also those for which this browser has a pass: up to 30 days after the last use, or until he signs out.
 - Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
+- **A page can look like the sign-in of HaoStudy.** No page can read what he types at the real address, and HaoStudy never asks for the password at the address of Render. He types it only where the address begins with that of the app.
+- **A line that he draws anywhere appears on a shared graph** that has both of its concepts, with his words and his note, and so does a new name of one of them (45). That is what he sees there as well. The app says so when he shares such a page, and in "How it works".
+- **An AI that may write** can write something private into a page that is public already. It cannot make one public, and is told when others can read what it changes.
+- **Going back to an earlier minute at Cloudflare, or to a stored copy,** also brings back what was public then ([how](deployment.md#working-on-it-by-command)).
 - **What is public** ([decision 0027](decisions/0027-sharing.md)): whoever has a link can pass it on and keep what he has seen. A picture is sent as it was added, so a photo can say where it was taken, and of one that is cropped in a drawing, the rest can be seen as well; the app says that when he shares such a page. Names on a graph are shown, also of concepts that are private. A page that has pictures of
   other websites lets these see the visitor, as every website does.
 - A browser that was signed out from another one keeps the images that it has loaded.
@@ -45,7 +50,12 @@ kinds of mistakes came back:
 - **An address beside the app is no stranger for the browser** (tried on 2026-12-30, before Render had one). `workers.dev` addresses with the same name are one "site", so `SameSite` sends the session along. Nothing could be read or changed,
   but the server answered until it looked at where a request comes from. HTML that he adds must never be sent as a page from the address of the app.
 
+- **The same way out is needed for everything that goes back** (44). "Undo all" left the link of a page alone that he had made public since, but put back its old HTML, from which an AI had taken something private: then everybody could read it. Whatever brings back an earlier state has to ask who can see it now. A shared **concept** does go back (47), because most jobs only add to a page and he wants to undo them there as well: the message names the pages that others can read, and an AI is told the same, also when it restores an earlier version.
+
+**Sharing and Render** were attacked on 2027-01-02, before they went online, by an agent that had not built them: unknown properties in every object of pages and drawings, markup in every text, hostile public and private pages in Chromium, Firefox and WebKit (frames, windows, workers, prefetching, cookies, forms, `blob:` pages), a stolen key of a page's
+script, raw requests to the door, and jobs of AIs. Found were 44 to 47; 44 is repaired, 45 and 47 are told, 46 stays. No page got to the session, to another private page or to HaoStudy.
+
 **Look again** when something changes about who gets in, what strangers can see (`server/public`), what keys and AIs may do, or what is loaded from elsewhere. Best is an agent that has not written it, that tries things instead of only reading, and that knows this page. Numbers go on
-with 44.
+with 48.
 
 **Nobody has looked at:** the settings at GitHub and Cloudflare, attacks against the running website, and the library that speaks the protocol of the AIs.
