@@ -19,6 +19,12 @@ describe('what was ticked on two computers', () => {
     expect(merged(base, mine, theirs)).toEqual(expected);
   }); // prettier-ignore
 
+  it('their numbers in a text that is no JSON, and not a number with a comma in it', () => {
+    expect(mergeTexts('0', '0,1', '0,2')).toBe('0,2,1');
+    expect(mergeTexts(undefined, '3', '0,2')).toBe('0,2,3');
+    expect(mergeTexts('1,200', '1,210', '1,220')).toBe('1,210');
+  });
+
   it('the last one counts for what both have changed, and for what nobody can take apart', () => {
     expect(merged({ level: 'mid' }, { level: 'senior' }, { level: 'junior' })).toEqual({ level: 'senior' }); // prettier-ignore
     expect(merged([true], [true, true], [false, false, false])).toEqual([true, true]);
@@ -75,6 +81,25 @@ describe('what was ticked on two computers', () => {
     expect(note).toBe(`${typed}\n${there}`);
     // Once, also when one of them has it already.
     expect(mergeTexts('a', 'a\nb c', 'a\nb c\nd e')).toBe('a\nb c\nd e');
+  });
+
+  it('notes that are short are both there as well, when it is sure that they are some', () => {
+    expect(merged({ value: '', isNote: true }, { value: 'ask Minh', isNote: true }, { value: 'acks?', isNote: true })).toEqual({ value: 'ask Minh\nacks?', isNote: true }); // prettier-ignore
+    expect(merged({ n: '' }, { n: 'read it again on Monday' }, { n: 'acks?' })).toEqual({ n: 'read it again on Monday\nacks?' }); // prettier-ignore
+    expect(merged({ day: '' }, { day: 'Saturday, January 2, 2027' }, { day: 'Friday, January 1, 2027' })).toEqual({ day: 'Saturday, January 2, 2027' }); // prettier-ignore
+  });
+
+  it('what somebody has written counts more than what is still empty on the other computer', () => {
+    // The page had kept nothing before, and writes everything with the first click.
+    const mine = { n: '', a: true, b: false, hours: 0, tags: [], week: [true, false] };
+    const theirs = { n: 'acks', a: false, b: true, hours: 5, tags: ['x'], week: [false, true] };
+    const both = { n: 'acks', a: true, b: true, hours: 5, tags: ['x'], week: [true, true] };
+    expect(merged(undefined, mine, theirs)).toEqual(both);
+    expect(merged(undefined, theirs, mine)).toEqual(both);
+    expect(merged(undefined, { a: false, b: true }, { b: false })).toEqual({ a: false, b: true });
+    // He has emptied what he saw, and that was not what is new there.
+    expect(merged({ n: 'old' }, { n: '' }, { n: 'old\nnew one' })).toEqual({ n: 'new one' });
+    expect(merged({ n: 'old' }, { n: '' }, { n: 'older' })).toEqual({ n: '' });
   });
 
   it('what only one of them has changed stays as he has written it, to the letter', () => {

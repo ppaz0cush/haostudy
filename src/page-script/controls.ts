@@ -19,8 +19,11 @@ export interface Name {
   /** For several that are called the same nevertheless. */
   count: number;
 }
+/** Whether other fields of the page are called the same, or are apart from the number in front: "1. review" and "2. review". */
+export type Others = 'same' | 'numbered' | undefined;
 export interface Found extends Name {
   control: Control;
+  others: Others;
 }
 
 const TEXT_TYPES =
@@ -47,7 +50,10 @@ const isEditable = (element: HTMLElement): boolean =>
 
 /** A page is not remembered with what he was looking for in it. */
 const isSearch = (input: HTMLInputElement): boolean =>
-  /^\W*(search|filter|find|tìm|lọc)/i.test(input.placeholder || input.ariaLabel || '');
+  // And not "Find out …" or "Tìm hiểu …", which ask for what he has learned.
+  /^[^\p{L}]*(search|filter|find(?! out)|tìm(?! hiểu)|lọc)(?!\p{L})/iu.test(
+    input.placeholder || input.ariaLabel || '',
+  );
 
 /** What changes with each click: "3/10", "40%" and "(3)". */
 const COUNTS = /\d+\s*(?:\/|of|trên)\s*\d+|\d+(?:[.,]\d+)?\s*%|[([]\s*\d+\s*[)\]]/gi;
@@ -61,7 +67,20 @@ const normalize = (text: string): string =>
 const STATE =
   /(?<!\p{L})(?:to ?do|not (?:started|done|yet)|done|completed?|finished|pending|in progress|incomplete|chưa (?:xong|hoàn thành|làm|học)|đã (?:xong|hoàn thành|làm|học)|hoàn thành|xong)(?!\p{L})/giu;
 const LONGEST = 160;
-const asLabel = (text: string): string => normalize(normalize(text).replace(STATE, ' '));
+const UNITS =
+  'day|week|month|step|phase|part|stage|level|chapter|module|lesson|unit|section|question|ngày|tuần|tháng|bước|phần|chương|bài|giai đoạn|câu';
+/** In a longer version of a page, "2. Kafka" is "3. Kafka", and "Day 2: Kafka" is "Day 3: Kafka". */
+const NUMBERED = new RegExp(
+  `^[^\\p{L}\\p{N}]*(\\d+(?:\\.\\d+)*\\s*(?:[.)](?!\\d)|[:–—-](?=\\s))|(?:${UNITS})\\s+\\d+(?![\\p{L}\\p{N}]))(?=.*\\p{L})`,
+  'iu',
+);
+/** What is left of the words in a page: "learn java streams". A number in front is set apart: "2. learn java streams". */
+export function asLabel(text: string): string {
+  const [whole = '', number = ''] = NUMBERED.exec(text.replace(/\s+/g, ' ')) ?? [];
+  const words = normalize(normalize(text.replace(/\s+/g, ' ').slice(whole.length)).replace(STATE, ' ')); // prettier-ignore
+  return number && words ? `${normalize(number)}. ${words}` : normalize(normalize(text).replace(STATE, ' ')); // prettier-ignore
+}
+export const withoutNumber = (label: string): string => label.replace(/^[^.]*\d\. /, '');
 
 /** The words in an element, without those in fields and buttons. In an element in which he can write, they can be others each time. */
 function wordsIn(node: Node, hasEditable = true): string {
@@ -150,6 +169,35 @@ function labelOf(control: Control): string {
   return 'value' in control ? '' : asLabel(wordsIn(control)).slice(0, LONGEST);
 }
 
+/** How many are done, in a heading: "3 tasks left", "done: 3". */
+const COUNTED_IN_HEADING = new RegExp(
+  ['(?<=(?<!\\p{L})(?:done|completed?|finished|solved|learned|left|remaining|total|progress|score|points|xp|streak|xong|hoàn thành|đã học|còn|còn lại|điểm|tiến độ) )\\d+(?= |$)',
+   '(?<= |^)\\d+(?= (?:\\p{L}+ ){0,2}(?:done|completed|finished|solved|learned|left|remaining|to go|xp|points|xong|hoàn thành|còn lại|điểm)(?!\\p{L}))'].join('|'), // prettier-ignore
+  'gu',
+);
+const asHeading = (words: string): string =>
+  normalize(normalize(words).replace(COUNTED_IN_HEADING, ' ')).slice(0, 80);
+const COUNTER = new RegExp(`(?<!(?:${UNITS}) )(?<= |^)\\d+(?= |$)`, 'gu');
+const withoutCounter = (heading: string): string => heading.replace(COUNTER, '#');
+/** What the headings were when somebody has looked last, and for those that have only counted since, what they were first. */
+let headings: readonly string[] = [];
+const firstHeadings = new Map<string, string>();
+/** Only ticks so far: a heading in which a number has changed by that is still the same one. With a button, it can be another week. */
+let isOnlyTicked = false;
+/** What the headings are called, in their order. */
+function nameHeadings(elements: readonly Element[]): readonly string[] {
+  const now = elements.map((element) => asHeading(wordsIn(element)));
+  if (isOnlyTicked && now.length === headings.length) {
+    for (const [index, heading] of now.entries()) {
+      const before = headings[index]!;
+      if (heading === before || withoutCounter(heading) !== withoutCounter(before)) continue;
+      firstHeadings.set(heading, firstHeadings.get(before) ?? before);
+    }
+  }
+  headings = now;
+  return now.map((heading) => firstHeadings.get(heading) ?? heading);
+}
+
 /** Of an ordinary element, what was in it when it was seen first. */
 const firstWords = new WeakMap<Control, string>();
 type OwnName = Omit<Name, 'section' | 'context' | 'count'>;
@@ -175,6 +223,7 @@ export function noteUse(target: EventTarget | null): Control | null {
   const control = element?.closest<Control>(CONTROLS) ?? element?.closest('label')?.control ?? null;
   const all = control ? allControls() : [];
   used = control && { control, index: all.indexOf(control), count: all.length, at: Date.now() };
+  isOnlyTicked = control instanceof HTMLInputElement && control.type === 'checkbox';
   return control;
 }
 export const isUsed = (control: Control | undefined): boolean =>
@@ -271,10 +320,14 @@ function contextOf(control: Control, label: string, depth: number): string {
 export function findControls(): Map<string, Found> {
   followUsed();
   const all: (OwnName & { control: Control; section: string })[] = [];
+  const elements = Array.from(document.querySelectorAll(`${HEADINGS},${CONTROLS}`));
+  const sections = nameHeadings(elements.filter((element) => !element.matches(CONTROLS))).values();
   let section = '';
-  for (const element of document.querySelectorAll(`h1,h2,h3,h4,h5,h6,summary,legend,${CONTROLS}`)) {
+  for (const element of elements) {
     if (!element.matches(CONTROLS)) {
-      section = normalize(wordsIn(element)).slice(0, 80);
+      const heading = sections.next().value ?? '';
+      // A large number at the top, such as how many are done, is no heading.
+      if (!/^[\d ]*$/.test(heading)) section = heading;
       continue;
     }
     const control = element as Control;
@@ -288,19 +341,36 @@ export function findControls(): Map<string, Found> {
     );
     repeated.set(way, Math.min(...depths));
   }
-  const found = new Map<string, Found>();
-  /** How many there were with this name so far. */
-  const counts = new Map<string, number>();
-  for (const one of all) {
+  const whole = all.map((one) => {
     const depth = repeated.get(`${one.kind}\n${one.label}`);
-    const context = depth ? contextOf(one.control, one.label, depth) : '';
-    const first = keyOf({ ...one, context, count: 0 });
-    const count = counts.get(first) ?? 0;
-    counts.set(first, count + 1);
-    const whole = { ...one, context, count };
-    found.set(keyOf(whole), whole);
+    return { ...one, context: depth ? contextOf(one.control, one.label, depth) : '' };
+  });
+  const found = new Map<string, Found>();
+  const [nameless, same, numbered] = [new Count(), new Count(), new Count()];
+  for (const one of whole) {
+    same.add(sameOf(one));
+    numbered.add(numberedOf(one));
+  }
+  for (const one of whole) {
+    const count = nameless.add(keyOf({ ...one, count: 0 })) - 1;
+    const others = same.of(sameOf(one)) > 1 ? 'same' : numbered.of(numberedOf(one)) > 1 ? 'numbered' : undefined; // prettier-ignore
+    found.set(keyOf({ ...one, count }), { ...one, count, others });
   }
   return found;
+}
+const HEADINGS = 'h1,h2,h3,h4,h5,h6,summary,legend';
+const sameOf = ({ kind, label, context }: Omit<Name, 'count'>): string =>
+  [kind, label, wordsOfContext(context)].join('\n');
+const numberedOf = ({ kind, label, context }: Omit<Name, 'count'>): string =>
+  [kind, withoutNumber(label), withoutNumber(wordsOfContext(context))].join('\n');
+class Count {
+  readonly #counts = new Map<string, number>();
+  add(name: string): number {
+    const count = this.of(name) + 1;
+    this.#counts.set(name, count);
+    return count;
+  }
+  of = (name: string): number => this.#counts.get(name) ?? 0;
 }
 
 const textOf = ({ text, value }: HTMLOptionElement): string => text.trim() || value;
@@ -314,12 +384,23 @@ export function valueOf(control: Control): Value {
 }
 
 /** What the page could call this, besides its words. */
-export const choicesOf = (control: Control): string[] =>
-  control instanceof HTMLSelectElement
-    ? Array.from(control.selectedOptions, ({ value }) => value)
-    : 'value' in control
-      ? []
-      : [control.textContent ?? ''];
+export function choicesOf(control: Control): string[] {
+  if (control instanceof HTMLSelectElement) return Array.from(control.selectedOptions, ({ value }) => value); // prettier-ignore
+  if (isSwitch(control)) return control.type === 'radio' ? [control.value] : [];
+  return 'value' in control ? [] : [control.textContent ?? ''];
+}
+
+/** What a script of the page has written into a field for a day or a time: usually today. Null when that is the HTML, or nothing. */
+export const dateByPage = (control: Control): string | null =>
+  control instanceof HTMLInputElement &&
+  ['date', 'month', 'week', 'time', 'datetime-local'].includes(control.type) &&
+  control.value !== '' &&
+  control.value !== control.defaultValue
+    ? control.value
+    : null;
+/** Whether it is for sentences of his own, and not for a number, a day or one word. */
+export const isForNotes = (control: Control): boolean =>
+  control instanceof HTMLTextAreaElement || !('value' in control);
 
 /** Whether a script of the page has ticked it, and not the HTML. */
 export const isTickedByScript = (control: Control): boolean =>
@@ -337,13 +418,14 @@ export function isEmpty(control: Control): boolean {
 export const isSame = (a: Value, b: Value): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Fills it in as if he had done it, so that the page counts it, moves its progress bar, and goes on from there. Returns whether that was possible: a choice can be missing, or come later. A page
- * that keeps its points would count them twice (`isSilent`).
+ * Fills it in as if he had done it, so that the page counts it, moves its progress bar, and goes on from there. Returns whether that was possible: a choice can be missing, or come later. With
+ * `isSilent`, the page hears nothing of it: it would count its points twice, or load itself again.
  */
 export function fillIn(control: Control, value: Value, isSilent = false): boolean {
   if (isSwitch(control)) {
     // Another button of the group is chosen in its place.
     if (control.type === 'radio' && value !== true) return true;
+    isOnlyTicked = true;
     // React and others listen to the click.
     if (control.checked !== value && !isSilent) quietly(() => control.click());
     if (control.isConnected && control.checked !== value) setIn(control, 'checked', value);
@@ -358,7 +440,7 @@ export function fillIn(control: Control, value: Value, isSilent = false): boolea
     } else setIn(control, 'value', options.find((option) => textOf(option) === value)?.value ?? '');
   } else if ('value' in control) setIn(control, 'value', value);
   else control.innerHTML = String(value);
-  for (const type of ['input', 'change']) {
+  for (const type of isSilent ? [] : ['input', 'change']) {
     quietly(() => control.dispatchEvent(new Event(type, { bubbles: true })));
   }
   return true;

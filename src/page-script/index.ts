@@ -34,6 +34,11 @@ function begin(): void {
     html,
     isLooping: loop.isLooping,
     onFill: loop.noteFilling,
+    onCounted: () => {
+      // Not only after a minute.
+      saving.noteAction();
+      beginAnew();
+    },
   });
   const local = createLocalStorage(memory, fields.noteWrite);
   for (const [name, storage] of [
@@ -59,6 +64,11 @@ function begin(): void {
     clearInterval(waiting);
     window.location.reload();
   };
+  const beginAnew = (): void => {
+    if (waiting) return;
+    waiting = window.setInterval(restart, 1_000);
+    restart();
+  };
   const saving = createSaving({
     token,
     version,
@@ -68,11 +78,8 @@ function begin(): void {
       const isOutdated = names.some(
         (name) => name.startsWith('l:') && !fields.isQuiet(name.slice(2)),
       );
-      if (!isOutdated) fields.follow(names);
-      else if (!waiting) {
-        waiting = window.setInterval(restart, 1_000);
-        restart();
-      }
+      if (isOutdated) beginAnew();
+      else fields.follow(names);
     },
   });
   saving.start();

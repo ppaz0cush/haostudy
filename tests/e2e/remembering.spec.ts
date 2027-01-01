@@ -601,6 +601,96 @@ test('a choice that loads the page again is not filled in for ever', async ({
   expect(loads).toBe(before);
 });
 
+test('a page that keeps only its points does not count them twice, and loading it often hides no tick', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await add(
+    page,
+    'points',
+    `<!doctype html><title>Points</title><h2>XP <b id="xp"></b></h2><div id="list"></div><script>
+      const steps = ['Streams', 'Generics', 'Records'].map((text) => ({ text, done: false }));
+      let xp = Number(localStorage.getItem('xp') || 0);
+      function draw() {
+        document.getElementById('xp').textContent = xp;
+        document.getElementById('list').innerHTML = steps.map((step, index) =>
+          '<label><input type="checkbox" ' + (step.done ? 'checked' : '') + ' onchange="toggle(' + index + ')"> ' + step.text + '</label>').join('');
+      }
+      function toggle(index) {
+        steps[index].done = !steps[index].done;
+        xp += steps[index].done ? 10 : -10;
+        localStorage.setItem('xp', xp);
+        draw();
+      }
+      draw();
+    </script>`,
+  );
+  const points = await open(context, baseURL!, 'points');
+  await untilSaved(points, async () => {
+    await points.getByLabel('Streams').check();
+    await points.getByLabel('Generics').check();
+  });
+  await expect(points.locator('#xp')).toHaveText('20');
+  // Only now, the page shows that it counts them again. So it begins anew once.
+  await Promise.all([
+    points
+      .waitForRequest((request) => request.isNavigationRequest())
+      .then(() => points.waitForRequest((request) => request.isNavigationRequest())),
+    points.reload(),
+  ]);
+  for (let count = 0; count < 6; count++) {
+    await expect(points.locator('#xp')).toHaveText('20');
+    await expect.poll(() => ticked(points)).toEqual(['Streams', 'Generics']);
+    await points.reload();
+  }
+  await expect.poll(() => ticked(points)).toEqual(['Streams', 'Generics']);
+  await untilSaved(points, () => points.getByLabel('Records').check());
+  await points.reload();
+  await expect.poll(() => ticked(points)).toEqual(['Streams', 'Generics', 'Records']);
+  await expect(points.locator('#xp')).toHaveText('30');
+});
+
+test('“Check all” in a long roadmap takes no time', async ({ page, context, baseURL }) => {
+  await add(
+    page,
+    'long',
+    `<!doctype html><title>Long</title><button onclick="checkAll()">Check all</button><div id="list"></div><script>
+      const kept = JSON.parse(localStorage.getItem('steps') || '{}');
+      const save = () => localStorage.setItem('steps', JSON.stringify(kept));
+      for (let step = 1; step <= 1500; step++) {
+        const label = document.createElement('label');
+        label.innerHTML = '<input type="checkbox"> Step ' + step;
+        const box = label.firstChild;
+        box.checked = !!kept[step];
+        box.onchange = () => { kept[step] = box.checked; save(); };
+        document.getElementById('list').append(label);
+      }
+      function checkAll() {
+        document.querySelectorAll('input').forEach((box, index) => { box.checked = kept[index + 1] = true; });
+        save();
+      }
+    </script>`,
+  );
+  const long = await open(context, baseURL!, 'long');
+  const busy = (act: () => Promise<unknown>) =>
+    long
+      .evaluate(() => performance.now())
+      .then(async (start) => {
+        await act();
+        // Everything that comes after a click has had its turn by then.
+        await long.waitForTimeout(1_700);
+        return (await long.evaluate(() => performance.now())) - start;
+      });
+  expect(await busy(() => long.getByRole('button').click())).toBeLessThan(3_500);
+  expect(await long.locator('input:checked').count()).toBe(1_500);
+  expect(await busy(() => long.getByLabel('Step 700', { exact: true }).click())).toBeLessThan(
+    5_000,
+  );
+  await long.reload();
+  await expect.poll(() => long.locator('input:checked').count()).toBe(1_499);
+});
+
 test('a page with a clock does not save every second', async ({ page, context, baseURL }) => {
   const html = `<!doctype html><title>Clock</title><p id="time"></p><label><input type="checkbox"> Pods</label>
     <script>let seconds = Number(localStorage.seconds ?? 0);
