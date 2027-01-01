@@ -22,8 +22,5 @@ export * from './table-practice';
 export * from './table-sorting';
 export * from './text';
 export * from './tidying';
-<<<<<<< HEAD
 export * from './tree';
-=======
 export * from './uses';
->>>>>>> a5144917

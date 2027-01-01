@@ -36,7 +36,6 @@ FROM workspaces w CROSS JOIN (VALUES
 ) t
 WHERE w.status = 'current-tech' OR (w.status = 'current-life' AND t.column1 <> 'rlt_asks-about');
 
-<<<<<<< HEAD
 -- What a concept is and has in Tech and Life. Nothing checks here whether the type, or the topic above, exists, because tables from before must not need newer ones. Whoever reads leaves
 -- out what does not.
 ALTER TABLE concepts ADD COLUMN type_id TEXT;
@@ -162,7 +161,7 @@ WHERE w.status = 'current-tech' OR (w.status = 'current-life' AND t.column1 = 't
 
 -- What a filter looks for in the texts of fields, in the form in which the search has everything: {"missed":"…","<id of a field>":"…"}. SQLite cannot ignore accents. Null where there is none.
 ALTER TABLE search_texts ADD COLUMN fields TEXT;
-=======
+
 -- To which concepts each text and each drawing leads, and which drawings a text shows, so that nobody has to take all of them apart to say where a concept is used.
 -- It is derived, and server/uses keeps it up to date with the log of changes. As with search_texts (0002_search_texts.sql), there are no references to other tables.
 CREATE TABLE uses (
@@ -182,4 +181,3 @@ CREATE TABLE uses_progress (
   head TEXT NOT NULL,
   form INTEGER NOT NULL                  -- raised when something else is taken for a use: then all of it is made again
 ) STRICT, WITHOUT ROWID;
->>>>>>> a5144917
