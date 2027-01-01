@@ -309,6 +309,10 @@ export const CHAPTERS: readonly Chapter[] = [
           <b>Deleting a topic, a folder or a table view</b> deletes no concept.
         </li>
         <li>
+          <b>A graph on a shared page</b> shows others every line between its concepts, with its
+          note, wherever you draw it.
+        </li>
+        <li>
           <b>A page in Render is private</b> and remembers what you tick, until you make it public.
         </li>
         <li>

@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import type { AiJob } from '@/contract';
-import { takeBackAiJob, type UndoDirection } from '@/data';
+import { takeBackAiJob, useSharing, type UndoDirection } from '@/data';
 import type { Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { tell } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { describeOutcome, nameOfJob } from './outcome';
+import { describeOutcome, nameOfJob, sayWhoReads } from './outcome';
 
 export interface RunningJob {
   direction: UndoDirection;
@@ -48,7 +48,12 @@ export async function takeBack(job: AiJob, direction: UndoDirection): Promise<vo
       );
       return;
     }
-    const { title, description } = describeOutcome(job, direction, done);
+    const { conceptIds } = useSharing.getState();
+    const outcome = describeOutcome(job, direction, done);
+    const { title } = outcome;
+    const readers =
+      done.changed > 0 ? sayWhoReads(done.job.things, (id) => conceptIds.has(id)) : '';
+    const description = `${outcome.description}${readers}`;
     if (direction === 'bring-back' && done.stayCount > 0) {
       // Unlike what was not undone, it is not shown anywhere else.
       void tell(title, description);

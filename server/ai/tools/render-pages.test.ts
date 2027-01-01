@@ -246,4 +246,29 @@ describe('its job is taken back', () => {
       'Tôi đặt: old',
     ]);
   });
+
+  it('but HTML that only he could see does not become public by that', async () => {
+    const [plan, known] = [await add({ link: 'plan' }), await add({ link: 'known' })];
+    await change(known.id, { isPublic: true });
+    const job = 'Take out what is private';
+    await save({ id: plan.id, title: 'Plan', html: 'clean', version: plan.version }, job);
+    const last = await save({ id: known.id, html: 'clean', version: known.version }, job);
+    await change(plan.id, { isPublic: true });
+
+    const { stays } = await undo(last.job);
+    expect(stays.map(({ stays: { fields } }) => fields)).toEqual([['isPublic']]);
+    expect((await pages()).map(({ title }) => title)).toEqual(['Lộ trình', 'Lộ trình']);
+    expect(await stranger('plan')).toBe('clean');
+    // Everybody could read this one before.
+    expect(await stranger('known')).toBe(HTML);
+
+    await change(plan.id, { isPublic: false });
+    expect((await undo(last.job)).stays).toEqual([]);
+    expect((await read('plan')).html).toBe(HTML);
+    await change(plan.id, { isPublic: true });
+    expect((await undo(last.job, true)).stays.map(({ stays: { fields } }) => fields)).toEqual([
+      ['isPublic'],
+    ]);
+    expect(await stranger('plan')).toBe(HTML);
+  });
 });
