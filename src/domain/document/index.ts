@@ -12,7 +12,6 @@ export * from './markdown-writer';
 export * from './merge-blocks';
 export * from './noted';
 export * from './notes-in-text';
-export * from './outline';
 export * from './passage';
 export * from './plain-text';
 export * from './replace-with-markdown';

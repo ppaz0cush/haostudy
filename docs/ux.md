@@ -39,12 +39,12 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                  |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip |
 | Nothing to show              | `EmptyState` with the next sensible action                                        |
-| Nobody would miss it         | Nothing at all, without a heading: `DocumentOutline`                              |
+| Nobody would miss it         | Nothing at all, without a heading: `AppearsIn`                                    |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                     |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                               |
 
 **Everything the user writes can have several lines.** Shift+Enter starts a new one, and in notes Enter does. A field grows up to five lines (`MAX_LINES`)
-and scrolls then. A row of a table is as high as its line breaks need, also up to five lines: give the column `text`, and show it with `CELL_TEXT`. Nothing is
+and scrolls then. Only the name of a concept on its page is always there completely. A row of a table is as high as its line breaks need, also up to five lines: give the column `text`, and show it with `CELL_TEXT`. Nothing is
 ever cut off in what is stored. Where there is only one line, such as in the sidebar, in tabs, tags and menus, a line break looks like a space. Only searches,
 addresses, dates, passwords, names of keys and captions of drawings have a single line.
 
