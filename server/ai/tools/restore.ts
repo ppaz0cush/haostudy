@@ -1,10 +1,12 @@
 import { z } from '@hono/zod-openapi';
+import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
+import { ONLY_HE_RATES } from '../../concepts/schema';
 import { restoreFromTrash } from '../../history/restoring/entry';
 import { restoreOwnerless } from '../../history/restoring/ownerless';
-import type { RestoredVersion } from '../../history/restoring/schema';
+import type { RestoredPage } from '../../history/restoring/schema';
 import { restoreValues } from '../../history/restoring/values';
-import { restoreDrawing, restoreText } from '../../history/restoring/version';
+import { restoreText } from '../../history/restoring/version';
 import { ApiError } from '../../http/errors';
 import { countTypes } from '../../shared/deletion';
 import type { Editor } from '../../shared/edit';
@@ -13,15 +15,18 @@ import { readAddress } from '../pages';
 import { fitting } from '../size';
 import { tableOf } from '../things';
 import { defineChange } from '../tool';
+import { ONLY_THE_USER_DRAWS } from './gone';
 
 const ROOM_FOR_LIST = 10_000;
+/** Only the user changes them. */
+const HIS: readonly (TableName | null)[] = ['relationships', 'relationshipTypes'];
 
 export const restoreTool = defineChange({
   name: 'restore',
   title: 'Restore',
   description: `Brings back what was deleted, or how something was before. There are four ways:
 - \`entry\`: something from the trash. list_trash has the entries; one is everything that was deleted together, and all of it comes back that is still deleted: a concept with its page, its drawings and its lines. \`stays\` says what could not, and why. If it needs something else that is deleted, restore that first, and then the same entry again.
-- \`id\`, \`revision\` and \`version\`: an earlier version of the page of a concept, or of a drawing. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
+- \`id\`, \`revision\` and \`version\`: an earlier version of the text of a page. Its drawings stay as they are now: only the user puts an earlier version of a drawing back, in the app. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
 - \`id\`, \`revision\`, \`version\` and \`fields\`: some fields of anything get back what they were \`before\` a change. The revision is one of \`changes\` in get_history, and \`fields\` are names from there. All other fields stay as they are now.
 - \`id\` alone: a text or drawing that nothing leads to (list_trash with \`withoutOwner\`). It goes back to what it was written for, or gets a new concept.
 
@@ -35,7 +40,7 @@ Only bring back what the user wants back. To take back what you have just done y
     revision: z.int().min(0).optional().meta({ description: 'From get_history' }),
     version: z.string().optional().meta({
       description:
-        'Together with the revision: the present `version` from get_history, of the text or drawing (`versions.current`), or of the thing itself for `fields`. If the user has changed it since, nothing is restored',
+        'Together with the revision: the present `version` from get_history, of the text (`versions.current`), or of the thing itself for `fields`. If the user has changed it since, nothing is restored',
     }),
     fields: z.array(z.string()).min(1).max(50).optional().meta({
       description: 'For example ["title", "topicIds"]. Without it, the revision is one of the text',
@@ -48,7 +53,6 @@ Only bring back what the user wants back. To take back what you have just done y
   covers: [
     'POST /trash/{id}/restore',
     'POST /documents/{id}/restore',
-    'POST /drawings/{id}/restore',
     'POST /history/{id}/restore',
     'POST /ownerless/{id}/restore',
   ],
@@ -73,16 +77,18 @@ Only bring back what the user wants back. To take back what you have just done y
       if (revision === undefined) {
         throw new ApiError('bad_request', 'revision: is needed, get_history has it');
       }
+      if (fields.includes('status')) throw new ApiError('refused', ONLY_HE_RATES);
+      if (HIS.includes(await tableOf(editor.db, id))) {
+        throw new ApiError('refused', ONLY_THE_USER_DRAWS);
+      }
       const earlier = { revision, fields, overruled };
       return restoreValues(editor, id, earlier, version);
     }
     const table = await tableOf(editor.db, id);
     if (revision !== undefined) {
-      const restore = table === 'drawings' ? restoreDrawing : restoreText;
-      return describeVersion(await restore(editor, id, revision, version), {
-        origin,
-        space,
-      });
+      if (table === 'drawings') throw new ApiError('refused', ONLY_THE_USER_DRAWS);
+      const restored = await restoreText(editor, id, revision, version);
+      return describeVersion(restored, { origin, space });
     }
     if (table !== 'documents' && table !== 'drawings') {
       throw new ApiError(
@@ -108,7 +114,7 @@ async function restoreEntry(editor: Editor, entry: Id): Promise<object> {
 
 type Place = Parameters<typeof urlOf>[0];
 
-const describeVersion = ({ owner, ...content }: RestoredVersion, place: Place): object => ({
+const describeVersion = ({ owner, ...content }: RestoredPage, place: Place): object => ({
   ...content,
   ...(owner && { title: owner.title, url: urlOfOwner(owner.type, owner.id, place) }),
   note: 'What was there before is a version in its history now',

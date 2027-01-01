@@ -36,12 +36,12 @@ export const readConcept: Reader = async ({ DB: db }, id) => {
     getConcept(db, id, [...parts]),
     isPracticed ? listResults(db, id, { limit: SHOWN_RESULTS, offset: 0 }) : null,
   ]);
-  const { document, lines = [], appearsIn = [], title, topicIds: _, ...fields } = concept;
+  const { document, lines = [], appearsIn = [], title, type, topicIds: _, ...rest } = concept;
   return {
     title,
     text: document?.markdown ?? '',
     path: PATHS.concept(id),
-    fields: { ...fields, ...textVersionOf(document) },
+    fields: { ...(type && { type }), ...rest, ...textVersionOf(document) },
     lists: {
       lines: {
         items: lines.map((line) => seenFrom(id, line)),

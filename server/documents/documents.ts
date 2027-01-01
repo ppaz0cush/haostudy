@@ -14,6 +14,7 @@ import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
 import { withMarkdownInside } from './diagrams';
+import { requireHisUntouched } from './his';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
 import { partsOf, replaceIn, withoutNested } from './parts';
@@ -112,6 +113,7 @@ export function textEdit(
       const { blocks: after, linked } = fromAi
         ? linksToOutside(blocks, before)
         : { blocks, linked: [] };
+      if (!isEarlier) requireHisUntouched(before, after);
       writeText(copy, { owner, id: documentId, blocks: after, isEarlier });
       return {
         id: documentId,

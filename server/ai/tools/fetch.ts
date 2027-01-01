@@ -109,6 +109,8 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
       text: '',
       url: urlOf({ origin, space }, thing.path),
       metadata: {
+        // A concept says its own type instead, such as "question".
+        kind: NAMES[table],
         type: NAMES[table],
         // What was said once does not have to be said with every part.
         ...(from === 0 && describe(thing)),
