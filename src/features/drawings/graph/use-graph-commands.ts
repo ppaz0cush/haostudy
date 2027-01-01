@@ -47,7 +47,7 @@ import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
 import type { ArrowEdge, GraphCanvasNode } from './nodes';
-import { asDrawn, resizing, suggestSize } from './sizes';
+import { asDrawn, resizing, suggestSize, type Staying } from './sizes';
 
 /** From one node to a new one that is connected with it. */
 const APART = 76;
@@ -95,14 +95,15 @@ export function useGraphCommands({
       ),
     );
 
-  const add = (center: Point, from?: string) => {
-    const id = editing.add(center, { from, shape: usePreferences.getState().newNodeShape });
+  const add = (center: Point, from?: string, staying?: Staying) => {
+    const shape = usePreferences.getState().newNodeShape;
+    const id = editing.add(center, { from, shape, staying });
     select([id]);
     return id;
   };
 
   /** Goes on in the direction in which the arrow to this one came, and to the right from the first one. */
-  const placeBeside = (id: string): Point | null => {
+  const placeBeside = (id: string): { center: Point; staying: Staying } | null => {
     const nodes = drawnNow();
     const node = nodes.find((one) => one.id === id);
     if (!node) return null;
@@ -115,7 +116,9 @@ export function useGraphCommands({
     const wanted = isDown
       ? { x: to.x, y: to.y + sign * (node.height / 2 + APART + size.height / 2) }
       : { x: to.x + sign * (node.width / 2 + APART + size.width / 2), y: to.y };
-    return findFreeCenter(nodes, wanted, size);
+    const isForward = sign > 0;
+    const staying = isDown ? (isForward ? 'top' : 'bottom') : isForward ? 'left' : 'right';
+    return { center: findFreeCenter(nodes, wanted, size), staying };
   };
 
   /** Puts a concept that exists on a node, and turns the arrows to it into lines. */
@@ -278,9 +281,8 @@ export function useGraphCommands({
     movable,
     canMakeConcepts: pageOf !== null,
     addBeside(id: string): void {
-      const center = placeBeside(id);
-      if (!center) return;
-      reveal([add(center, id)]);
+      const place = placeBeside(id);
+      if (place) reveal([add(place.center, id, place.staying)]);
     },
     /** Near this place, where it covers nothing. */
     addNear(wanted: Point): void {
