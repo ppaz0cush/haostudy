@@ -26,6 +26,7 @@ import {
   type DocBlock,
   type Drawing,
   type RichDocument,
+  type ConceptDefaults,
   type TableFilter,
 } from '@/domain';
 
@@ -93,7 +94,6 @@ const tableRule = z.object({
   value: ruleValue,
   muted: z.boolean(),
 });
-/** Also for the block `tableView`, which has it as JSON in its properties. */
 export const tableFilterSchema = z.object({
   text: z.string(),
   topicIds: z.array(id),
@@ -120,11 +120,16 @@ export const tableFilterSchema = z.object({
     ),
   }),
 }) satisfies z.ZodType<TableFilter>;
+const conceptDefaultsSchema = z.object({
+  typeId: id.nullable().optional(),
+  topicIds: ids.optional(),
+  status: z.enum(STATUSES).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  values: z.record(id, z.union([ids, z.string(), z.number()])).optional(),
+}) satisfies z.ZodType<ConceptDefaults>;
 export const tableViewLayoutSchema = z.object({
-  display: z.string(),
   sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
   columnWidths: z.record(z.string(), z.number()),
-  groupBy: z.string().nullable(),
 });
 
 const savedView = {
@@ -355,6 +360,7 @@ export const COLLECTION_SCHEMAS = {
     filter: tableFilterSchema,
     columns: z.array(z.string()),
     layout: tableViewLayoutSchema,
+    defaults: conceptDefaultsSchema,
     practiceOrder: z.enum(TABLE_PRACTICE_ORDERS),
     order: z.number(),
     ...timestamps,
