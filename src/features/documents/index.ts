@@ -1,6 +1,5 @@
 export { OutlinePlace, OutlineProvider } from './DocumentOutline';
 export { DocumentReader } from './DocumentReader';
-export type { WordsToConcept } from './editor-notes';
 export { EditableDocument, EditablePart, loadEditor } from './EditableDocument';
 export { diagramInWords, layerCount, LayerNumber, layerTab } from './layer-look';
 export { MentionedIn, MentionList } from './MentionedIn';

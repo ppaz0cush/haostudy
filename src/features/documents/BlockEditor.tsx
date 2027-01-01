@@ -24,6 +24,7 @@ import { BlockMenu } from './BlockMenu';
 import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
 import { continueBelow, continueLastLine, openAroundCursor, typeInto } from './cursor';
+import { createAppSteps } from './app-steps';
 import { createNotes, showNotes, type WordsToConcept } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
@@ -37,6 +38,13 @@ import { insertImageFile, storeInsertedImages } from './pasted-images';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 import type { StartingText } from './starting-texts';
+
+/** Ctrl+Z and its opposite, when it is the turn of a step that has also changed something else. */
+const takesStep = (event: KeyboardEvent, steps: ReturnType<typeof createAppSteps>): boolean => {
+  const pressed = keyOf(event);
+  if (pressed === SHORTCUTS.undo.keys) return steps.undo();
+  return [SHORTCUTS.redo.keys, 'mod+y'].includes(pressed) && steps.redo();
+};
 
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
@@ -61,8 +69,8 @@ export interface BlockEditorProps {
   isReadOnly?: boolean | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
-  /** Offers to make a concept of words with a note. The words become a link to it. */
-  onMakeConcept?: WordsToConcept | undefined;
+  /** Offers to make a concept of words with a note. */
+  makeConcept?: WordsToConcept | undefined;
   placeholder: string;
   /** Ends typing before the editor is there, and returns what was typed. */
   takeTyped: () => string;
@@ -80,7 +88,7 @@ export function BlockEditor({
   onlySection = null,
   isReadOnly = false,
   blockActions,
-  onMakeConcept,
+  makeConcept,
   placeholder,
   takeTyped,
 }: BlockEditorProps) {
@@ -163,13 +171,19 @@ export function BlockEditor({
     return change;
   });
 
-  const noteOptions = useRef({ onMakeConcept });
+  const noteOptions = useRef({ makeConcept });
   useEffect(() => {
-    noteOptions.current = { onMakeConcept };
+    noteOptions.current = { makeConcept };
   });
+  const [appSteps] = useState(() => createAppSteps(editor));
   const [notes] = useState(() =>
     createNotes(editor, () => ({
-      ...noteOptions.current,
+      makeConcept:
+        noteOptions.current.makeConcept &&
+        ((place, note) => {
+          noteOptions.current.makeConcept?.(place, note);
+          appSteps.add();
+        }),
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.current.save();
@@ -260,7 +274,7 @@ export function BlockEditor({
             startLine.current.querySelector('button')?.focus();
           } else if (IS_NEW && !isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
             notes.openSelected();
-          } else {
+          } else if (isReadOnly || !takesStep(event.nativeEvent, appSteps)) {
             if (event.key !== 'Enter') return;
             // While Chinese is typed, for example, Enter chooses the characters.
             if (event.nativeEvent.isComposing) return;

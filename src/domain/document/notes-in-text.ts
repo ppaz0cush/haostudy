@@ -241,19 +241,78 @@ export function withNoteAt(
   place: NotePlace,
   note: string,
 ): readonly DocBlock[] {
-  const index = blocks.findIndex(({ id }) => id === place.blockId);
-  if (index < 0) {
-    let isChanged = false;
-    const next = blocks.map((block) => {
-      const children = isChanged ? block.children : withNoteAt(block.children, place, note);
-      if (children === block.children) return block;
-      isChanged = true;
-      return { ...block, children: [...children] };
-    });
-    return isChanged ? next : blocks;
-  }
-  return blocks.with(index, withNoteOn(blocks[index]!, place, note));
+  return editBlock(blocks, place.blockId, (block) => withNoteOn(block, place, note));
 }
+
+/** Changes one block, wherever it is. The same list when it is not there. */
+function editBlock(
+  blocks: readonly DocBlock[],
+  id: Id,
+  edit: (block: DocBlock) => DocBlock,
+): readonly DocBlock[] {
+  const index = blocks.findIndex((block) => block.id === id);
+  if (index >= 0) return blocks.with(index, edit(blocks[index]!));
+  let isChanged = false;
+  const next = blocks.map((block) => {
+    const children = isChanged ? block.children : editBlock(block.children, id, edit);
+    if (children === block.children) return block;
+    isChanged = true;
+    return { ...block, children: [...children] };
+  });
+  return isChanged ? next : blocks;
+}
+
+/** The words lead to `href` now, and their note is gone, because it has become something else. Nothing changes when they are not there any more. */
+export const withLinkAt = (
+  blocks: readonly DocBlock[],
+  { blockId, words }: Required<NotePlace>,
+  href: string,
+): readonly DocBlock[] =>
+  editBlock(blocks, blockId, (block) => {
+    const { text } = lettersOf(block);
+    const start = text.startsWith(words.text, words.from)
+      ? words.from
+      : text.indexOf(words.text);
+    if (start < 0) return block;
+    let at = 0;
+    const inLine = (items: readonly DocInline[]): DocInline[] => {
+      const result: DocInline[] = [];
+      for (const item of items) {
+        const pieces = item.type === 'text' ? [item] : (item.content ?? []);
+        const length = pieces.reduce((sum, piece) => sum + piece.text.length, 0);
+        const [from, to] = [start - at, start + words.text.length - at];
+        at += length;
+        if (item.type !== 'text' || to <= 0 || from >= length) {
+          result.push(item);
+          continue;
+        }
+        const cut = (first: number, last: number) => ({ ...item, text: item.text.slice(first, last) });
+        const { note: _, code: __, ...styles } = item.styles;
+        const inside = { ...cut(Math.max(0, from), to), styles };
+        if (from > 0) result.push(cut(0, from));
+        const last = result.at(-1);
+        // Words of which some are bold are still one link.
+        if (from < 0 && last?.type === 'link' && last.href === href) last.content.push(inside);
+        else result.push({ type: 'link', href, content: [inside] });
+        if (to < length) result.push(cut(to, length));
+      }
+      return result;
+    };
+    const { content } = block;
+    if (!isTable(content)) return { ...block, content: inLine(content ?? []) };
+    const rows = content.rows.map((row) => ({
+      ...row,
+      cells: row.cells.map((cell) => {
+        const next = Array.isArray(cell)
+          ? inLine(cell)
+          : { ...cell, content: inLine(cell.content) };
+        // The sign behind each cell.
+        at += 1;
+        return next;
+      }),
+    }));
+    return { ...block, content: { ...content, rows } };
+  });
 
 function withNoteOn(block: DocBlock, { words }: NotePlace, note: string): DocBlock {
   if (!words) return withBlockNote(block, note);

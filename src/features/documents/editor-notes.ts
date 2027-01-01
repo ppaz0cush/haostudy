@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { bothNotes, type Id } from '@/domain';
+import { bothNotes, type Id, type NotePlace } from '@/domain';
 import { openNote } from '@/features/notes';
 import { findContents } from './block-place';
 import type { DocumentEditor } from './editor-schema';
@@ -157,6 +157,24 @@ function createDot(blockId: Id): HTMLElement {
   return dot;
 }
 
+/** As the stored text has them: a line break is a letter. */
+const lettersIn = (doc: Node, from: number, to: number): string =>
+  doc.textBetween(from, to, '', '\n');
+
+/** How many letters of the stored block are before a position in its content. There is one more behind each cell of a table. */
+function countLetters(content: Node, position: number): number {
+  if (content.isTextblock) return lettersIn(content, 0, position).length;
+  let count = 0;
+  content.descendants((node, start) => {
+    if (!node.isTextblock) return true;
+    const inside = Math.min(position - start - 1, node.content.size);
+    if (inside >= 0) count += lettersIn(node, 0, inside).length;
+    if (position > start + node.nodeSize) count += 1;
+    return false;
+  });
+  return count;
+}
+
 const noteAt = (node: Node | null | undefined): string =>
   String(node?.marks.find(({ type }) => type.name === 'note')?.attrs.stringValue ?? '');
 
@@ -222,13 +240,14 @@ export const noteLabel = (editor: DocumentEditor): string | null => {
   return target && (target.note ? 'Open note' : 'Add note');
 };
 
-/** Words that become a concept. Returns its id, or null when nothing was made after all. */
-export type WordsToConcept = (given: { title: string; note: string }) => Id | null;
+/** Makes a concept of words in the stored text, which become a link to it, in one step of the general history. */
+export type WordsToConcept = (place: Required<NotePlace>, note: string) => void;
 
 interface Options {
   /** Saves the text at once, also when the editor is gone. */
   save: () => void;
-  onMakeConcept: WordsToConcept | undefined;
+  /** Undefined where there are no concepts to make. */
+  makeConcept: WordsToConcept | undefined;
 }
 
 let nextId = 0;
@@ -241,7 +260,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
   const open = ({ blockId, words, note }: Target, isWriting: boolean, element?: Element) => {
     const id = ++nextId;
     const { doc } = editor.prosemirrorState;
-    const text = words ? doc.textBetween(words.from, words.to) : '';
+    const text = words ? lettersIn(doc, words.from, words.to) : '';
     change((opened) => {
       for (const old of [...opened.keys()].slice(0, -REMEMBERED)) opened.delete(old);
       opened.set(id, {
@@ -266,7 +285,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
       onChange: (value) => write(id, value),
       ...(words &&
         !isInLink &&
-        options().onMakeConcept && { onMakeConcept: (value: string) => link(id, value) }),
+        options().makeConcept && { onMakeConcept: (value: string) => becomeConcept(id, value) }),
       onClose: () =>
         change((opened) => {
           const one = opened.get(id);
@@ -306,27 +325,28 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
   };
 
   /** The words lead to their concept, which has the note now. */
-  const link = (id: number, value: string) => {
+  const becomeConcept = (id: number, value: string) => {
+    // So that the words have all of it again when this is taken back.
+    if (value !== key.getState(editor.prosemirrorState)?.opened.get(id)?.last) write(id, value);
+    const { doc } = editor.prosemirrorState;
     const note = key.getState(editor.prosemirrorState)?.opened.get(id);
-    const place = note?.words && placeOf(editor.prosemirrorState.doc, note);
-    if (!note || !place) return void write(id, value);
-    const title = editor.prosemirrorState.doc.textBetween(place.from, place.to);
-    const conceptId = options().onMakeConcept?.({ title, note: value });
-    if (!conceptId) return void write(id, value);
+    const place = note?.words && placeOf(doc, note);
+    const start = note && findContents(doc).get(note.blockId);
+    if (!note || !place || start === undefined) return;
     editor.transact((tr) => {
-      const { note: noteMark, link: linkMark } = tr.doc.type.schema.marks;
-      closeHistory(tr);
-      tr.removeMark(place.from, place.to, noteMark);
-      // Code cannot be a link.
-      tr.removeMark(place.from, place.to, tr.doc.type.schema.marks.code);
-      tr.addMark(place.from, place.to, linkMark!.create({ href: `/concepts/${conceptId}` }));
       // Within the link, the editor would offer to change it, in a bar above the text.
       const $end = tr.doc.resolve(place.to);
       const isLast = $end.parentOffset === $end.parent.content.size;
       const beside = isLast ? Math.max($end.start(), place.from - 1) : place.to + 1;
       tr.setSelection(TextSelection.create(tr.doc, beside));
     });
+    // The words are looked for in the text as it is stored.
     options().save();
+    const words = {
+      from: countLetters(doc.nodeAt(start)!, place.from - start - 1),
+      text: lettersIn(doc, place.from, place.to),
+    };
+    options().makeConcept?.({ blockId: note.blockId, words }, value);
     editor.focus();
   };
 
@@ -403,7 +423,7 @@ function placeOf(doc: Node, { blockId, words, last }: OpenedNote): { from: numbe
   });
   if (content.isTextblock) {
     if (last) found.push(...notesIn(doc.resolve(start + 1)).filter(({ note }) => note === last));
-    const at = content.textBetween(0, content.content.size).indexOf(text);
+    const at = lettersIn(content, 0, content.content.size).indexOf(text);
     if (found.length === 0 && at >= 0)
       found.push({ from: start + 1 + at, to: start + 1 + at + text.length });
   }

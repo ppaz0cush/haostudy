@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
+import { IS_NEW } from '@/shared/config/space';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import type { BlockActions } from './BlockHandle';
+import { makeConceptOf } from './concept-of-words';
 import { DocumentOutline } from './DocumentOutline';
-import type { WordsToConcept } from './editor-notes';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
 import { TextPlaceContext } from './open-diagram';
@@ -64,8 +65,6 @@ interface EditableDocumentProps {
   isReadOnly?: boolean;
   /** More for the menu of a block. */
   blockActions?: BlockActions;
-  /** Offers to make a concept of words with a note, in one step with what it changes itself. The words become a link to it. Null: nothing was made. */
-  onMakeConcept?: WordsToConcept;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
   /** Shows a diagram beside the text. Without it, it opens on top of the page. */
@@ -103,7 +102,6 @@ function OpenDocument({
   onlySection,
   isReadOnly,
   blockActions,
-  onMakeConcept,
   passage,
   onOpenDiagram,
   takeTyped,
@@ -170,7 +168,7 @@ function OpenDocument({
             onlySection={onlySection}
             isReadOnly={isReadOnly}
             blockActions={blockActions}
-            onMakeConcept={onMakeConcept}
+            makeConcept={IS_NEW && documentId ? (words, note) => makeConceptOf({ ownerId, documentId }, words, note) : undefined}
             takeTyped={takeTyped}
             onChange={(blocks, basedOn) => {
               if (documentId) {
