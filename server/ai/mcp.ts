@@ -17,11 +17,15 @@ import { createTranslator } from './words';
 
 const inToolWords = createTranslator(TOOLS);
 
+/** Only `npm run dev` has the one for drawing. When something is built, nothing of it is left. */
+const FOR_TRYING = import.meta.env.DEV ? [(await import('../testing/draw/tool')).drawTool] : [];
+const OFFERED: readonly Tool[] = [...TOOLS, ...FOR_TRYING];
+
 /** Always the same, so it is made while the server starts, and not out of the time that a request has. */
-const LIST = TOOLS.map(describeTool).map(
+const LIST = OFFERED.map(describeTool).map(
   (tool) => JSON.parse(inToolWords(JSON.stringify(tool))) as typeof tool,
 );
-const BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
+const BY_NAME = new Map(OFFERED.map((tool) => [tool.name, tool]));
 
 interface Result {
   content: Content[];
