@@ -78,12 +78,10 @@ export async function checkServer(
   for (const path of [
     '/render',
     '/',
-    '/main/concepts/none',
-    '/draft/concepts/none',
-    '/wiki/concepts/none',
     '/tech/concepts/none',
     '/life/concepts/none',
-    '/concepts/none',
+    // From before there were Tech and Life.
+    '/main/concepts/none',
   ]) {
     const answer = await get(path);
     page = await answer.text();

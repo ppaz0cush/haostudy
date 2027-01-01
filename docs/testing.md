@@ -39,7 +39,7 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/features/open-tab`, `server/open-tab`                                                                        | `npx vitest run open-tab`, `open-tab.spec`                                                                                                                     | `tests/e2e/open-tab.spec.ts`: in unit tests, one request cannot wake another one                |
 | `src/features/<name>`                                                                                             | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
 | `src/shared`, `src/app`, `src/navigation`                                                                         | their unit tests, then all scenarios                                                                                                                           | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
-| `tools`                                                                                                           | `npx vitest run --project tools`, `own-computer.spec`                                                                                                          | `tests/tools`                                                                                   |
+| `tools`                                                                                                           | `npx vitest run --project tools`                                                                                                                               | `tests/tools`                                                                                   |
 
 `<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
 topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
@@ -90,7 +90,6 @@ tabs and other things that take time are waited for by their effect, never for a
 - Every worker starts a server of its own (`tests/e2e/server.ts`), and every test gets a fresh browser profile and fresh demo
   content on it. Beside it runs the public Worker of Render, at `http://render.localhost:<port>`, as on the website: browsers find that name, Node does not. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
-- `own-computer.spec.ts` is the exception: it runs the real `npm start` and the tools, with a data folder and a port of its own.
 - `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would, with `server.inDraft` in Draft and `server.inWiki` in the Wiki, which are empty at first. `tests/e2e/canvas.ts` draws in Excalidraw
   and moves what is on its canvas. `tests/e2e/ai.ts` connects an AI.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
@@ -101,13 +100,11 @@ tabs and other things that take time are waited for by their effect, never for a
   the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
   folder with that name.
 
-**Ports.** 5180 is the user's own app and data; never test there. `npm run dev` takes 5181 or the next one that is free, and says which, because the others belong to
+**Ports.** `npm run dev` takes 5181 or the next one that is free, and says which, because the others belong to
 other agents. Starting it again tells the address as well. The tests take any free port.
 
-**Folders.** `npm start` builds the user's app next to the user's data (`~/.haostudy/versions`), the tests build into `dist-test`, and
-`npm run build` into `dist`. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
-`npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To try the real `npm start`, give it a folder, and it takes a free port:
-`npm start -- --data <empty folder>`. Scripts and pictures for a moment belong into `.tmp`, which Git ignores: `/tmp` is shared by all agents.
+**Folders.** The tests build into `dist-test`, `npm run build` into `dist`, and `npm start` where it is told. A running server delivers whatever is in its folder, so never build into one that belongs to somebody else.
+`npm run dev` keeps its data in `.wrangler`; delete that folder to begin again. To see the app as it is built for the website: `npm start -- --data <empty folder>`. Scripts and pictures for a moment belong into `.tmp`, which Git ignores: `/tmp` is shared by all agents.
 Within one worktree, Vite allows one development server, and two test runs at once delete each other's results.
 
 ## Looking at the app
