@@ -14,6 +14,7 @@ import { describeElements, tellElements } from './excalidraw/describe';
 import { describeGraph, tellGraph } from './graph/describe';
 import { describeBranches, tellMindmap } from './mindmap/describe';
 import type { DrawnElement } from './schema';
+import type { Knowledge } from './telling';
 
 /** What is drawn, in a simple form that is the same for every kind of drawing. */
 export function describeContent(content: DrawingContent): DrawnElement[] {
@@ -46,41 +47,36 @@ export async function describeDrawing(db: D1Database, stored: string): Promise<s
   );
 }
 
+/** Null for a kind that this version does not know. */
 async function tell(
   db: D1Database,
   content: DrawingContent,
   conceptIds: readonly Id[],
 ): Promise<string[] | null> {
-  const concepts = withIds('concepts', conceptIds);
-  const titleOf = (found: { value: { id: Id; title: string } }[]) => {
-    const titles = new Map(found.map(({ value }) => [value.id, value.title]));
-    return (id: Id) => titles.get(id);
-  };
-  switch (content.format) {
-    case GRAPH_FORMAT: {
-      const found = await read(db, {
-        concepts,
-        lines: select(
-          'relationships',
-          allOf([
-            belongsTo(conceptIds, 'relationships_by_source'),
-            isOneOf('t.target_id', conceptIds),
-          ]),
-        ),
-        kinds: all('relationshipTypes'),
-      });
-      const kinds = new Map(found.kinds.map(({ value }) => [value.id, value]));
-      return tellGraph(content, {
-        titleOf: titleOf(found.concepts),
-        adjacency: buildAdjacency(found.lines.map(({ value }) => value)),
-        kindOf: (id) => kinds.get(id),
-      });
-    }
-    case MINDMAP_FORMAT:
-      return tellMindmap(content, titleOf((await read(db, { concepts })).concepts));
-    case EMPTY_DRAWING.format:
-      return tellElements(content, titleOf((await read(db, { concepts })).concepts));
-    default:
-      return null;
-  }
+  const teller = TELLERS[content.format];
+  if (!teller) return null;
+  const { concepts, lines, kinds } = await read(db, {
+    concepts: withIds('concepts', conceptIds),
+    lines: select(
+      'relationships',
+      allOf([belongsTo(conceptIds, 'relationships_by_source'), isOneOf('t.target_id', conceptIds)]),
+    ),
+    kinds: all('relationshipTypes'),
+  });
+  const titles = new Map(concepts.map(({ value }) => [value.id, value.title]));
+  const byId = new Map(kinds.map(({ value }) => [value.id, value]));
+  return teller(content, {
+    titleOf: (id) => titles.get(id),
+    adjacency: buildAdjacency(lines.map(({ value }) => value)),
+    kindOf: (id) => byId.get(id),
+  });
 }
+
+/** In Excalidraw, arrows are only drawn. */
+const TELLERS: Readonly<
+  Record<string, (content: DrawingContent, knowledge: Knowledge) => string[]>
+> = {
+  [GRAPH_FORMAT]: tellGraph,
+  [MINDMAP_FORMAT]: tellMindmap,
+  [EMPTY_DRAWING.format]: (content, { titleOf }) => tellElements(content, titleOf),
+};
