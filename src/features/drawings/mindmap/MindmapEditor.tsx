@@ -22,12 +22,13 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
-import { historyTurns, redo, takeTurn, undo, useEntities } from '@/data';
+import { historyTurns, redo, takeTurn, transact, undo, useEntities } from '@/data';
 import {
   branchesIn,
   changeMap,
   findBranch,
   linkedItem,
+  makeConcept,
   wordsOnMindmap,
   writeMindmap,
   type Branch,
@@ -41,7 +42,11 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast, toastUndo } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
+import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
+import { showLineNote } from '../nodes/lines';
+import { storePages } from '../nodes/store-pages';
+import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
 import { BranchActionsContext, BranchView } from './BranchView';
@@ -251,6 +256,13 @@ function Canvas({
     if (focusId) showWanted(focusId);
   }, [focusId]);
 
+  const revealBeside = (id: string) => {
+    const canvas = area.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => bringIntoView(id));
+    observer.observe(canvas);
+    setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
+  };
   useImperativeHandle(onPage?.handle, () => ({
     setLink(ids, link) {
       const [id] = ids;
@@ -258,13 +270,7 @@ function Canvas({
       if (link) editing.link(id, link, titleFor(link));
       else editing.unlink(id);
     },
-    reveal(id) {
-      const canvas = area.current;
-      if (!canvas) return;
-      const observer = new ResizeObserver(() => bringIntoView(id));
-      observer.observe(canvas);
-      setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
-    },
+    reveal: revealBeside,
     take: () => null,
     focus,
     undo: () => {
@@ -297,8 +303,47 @@ function Canvas({
     return true;
   };
 
+  const pageOf = mapSupport?.pageOf ?? null;
+  /** In Tech and Life: the concept, its page and the branch are one step. */
+  const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
+    const branch = findBranch(editing.store.getState().map.root, id);
+    const text = (given.title ?? branch?.text ?? '').trim();
+    if (!branch || !pageOf || !text) return;
+    const note = given.note ?? branch.note ?? '';
+    editing.both(() => {
+      const made = transact({ label: 'Make a concept' }, (tx) =>
+        makeConcept(tx, { text, note, pageOf }),
+      );
+      storePages([made.document]);
+      return ({ root }) => {
+        const copy = findBranch(root, id);
+        if (!copy) return;
+        Object.assign(copy, { link: made.link, text: made.concept.title, isNamed: true });
+        delete copy.note;
+      };
+    });
+  };
+  const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {
+    const now = editing.store.getState().map;
+    const branch = findBranch(now.root, id);
+    const line = now.lines.find((one) => one.id === id);
+    if (!branch && !line) return showLineNote(id, anchor, isWriting);
+    const isText = branch && pageOf && branch.text.trim() && !targetOf(branch, knowledge)?.title;
+    showNoteOn((branch ?? line)!.text || 'this', {
+      anchor,
+      isWriting,
+      value: (branch ?? line)!.note,
+      onChange: (note) => editing.setNote(id, note),
+      ...(isText && { onMakeConcept: (note) => makeItConcept(id, { note }) }),
+    });
+  };
+
   const linkBranch = (branch: Branch, anchor: PopupAnchor) =>
     mapSupport?.pickLink(anchor, branch.text, {
+      onNamed: (title) => {
+        makeItConcept(branch.id, { title });
+        focus();
+      },
       onChosen: (link) => {
         if (!isAlreadyThere(link, branch.id)) editing.link(branch.id, link, titleFor(link));
         focus();
@@ -311,7 +356,18 @@ function Canvas({
   const commandsFor = (branch: Branch): BranchCommands => {
     const { link } = branch;
     const related = relatedTo(branch, map, knowledge);
+    const isConcept = targetOf(branch, knowledge)?.title != null;
     return {
+      ...(IS_NEW && {
+        makeConcept:
+          pageOf && !isConcept && branch.text.trim() ? () => makeItConcept(branch.id) : null,
+        note: (anchor) =>
+          showNote(
+            branch.id,
+            anchor instanceof Element ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0),
+            true,
+          ),
+      }),
       open: link ? (event) => onLink(link, event, branch.id) : null,
       link: mapSupport ? (anchor) => linkBranch(branch, anchor) : null,
       related:
@@ -340,6 +396,12 @@ function Canvas({
     const { x, bottom: y } = field.getBoundingClientRect();
     editing.cancel();
     mapSupport.pickLink({ x, y: y + 4 }, '', {
+      onNamed: (title) => {
+        editing.addNamed(added, title);
+        const { selectedId: id } = editing.store.getState();
+        if (id) makeItConcept(id, { title });
+        focus();
+      },
       onChosen: (link) => {
         if (!isAlreadyThere(link)) editing.addLinked(added, link, titleFor(link));
         focus();
@@ -356,7 +418,12 @@ function Canvas({
     editing.choose(id);
     if (isReadOnly) return;
     const isOwn = map.lines.some((line) => line.id === id);
-    const entries = isOwn ? lineMenu(editing, id, at) : (mapSupport?.connectionMenu(id, at) ?? []);
+    const note = IS_NEW
+      ? () => showNote(id, new DOMRect(at.x, at.y, 0, 0), true)
+      : undefined;
+    const entries = isOwn
+      ? lineMenu(editing, id, at, note)
+      : (mapSupport?.connectionMenu(id, at) ?? []);
     if (entries.length > 0) openMenu(at, entries);
   };
 
@@ -439,7 +506,7 @@ function Canvas({
     if (isOnButton && ['Enter', ' ', 'Tab'].includes(key)) return false;
     if (pressed === 'mod+z') editing.undo();
     else if (pressed === 'mod+shift+z' || pressed === 'mod+y') editing.redo();
-    else if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    else if (pressed !== 'alt+n' && (event.ctrlKey || event.metaKey || event.altKey)) return false;
     else if (key.startsWith('Arrow')) goTo(key);
     else if (key === 'Tab') {
       // Back to what stands before the canvas.
@@ -455,6 +522,9 @@ function Canvas({
       const branch = findBranch(map.root, selectedId);
       const node = area.current?.querySelector(`[data-id="${selectedId}"]`);
       if (branch && node) linkBranch(branch, node);
+    } else if (pressed === 'alt+n' && IS_NEW) {
+      const node = area.current?.querySelector(`[data-id="${selectedId}"]`);
+      if (node) showNote(selectedId, node, true);
     } else if (key.length === 1 || key === 'Process' || key === 'Dead') {
       // The key itself goes on into the field, so that every way of writing Vietnamese works.
       flushSync(() => editing.write(selectedId, ''));
@@ -517,7 +587,14 @@ function Canvas({
       }}
     >
       <BranchActionsContext
-        value={{ editing, toggleFold, onRefer: mapSupport ? refer : null, onWritten: focus }}
+        value={{
+          editing,
+          toggleFold,
+          onRefer: mapSupport ? refer : null,
+          onNote: showNote,
+          onOpened: revealBeside,
+          onWritten: focus,
+        }}
       >
         <ReactFlow<BranchNode>
           className={`mindmap ${drag ? 'mindmap-moving' : ''} ${connectingFrom ? 'mindmap-connecting' : ''}`}
@@ -623,6 +700,7 @@ function Canvas({
                 activeId={activeId}
                 chosenId={chosenId}
                 onChoose={openConnection}
+                onNote={showNote}
               />
             </svg>
             <svg className="map-lines map-lines-front">

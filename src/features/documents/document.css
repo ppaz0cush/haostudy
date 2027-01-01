@@ -296,6 +296,27 @@
     margin-block: 0.2em;
   }
 
+  /* ● is beside the block. */
+  .doc :is([data-block], summary):has(> .note-dot) {
+    position: relative;
+  }
+  /* The notes of a block, where everything in a text is shown. */
+  .doc-notes {
+    margin-block: 0.2em 0.5em;
+    padding-left: 0.8em;
+    border-left: 2px dotted var(--line-strong);
+  }
+  .doc .doc-notes p {
+    margin-block: 0;
+  }
+  .doc-folded > summary > .doc-notes {
+    grid-column: 2;
+  }
+  .doc .doc-notes-words {
+    font-size: 0.85em;
+    color: var(--fg-muted);
+  }
+
   .doc-unknown {
     border: 1px dashed var(--line-strong);
     border-radius: var(--radius-md);

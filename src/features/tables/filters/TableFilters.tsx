@@ -40,7 +40,9 @@ import { ConditionEditor } from './ConditionEditor';
 const DATES = [
   { key: 'updated', label: 'Modified', icon: Clock },
   { key: 'created', label: 'Created', icon: CalendarPlus },
-  ...(IS_PRACTICED ? ([{ key: 'practiced', label: 'Practiced', icon: CalendarCheck }] as const) : []),
+  ...(IS_PRACTICED
+    ? ([{ key: 'practiced', label: 'Practiced', icon: CalendarCheck }] as const)
+    : []),
 ] as const;
 
 export const isFiltered = ({ filter }: OpenTableView): boolean =>

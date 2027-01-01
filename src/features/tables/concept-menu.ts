@@ -1,6 +1,6 @@
 import { ListPlus, PanelRight, Pencil, Trash2 } from 'lucide-react';
 import type { Concept, Id } from '@/domain';
-import { conceptActions, conceptMenu } from '@/features/concepts';
+import { conceptMenu, removeConcepts } from '@/features/concepts';
 import type { ConceptFact } from '@/features/fields';
 import { openConcept } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -82,7 +82,7 @@ export function rowMenu(
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      onSelect: () => conceptActions.remove(ids),
+      onSelect: () => removeConcepts(ids),
     },
   ];
 }

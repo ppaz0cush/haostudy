@@ -31,10 +31,7 @@ const KEYS: Readonly<Record<string, string>> = {
   [SHORTCUTS.tableTopics.keys]: 'topics',
 };
 
-const titleColumn = (
-  renamedId: Id | null,
-  onRenamed: () => void,
-): DataTableColumn<Concept> => ({
+const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColumn<Concept> => ({
   id: TITLE,
   header: 'Name',
   width: 300,

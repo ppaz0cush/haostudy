@@ -5,5 +5,5 @@ import { openNote, type NoteRequest } from '@/features/notes';
 export const showNoteOn = (
   name: string,
   { value = '', ...request }: Omit<NoteRequest, 'label' | 'value'> & { value: string | undefined },
-): void =>
+): (() => void) =>
   openNote({ ...request, value, label: `Note on ${onOneLine(name).slice(0, 80) || 'this'}` });

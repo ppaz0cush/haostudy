@@ -7,7 +7,7 @@ import { Button, IconButton } from '@/shared/ui/Button';
 import { FoldingSection } from '@/shared/ui/FoldingSection';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
-import { nameOf } from '../concept-actions';
+import { nameOf } from '../concept-name';
 import { openLinePicker } from './LinePicker';
 
 const NONE: readonly Connection[] = [];

@@ -5,10 +5,17 @@ import type {
   NonDeletedExcalidrawElement,
 } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, DataURL } from '@excalidraw/excalidraw/types';
-import { storedLink, type DrawingContent, type JsonValue } from '@/domain';
+import {
+  storedLink,
+  wordsOnScene,
+  type DrawingContent,
+  type JsonValue,
+  type SceneElement,
+} from '@/domain';
 import { SPACE } from '@/shared/config/space';
 import { toDataUrl } from '@/shared/lib/data-url';
 import type { DrawingDraft, ReadFile } from '../engine';
+import { asStored } from './concept-links';
 import { createCopies } from './copies';
 
 declare global {
@@ -30,6 +37,10 @@ interface StoredScene {
 export const readScene = ({ scene }: DrawingContent): Pick<StoredScene, 'elements' | 'appState'> =>
   scene === null ? { elements: [] } : (scene as unknown as StoredScene);
 
+/** As everything that is not the library itself looks at elements. */
+export const byId = (elements: readonly ExcalidrawElement[]): ReadonlyMap<string, SceneElement> =>
+  new Map(elements.map((element) => [element.id, element as unknown as SceneElement]));
+
 /** Files are stored as attachments, so the scene is written without them. */
 const write = (elements: readonly ExcalidrawElement[], appState: Partial<AppState>) =>
   JSON.parse(serializeAsJSON(elements, appState, {}, 'local')) as StoredScene;
@@ -37,9 +48,10 @@ const write = (elements: readonly ExcalidrawElement[], appState: Partial<AppStat
 const copyElements = createCopies((elements: readonly ExcalidrawElement[]) =>
   elements.length === 0
     ? []
-    : write(elements, {}).elements.map((element) =>
-        element.link ? { ...element, link: storedLink(element.link, SPACE) } : element,
-      ),
+    : write(elements, {}).elements.map((stored) => {
+        const element = asStored(stored);
+        return element.link ? { ...element, link: storedLink(element.link, SPACE) } : element;
+      }),
 );
 
 export function toDraft(
@@ -55,12 +67,7 @@ export function toDraft(
   return {
     formatVersion: scene.version,
     scene: visible.length === 0 ? null : (scene as unknown as JsonValue),
-    plainText: visible
-      .flatMap((element) =>
-        // A frame has a name, which the server counts as well.
-        element.type === 'text' ? element.originalText : ('name' in element && element.name) || [],
-      )
-      .join('\n'),
+    plainText: wordsOnScene(byId(visible)),
     fileIds: [...new Set(fileIds)],
     readFile: (fileId) => {
       const file = files[fileId];

@@ -57,7 +57,8 @@ export const folderActions = {
     transact({ label: `Delete folder “${name}”` }, (tx) => deleteFolder(tx, id));
     toast({
       title: `Deleted folder “${onOneLine(name)}”${inside > 0 ? ` and ${plural(inside, 'folder')} in it` : ''}`,
-      description: 'Your concepts are all still there. The folder is in the trash, with its table views.',
+      description:
+        'Your concepts are all still there. The folder is in the trash, with its table views.',
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },

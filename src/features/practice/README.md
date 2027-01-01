@@ -1,7 +1,11 @@
 # practice
 
-Going through a table view one concept at a time, only in Tech. It takes the place of `revision` and of attempts ([design](../../../docs/redesign/design.md#features)). `startPractice` begins it from
-everywhere. Its button on every table view and the results on the page of a concept are plugged in: `TABLE_ACTIONS` in `features/tables` and `CONCEPT_SECTIONS` in `features/concepts`, by a line in
-`src/app/plugged-in.ts`.
+Going through a table view one concept at a time, only in Tech: answer without looking, open the page, rate yourself ([what it has to do](../../../docs/redesign/model.md#practice)). It takes the place of
+`revision` and of attempts.
 
-Until package D has built it, the page only says what would be practiced.
+- **`startPractice`** begins it from everywhere. Which concepts come and in which order is in the domain (`conceptsForPractice`), and so is what a rating does (`recordResult`, `correctResult`).
+- **`running-practice.ts`** only remembers where he is, in the browser and for all tabs. Every rating is stored at once as a result of its concept. So a reload goes on, and nothing is lost when this is
+  lost. After going back, the result of this practice is corrected, and none is added.
+- **Before the answer, only the name is shown.** Whatever else is added to the page comes after it, because it would help.
+
+Two things are plugged in by `src/app/plugged-in.ts`: the button on every table view (`practiceAction`), and the results on the page of a concept (`practiceHistory`).

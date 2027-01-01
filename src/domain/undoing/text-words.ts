@@ -1,6 +1,6 @@
 import type { DocBlock } from '../entities/document';
 import { inlineToText } from '../document/inline-text';
-import { cellContent, isTable, linesOf } from '../document/plain-text';
+import { cellContent, isTable, linesOf, noteLinesOf } from '../document/plain-text';
 
 const HAS_LETTER = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 /** Whoever makes two sentences of one also changes a comma, and the size of a letter. "C++" and "C#" are not "C". */
@@ -60,7 +60,10 @@ export function sentencesOf(block: DocBlock): readonly Sentence[] {
   if (known) return known;
   const { content, props } = block;
   const texts = isTable(content)
-    ? content.rows.flatMap(({ cells }) => cells.map((cell) => inlineToText(cellContent(cell))))
+    ? [
+        ...content.rows.flatMap(({ cells }) => cells.map((cell) => inlineToText(cellContent(cell)))),
+        ...noteLinesOf(block),
+      ]
     : linesOf(block);
   const shown = ['url', 'drawingId'].filter((name) => props[name]);
   const found = [

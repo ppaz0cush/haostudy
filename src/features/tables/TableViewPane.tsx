@@ -8,7 +8,7 @@ import {
   type Concept,
   type Id,
 } from '@/domain';
-import { conceptActions } from '@/features/concepts';
+import { removeConcepts } from '@/features/concepts';
 import { useFacts } from '@/features/fields';
 import { setPeekList } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -17,6 +17,7 @@ import { useTableKeys, type DataTableHandle } from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import { openMenu } from '@/shared/ui/overlays';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
+import { AddExampleContent } from './AddExampleContent';
 import { ColumnsButton } from './ColumnsButton';
 import { factEntries } from './concept-menu';
 import { clearFilter, isFiltered, TableFilters } from './filters/TableFilters';
@@ -103,7 +104,12 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
               My fields
             </Button>
           )}
-          <Button size="sm" variant="danger" icon={Trash2} onClick={() => conceptActions.remove(selectedIds)}>
+          <Button
+            size="sm"
+            variant="danger"
+            icon={Trash2}
+            onClick={() => removeConcepts(selectedIds)}
+          >
             Delete
           </Button>
         </SelectionBar>
@@ -150,6 +156,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
                 icon={Table2}
                 title="There is no concept yet"
                 description="Write a name below and press Enter, or use “New”."
+                action={<AddExampleContent />}
                 className="py-16"
               />
             )

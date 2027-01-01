@@ -1,9 +1,15 @@
-import { BlockNoteSchema, createCodeBlockSpec, type PartialBlock } from '@blocknote/core';
+import {
+  BlockNoteSchema,
+  createCodeBlockSpec,
+  defaultBlockSpecs,
+  type PartialBlock,
+} from '@blocknote/core';
 import { DIAGRAM_BLOCK, type DocBlock } from '@/domain';
 import { createCalloutBlock } from './CalloutBlock';
 import { createDiagramSpec, readInside } from './DiagramBlock';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
+import { STYLE_SPECS, withNotes } from './note-schema';
 import { createPluggedBlocks } from './PluggedBlock';
 
 const code = createCodeBlockSpec({
@@ -17,8 +23,10 @@ const code = createCodeBlockSpec({
 const { implementation } = code;
 
 /** The kinds of blocks that can be written. The reader must be able to show all of them. */
-export const schema = BlockNoteSchema.create().extend({
-  blockSpecs: {
+export const schema = BlockNoteSchema.create({
+  styleSpecs: STYLE_SPECS,
+  blockSpecs: withNotes({
+    ...defaultBlockSpecs,
     codeBlock: {
       ...code,
       implementation: {
@@ -36,7 +44,7 @@ export const schema = BlockNoteSchema.create().extend({
     diagram: createDiagramSpec(),
     // Only whoever brings them knows their types.
     ...(createPluggedBlocks() as object),
-  },
+  }),
 });
 
 export type DocumentEditor = typeof schema.BlockNoteEditor;

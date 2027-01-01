@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import { createNewConcept, selectRelationshipTypes, transact, useEntities } from '@/data';
-import {
-  createRelationship,
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  type Id,
-  type Tx,
-} from '@/domain';
+import { createRelationship, FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Tx } from '@/domain';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import { Input } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
-import { nameOf } from '../concept-actions';
+import { nameOf } from '../concept-name';
 
 /** The kind used last; the next line usually is of the same one. */
 const useLastLine = createPersistedStore('last-line-on-page', {

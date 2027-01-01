@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { use, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { DrawingView } from '@/features/drawings';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
+import { TextPlaceContext } from './open-diagram';
 
 interface ResizablePictureProps {
   id: Id;
@@ -27,6 +28,7 @@ export function ResizablePicture({
   onOpen,
   children,
 }: ResizablePictureProps) {
+  const pageOf = use(TextPlaceContext)?.ownerId;
   const frame = useRef<HTMLDivElement>(null);
   /** While it is dragged. Each movement would be a change of the text otherwise. */
   const [draggedTo, setDraggedTo] = useState<number | null>(null);
@@ -45,6 +47,7 @@ export function ResizablePicture({
     >
       <DrawingView
         id={id}
+        pageOf={pageOf}
         caption={caption}
         width={draggedTo === null ? width : draggedTo || undefined}
         {...(onOpen && { onOpen })}

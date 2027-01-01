@@ -135,6 +135,7 @@ export {
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
 export {
+  drawsConcepts,
   currentUses,
   findOnlyUsedHere,
   usesOf,

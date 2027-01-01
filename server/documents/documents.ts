@@ -2,6 +2,7 @@ import {
   blocksToMarkdown,
   isEmptyDocument,
   markdownToBlocks,
+  notesOf,
   replaceWithMarkdown,
   type DocBlock,
   type Id,
@@ -152,6 +153,20 @@ function requireNothingLost(endangered: readonly DocBlock[]): void {
   );
 }
 
+/** Every note that is not in the new text any more. Whoever rewrites a paragraph easily forgets what is not in its words. */
+function requireNotesKept(before: readonly DocBlock[], after: readonly DocBlock[]): void {
+  const notesIn = (blocks: readonly DocBlock[]): string[] =>
+    blocks.flatMap((block) => [...notesOf(block), ...notesIn(block.children)]);
+  const kept = new Set(notesIn(after));
+  const lost = notesIn(before).filter((note) => !kept.has(note));
+  if (lost.length === 0) return;
+  throw new ApiError(
+    'loses_formatting',
+    `Nothing was changed: these notes would disappear: ${lost.map((note) => JSON.stringify(note)).join(', ')}. Send them along, {==words==}{>>note<<} on words and {>>note<<} at the end of a block. Only if the user wants to lose them, or you change them on purpose: send "discardFormatting": true`,
+    { blockIds: [] },
+  );
+}
+
 /** What is only in one of two texts, compared by their outermost blocks. */
 function differenceOf(
   before: readonly DocBlock[],
@@ -178,10 +193,14 @@ export function textReplacement(
       if (markdown === undefined) {
         const existing = blocksById(before);
         const blocks = acceptBlocks(keepsLeftOut ? withLeftOut(sent, existing) : sent, existing);
+        if (!discardFormatting) requireNotesKept(before, blocks);
         return { blocks, ...differenceOf(before, blocks, (block) => JSON.stringify(block)) };
       }
       const { blocks, endangered } = replaceWithMarkdown(before, markdown, idPrefix);
-      if (!discardFormatting) requireNothingLost(endangered);
+      if (!discardFormatting) {
+        requireNothingLost(endangered);
+        requireNotesKept(before, blocks);
+      }
       // What has stayed is still the same object.
       return { blocks, ...differenceOf(before, blocks, (block) => block) };
     },
@@ -244,6 +263,7 @@ export function blockReplacement(
           withMarkdownInside(block, markdownToBlocks(markdown, idPrefix), idPrefix);
         if (inside) {
           if (!discardFormatting) requireNothingLost(inside.endangered);
+          if (!discardFormatting) requireNotesKept([block], [inside.block]);
           written = [inside.block];
           removed = [block];
           return written;
@@ -282,6 +302,7 @@ export function blockReplacement(
           ...others,
         ];
         removed = [block];
+        if (!discardFormatting) requireNotesKept(removed, written);
         return written;
       });
       if (!blocks) throw noSuchBlock(blockId);
