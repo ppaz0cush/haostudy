@@ -2,6 +2,7 @@ export * from './attempt-clock';
 export * from './confidence';
 export * from './document';
 export * from './drawn-nodes';
+export * from './join-drawings';
 export * from './entities';
 export * from './excalidraw';
 export * from './graph';
