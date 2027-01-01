@@ -6,6 +6,7 @@ import { describeProgress } from '../../activity/stays';
 import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
 import { pageQuery } from '../../http/schemas';
+import { findAllPublic } from '../../public/links';
 import { defineTool, forEachWorkspace } from '../tool';
 
 /** Even with long titles, so many fit into an answer. */
@@ -47,7 +48,7 @@ const undoInput = z.strictObject({
 export const undoAiJobTool = forEachWorkspace({
   name: 'undo_ai_job',
   title: 'Undo all of a job',
-  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
+  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash. \`readByOthers\` names pages that he has shared, and everybody who has their link sees them as they are now: tell him, because something that he did not want to show can be back.
 
 A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns. What he has undone himself (\`undoneBy\` in list_ai_activity is a browser) stays undone, unless he asks for exactly that.`,
   effect: 'changes',
@@ -57,6 +58,16 @@ A large job takes several calls: call it again with the same input until \`left\
     const { job, bringBack } = undoInput.parse(input);
     const progress = await takeBack(env.DB, job, bringBack, actorOf(session));
     const answer = await describeProgress(env.DB, job, progress);
-    return { ...answer, stays: answer.stays.slice(0, EXPLAINED) };
+    const concepts = new Map(
+      answer.job.things.flatMap((thing) =>
+        [thing, thing.of].flatMap((one) => (one?.type === 'concept' ? [[one.id, one.title]] : [])),
+      ),
+    );
+    const shared = await findAllPublic(env.DB, [...concepts.keys()]);
+    return {
+      ...answer,
+      stays: answer.stays.slice(0, EXPLAINED),
+      ...(shared.size > 0 && { readByOthers: [...shared].map((id) => concepts.get(id)) }),
+    };
   },
 });

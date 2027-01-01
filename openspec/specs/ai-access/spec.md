@@ -356,6 +356,13 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 - **WHEN** a job has changed, replaced or deleted pages of Render, and is undone
 - **THEN** they are as before, also their HTML, and what was deleted is there for the user alone
 - **AND** what he has done with a page since stays: a page that the job has made is not deleted once he has ticked something on it or made it public
+- **AND** HTML from before the user made a page public stays his alone: the page keeps what others see, this is named, and it goes back once he has made the page private
+
+#### Scenario: A page that is shared
+
+- **WHEN** a job has changed the page of a concept that the user has shared, and is undone or brought back
+- **THEN** the page goes back as any other, and the message names it as one that others see as it is now
+- **AND** an AI gets to know the same, also when it restores an earlier version of such a page
 
 #### Scenario: Something that an AI has brought back
 

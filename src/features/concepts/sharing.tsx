@@ -1,6 +1,7 @@
 import { Copy, Globe, GlobeLock } from 'lucide-react';
 import { useEffect } from 'react';
 import {
+  drawsConcepts,
   loadSharing,
   publicLinkOf,
   shareConcept,
@@ -37,7 +38,7 @@ async function share(concept: Concept): Promise<void> {
     toast({
       id: 'sharing',
       title: isCopied ? `Link to ${name} copied` : `${name} is shared`,
-      description: `Everybody who has the link can read this page without a password, also what you write there later.${hasCropped ? ' Of a picture that is cropped in a drawing, somebody who knows how can also see the rest.' : ''}`,
+      description: `Everybody who has the link can read this page without a password, also what you write there later.${drawsConcepts(concept.id) ? ' A graph or mindmap on it also shows every line between its concepts, with its note, wherever you draw it.' : ''}${hasCropped ? ' Of a picture that is cropped in a drawing, somebody who knows how can also see the rest.' : ''}`,
     });
   } catch (error) {
     // The answer can have been lost on its way back.

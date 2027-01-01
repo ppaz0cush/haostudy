@@ -26,4 +26,4 @@
 - Whoever has a link can pass it on, and keep what he has seen. Stopping only closes the door.
 - A page says to others what he writes in it from then on, so it says "Shared" at its top.
 - What is public is in no backup. In an installation that is restored, everything is private.
-- A name in a graph is shown, also when its concept is private. That is what he sees there as well.
+- A name in a graph is shown, also when its concept is private. That is what he sees there as well. So is every line between its concepts, with its words and its note, also one that he draws on a private page later: a line exists once. He is told when he shares it.

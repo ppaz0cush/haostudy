@@ -48,6 +48,12 @@ Everybody who has the link SHALL see the page as it is saved at that moment, rea
 - **THEN** he sees it in the whole window in its own size
 - **AND** a mindmap is completely unfolded there, because he cannot open a branch
 
+#### Scenario: A line that is drawn elsewhere
+
+- **WHEN** the user draws a line between two concepts of a graph or mindmap on a shared page, on whichever page he does that
+- **THEN** others see it there with its words and its note, as he does
+- **AND** the app has said so when he shared the page
+
 #### Scenario: A question on the page
 
 - **WHEN** the page has the block of a question
