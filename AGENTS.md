@@ -43,6 +43,9 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 
 ## Only when he asks for it
 
+**No new features that he has not requested. Ask him first** (his rule since 2027-01-02). That also goes for small ones: another button, menu entry, key, setting, option or page, and for anything that comes along with what he has asked for. Have you an idea, then tell him in one sentence and wait for his answer. Without asking,
+you repair mistakes, and do what his wish needs to work and to lose nothing. When he wants to discuss something, change nothing until he says "build it".
+
 Merging into `main`, which publishes, going back, touching his real data, spending money, and showing anything to others that is private now. A question such
 as "can we go back?" is not an order yet. He has allowed you to push your own branch and to open its pull request without asking.
 

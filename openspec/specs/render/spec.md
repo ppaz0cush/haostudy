@@ -74,11 +74,6 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 - **THEN** it stays above the list as not public yet, with the reason, and the user can try again
 - **AND** the browser asks before the page is closed
 
-#### Scenario: Asking an AI for a page
-
-- **WHEN** the user presses "Copy AI prompt"
-- **THEN** his own prompt for a visualization is in the clipboard, word for word
-
 ### Requirement: Changing and deleting
 
 The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. Nothing SHALL bring back HTML that was replaced or a page that was deleted, so the app SHALL ask before both.

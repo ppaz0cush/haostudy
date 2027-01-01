@@ -33,7 +33,6 @@ import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { toast } from '@/shared/ui/toast';
 import { addFiles, replaceWith } from './add-pages';
 import { AddPageDialog } from './AddPageDialog';
-import { AI_PROMPT } from './ai-prompt';
 import { LinkDialog } from './LinkDialog';
 import { attempt, copyLink, deletePages, openPage, pageMenu, setArchived } from './page-actions';
 import { pageColumns } from './page-columns';
@@ -58,14 +57,6 @@ function onTabChange(listener: () => void): () => void {
   window.addEventListener('hashchange', listener);
   return () => window.removeEventListener('hashchange', listener);
 }
-
-const copyPrompt = async (): Promise<void> => {
-  const isCopied = await attempt(
-    'The browser has not allowed to copy it',
-    navigator.clipboard.writeText(AI_PROMPT),
-  );
-  if (isCopied) toast({ id: 'copied', title: 'AI prompt copied' });
-};
 
 interface PageListProps {
   pages: readonly RenderPage[];
@@ -165,10 +156,7 @@ export function PageList({ pages, switcher }: PageListProps) {
     <main className="flex h-full flex-col">
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line bg-panel pr-3 pl-2">
         {switcher}
-        <Button variant="ghost" icon={Copy} onClick={() => void copyPrompt()} className="ml-auto">
-          Copy AI prompt
-        </Button>
-        {addButton}
+        <div className="ml-auto">{addButton}</div>
         <IconButton
           icon={Ellipsis}
           label="More"
