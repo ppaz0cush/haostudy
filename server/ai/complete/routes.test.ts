@@ -9,15 +9,7 @@ import { isForTheApp, readApi, type Api } from '../../testing/openapi';
 import { describeTool } from '../describe';
 import { LIST_KINDS, LISTS } from '../lists';
 import { TOOLS } from '../tools';
-import { AS_PLANNED, compareWithPlan } from '../../../tests/not-yet';
-import {
-  FINDS,
-  FOR_OPEN_TABS,
-  NO_INPUT,
-  ONLY_THE_APP,
-  ONLY_THE_USER,
-  OPERATIONS,
-} from './exceptions';
+import { FINDS, NO_INPUT, ONLY_THE_APP, ONLY_THE_USER, OPERATIONS } from './exceptions';
 
 let api: Api;
 let known: string[];
@@ -34,13 +26,10 @@ const toolsWith = (route: string) =>
 describe('every route of the API', () => {
   it('has a tool, or a reason why not', () => {
     expect(
-      compareWithPlan(
-        'routes',
-        known.filter((route) => !COVERED.includes(route) && !EXCEPTIONS.includes(route)),
-      ),
+      known.filter((route) => !COVERED.includes(route) && !EXCEPTIONS.includes(route)),
       `An AI cannot do what these routes do. Let a tool do it (server/ai/tools), and name the route in its \`covers\`.
 Only if an AI must not do it, or if it is nothing that the user would ever ask for, name it in server/ai/complete/exceptions.ts`,
-    ).toEqual(AS_PLANNED);
+    ).toEqual([]);
   });
 
   it('stands in one place only, and exists', () => {
@@ -67,10 +56,7 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
       .map(({ method, path }) => `${method} ${path.slice(API_PATH.length)}`)
       .map((route) => route.replaceAll(/:(\w+)/g, '{$1}'));
     expect(
-      routes.filter(
-        (route) =>
-          route !== 'GET /openapi.json' && !FOR_OPEN_TABS.includes(route) && !known.includes(route),
-      ),
+      routes.filter((route) => route !== 'GET /openapi.json' && !known.includes(route)),
       'Make these routes with `createRoute`, like all others',
     ).toEqual([]);
   });
@@ -106,9 +92,9 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
         .map((name) => `${route} ${name}: not in ${tools.map((tool) => tool.name).join()}`);
     });
     expect(
-      compareWithPlan('inputs', missing),
+      missing,
       'Give the tool an input with the same name, or write in NO_INPUT (server/ai/complete/exceptions.ts) why an AI does not need it',
-    ).toEqual(AS_PLANNED);
+    ).toEqual([]);
   });
 
   it('has a list with the same filters', () => {
@@ -120,23 +106,17 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
         .filter((name) => !LISTS[kind].filters.includes(name))
         .map((name) => `${kind}: ${name}`);
     });
-    expect(
-      compareWithPlan('filters', missing),
-      'Let the list have these filters as well (server/ai/lists.ts)',
-    ).toEqual(AS_PLANNED);
+    expect(missing, 'Let the list have these filters as well (server/ai/lists.ts)').toEqual([]);
   });
 });
 
 it('every operation of the app has a route that does the same, or a reason why not', () => {
   const names = Object.keys(operations);
   expect(
-    compareWithPlan(
-      'operations',
-      names.filter((name) => !(name in OPERATIONS)),
-    ),
+    names.filter((name) => !(name in OPERATIONS)),
     `The app can do this, and nobody has said how an AI does it. Give the API a route that does the same (docs/api.md), and name it in OPERATIONS (server/ai/complete/exceptions.ts).
 If it changes nothing by itself, or if an AI must not do it, write the reason there instead`,
-  ).toEqual(AS_PLANNED);
+  ).toEqual([]);
   expect(
     Object.keys(OPERATIONS).filter((name) => !names.includes(name)),
     'These operations do not exist any more. Take them away in OPERATIONS (server/ai/complete/exceptions.ts)',

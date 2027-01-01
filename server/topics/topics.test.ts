@@ -22,26 +22,23 @@ it('deleting a topic keeps what belongs to it', async () => {
   const topic = await program.create('/topics', { name: 'Caching' });
   const other = await program.create('/topics', { name: 'Databases' });
   const concept = await program.create('/concepts', { title: 'Cache', topicIds: [topic, other] });
-  const question = await program.create('/questions', { title: 'Why?', topicIds: [topic] });
-  const board = await program.makeBoard({ name: 'Overview', topicIds: [topic] });
+  const below = await program.create('/topics', { name: 'Redis', parentId: topic });
 
   const { deleted, changed } = await program.ask<{
     deleted: object[];
     changed: { id: string }[];
   }>('DELETE', `/topics/${topic}`);
   expect(deleted).toEqual([{ type: 'topic', id: topic }]);
-  expect(changed.map(({ id }) => id).toSorted()).toEqual([concept, question, board].toSorted());
+  expect(changed.map(({ id }) => id).toSorted()).toEqual([concept, below].toSorted());
   expect(await program.ask('GET', `/concepts/${concept}`)).toMatchObject({ topicIds: [other] });
-  expect(await program.ask('GET', `/questions/${question}`)).toMatchObject({ topicIds: [] });
+  expect(await program.ask('GET', `/topics/${below}`)).toMatchObject({ parentId: null });
 });
 
-it('a topic only names concepts that exist', async () => {
-  const answer = await program.ask('POST', '/topics', {
-    name: 'Caching',
-    fundamentalConceptIds: ['cpt_nope'],
-  });
-  expect(answer.error).toMatchObject({
-    code: 'inconsistent',
-    message: expect.stringMatching(/^body.fundamentalConceptIds: there is no concept "cpt_nope"/),
-  });
+it('a topic cannot be below itself, or below nothing', async () => {
+  const above = await program.create('/topics', { name: 'Databases' });
+  const below = await program.create('/topics', { name: 'Indexes', parentId: above });
+  const into = (id: string, parentId: string) =>
+    program.ask('PATCH', `/topics/${id}`, { parentId });
+  expect((await into(above, below)).error?.message).toContain('is below this topic itself');
+  expect((await into(above, 'top_nope')).error?.message).toContain('top_nope');
 });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ContentVersions } from '@/contract';
 import { ONE_OF_EACH } from '../../testing/one-of-each';
 import { startProgram, type Program } from '../../testing/program';
-import { attempt, concept, drawing, question, removal, text } from '../../testing/records';
+import { concept, drawing, removal, text } from '../../testing/records';
 
 let program: Program;
 beforeEach(async () => {
@@ -101,20 +101,13 @@ describe('an earlier version of a text', () => {
     expect(await read(id)).toBe('two\n');
   });
 
-  it('is refused when what it belongs to is deleted, or when it is practice', async () => {
-    await program.store([
-      text('doc_1', 'one'),
-      concept('cpt_1', { documentId: 'doc_1' }),
-      question('qst_1'),
-      text('doc_atm', 'one'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm' }),
-    ]);
-    await program.store([text('doc_1', 'two'), text('doc_atm', 'two')]);
+  it('is refused when what it belongs to is deleted', async () => {
+    await program.store([text('doc_1', 'one'), concept('cpt_1', { documentId: 'doc_1' })]);
+    await program.store([text('doc_1', 'two')]);
     await program.store([removal('concepts', 'cpt_1')]);
     const restore = async (id: string) =>
       program.ask('POST', `/documents/${id}/restore`, { revision: await first('documents', id) });
     expect(await restore('doc_1')).toMatchObject({ error: { code: 'inconsistent' } });
-    expect(await restore('doc_atm')).toMatchObject({ error: { code: 'forbidden' } });
   });
 });
 
@@ -158,20 +151,5 @@ describe('an earlier version of a drawing', () => {
     expect(await read()).toEqual({ content: old, preview: null, words: 'drw_1' });
     expect(await env.DB.prepare('SELECT id FROM attachments').first()).toBeNull();
     expect((await versions('drawings', 'drw_1')).earlier).toHaveLength(2);
-  });
-
-  it('is refused for one of an attempt', async () => {
-    await program.store([
-      drawing('drw_1', old),
-      text('doc_atm', 'words', ['drw_1']),
-      question('qst_1'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm' }),
-    ]);
-    await program.store([drawing('drw_1', now, later)]);
-    const revision = await first('drawings', 'drw_1');
-    expect(await program.ask('POST', '/drawings/drw_1/restore', { revision })).toMatchObject({
-      error: { code: 'forbidden' },
-    });
-    expect(await read()).toMatchObject({ content: now });
   });
 });

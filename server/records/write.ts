@@ -86,12 +86,7 @@ export const putLists = (
   );
 
 /** Nothing refers to these except lists, which are taken care of first. */
-const LEAVES: readonly TableName[] = [
-  'relationships',
-  'practiceResults',
-  'choices',
-  'tableViews',
-];
+const LEAVES: readonly TableName[] = ['relationships', 'practiceResults', 'choices', 'tableViews'];
 
 /**
  * Stores and deletes records in an order in which no reference is ever broken. When a record refers to something

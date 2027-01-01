@@ -47,7 +47,10 @@ export const inSpace = (env: Env, space: Space): Env =>
 
 /** What a workspace never has, and why, for whoever wants to put it there or looks for it. */
 const REFUSED: Readonly<
-  Record<Space, { isRefused: (table: string, record: object | null) => boolean; because: string } | null>
+  Record<
+    Space,
+    { isRefused: (table: string, record: object | null) => boolean; because: string } | null
+  >
 > = {
   tech: null,
   life: {

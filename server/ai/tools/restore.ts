@@ -1,7 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import type { TableName } from '@/contract';
 import type { Id } from '@/domain';
-import { ONLY_HE_RATES } from '../../concepts/schema';
 import { restoreFromTrash } from '../../history/restoring/entry';
 import { restoreOwnerless } from '../../history/restoring/ownerless';
 import type { RestoredPage } from '../../history/restoring/schema';
@@ -18,8 +16,6 @@ import { defineChange } from '../tool';
 import { ONLY_THE_USER_DRAWS } from './gone';
 
 const ROOM_FOR_LIST = 10_000;
-/** Only the user changes them. */
-const HIS: readonly (TableName | null)[] = ['relationships', 'relationshipTypes'];
 
 export const restoreTool = defineChange({
   name: 'restore',
@@ -76,10 +72,6 @@ Only bring back what the user wants back. To take back what you have just done y
     if (fields) {
       if (revision === undefined) {
         throw new ApiError('bad_request', 'revision: is needed, get_history has it');
-      }
-      if (fields.includes('status')) throw new ApiError('refused', ONLY_HE_RATES);
-      if (HIS.includes(await tableOf(editor.db, id))) {
-        throw new ApiError('refused', ONLY_THE_USER_DRAWS);
       }
       const earlier = { revision, fields, overruled };
       return restoreValues(editor, id, earlier, version);

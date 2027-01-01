@@ -8,7 +8,8 @@ export const placeSchema = z.object({
   id: z.string().meta({ description: 'The concept on whose page it is' }),
   title: z.string(),
   as: z.string().meta({
-    description: 'link for a link in the text, else the kind of the drawing: graph, mindmap or excalidraw',
+    description:
+      'link for a link in the text, else the kind of the drawing: graph, mindmap or excalidraw',
   }),
   drawingId: z.string().optional(),
 });

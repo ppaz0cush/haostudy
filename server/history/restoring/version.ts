@@ -29,11 +29,7 @@ export async function restoreText(
  * The same with each drawing of the page as it was at that time, in one step. All that it replaces become versions of the same moment, so going back to the text from before brings its
  * drawings back as well. A drawing that is gone stays away, and one of which that moment is not kept gets the nearest one (`findDrawingsThen`). An AI never changes a drawing, so it only has `restoreText`.
  */
-export const restorePage = (
-  editor: Editor,
-  given: Id,
-  revision: number,
-): Promise<RestoredPage> =>
+export const restorePage = (editor: Editor, given: Id, revision: number): Promise<RestoredPage> =>
   edit(editor, async (): Promise<Edit<RestoredPage>> => {
     const { db } = editor;
     const since = (await findCurrentWorkspace(db)) ?? undefined;
@@ -86,7 +82,8 @@ function textBack(
         version,
         owner: { type: NAMES[table], id: ownerId, title },
         // With the same text as before, no version of it was made.
-        before: present && present.version !== version ? Number.parseInt(present.version, 10) : null,
+        before:
+          present && present.version !== version ? Number.parseInt(present.version, 10) : null,
       };
     },
   };

@@ -26,12 +26,7 @@ const logged = async () => {
 };
 
 it('changes that arrive at the same time are all made', async () => {
-  const contents = [
-    { title: 'Redis 8' },
-    { description: 'Keeps data in memory' },
-    { status: 'learning' },
-    { priority: 'high' },
-  ];
+  const contents = [{ title: 'Redis 8' }, { type: 'wiki' }, { priority: 'high' }];
   const others = Array.from({ length: 6 }, (_, index) =>
     program.ask('POST', '/concepts', { title: `Concept ${index}` }),
   );
@@ -65,7 +60,7 @@ it('an open app is told about the change', async () => {
 
 it('nothing is saved when nothing is different', async () => {
   const { version, updatedAt } = await read();
-  expect(await change({ title: 'Redis', status: 'new', archived: false })).toMatchObject({
+  expect(await change({ title: 'Redis', type: 'idea', topicIds: [] })).toMatchObject({
     version,
     updatedAt,
   });
@@ -105,8 +100,8 @@ describe('with a version', () => {
   it('the change of another record does not matter', async () => {
     const { version } = await read();
     await program.create('/concepts', { title: 'Kafka' });
-    expect(await change({ status: 'solid' }, { 'If-Match': `"${version}"` })).toMatchObject({
-      status: 'solid',
+    expect(await change({ priority: 'high' }, { 'If-Match': `"${version}"` })).toMatchObject({
+      priority: 'high',
     });
   });
 });

@@ -43,15 +43,7 @@ import {
 /** What the table of the app shows with these filters, see `filterTable` in the domain. */
 export async function listConcepts(
   db: D1Database,
-  {
-    tableViewId,
-    due,
-    sort = 'modified',
-    timeZone = 'UTC',
-    limit,
-    offset,
-    ...given
-  }: ConceptFilter,
+  { tableViewId, due, sort = 'modified', timeZone = 'UTC', limit, offset, ...given }: ConceptFilter,
 ): Promise<Page<ConceptAnswer>> {
   const [known, view] = await Promise.all([
     readNames(db),
@@ -122,10 +114,16 @@ const NAMED = [all('fields'), all('choices'), all('topics')];
 /** What was sent, as the record has it. */
 function contentOf(
   copy: WorkingCopy,
-  { type, topicIds, title, priority }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'priority'>,
+  {
+    type,
+    topicIds,
+    title,
+    priority,
+  }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'priority'>,
 ) {
   requireReferences(copy, 'topics', 'body.topicIds', topicIds);
-  const never = type?.trim().toLowerCase() === 'question' && whyNever(copy.space, 'practiceResults');
+  const never =
+    type?.trim().toLowerCase() === 'question' && whyNever(copy.space, 'practiceResults');
   if (never) throw new ApiError('bad_request', `body.type: ${never}`);
   const topics = { get: (id: Id) => copy.get('topics', id) };
   return {
@@ -191,4 +189,3 @@ export const removalOfConcepts = (ids: readonly Id[]): Removal => ({
 
 export const removeConcept = (editor: Editor, id: Id): Promise<Deletion> =>
   removeRecord(editor, 'concepts', id, removalOfConcepts([id]));
-

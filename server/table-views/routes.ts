@@ -61,8 +61,7 @@ export const tableViewRoutes = createRouter()
       request: { params },
       responses: answers(tableViewSchema, 'The table view'),
     }),
-    async (c) =>
-      c.json(withVersion(c, await getTableView(c.env.DB, c.req.valid('param').id)), 200),
+    async (c) => c.json(withVersion(c, await getTableView(c.env.DB, c.req.valid('param').id)), 200),
   )
   .openapi(
     createRoute({

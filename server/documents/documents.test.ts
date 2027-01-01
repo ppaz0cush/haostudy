@@ -79,17 +79,14 @@ describe('the first text', () => {
     });
   });
 
-  it.each([
-    ['concept', '/concepts'],
-    ['question', '/questions'],
-  ])('can be added to a %s later', async (type, path) => {
-    const owner = await program.create(path, { title: 'Without text' });
+  it('can be added later', async () => {
+    const owner = await program.create('/concepts', { title: 'Without text' });
     expect((await read('markdown', owner)).error?.message).toMatch(/has no text yet. POST/);
     const written = await program.ask<DocumentChange>('POST', `/documents/${owner}/blocks`, {
       markdown: 'Something',
     });
     expect(await read('text', owner)).toMatchObject({ id: written.id, text: 'Something' });
-    expect(await read('text', written.id)).toMatchObject({ owner: { type, id: owner } });
+    expect(await read('text', written.id)).toMatchObject({ owner: { type: 'concept', id: owner } });
   });
 
   it('needs somebody it belongs to', async () => {

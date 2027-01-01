@@ -45,7 +45,8 @@ export const restoringRoutes = createRouter()
       method: 'post',
       path: '/documents/{id}/restore',
       tags,
-      summary: 'Go back to an earlier version of a page: its text, and its drawings as they were at that time',
+      summary:
+        'Go back to an earlier version of a page: its text, and its drawings as they were at that time',
       description:
         'They take the place of the present ones, which become versions themselves. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. An attempt cannot be changed',
       request: {

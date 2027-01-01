@@ -7,11 +7,7 @@ import { loadShown, referencesIn, toBlocks, writeText } from './text';
 
 interface FirstText {
   load: readonly Selection[];
-  write: (
-    copy: WorkingCopy,
-    table: TextCollection,
-    id: Id,
-  ) => void;
+  write: (copy: WorkingCopy, table: TextCollection, id: Id) => void;
 }
 
 /** The text that a page gets while its concept is created. */

@@ -15,10 +15,11 @@ const find = (id: string, more = '') =>
 const titles = async (id: string) => (await find(id)).items.map(({ title }) => title);
 const linking = (id: string, words = 'it') => ({ markdown: `See [${words}](/concepts/${id}).` });
 
-it('finds answers and texts that link to a concept, with the blocks', async () => {
-  const question = await program.create('/questions', {
+it('finds the pages that link to a concept, with the blocks', async () => {
+  const question = await program.create('/concepts', {
     title: 'Design Ticketmaster',
-    answer: {
+    type: 'question',
+    document: {
       markdown: `Intro\n\n- One\n  - [Flash sale](/concepts/${flashSale})\n\nAgain [here](/concepts/${flashSale}#b1).`,
     },
   });
@@ -30,8 +31,8 @@ it('finds answers and texts that link to a concept, with the blocks', async () =
 
   const { items, total, next } = await find(flashSale);
   expect(items).toMatchObject([
-    { type: 'question', id: question, title: 'Design Ticketmaster', archivedAt: null },
-    { type: 'concept', id: queue, title: 'Waiting room' },
+    { id: question, title: 'Design Ticketmaster' },
+    { id: queue, title: 'Waiting room' },
   ]);
   expect({ total, next }).toEqual({ total: 2, next: null });
   const { parts } = await program.ask<{ parts: { id: string; markdown: string }[] }>(
@@ -44,15 +45,8 @@ it('finds answers and texts that link to a concept, with the blocks', async () =
   expect(items[0]!.blockIds[1]).toBe(last.id);
 });
 
-it('finds what links to a question', async () => {
-  const question = await program.create('/questions', { title: 'Design Ticketmaster' });
-  const markdown = `As in [this problem](/questions/${question}).`;
-  await program.create('/concepts', { title: 'Flash sale 2', document: { markdown } });
-  expect(await titles(question)).toEqual(['Flash sale 2']);
-});
-
-it('finds a link whichever address of the main workspace somebody has copied', async () => {
-  const addresses = ['/main', 'https://study.example/main', 'https://study.example', ''];
+it('finds a link whichever address somebody has copied', async () => {
+  const addresses = ['/tech', 'https://study.example/tech', ''];
   await program.store(
     addresses.flatMap((start, index) => {
       const href = `${start}/concepts/${flashSale}`;
@@ -87,18 +81,15 @@ it('leaves out the text itself, and what does not link to it any more', async ()
   expect(await titles(flashSale)).toEqual([]);
 });
 
-it('is answered in pages, and marks what is archived', async () => {
+it('is answered in pages', async () => {
   for (const title of ['b', 'A', 'c']) {
     await program.create('/concepts', { title, document: linking(flashSale) });
   }
   const { items, total, next } = await find(flashSale, '&limit=2');
   expect([items.map(({ title }) => title), total, next]).toEqual([['A', 'b'], 3, 2]);
-  await program.ask('PATCH', `/concepts/${items[0]!.id}`, { archived: true });
-  const later = await find(flashSale);
-  expect(later.items.map(({ archivedAt }) => archivedAt !== null)).toEqual([true, false, false]);
 });
 
-it('says when there is no such concept or question', async () => {
+it('says when there is no such concept', async () => {
   const { error } = await program.ask('GET', '/mentions?of=cpt_nope');
-  expect(error?.message).toMatch(/There is no concept or question "cpt_nope"/);
+  expect(error?.message).toMatch(/There is no concept "cpt_nope"/);
 });
