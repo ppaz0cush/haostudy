@@ -35,6 +35,12 @@ export class WorkingCopy implements Tx {
     return spaceOf(this.#workspace);
   }
 
+  /** Topics that were deleted by this change. Whoever has to know about earlier ones says so to the rules (`activity/load.ts`). */
+  parentOfDeleted(topicId: Id): Id | null | undefined {
+    return (this.#loaded.get('topics')?.get(topicId)?.value as WireRecords['topics'] | undefined)
+      ?.parentId;
+  }
+
   get<K extends TableName>(table: K, id: Id): WireRecords[K] | undefined {
     const record = this.#recordsOf(table).get(id);
     if (!record) this.#requireLoaded(table);

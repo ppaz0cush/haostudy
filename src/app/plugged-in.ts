@@ -1,4 +1,11 @@
-import { CONCEPT_SECTIONS, NEW_ENTRIES } from '@/features/concepts';
+import {
+  appearsInSection,
+  CONCEPT_SECTIONS,
+  linesSection,
+  NEW_ENTRIES,
+  ownEntries,
+  questionBlock,
+} from '@/features/concepts';
 import { PAGE_BLOCKS } from '@/features/documents';
 import { TABLE_ACTIONS } from '@/features/tables';
 
@@ -10,8 +17,8 @@ import { TABLE_ACTIONS } from '@/features/tables';
  * Everything in these lists is loaded with the app. So an entry is small, and gets what it shows with `lazy`.
  */
 export function plugIn(): void {
-  NEW_ENTRIES.plug([]);
+  NEW_ENTRIES.plug(ownEntries);
   TABLE_ACTIONS.plug([]);
-  PAGE_BLOCKS.plug([]);
-  CONCEPT_SECTIONS.plug([]);
+  PAGE_BLOCKS.plug([questionBlock]);
+  CONCEPT_SECTIONS.plug([linesSection, appearsInSection]);
 }

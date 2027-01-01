@@ -49,7 +49,10 @@ export function InlineEdit({
     if (!autoFocus) return;
     // Later than a menu that has opened the field: it gives the focus back first, which would end the editing.
     queueMicrotask(() => {
-      cameFrom.current = document.activeElement as HTMLElement | null;
+      // React runs this twice during development, and the second time the field has it already.
+      if (document.activeElement !== field.current) {
+        cameFrom.current = document.activeElement as HTMLElement | null;
+      }
       field.current?.focus();
       field.current?.select();
     });

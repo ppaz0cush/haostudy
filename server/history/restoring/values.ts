@@ -2,19 +2,23 @@ import { migrateRecord, TABLE_NAMES } from '@/contract';
 import {
   contentFieldsOf,
   fitRestored,
+  gatherValues,
   idsIn,
   isSame,
   listsOf,
   nowIso,
+  ownFieldIn,
+  spreadValues,
+  SUMMARY,
   type CollectionName,
   type Id,
 } from '@/domain';
 import { ApiError } from '../../http/errors';
 import { edit, requireExpected, type Editor } from '../../shared/edit';
 import { changeDates } from '../../shared/fields';
-import { readStates, selectNeighbours, type State } from '../../shared/neighbours';
+import { readStates, selectNeighbours, selectTrees, type State } from '../../shared/neighbours';
 import { NAMES } from '../../shared/references';
-import { all, none, withIds } from '../../shared/selection';
+import { none, withIds } from '../../shared/selection';
 import { requireVersion } from '../../shared/steps';
 import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
@@ -23,11 +27,23 @@ import type { EarlierValues, RestoredValues } from './schema';
 type Values = Readonly<Record<string, unknown>>;
 
 /** They follow from something else, or say what the record is and never change. */
-const FIXED = ['id', 'updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'scope'];
+const FIXED = [
+  'id',
+  'updatedAt',
+  'datesSetAt',
+  'reviewCount',
+  'lastReviewedAt',
+  'scope',
+  // Each field of the user has a name of its own instead.
+  'values',
+  ...SUMMARY,
+];
 const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
   boardNodes: ['boardId', 'conceptId'],
   // What is in it would have to move as well.
   boardFrames: ['boardId', 'x', 'y', 'width', 'height'],
+  fields: ['holds', 'isMultiple'],
+  choices: ['fieldId'],
 };
 
 /** Gives some fields the values that they had before a change. `seen` is the present version that the caller has read. */
@@ -48,7 +64,7 @@ export const restoreValues = (
         ...TABLE_NAMES.map(none),
         withIds(table, [id]),
         ...selectNeighbours([...states.map(({ state }) => state), ...present]),
-        ...(table === 'subpages' ? [all('subpages')] : []),
+        ...selectTrees([table]),
       ],
       change: (copy) => {
         const { earlier } = choose(states, overruled, `"${id}" with the revision ${revision}`);
@@ -116,7 +132,7 @@ function choose(
       `revision: the history has no change of ${name}. It lists all that are known`,
     );
   }
-  if (chosen.table === 'questionReviews' || chosen.table === 'attempts') {
+  if (['questionReviews', 'attempts', 'practiceResults'].includes(chosen.table)) {
     throw new ApiError('forbidden', 'Past practice can be read, but only the user can change it');
   }
   return chosen;
@@ -132,11 +148,15 @@ const withPartners = (fields: readonly string[]): string[] =>
 function putBack(
   copy: WorkingCopy,
   { table, id }: { table: CollectionName; id: Id },
-  earlier: Values,
+  before: Values,
   fields: readonly string[],
 ): Id[] {
+  const earlier = spreadValues(before);
   const fixed = [...FIXED, ...contentFieldsOf(table), ...(FIXED_IN[table] ?? [])];
-  const unknown = fields.find((field) => !(field in earlier) || fixed.includes(field));
+  // A field of the user that was empty then is not in it.
+  const isKnown = (field: string) =>
+    field in earlier || ('values' in before && ownFieldIn(field) !== null);
+  const unknown = fields.find((field) => !isKnown(field) || fixed.includes(field));
   if (unknown !== undefined) {
     throw new ApiError(
       'bad_request',
@@ -151,7 +171,10 @@ function putBack(
   const { createdAt, ...others } = wanted;
   if (Object.keys(others).length > 0) {
     const updatedAt = nowIso();
-    copy.update(table, id, { ...others, updatedAt });
+    copy.update(table, id, {
+      ...gatherValues(copy.get(table, id)!, others),
+      updatedAt,
+    });
     fitRestored(copy, copy.before, [{ collection: table, id }]);
     const node = copy.get('boardNodes', id);
     if (node) copy.update('boards', node.boardId, { updatedAt });
@@ -180,4 +203,4 @@ function putBack(
 }
 
 const pick = (record: object | undefined, fields: readonly string[]): Values =>
-  Object.fromEntries(fields.map((field) => [field, (record as Values | undefined)?.[field]]));
+  Object.fromEntries(fields.map((field) => [field, spreadValues(record ?? {})[field]]));

@@ -5,6 +5,7 @@ export {
   arrangeCards,
   arrangeRows,
   NO_GROUP,
+  type ArrangedRows,
   type DataTableColumn,
   type GroupKey,
   type TableGrouping,

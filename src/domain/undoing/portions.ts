@@ -8,7 +8,7 @@ export interface NotedThing {
   isCreated: boolean;
   /** Something that was created can return as well, when somebody has worked on it before it was deleted. */
   isDeleted: boolean;
-  /** Of practice: what was practiced. */
+  /** Of practice: what was practiced, which is a question, or a concept in Tech. */
   questionId?: Id | null;
   /** Of a topic, all that it has had while the job was working. They need it, and it needs them. */
   fundamentalConceptIds?: readonly Id[];
@@ -21,6 +21,9 @@ const ORDER = [
   'documents',
   'drawings',
   'subpages',
+  'folders',
+  'fields',
+  'choices',
   'relationshipTypes',
   'topics',
   'concepts',
@@ -46,11 +49,22 @@ const ORDER = [
   'new topics and concepts',
   'new topics',
   'new relationshipTypes',
+  'new choices',
+  'new fields',
+  'new folders',
   'new subpages',
 ];
 
-/** Subpages can be in each other, and a topic and its fundamental concepts need each other. */
-const AT_ONCE = ['subpages', 'new subpages', 'new topics and concepts'];
+/** Subpages, folders and topics can be in each other, and a topic and its fundamental concepts need each other. */
+const AT_ONCE = [
+  'subpages',
+  'new subpages',
+  'folders',
+  'new folders',
+  'topics',
+  'new topics',
+  'new topics and concepts',
+];
 
 const isNew = ({ isCreated, isDeleted }: NotedThing) => isCreated && !isDeleted;
 
@@ -63,10 +77,15 @@ export function nextPortion<T extends NotedThing>(
   limit: number,
 ): { portion: T[]; left: T[] } {
   const created = things.filter(isNew);
-  const questions = new Set(created.flatMap((it) => (it.table === 'questions' ? it.id : [])));
+  const practiced = new Set(
+    created.flatMap((it) => (it.table === 'questions' || it.table === 'concepts' ? it.id : [])),
+  );
   const fundamentals = new Set(created.flatMap((it) => it.fundamentalConceptIds ?? []));
   const turnOf = (it: T): string => {
-    if (it.questionId) return questions.has(it.questionId) ? 'new questions' : 'questions';
+    if (it.questionId) {
+      const owner = it.table === 'practiceResults' ? 'concepts' : 'questions';
+      return practiced.has(it.questionId) ? `new ${owner}` : owner;
+    }
     if (isNew(it)) {
       if (fundamentals.has(it.id) || it.fundamentalConceptIds?.length) {
         return 'new topics and concepts';
@@ -87,7 +106,7 @@ export function nextPortion<T extends NotedThing>(
   const groups = ORDER.flatMap((turn) => {
     const some = turns.get(turn) ?? [];
     if (AT_ONCE.includes(turn)) return [some];
-    // A question has numbers about its practice.
+    // A question and a concept have numbers about their practice.
     return [...Map.groupBy(some, (it) => it.questionId ?? it.id).values()];
   });
 

@@ -94,3 +94,11 @@ export function gatherValues<T extends object>(record: T, fields: Fields): Parti
   }
   return { ...Object.fromEntries(others), values } as object as Partial<T>;
 }
+
+/** A whole record that has nothing but these properties. `like` says whether records of its kind have fields of the user at all. */
+export const gatherRecord = (like: object, fields: Fields): object =>
+  'values' in like ? { values: {}, ...gatherValues({ values: {} }, fields) } : fields;
+
+/** The names of the fields of the user among these properties. One that only the other state has was emptied. */
+export const ownNamesIn = (fields: Fields): string[] =>
+  Object.keys(fields).filter((name) => ownFieldIn(name) !== null);

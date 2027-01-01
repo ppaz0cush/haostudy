@@ -33,6 +33,8 @@ const IN_A_TEXT: FoundPage = {
       foundIn: 'text',
       excerpt: 'an open door',
       blockId: null,
+      noteOn: null,
+      drawing: null,
     },
   ],
   total: 1,

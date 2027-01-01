@@ -1,12 +1,12 @@
 import { readHistory, useEntities, type EarlierRecord } from '@/data';
-import { isSame, type Concept, type Question } from '@/domain';
+import { isSame, spreadValues, type Concept, type Question } from '@/domain';
 import { usePages } from '@/shared/hooks/use-pages';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading, LoadProblem } from '@/shared/ui/feedback';
 import { putBack } from './detail-actions';
 import { findChanges, type FieldChange } from './field-history';
-import { describeValue, FIELD_LABELS, type DetailOwner, type FieldName } from './fields';
+import { describeValue, labelOf, type Details, type DetailOwner, type FieldName } from './fields';
 import { Writer } from './Writer';
 
 /** Writing a text also touches its concept, so many earlier states in a row can have nothing to show. */
@@ -90,6 +90,7 @@ interface ChangeProps {
 
 function Change({ change: { kind, at, actor, fields, before }, present, onPutBack }: ChangeProps) {
   const names = useEntities();
+  const now = spreadValues(present) as Details;
   return (
     <li className="mt-4 border-t border-line pt-3">
       <p>
@@ -105,16 +106,16 @@ function Change({ change: { kind, at, actor, fields, before }, present, onPutBac
       <dl>
         {fields.map((field) => (
           <div key={field} className="mt-2 flex items-start gap-3">
-            <dt className="w-32 shrink-0 py-0.5 text-fg-muted">{FIELD_LABELS[field]}</dt>
+            <dt className="w-32 shrink-0 py-0.5 text-fg-muted">{labelOf(field, names)}</dt>
             <dd className="min-w-0 flex-1 py-0.5 break-words whitespace-pre-wrap">
               {describeValue(field, before, names) || <span className="text-fg-faint">Empty</span>}
             </dd>
-            {isSame(before[field], (present as typeof before)[field]) ? (
+            {isSame(before[field], now[field]) ? (
               <span className="shrink-0 py-0.5 text-xs text-fg-faint">As it is now</span>
             ) : (
               <Button
                 size="sm"
-                aria-label={`Restore this value of ${FIELD_LABELS[field]}`}
+                aria-label={`Restore this value of ${labelOf(field, names)}`}
                 onClick={() => onPutBack(field)}
               >
                 Restore

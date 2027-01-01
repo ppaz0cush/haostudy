@@ -271,7 +271,7 @@ export interface TableContext extends KnownToFilter {
   topics: ReadonlyMap<Id, Topic>;
   /** In how many drawings, links and lines it appears. */
   countOf: (conceptId: Id) => number;
-  hasGraph: (conceptId: Id) => boolean;
+  hasDrawing: (conceptId: Id) => boolean;
   /** The concepts at the other ends of its lines. */
   connectedWith: (conceptId: Id) => readonly Id[];
   now: number;
@@ -397,7 +397,7 @@ function isFilled(field: TableField, context: TableContext): Test {
     case 'missed':
       return ({ missed }) => missed !== '';
     case 'drawing':
-      return ({ id }) => context.hasGraph(id);
+      return ({ id }) => context.hasDrawing(id);
     default:
       return ({ documentId }) => documentId !== null;
   }

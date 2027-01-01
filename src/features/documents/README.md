@@ -42,8 +42,8 @@ Rich text for concepts, answers, attempts and templates. This is the only folder
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `StartLine.tsx` offers the templates while the text is one empty line, and `insert-template.ts` puts a copy of one at the cursor, as one step
-  for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. Which templates there
-  are and how they are changed is in `features/templates`.
+  for Ctrl+Z. The line lies over the space that `editor-theme.css` reserves for it, so nothing moves when it goes. `starting-texts.ts` says which templates there are:
+  in Tech and Life the concepts of that type, otherwise what `features/templates` has.
 - `DrawingBlock.tsx` and `drawing-commands.ts` connect the editor with `features/drawings`: the block of a single drawing, which only texts from before have, and pasting,
   which creates independent copies. `ResizablePicture.tsx` is its picture and that of a layer.
 - `DiagramBlock.tsx` is a [diagram](../../../docs/decisions/0022-wiki-and-diagrams.md) in the text. Stored, its layers and notes are blocks nested in it; in the editor it is one block that has all of them packed in one property

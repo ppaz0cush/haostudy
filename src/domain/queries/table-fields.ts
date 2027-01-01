@@ -72,7 +72,7 @@ const READY_MADE: readonly TableField[] = [
   /** The name. */
   readyMade('words', 'text', ALWAYS.text, false),
   readyMade('document', null, PRESENCE, false),
-  /** A knowledge graph on its page. */
+  /** Any drawing on its page. */
   readyMade('drawing', null, PRESENCE, false),
   /** The concepts at the other ends of its lines. */
   readyMade('connectedTo', 'choices', ASKED.choices, false),
