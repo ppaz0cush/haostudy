@@ -1,6 +1,6 @@
 # Technical design
 
-How [the model](model.md) is built. The model decides what the user gets, this page how it is stored and who builds it. Where the code shows that something here is wrong, say so to the coordinator
+How [the model](../model.md) is built. The model decides what the user gets, this page how it is stored and who builds it. Where the code shows that something here is wrong, say so to the coordinator
 and propose what is better; names of records, fields and functions that others build on are changed only by him.
 
 ## The way there
@@ -244,7 +244,7 @@ each entry is a folder or file of its own. That is the reason for the redesign, 
 
 ## Old data
 
-`src/contract/conversion/` turns the snapshots of main and Wiki into Tech, and that of Draft into Life, as [the model](model.md#what-happens-to-what-is-there) says. It is pure: no new ids, no present time,
+`src/contract/conversion/` turns the snapshots of main and Wiki into Tech, and that of Draft into Life, as [the model](../model.md#what-happens-to-what-is-there) says. It is pure: no new ids, no present time,
 the same result each time. It never writes into the old workspaces.
 
 - **Ids stay:** the concept of a question, board or template has the id of that record. New ids are made from old ones (`doc_<id>`, `drw_<id>`, `fol_<id>`, `tbv_<id>`, `res_<id>`, `rel_<question>_<concept>`).
@@ -290,7 +290,7 @@ replaces what is said about tests below. Nothing is published before another age
 
 ## Rules for everybody
 
-- Read `AGENTS.md`, [model.md](model.md), this page and your task. Then the README of each folder that you change.
+- Read `AGENTS.md`, [model.md](../model.md), this page and your task. Then the README of each folder that you change.
 - **Nothing leaves this computer:** no push, no pull request, no request to the website, no HaoStudy tools of your own, nothing in port 5180 or `~/.haostudy`. This is more important than what `AGENTS.md` says about
   pushing early. Commit often on your own branch instead.
 - Invented data only. Nothing in this repository says who the user is or where his website is.
@@ -300,5 +300,5 @@ replaces what is said about tests below. Nothing is published before another age
   `tools/heavy npx playwright test …`, `tools/heavy npm run build`. Single test files need no lock. `VITEST_MAX_WORKERS=4 E2E_WORKERS=2` always.
 - Commit with `--no-verify`, because the hook would run everything each time. Before you report, `tools/heavy npm run check` passes, and the scenarios that belong to your part.
 - Look at what you build in a real browser, in both themes and at 1,000 pixels, with the keyboard as well.
-- Words in the app are short and plain English, as in [model.md](model.md).
+- Words in the app are short and plain English, as in [model.md](../model.md).
 - Report what is done, what is missing, what you have decided yourself, and what others have to know. Honestly: a gap that is named is fine, one that is found later is not.

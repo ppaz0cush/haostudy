@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Rich text for explanations and answers. Each concept, question, attempt and template owns at most one document, which is created with the first thing written into it.
+The page of a concept: rich text for explanations and answers, with pictures and [drawings](../drawings/spec.md). Each concept has at most one document, which is created with the first thing written into it.
 
 ## Requirements
 
@@ -94,7 +94,7 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 
 ### Requirement: A page for reading
 
-The full page of a concept, a wiki or a template SHALL show its text either in full or with its outline beside it, and the open diagram beside either of them (see `diagrams`). At most two of the three are beside each other. The page SHALL remember in this browser which layout was chosen and whether it is for reading or for writing. At first it is the full text for writing, and in the Wiki the outline for reading.
+The full page of a concept SHALL show its text either in full or with its outline beside it. It SHALL remember in this browser which of both was chosen and whether it is for reading or for writing. At first it is the full text for writing.
 
 #### Scenario: Outline or full text
 
@@ -104,7 +104,7 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 #### Scenario: Only reading
 
 - **WHEN** the user switches from "Edit" to "View"
-- **THEN** the text, its headings and its diagrams can only be read, on this and on every other such page, until he switches back
+- **THEN** the text and its headings can only be read, on this and on every other page, until he switches back
 
 #### Scenario: Only this section
 
@@ -114,7 +114,7 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 
 #### Scenario: Full page
 
-- **WHEN** the user chooses "Full page" for the text or the diagram
+- **WHEN** the user chooses "Full page"
 - **THEN** it covers the app, and Escape leads back
 
 #### Scenario: Coming back
@@ -129,12 +129,12 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 
 ### Requirement: Outline
 
-The outline SHALL list all headings of the text with the diagrams of each and the names of their layers, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there, to add a diagram to one, and to rename diagrams. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
+The outline SHALL list all headings of the text, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
 
 #### Scenario: Moving a section
 
 - **WHEN** the user moves a heading up, down, in or out in the outline
-- **THEN** everything below it moves with it, with its smaller headings, texts and diagrams
+- **THEN** everything below it moves with it, with its smaller headings, texts and drawings
 
 #### Scenario: Deleting a section
 
@@ -146,41 +146,19 @@ The outline SHALL list all headings of the text with the diagrams of each and th
 - **WHEN** the user folds a heading in the outline
 - **THEN** the smaller ones below it are hidden there, and the text stays as it is
 
-### Requirement: Headings at the side
-
-The page of a question, and the full text of a concept without an outline beside it, SHALL list the headings of a long text next to it: from about one and a half screens and
-three headings on, with the three highest levels that the text uses. The list stays in view while the user scrolls, and marks
-the section that is being read. It appears together with the text, and therefore never with an answer that is hidden. It is
-left out where the page has no room beside the text, and in the side panel.
-
-#### Scenario: Going to a section
-
-- **WHEN** the user clicks a heading at the side
-- **THEN** the page scrolls to it, closed parts around it open, and Back still leads to where the user came from
-
-#### Scenario: Reading on
-
-- **WHEN** the user scrolls into another section
-- **THEN** that section is marked at the side
-
-#### Scenario: Hidden answer
-
-- **WHEN** the user opens a question whose answer is long
-- **THEN** no headings appear until the answer is revealed
-
 ### Requirement: Links between texts
 
-The app SHALL offer concepts and questions by title after "@" in every text, and SHALL insert the chosen one as a normal link to its address. The app SHALL NOT change the words of a link on its own.
+The app SHALL offer concepts by name after "@" in every text, and SHALL insert the chosen one as a normal link to its address. The app SHALL NOT change the words of a link on its own.
 
 #### Scenario: Link while writing
 
-- **WHEN** the user types "@flash" into an answer, presses Enter on "Flash sale", and goes on typing
+- **WHEN** the user types "@flash" on a page, presses Enter on "Flash sale", and goes on typing
 - **THEN** the text contains a link with the title, and what follows is normal text
 
 #### Scenario: Something that does not exist yet
 
 - **WHEN** no concept has the title that was typed after "@"
-- **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in, and in the Wiki on the same pages
+- **THEN** the last entry of the list creates it, with the topics of the page it is mentioned on
 - **AND** when nothing else fits, the entry is not chosen in advance, because Enter without a choice only starts a new line
 
 #### Scenario: Another reason for "@"
@@ -196,13 +174,13 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 #### Scenario: Open a link
 
 - **WHEN** the user clicks such a link, in the editor or where a text is only read
-- **THEN** the concept or question opens in the side panel, and a wiki on a page of its own
+- **THEN** the concept opens in the side panel
 
 #### Scenario: An address that was copied in the app
 
-- **WHEN** the user pastes the address of a concept or question, with or without the website and `/main`
-- **THEN** it is a link like any other: it opens the side panel, and the concept says that it is mentioned there
-- **AND** its words stay as they are, and it is stored without `/main`, so that a version from before `/main` still understands it
+- **WHEN** the user pastes the address of a concept, with or without the website and the workspace
+- **THEN** it is a link like any other: it opens the side panel, and the concept says that it appears there
+- **AND** its words stay as they are
 
 #### Scenario: Renamed
 
@@ -336,7 +314,7 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 #### Scenario: Text that got lost
 
-- **WHEN** something was written for a concept or question, and the server does not have it any more
+- **WHEN** something was written for a concept, and the server does not have it any more
 - **THEN** the app says that the text is missing, wherever it would be shown, instead of looking as if nothing had been written
 - **AND** it offers the version history, and an empty editor only when the user chooses to write a new text
 
@@ -347,12 +325,7 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 ### Requirement: Reading without the editor
 
-The app SHALL show documents in reading contexts, such as fundamentals and practice, completely and with the same appearance as in the editor.
-
-#### Scenario: Many documents
-
-- **WHEN** the fundamentals of a topic are opened
-- **THEN** all of their documents are readable as one continuous text
+The app SHALL show documents in reading contexts, such as practice and earlier versions, completely and with the same appearance as in the editor.
 
 #### Scenario: Nested content
 
@@ -399,95 +372,20 @@ The app SHALL keep an error in the side panel from affecting anything else.
 - **THEN** the panel says why and offers "Try again" and "Close"
 - **AND** the page, the sidebar and stepping to the next item keep working
 
-### Requirement: Drawings
+### Requirement: Beginning with a template
 
-New drawings in a text are the layers of a [diagram](../diagrams/spec.md). Drawings of their own from before SHALL stay as they are, and can still be changed, resized and copied. The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.
+An empty page SHALL offer the concepts of the type "template", and insert a copy of the text of the chosen one.
 
-#### Scenario: Insert a drawing
+#### Scenario: Choose one
 
-- **WHEN** the user types "/drawing"
-- **THEN** the block menu offers "Diagram", and no drawing of its own
+- **WHEN** the user presses Tab on an empty page, or types "/" and the name of a template
+- **THEN** its text is there as a copy with its drawings and notes, and one Ctrl+Z takes it back
 
-#### Scenario: Change a drawing
+### Requirement: Questions on a page
 
-- **WHEN** the user clicks on a picture, in the editor or while reading
-- **THEN** the canvas opens with everything as it was left
-- **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
+The user SHALL be able to put a question on a page with "/". It SHALL be a concept of the type "question" that is connected with this page by a line (see [lines](../lines/spec.md)).
 
-#### Scenario: Images take a moment
+#### Scenario: Reading on
 
-- **WHEN** a drawing with images is opened, or an image was just pasted and the user presses "Done"
-- **THEN** the canvas appears when its images are there, and closes when the new one is part of the drawing
-
-#### Scenario: Wide drawing
-
-- **WHEN** a drawing, or the width that was chosen for it, is wider than the text around it
-- **THEN** the picture is as wide as the text, on the page and in the side panel
-- **AND** the chosen width is kept for a wider window
-
-#### Scenario: Going back
-
-- **WHEN** the user presses Back in the browser while the canvas is open
-- **THEN** the canvas closes as with "Done", and the page behind it is still the same
-
-#### Scenario: Themes
-
-- **WHEN** the theme is changed
-- **THEN** the picture follows it, and images in it keep their colors
-
-#### Scenario: Delete and undo
-
-- **WHEN** a drawing is deleted from the text and the deletion is undone
-- **THEN** the drawing is back
-
-#### Scenario: Unknown format
-
-- **WHEN** a drawing was made with something this version cannot open
-- **THEN** its picture is still shown, and opening it explains the reason without changing it
-
-### Requirement: The picture of a drawing that others have changed
-
-After a drawing was changed on another computer, or an AI has brought back an earlier version, the app SHALL NOT show the picture from before once it knows of the change, and SHALL make the new one by itself.
-
-#### Scenario: Visible in a tab
-
-- **WHEN** a drawing that is visible in a tab is changed elsewhere
-- **THEN** within 10 seconds the tab shows that the picture is being made, and then the new one
-
-#### Scenario: No browser was open
-
-- **WHEN** an AI has brought back an earlier version of a drawing while no browser was open
-- **THEN** the next one that shows the drawing makes the picture
-
-#### Scenario: Taken back
-
-- **WHEN** the change is undone, brought back, or an earlier version is restored
-- **THEN** the picture fits what the drawing is then
-
-### Requirement: Copying drawings
-
-The app SHALL copy a drawing as a whole, and SHALL make every copy independent.
-
-#### Scenario: Duplicate
-
-- **WHEN** the user duplicates a drawing, or copies it and pastes it into any document
-- **THEN** changing or deleting one of the two does not affect the other
-
-#### Scenario: Copy elements
-
-- **WHEN** elements are copied on one canvas and pasted on another
-- **THEN** they are added there, including connections and images
-
-### Requirement: Drawings stay on the computer
-
-The app SHALL NOT request anything from other servers for drawing.
-
-#### Scenario: Only the own server can be reached
-
-- **WHEN** a drawing is opened and nothing but the server of HaoStudy can be reached
-- **THEN** all tools and fonts are available
-
-#### Scenario: The canvas cannot be loaded
-
-- **WHEN** a drawing is opened without a connection, and the canvas was not used since the page was opened
-- **THEN** the app says so, and "Try again" opens the drawing once the server can be reached
+- **WHEN** the user clicks the question on the page
+- **THEN** it opens with its own page, which is the answer

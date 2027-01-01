@@ -105,11 +105,11 @@ The user SHALL be able to download one page as its HTML, and all of them in one 
 
 ### Requirement: Apart from the notes
 
-Render SHALL be the third tab at the top left, beside Main and Draft, also with G and V and with Ctrl+K. Nothing in it SHALL appear in the search, history, trash, AI activity or backups from the settings of a workspace. No AI and no program SHALL be able to list, add, change or delete pages.
+Render SHALL be the third tab at the top left, beside Tech and Life, also with G and V and with Ctrl+K. Nothing in it SHALL appear in the search, history, trash, AI activity or backups from the settings of a workspace. No AI and no program SHALL be able to list, add, change or delete pages.
 
 #### Scenario: There and back
 
-- **WHEN** the user goes from Main to Render and back
+- **WHEN** the user goes from Tech to Render and back
 - **THEN** he is where he was, in both
 
 #### Scenario: An AI or a program with a key
