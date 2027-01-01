@@ -85,7 +85,7 @@ it('undoing a job gives a name back only with a number when somebody else has it
     'GET',
     '/ai-activity',
   );
-  const { id } = items.find((it) => it.title === 'Rename')!;
+  const { id } = items.find(({ title }) => title === 'Rename')!;
   expect(await program.ask('POST', `/ai-activity/${id}/undo`)).toMatchObject({
     left: 0,
     renamed: [{ id: 'cpt_kafka', wanted: 'Kafka', title: 'Kafka (2)' }],

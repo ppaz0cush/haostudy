@@ -105,6 +105,11 @@ A program SHALL not be able to do anything that the user cannot undo, even when 
 
 A program SHALL be able to bring back an entry of the trash, an earlier version of a text, and earlier values of a record, by the same rules as the app.
 
+#### Scenario: A name that exists
+
+- **WHEN** a program makes a concept with the name of another one, or renames one to it, also for two in one call
+- **THEN** the server refuses all of it, and says which concept has the name
+
 #### Scenario: An entry of the trash
 
 - **WHEN** a program restores a deleted concept

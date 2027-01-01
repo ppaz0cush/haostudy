@@ -1,12 +1,7 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import type { Concept, Id, TableContext } from '@/domain';
-import {
-  nameOf,
-  NameTaken,
-  useConceptCalled,
-  type NewConceptGiven,
-} from '@/features/concepts';
+import { nameOf, useNameProblem, type NewConceptGiven } from '@/features/concepts';
 import {
   changeConcepts,
   defaultEntry,
@@ -76,25 +71,18 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }) {
-  const conceptCalled = useConceptCalled();
+  // The next row is right below it.
+  const problemOf = useNameProblem(
+    concept,
+    'absolute top-full left-0 mt-1.5 rounded-md bg-raised px-2 py-1 shadow-popup',
+  );
   return (
     <InlineEdit
       label="Name"
       value={concept.title}
       required
       autoFocus
-      problemOf={(name) => {
-        const other = conceptCalled(name, concept);
-        // The next row is right below it.
-        return (
-          other && (
-            <NameTaken
-              concept={other}
-              className="absolute top-full left-0 mt-1.5 rounded-md bg-raised px-2 py-1 shadow-popup"
-            />
-          )
-        );
-      }}
+      problemOf={problemOf}
       onCommit={(title) => changeConcepts([concept.id], 'Rename concept', { title })}
       onDone={onDone}
     />

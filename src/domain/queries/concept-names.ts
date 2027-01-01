@@ -32,7 +32,11 @@ export function conceptCalled(
 const MOST_NUMBERED = 99;
 
 /** The number stands behind the first line, which is what lists show. Null when there is none that the app could have given. */
-export function takeNameApart(name: string): { first: string; number: number | null; rest: string } {
+export function takeNameApart(name: string): {
+  first: string;
+  number: number | null;
+  rest: string;
+} {
   const text = name.trim();
   const [line = ''] = text.split('\n', 1);
   const rest = text.slice(line.length);

@@ -185,5 +185,12 @@ export const undoProgressSchema: z.ZodType<UndoProgress> = named(
     renamed: renamedSchema,
     job: jobSchema,
   }),
-  { left: 0, changed: 14, stays: [], stayCount: 0, renamed: [], job: { ...example, state: 'undone' } },
+  {
+    left: 0,
+    changed: 14,
+    stays: [],
+    stayCount: 0,
+    renamed: [],
+    job: { ...example, state: 'undone' },
+  },
 );

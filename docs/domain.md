@@ -88,6 +88,10 @@ concept, and keeps the last name when that is gone.
 
 **A frame names nothing that is in it:** a node names its frame, and is only in it as long as its middle is, so ask `src/domain/graph/frames.ts` and never the id alone.
 
+**No two concepts of a workspace have the same name** (`src/domain/queries/concept-names.ts`). Compared are all words of it, without regard to capitals, spaces and the way in which accents are stored; a name without words is none.
+Whoever can ask for another name asks (`conceptCalled`): fields say it, and programs are refused. Everywhere else the newcomer gets " (2)" behind its first line (`freeName`), also what comes back and what two computers have made at
+once (`numberNames`). The database does not check it, because a name must never keep anything from being saved. Two that came with a backup stay as they are until one of them is renamed.
+
 **"Make it a concept"** (`makeConcept`) is one step with the change of the page or drawing. The concept gets the topics of the page, and the note becomes the first text of its own page.
 
 **Lines are global.** The same two concepts can be connected several times with different kinds, but not twice with the same kind and direction. Kinds read from both sides ("uses", "used by"). "related to" always exists; when another kind is

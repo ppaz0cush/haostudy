@@ -19,7 +19,7 @@ type Clue = [shortest: number, longest: number, like: string];
  */
 function clueOf(name: string, more = 0): Clue {
   const key = nameKey(name);
-  const letters = (text: string) => [...text.replace(/\s/gu, '')];
+  const letters = (text: string) => Array.from(text.replace(/\s/gu, ''));
   const shortest = letters(key).filter((letter) => !/\p{M}/u.test(letter)).length;
   let like = '%';
   for (const [part] of key.matchAll(/[!-~]+/g)) {

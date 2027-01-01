@@ -38,3 +38,12 @@ export function useConceptCalled(): (name: string, own?: Concept) => Concept | u
   const concepts = useEntities((state) => state.concepts);
   return (name, own) => conceptCalled(concepts.values(), name, own);
 }
+
+/** For the `problemOf` of a field in which this concept is renamed. */
+export function useNameProblem(own: Concept, className?: string): (name: string) => ReactNode {
+  const called = useConceptCalled();
+  return (name) => {
+    const other = called(name, own);
+    return other && <NameTaken concept={other} className={className} />;
+  };
+}

@@ -63,7 +63,12 @@ export const restoreValues = (
         ...selectNeighbours([...states.map(({ state }) => state), ...present]),
         ...selectTrees([table]),
         ...(table === 'concepts' && fields.includes('title')
-          ? [withNames('concepts', states.map(({ earlier }) => String(earlier.title)))]
+          ? [
+              withNames(
+                'concepts',
+                states.map(({ earlier }) => String(earlier.title)),
+              ),
+            ]
           : []),
       ],
       change: (copy) => {

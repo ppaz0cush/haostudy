@@ -25,6 +25,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Change what is in that list  | `renderEditor` with an `OptionEditor`: pencil or F2, then back to the list        |
 | Put a list into an order     | `useRowDrag`, in a list with `onReorder` of `OptionPicker`                        |
 | Edit text                    | `InlineEdit`: looks like text, Enter or leaving saves, Escape restores            |
+| Something cannot be taken    | One sentence below the field (`problemOf`), and what was typed stays in it        |
 | Ask for a name in a form     | `LineInput`: Enter sends the form                                                 |
 | A page for a long text       | `ReadingPage`: the text with its outline beside it                                |
 | Offer a beginning            | One quiet line in what is empty (`StartLine`). Nobody has to dismiss it           |

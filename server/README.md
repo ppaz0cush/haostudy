@@ -44,6 +44,7 @@ through tools (`ai/`).
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
 - **What is the user's can only be read:** drawings and lines ([only he draws](../docs/decisions/0017-only-the-user-draws.md)), the status of a concept and what he has missed. `documents/his.ts` looks that no drawing leaves or enters a page with its text, and `ONLY_HIS` in
   `concepts/schema.ts` has the reasons, which `explaining` (`http/schemas.ts`) gives to whoever sends such a field.
+- **A name of its own:** `shared/names.ts` finds who is called like something, and `requireFreeName` refuses a second concept with a name. Whoever brings one back loads `withNames` with `numbered`, so that the domain can put a number behind it.
 - **Names or ids:** a program names a type, a field and a choice as the user does, and `fields/names.ts` finds them. Values of fields are always a list of texts for programs (`fields/values.ts`).
 - **One filter** for `GET /concepts`, `list_records` and table views: `table-views/filter.ts` turns what programs send into a `TableFilter` and back, and `shared/table-filter.ts` makes SQL of that.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their

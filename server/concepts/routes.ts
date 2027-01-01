@@ -38,7 +38,7 @@ export const conceptRoutes = createRouter()
       tags,
       summary: 'Create a concept',
       description:
-        'With the text of its page, if you send one. Search first whether it exists already: nothing prevents a second one with the same name',
+        'With the text of its page, if you send one. Search first whether it exists already. No two concepts have the same name: a second one is refused, with the id of the first',
       request: { headers: creationHeaders, body: body(newConceptSchema) },
       responses: answers(conceptSchema, 'The new concept'),
     }),
@@ -72,7 +72,8 @@ export const conceptRoutes = createRouter()
       path: '/concepts/{id}',
       tags,
       summary: 'Change a concept',
-      description: 'Only the fields that you send change',
+      description:
+        'Only the fields that you send change. A name that another concept has is refused, with the id of that one',
       request: { params, headers: changeHeaders, body: body(conceptChangeSchema) },
       responses: answers(conceptSchema, 'The concept as it is now'),
     }),

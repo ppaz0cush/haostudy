@@ -8,7 +8,7 @@ Everything that the user keeps is a concept: an idea, a wiki, a question, a temp
 
 ### Requirement: Creating with a name
 
-The app SHALL create a concept from nothing but a name, and fill in everything else with a default. The name can have several lines. The app SHALL allow two concepts with the same name, and say nothing about it.
+The app SHALL create a concept from nothing but a name, and fill in everything else with a default. The name can have several lines.
 
 #### Scenario: From a table view
 
@@ -26,6 +26,37 @@ The app SHALL create a concept from nothing but a name, and fill in everything e
 - **THEN** the words lead to a new concept that has the topics of this page
 - **AND** the note that was there becomes the first text of its page
 - **AND** one Ctrl+Z takes all of it back
+
+### Requirement: A name of its own
+
+No two concepts of a workspace SHALL have the same name, whatever their types. All lines of it count, and accents do. Capitals, spaces at the ends, several spaces in a row and the way in which accents are stored do not. The trash, the other workspace and names without words SHALL NOT count.
+
+#### Scenario: A name that exists is typed
+
+- **WHEN** the user types a name that another concept has, for a new concept or to rename one
+- **THEN** one sentence at the field says so and offers to open that one
+- **AND** Enter changes nothing, and what was typed stays in the field
+
+#### Scenario: A question on a page
+
+- **WHEN** the name that is typed for a new question exists
+- **THEN** the concept that has it can be put on the page instead
+
+#### Scenario: Nobody can be asked
+
+- **WHEN** a concept is duplicated, comes back from the trash, by undo or with an earlier name, or is made for a text that had lost its concept, and another one has its name
+- **THEN** it gets a number behind the first line of its name, such as "Kafka (2)", and a message says so
+
+#### Scenario: Two computers use the same name
+
+- **WHEN** a concept is made or renamed without a connection, and another computer saves one with this name before that
+- **THEN** both are kept, and the one that is saved second gets the number, on all computers
+- **AND** it can still be undone
+
+#### Scenario: Equal names from before
+
+- **WHEN** a backup has two concepts with the same name
+- **THEN** both are there as they were, until the user renames one of them
 
 ### Requirement: Types
 

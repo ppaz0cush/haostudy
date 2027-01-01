@@ -1,13 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { transact, useEntities } from '@/data';
+import { transact, useConcept } from '@/data';
 import { createConcept, filterTable, type Id, type TableContext } from '@/domain';
-import {
-  nameOf,
-  NameTaken,
-  useConceptCalled,
-  type NewConceptGiven,
-} from '@/features/concepts';
+import { nameOf, NameTaken, useConceptCalled, type NewConceptGiven } from '@/features/concepts';
 import { changeConcepts } from '@/features/fields';
 import { openConcept } from '@/navigation';
 import { useUncommittedInput } from '@/shared/hooks/use-uncommitted-input';
@@ -25,13 +20,13 @@ export function NewRow({ view, context, given }: NewRowProps) {
   const [draft, setDraft] = useState('');
   /** What was made while he is still in the field, for example because he looks something up in another window. He can go on with the name then. */
   const made = useRef<{ id: Id; title: string } | null>(null);
-  const conceptCalled = useConceptCalled();
+  const [madeId, setMadeId] = useState<Id | null>(null);
+  const own = useConcept(madeId);
   /** The one that is called like this already. The name stays in the field then, until he has changed it or gives it up. */
-  const findTaken = () =>
-    conceptCalled(draft, useEntities.getState().concepts.get(made.current?.id ?? ''));
+  const taken = useConceptCalled()(draft, own);
   const save = () => {
     const title = draft.trim();
-    if (!title || title === made.current?.title || findTaken()) return;
+    if (!title || title === made.current?.title || taken) return;
     if (made.current) {
       changeConcepts([made.current.id], 'Rename concept', { title });
       made.current.title = title;
@@ -42,6 +37,7 @@ export function NewRow({ view, context, given }: NewRowProps) {
       createConcept(tx, { ...given, title }),
     );
     made.current = { id: concept.id, title };
+    setMadeId(concept.id);
     const isShown = filterTable([concept], view.filter, context).length > 0;
     toast({
       id: 'concept-created',
@@ -54,13 +50,13 @@ export function NewRow({ view, context, given }: NewRowProps) {
   /** Ready for the next one. */
   const startAnew = () => {
     made.current = null;
+    setMadeId(null);
     setDraft('');
   };
   const finish = () => {
     input.commit();
-    if (!findTaken()) startAnew();
+    if (!taken) startAnew();
   };
-  const taken = findTaken();
   return (
     <form
       className="sticky left-0 flex w-fit items-start border-b border-transparent text-fg-muted focus-within:text-fg"
@@ -83,7 +79,7 @@ export function NewRow({ view, context, given }: NewRowProps) {
         }}
         onBlur={({ currentTarget: field }) => {
           input.commit();
-          if (document.activeElement !== field && !findTaken()) startAnew();
+          if (document.activeElement !== field && !taken) startAnew();
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
