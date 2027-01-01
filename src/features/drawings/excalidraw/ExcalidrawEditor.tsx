@@ -51,6 +51,7 @@ import { showNoteOn } from '../nodes/note';
 import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
 import { createDescriber, elementAt, nameLinks } from './links';
+import { createMadeConcepts } from './made-concepts';
 import { byId, loadFile, readScene, toDraft } from './scene';
 import { SignLayer } from './SignLayer';
 import { asNew, take } from './taken';
@@ -192,6 +193,7 @@ function Canvas({
   const [drawn, setDrawn] = useState<ReadonlyMap<string, SceneElement>>(new Map());
   const [picked, setPicked] = useState<DrawnSelection | null>(null);
   const signs = useRef<SVGSVGElement>(null);
+  const [made] = useState(createMadeConcepts);
   const isLooking = onPage?.isReadOnly ?? false;
   const findAt = (event: PointerEvent) =>
     isLooking && api.current && (event.target as Element).matches('canvas.interactive')
@@ -269,36 +271,38 @@ function Canvas({
   const isOnPage = onPage !== undefined;
   useEffect(() => (isOnPage ? nameLinks((link) => nameOf(link)) : undefined), [isOnPage]);
 
+  const update = (
+    ids: readonly string[],
+    edit: (element: ExcalidrawElement) => ExcalidrawElement,
+    captureUpdate: (typeof CaptureUpdateAction)[keyof typeof CaptureUpdateAction],
+  ) => {
+    const elements = api.current?.getSceneElementsIncludingDeleted().map((element) =>
+      ids.includes(element.id)
+        ? {
+            ...edit(element),
+            version: element.version + 1,
+            versionNonce: Math.floor(Math.random() * 2 ** 31),
+            updated: Date.now(),
+          }
+        : element,
+    );
+    if (elements) api.current?.updateScene({ elements, captureUpdate });
+  };
   /** One step for undo. */
   const change = (
     ids: readonly string[],
     edit: (element: ExcalidrawElement) => ExcalidrawElement,
   ) => {
-    const update = (
-      next: (element: ExcalidrawElement) => ExcalidrawElement,
-      captureUpdate: (typeof CaptureUpdateAction)[keyof typeof CaptureUpdateAction],
-    ) => {
-      const elements = api.current?.getSceneElementsIncludingDeleted().map((element) =>
-        ids.includes(element.id)
-          ? {
-              ...next(element),
-              version: element.version + 1,
-              versionNonce: Math.floor(Math.random() * 2 ** 31),
-              updated: Date.now(),
-            }
-          : element,
-      );
-      if (elements) api.current?.updateScene({ elements, captureUpdate });
-    };
     // Undo needs something to go back to (`noted`).
     const isNew = drawn.get(ids[0] ?? '')?.customData === undefined;
     if (isNew) {
       update(
+        ids,
         (element) => ({ ...element, customData: element.customData ?? {} }),
         CaptureUpdateAction.NEVER,
       );
     }
-    update(edit, CaptureUpdateAction.IMMEDIATELY);
+    update(ids, edit, CaptureUpdateAction.IMMEDIATELY);
   };
   /** Moves the canvas only as far as needed to show an element, once something beside it has taken its room. */
   const reveal = (elementId: string) => {
@@ -331,8 +335,13 @@ function Canvas({
       ? (elements.find((one) => pointerOf(one) ?? wordsOfElement(one, drawn)) ?? first)
       : undefined;
   })();
-  const point = (id: string, conceptId: string | null) =>
+  const point = (id: string, conceptId: string | null) => {
+    made.takeOff(id);
     change([id], (element) => pointElement(element, conceptId && routes.concept(conceptId)));
+  };
+  /** Its page begins with the note. */
+  const asMade = (link: string) => (element: ExcalidrawElement) =>
+    noted(pointElement(element, link), '');
   const makeItConcept = (id: string, given: { title?: string; note?: string } = {}) => {
     const element = drawn.get(id);
     if (!element || !pageOf) return;
@@ -344,8 +353,8 @@ function Canvas({
       if (made.document) contents.addText(made.document);
       return made.link;
     });
-    // Its page begins with the note.
-    change([id], (one) => noted(pointElement(one, link), ''));
+    change([id], asMade(link));
+    made.add(id, link);
   };
   const choosePointer = (id: string, anchor: PopupAnchor) => {
     const element = drawn.get(id);
@@ -523,6 +532,15 @@ function Canvas({
           const isNew = known.current !== null && !isReceiving.current;
           isReceiving.current = false;
           if (version !== known.current) {
+            const all = byId(elements);
+            for (const [id, link] of made.follow((one) => {
+              const element = all.get(one);
+              return element && pointerOf(element);
+            }, isNew)) {
+              queueMicrotask(() => update([id], asMade(link), CaptureUpdateAction.NEVER));
+            }
+          }
+          if (version !== known.current) {
             known.current = version;
             setLoaded(true);
             if (isNew) onChange(() => toDraft(elements, state, files));
@@ -557,9 +575,20 @@ function Canvas({
                 conceptId={conceptIn(target)}
                 isPointing={pointerOf(target) !== null}
                 hasNote={noteOfElement(target) !== ''}
-                onMakeConcept={pageOf ? () => makeItConcept(target.id) : null}
+                // The next key, such as Ctrl+Z, is for the canvas again.
+                onMakeConcept={
+                  pageOf
+                    ? () => {
+                        makeItConcept(target.id);
+                        focus();
+                      }
+                    : null
+                }
                 onPoint={(anchor) => choosePointer(target.id, anchor)}
-                onTakeOff={() => point(target.id, null)}
+                onTakeOff={() => {
+                  point(target.id, null);
+                  focus();
+                }}
                 onNote={(anchor) => showNote(target.id, anchor, true)}
               />
             </LinkBar>
