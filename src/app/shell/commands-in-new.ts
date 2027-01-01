@@ -47,12 +47,10 @@ function useOpenTableView(): TableView | undefined {
 /** What filters ask, as it is at this moment. */
 function tableContext(): TableContext {
   const state = useEntities.getState();
-  const { countOf, hasGraph } = currentUses();
   const lines = selectAdjacency(state);
   return {
     ...state,
-    countOf,
-    hasGraph,
+    ...currentUses(),
     connectedWith: (id) => (lines.get(id) ?? []).map(({ otherId }) => otherId),
     now: Date.now(),
   };
