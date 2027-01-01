@@ -246,6 +246,8 @@ test.describe('without a connection', () => {
     await ai('save_concepts', { job, concepts });
     await visit(page, '/ai-activity?peek=concept:cpt_raft');
     await expect(entry(page, job)).toBeVisible();
+    // Parts of the page beside it may still be on their way, and would be missing then.
+    await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await panelEditor(page).click();
     await page.keyboard.type('Gõ khi mất mạng 📴 ');
