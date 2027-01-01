@@ -3,6 +3,7 @@ import {
   createId,
   fitsRule,
   isSameContent,
+  propertiesOf,
   TEXT_STYLES,
   unknownContent,
   type DocBlock,
@@ -72,13 +73,14 @@ function acceptOwnPart(
         : `the app does not know the kind "${type}". Use one of ${known}`,
     );
   }
+  const properties = propertiesOf(kind);
   for (const [name, value] of Object.entries(props)) {
-    const rule = Object.hasOwn(kind.props, name) ? kind.props[name] : undefined;
+    const rule = Object.hasOwn(properties, name) ? properties[name] : undefined;
     // Something that a newer version has added must not get in the way of correcting the text.
     if (!rule && before && before.props[name] === value) continue;
     if (!rule) {
-      const known = Object.keys(kind.props).join(', ');
-      refuse(`${place}.props`, `"${type}" has no "${name}". It has ${known || 'no properties'}`);
+      const known = Object.keys(properties).join(', ');
+      refuse(`${place}.props`, `"${type}" has no "${name}". It has ${known}`);
     } else if (!fitsRule(value, rule)) {
       const needed = typeof rule === 'string' ? `a ${rule}` : `one of ${rule.join(', ')}`;
       refuse(`${place}.props.${name}`, `has to be ${needed}`);
@@ -99,7 +101,9 @@ function acceptOwnPart(
   }
   const items = acceptInline(content ?? [], inside);
   const isPlain = items.every((item) => item.type === 'text' && isSameContent(item.styles, {}));
-  if (kind.content === 'plain' && !isPlain) refuse(inside, 'code has no formatting and no links');
+  if (kind.content === 'plain' && !isPlain) {
+    refuse(inside, 'code has no formatting, no links and no notes on its words. The whole block can have a note');
+  }
   return { ...own, content: items };
 }
 
@@ -141,8 +145,9 @@ function acceptText({ type, text, styles = {}, ...others }: Fields, place: strin
     const rule = TEXT_STYLES[name as keyof typeof TEXT_STYLES];
     if (!fitsRule(value, rule)) refuse(`${place}.styles.${name}`, `has to be a ${rule}`);
   }
-  if (chosen.code && Object.values(chosen).filter(Boolean).length > 1) {
-    refuse(`${place}.styles`, 'code cannot have other formatting');
+  const { note: _, ...look } = chosen;
+  if (look.code && Object.values(look).filter(Boolean).length > 1) {
+    refuse(`${place}.styles`, 'code cannot have other formatting, only a note');
   }
   return { type: 'text', text, styles: chosen };
 }

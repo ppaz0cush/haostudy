@@ -10,6 +10,7 @@ export const OWNERS: Partial<Record<CollectionName, Leading['type']>> = {
   questions: 'answer',
   attempts: 'attempt',
   templates: 'template',
+  practiceResults: 'attempt',
 };
 
 /**

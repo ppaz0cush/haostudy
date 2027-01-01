@@ -13,6 +13,7 @@ import {
   queryWords,
   type DocBlock,
 } from '@/domain';
+import { NO_TYPE } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import { prepareAllTexts } from '../testing/search';
 import { foldForSearch } from './fold';
@@ -103,7 +104,7 @@ for (let index = 0; index < 120; index++) {
   } as const;
   if (type === 'concept') {
     const documentId = addDocument(index, texts);
-    add('concepts', { ...studied, description, documentId });
+    add('concepts', { ...studied, ...NO_TYPE, description, documentId });
   } else if (type === 'question') {
     add('questions', {
       ...studied,
@@ -117,7 +118,7 @@ for (let index = 0; index < 120; index++) {
     });
   } else if (type === 'topic') {
     const topic = { id, name: title, description, order: index, ...dates };
-    add('topics', { ...topic, color: 'gray', fundamentalConceptIds: [] });
+    add('topics', { ...topic, color: 'gray', parentId: null, fundamentalConceptIds: [] });
   } else {
     // Some of them are drawings.
     const drawingIds = upTo(2) === 0 ? [`drw_board_${index}`] : [];

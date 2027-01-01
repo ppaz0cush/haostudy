@@ -3,6 +3,8 @@ export * from './common';
 export * from './concept';
 export * from './document';
 export * from './field';
+export * from './folder';
+export * from './practice-result';
 export * from './question';
 export * from './relationship';
 export * from './saved-view';

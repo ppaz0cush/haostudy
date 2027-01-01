@@ -28,12 +28,29 @@ const withAttempted = (questions: Subquery, attempt: Condition): Condition =>
     values: [...questions.values, ...attempt.values],
   });
 
+/** The same with the concept of a result. */
+const withPracticed = (concepts: Subquery, result: Condition): Condition =>
+  isOneOf('t.id', {
+    select: `${concepts.select} UNION ALL
+          SELECT concept_id FROM practice_results WHERE workspace_id = ${CURRENT_WORKSPACE} AND ${result.sql}`,
+    values: [...concepts.values, ...result.values],
+  });
+
 /** A document can be asked for by its own id, or by that of whose text it is, which is what most callers know. */
 export function targetOf(id: Id): Target {
   if (id.startsWith('doc_')) {
     return {
       documents: select('documents', is('t.id', id)),
-      concepts: select('concepts', is('t.document_id', id)),
+      concepts: select(
+        'concepts',
+        withPracticed(
+          {
+            select: `SELECT id FROM concepts WHERE workspace_id = ${CURRENT_WORKSPACE} AND document_id = ?`,
+            values: [id],
+          },
+          is('document_id', id),
+        ),
+      ),
       questions: select(
         'questions',
         withAttempted(
@@ -46,26 +63,30 @@ export function targetOf(id: Id): Target {
       ),
       attempts: select('attempts', is('t.document_id', id)),
       templates: select('templates', is('t.document_id', id)),
+      practiceResults: select('practiceResults', is('t.document_id', id)),
       documentIds: { select: 'SELECT ?', values: [id] },
     };
   }
   const documentIds: Subquery = {
-    select: `SELECT ? UNION ALL
+    // D1 joins at most five parts at once.
+    select: `SELECT ? UNION ALL SELECT document_id FROM (
           SELECT document_id FROM concepts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
           SELECT answer_document_id FROM questions WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND answer_document_id IS NOT NULL UNION ALL
           SELECT document_id FROM attempts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
-          SELECT document_id FROM templates WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL`,
-    values: [documentIdFor(id), id, id, id, id],
+          SELECT document_id FROM templates WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL UNION ALL
+          SELECT document_id FROM practice_results WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ? AND document_id IS NOT NULL)`,
+    values: [documentIdFor(id), id, id, id, id, id],
   };
   return {
     documents: select('documents', isOneOf('t.id', documentIds)),
-    concepts: select('concepts', is('t.id', id)),
+    concepts: select('concepts', withPracticed({ select: 'SELECT ?', values: [id] }, is('id', id))),
     questions: select(
       'questions',
       withAttempted({ select: 'SELECT ?', values: [id] }, is('id', id)),
     ),
     attempts: select('attempts', is('t.id', id)),
     templates: select('templates', is('t.id', id)),
+    practiceResults: select('practiceResults', is('t.id', id)),
     documentIds,
   };
 }

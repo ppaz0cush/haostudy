@@ -45,6 +45,8 @@ export const changeTopic = (editor: Editor, id: Id, change: TopicChange): Promis
 /** Everything in the topics stays, as do the templates that name them; it only loses them. */
 export const removalOfTopics = (ids: readonly Id[]): Removal => ({
   load: [
+    // Those below it move up, and its concepts get the one above it.
+    all('topics'),
     select('concepts', refersTo('concepts', 'topicIds', ids)),
     select('questions', refersTo('questions', 'topicIds', ids)),
     select('boards', refersTo('boards', 'topicIds', ids)),

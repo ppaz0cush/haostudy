@@ -7,7 +7,7 @@ import {
   type WireRecord,
   type WireRecords,
 } from '@/contract';
-import { COLLECTION_NAMES, REFERENCES } from '@/domain';
+import { COLLECTION_NAMES, EMPTY_TABLE_FILTER, FIRST_LAYOUT, REFERENCES } from '@/domain';
 import { resetDatabase } from '../testing/database';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
@@ -53,6 +53,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     name: NASTY,
     description: '',
     color: 'red',
+    parentId: 'top_2',
     fundamentalConceptIds: ['cpt_2', 'cpt_1'],
     order: 1.5,
     createdAt: T1,
@@ -88,6 +89,12 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     priority: 'high',
     documentId: 'doc_1',
     archivedAt: T2,
+    typeId: 'cho_1',
+    missed: NASTY,
+    lastResult: 'no',
+    practicedAt: T1,
+    practiceCount: 3,
+    values: { fld_1: ['cho_1'], fld_2: NASTY, fld_3: 0.1 },
     createdAt: T1,
     updatedAt: T2,
     datesSetAt: null,
@@ -99,6 +106,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     typeId: 'rlt_1',
     directed: false,
     label: NASTY,
+    note: NASTY,
     createdAt: T1,
     updatedAt: T2,
   },
@@ -226,6 +234,55 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     createdAt: T1,
     updatedAt: T2,
   },
+  fields: {
+    id: 'fld_1',
+    name: NASTY,
+    holds: 'choices',
+    isMultiple: true,
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  choices: {
+    id: 'cho_1',
+    fieldId: 'fld_1',
+    name: NASTY,
+    color: 'teal',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  folders: {
+    id: 'fol_1',
+    name: NASTY,
+    parentId: 'fol_1',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  tableViews: {
+    id: 'tbv_1',
+    folderId: 'fol_1',
+    name: NASTY,
+    filter: { ...EMPTY_TABLE_FILTER, text: NASTY },
+    columns: ['title', 'field:fld_1'],
+    layout: FIRST_LAYOUT,
+    practiceOrder: 'weak',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  practiceResults: {
+    id: 'res_1',
+    conceptId: 'cpt_1',
+    practicedAt: T1,
+    rating: 'good',
+    previousRating: null,
+    documentId: null,
+    seconds: null,
+    createdAt: T1,
+    updatedAt: T2,
+  },
 };
 
 const put = (table: TableName, records: readonly object[], revision = 1) => {
@@ -302,7 +359,17 @@ describe('records and tables', () => {
    * An earlier version of the app could not delete a board or a topic otherwise, see `0014_board_frames.sql` and
    * `0020_dates_and_template_topics.sql`.
    */
-  const NOT_CHECKED = ['boardFrames.boardId', 'boardNodes.frameId', 'templates.topicIds'];
+  const NOT_CHECKED = [
+    'boardFrames.boardId',
+    'boardNodes.frameId',
+    'templates.topicIds',
+    // `0022_one_model.sql` says why.
+    'topics.parentId',
+    'concepts.typeId',
+    'folders.parentId',
+    'practiceResults.conceptId',
+    'practiceResults.documentId',
+  ];
 
   it.each(COLLECTION_NAMES)('the database checks every reference of %s', async (name) => {
     const { table, fields } = DEFINITIONS[name];

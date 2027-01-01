@@ -1,4 +1,4 @@
-import { BLOCK_KINDS, type DocBlock } from '@/domain';
+import { BLOCK_KINDS, propertiesOf, type DocBlock } from '@/domain';
 import type { SentBlock } from './schema';
 
 const idsIn = (blocks: readonly SentBlock[]): (string | undefined)[] =>
@@ -9,7 +9,8 @@ const kindOf = (type: string) => (Object.hasOwn(BLOCK_KINDS, type) ? BLOCK_KINDS
 /** Only what the new kind can have: a paragraph that becomes a heading stays red, and an image that becomes one has no address any more. */
 function propsFor(type: string, before: DocBlock): DocBlock['props'] {
   if (type === before.type) return before.props;
-  const known = kindOf(type)?.props ?? {};
+  const kind = kindOf(type);
+  const known = kind ? propertiesOf(kind) : {};
   return Object.fromEntries(
     Object.entries(before.props).filter(([name]) => Object.hasOwn(known, name)),
   );

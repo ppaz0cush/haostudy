@@ -1,6 +1,7 @@
 import {
   createConcept,
   deleteConcepts,
+  IDEA_TYPE_ID,
   updateConcepts,
   type ConceptField,
   type Id,
@@ -169,6 +170,7 @@ export function newConcept({ document, ...draft }: NewConcept): Step<ConceptAnsw
   return {
     load: [
       none('concepts'),
+      withIds('choices', [IDEA_TYPE_ID]),
       withIds('topics', draft.topicIds),
       withIds('subpages', draft.subpageIds),
       ...text.load,
@@ -223,6 +225,7 @@ export const removalOfConcepts = (ids: readonly Id[]): Removal => {
         values: ends.flatMap(({ values }) => values),
       }),
       nodesOf(ids),
+      select('practiceResults', belongsTo(ids, 'practice_results_by_concept')),
       select('questions', refersTo('questions', 'conceptIds', ids)),
       select('topics', refersTo('topics', 'fundamentalConceptIds', ids)),
     ],

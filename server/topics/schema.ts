@@ -71,5 +71,6 @@ export const toTopic = ({ version, value }: Found<'topics'>): TopicAnswer => {
     order,
     createdAt,
     updatedAt,
-  } satisfies Complete<'topics'>;
+    // `parentId` is only in Tech and Life, and package E tells programs about it (docs/redesign/design.md).
+  } satisfies Complete<'topics', 'parentId'>;
 };

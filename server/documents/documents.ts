@@ -84,12 +84,13 @@ export function textEdit(
         questions: everything('questions'),
         attempts: everything('attempts'),
         templates: everything('templates'),
+        practiceResults: everything('practiceResults'),
       };
       const { documentId, document, blocks: before, owner } = textOf(id, owners);
-      if (owner?.table === 'attempts') {
+      if (owner?.table === 'attempts' || owner?.table === 'practiceResults') {
         throw new ApiError(
           'forbidden',
-          'This is an attempt of the user, which shows what they knew that day. It can only be read. What they should know is the answer to the question',
+          'This is what the user has written while he practiced, which shows what they knew that day. It can only be read. What they should know is the answer to the question',
         );
       }
       if (needsVersion && !editor.expected && !fromAi?.version && !isEmptyDocument(before)) {

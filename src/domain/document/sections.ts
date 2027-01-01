@@ -1,7 +1,8 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { DIAGRAM_BLOCK } from './diagrams';
-import { inlineContent, inlineToText } from './plain-text';
+import { inlineToText } from './inline-text';
+import { inlineContent } from './plain-text';
 
 /** A heading of a text with what is below it, for the outline in which it can be changed. */
 export interface Section {

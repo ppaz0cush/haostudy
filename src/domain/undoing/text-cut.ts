@@ -1,5 +1,6 @@
 import type { DocBlock, DocInline } from '../entities/document';
-import { inlineContent, inlineToText } from '../document/plain-text';
+import { inlineToText } from '../document/inline-text';
+import { inlineContent } from '../document/plain-text';
 import { sentencesOf, type Sentence } from './text-words';
 
 /** The text from one place to another, as it looks. */

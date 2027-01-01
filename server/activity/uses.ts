@@ -45,6 +45,7 @@ const MENTIONING = `
   others(collection, id, text) AS MATERIALIZED (
     SELECT 'boards', owner_id, id FROM boards_drawn
     UNION ALL SELECT value->>0, value->>1, value->>2 FROM json_each(?6)
+    UNION ALL SELECT 'practiceResults', id, document_id FROM practice_results WHERE workspace_id = ?1 AND document_id IS NOT NULL
   ),
   written(id, revision, words) AS (
     SELECT id, revision, blocks FROM documents WHERE workspace_id = ?1 AND revision >= ?3
@@ -61,10 +62,14 @@ const MENTIONING = `
     SELECT DISTINCT id, revision, ${idAtStart('head')} FROM (SELECT id, revision, substr(rest, 1, 100) AS head FROM following)
     UNION SELECT value->>0, NULL, value->>1 FROM json_each(?5)
   )
-  SELECT m.of, m.revision, o.collection, o.id FROM mentions m JOIN (${TEXT_FIELDS.map(
-    ({ name, table, column }) =>
-      `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
-  ).join(' UNION ALL ')}
+  SELECT m.of, m.revision, o.collection, o.id FROM mentions m JOIN (${TEXT_FIELDS.filter(
+    ({ name }) => name !== 'practiceResults',
+  )
+    .map(
+      ({ name, table, column }) =>
+        `SELECT '${name}' AS collection, id, ${column} AS text FROM ${table} WHERE workspace_id = ?1 AND ${column} IS NOT NULL`,
+    )
+    .join(' UNION ALL ')}
     UNION ALL SELECT collection, id, text FROM others) o ON o.text = m.text
   WHERE m.of IN (SELECT value FROM json_each(?2))`;
 

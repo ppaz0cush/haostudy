@@ -9,6 +9,7 @@ import {
   type JobNote,
   type RecordRef,
   type Stay,
+  type Topic,
   type Tx,
   type Use,
 } from '@/domain';
@@ -167,8 +168,8 @@ function describe(history: readonly JobNote[]) {
     isCreated: !history.at(-1)!.before,
     isDeleted: !after,
     questionId: states.flatMap((it) => ('questionId' in it ? it.questionId : []))[0],
-    fundamentalConceptIds: states.flatMap((it) =>
-      'fundamentalConceptIds' in it ? it.fundamentalConceptIds : [],
+    fundamentalConceptIds: states.flatMap(
+      (it) => (it as Partial<Topic>).fundamentalConceptIds ?? [],
     ),
     cost: 1,
   };

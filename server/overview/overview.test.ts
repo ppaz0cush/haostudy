@@ -21,6 +21,11 @@ const TOLD: Record<TableName, keyof Overview | keyof Overview['counts'] | 'not h
   documents: 'not here',
   drawings: 'drawings',
   attachments: 'files',
+  fields: 'not here',
+  choices: 'not here',
+  folders: 'not here',
+  tableViews: 'not here',
+  practiceResults: 'not here',
 };
 
 it('tells about every kind of record', async () => {

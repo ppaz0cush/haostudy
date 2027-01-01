@@ -51,6 +51,7 @@ const WITH_TEXT: ReadonlySet<TableName> = new Set([
   'questions',
   'attempts',
   'templates',
+  'practiceResults',
 ]);
 export const hasText = (table: TableName): boolean => WITH_TEXT.has(table);
 

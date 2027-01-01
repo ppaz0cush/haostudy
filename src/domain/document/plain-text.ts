@@ -1,4 +1,7 @@
 import type { DocBlock, DocInline, DocTable } from '../entities/document';
+import { noteWords } from '../notes/note';
+import { inlineToText } from './inline-text';
+import { groupByNote } from './noted';
 
 export const isTable = (content: DocBlock['content']): content is DocTable =>
   typeof content === 'object' && content !== null && 'rows' in content;
@@ -7,14 +10,11 @@ export const isTable = (content: DocBlock['content']): content is DocTable =>
 export const inlineContent = ({ content }: DocBlock): DocInline[] =>
   Array.isArray(content) ? content : [];
 
-export const inlineToText = (content: readonly DocInline[]): string =>
-  content.map((item) => ('content' in item ? inlineToText(item.content) : item.text)).join('');
-
 export const cellContent = (cell: DocTable['rows'][number]['cells'][number]): DocInline[] =>
   Array.isArray(cell) ? cell : cell.content;
 
-/** The text of a block without the blocks inside of it: one line, or one for each row of a table. */
-export function linesOf(block: DocBlock): string[] {
+/** What a block says itself, without its notes and the blocks inside of it: one line, or one for each row of a table. */
+export function textLinesOf(block: DocBlock): string[] {
   if (isTable(block.content)) {
     return block.content.rows.map((row) =>
       row.cells.map((cell) => inlineToText(cellContent(cell))).join(' | '),
@@ -25,6 +25,30 @@ export function linesOf(block: DocBlock): string[] {
   const title = block.type === 'diagram' ? block.props.name : block.props.caption;
   return typeof title === 'string' && title ? [title] : [];
 }
+
+/** Every note on the words of a block, and on the block itself. */
+export function notesOf({ content, props }: DocBlock): string[] {
+  const texts = isTable(content)
+    ? content.rows.flatMap(({ cells }) => cells.map(cellContent))
+    : [Array.isArray(content) ? content : []];
+  const onWords = texts.flatMap((text) =>
+    // Pieces within a link are not told apart from outside.
+    groupByNote(text.flatMap((item) => ('content' in item ? item.content : item))),
+  );
+  return [...onWords.map(({ note }) => note), props.note].flatMap((note) =>
+    note ? String(note) : [],
+  );
+}
+
+/** The words of the notes, each line on its own. */
+export const noteLinesOf = (block: DocBlock): string[] =>
+  notesOf(block).flatMap((note) => noteWords(note).split('\n').filter(Boolean));
+
+/** What can be read in a block, without the blocks inside of it. Notes follow its own text. */
+export const linesOf = (block: DocBlock): string[] => [
+  ...textLinesOf(block),
+  ...noteLinesOf(block),
+];
 
 /** Readable text without formatting, one line per block. */
 export function documentToPlainText(blocks: readonly DocBlock[]): string {
@@ -42,6 +66,7 @@ export const isEmptyDocument = (blocks: readonly DocBlock[]): boolean =>
   blocks.every(
     (block) =>
       block.type === 'paragraph' &&
+      !block.props.note &&
       Array.isArray(block.content) &&
       inlineToText(block.content).trim() === '' &&
       block.children.length === 0,
