@@ -8,6 +8,7 @@ import {
   type Id,
 } from '@/domain';
 import {
+  all,
   allOf,
   belongsTo,
   isOneOf,
@@ -41,6 +42,14 @@ export async function readStates(
     parseRows(found[index]).map(({ value }) => [table, value] as State),
   );
 }
+
+/** What can be in each other is only right as a whole. */
+export const selectTrees = (tables: Iterable<string>): Selection[] => {
+  const changed = new Set(tables);
+  return (['subpages', 'topics', 'folders'] as const)
+    .filter((table) => changed.has(table))
+    .map((table) => all(table));
+};
 
 /** What these records refer to, and everything that could be in the way of their return. */
 export function selectNeighbours(states: readonly State[]): Selection[] {

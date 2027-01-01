@@ -7,8 +7,13 @@ import {
 import {
   applyListChange,
   documentToPlainText,
+  gatherRecord,
   isSame,
   mergeBlocks,
+  ownNamesIn,
+  spreadValues,
+  SUMMARY,
+  type Concept,
   type Drawing,
   type Id,
   type Question,
@@ -55,11 +60,14 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   }
   if (!base) return isNewer ? value : stored;
 
-  const before = base as Fields;
-  const mine = value as unknown as Fields;
-  const theirs = stored as unknown as Fields;
+  // Each field of the user is merged on its own, also one that was emptied here and is only in the version before.
+  const [before, mine, theirs] = [base, value, stored].map(spreadValues) as [
+    Fields,
+    Fields,
+    Fields,
+  ];
   const merged: Fields = { ...theirs };
-  for (const key of Object.keys(mine)) {
+  for (const key of new Set([...Object.keys(mine), ...ownNamesIn(before)])) {
     if (COMBINED.has(key)) {
       merged[key] = applyListChange(before[key] as Id[], mine[key] as Id[], theirs[key] as Id[]);
       continue;
@@ -71,14 +79,25 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   if (table === 'questions') {
     Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
   }
-  return isSame(merged, mine) ? value : (merged as unknown as Row);
+  if (table === 'concepts') {
+    Object.assign(merged, mergeResults(base as Concept, value, stored as Concept));
+  }
+  return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
 }
 
 /** Lists of which both changes are kept: a concept that was put on different pages in two places is on both of them. */
 const COMBINED = new Set(['subpageIds']);
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
-const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'order']);
+const BOOKKEEPING = new Set([
+  'updatedAt',
+  'datesSetAt',
+  'reviewCount',
+  'lastReviewedAt',
+  'order',
+  'previousRating',
+  ...SUMMARY,
+]);
 
 /**
  * Whether something that the user has written here is in neither version after merging. Then it is noted in the
@@ -87,10 +106,12 @@ const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastRevi
 export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row | null): boolean {
   if (!value || isContentTable(table) || table === 'attachments') return false;
   if (!resolved) return true;
-  const before = (base ?? {}) as Fields;
-  const mine = value as unknown as Fields;
-  const result = resolved as unknown as Fields;
-  return Object.keys(mine).some(
+  const [before, mine, result] = [base ?? {}, value, resolved].map(spreadValues) as [
+    Fields,
+    Fields,
+    Fields,
+  ];
+  return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
     (key) =>
       !BOOKKEEPING.has(key) &&
       !COMBINED.has(key) &&
@@ -224,6 +245,17 @@ function mergeReviews(base: Question, mine: Question, theirs: Question): Partial
     lastReviewedAt: latest.lastReviewedAt,
     reviewCount: theirs.reviewCount + mine.reviewCount - base.reviewCount,
   };
+}
+
+/** The same for a concept. Once both sides have all results, `summarizeResults` counts them anyway. */
+function mergeResults(base: Concept, mine: Concept, theirs: Concept): Partial<Concept> {
+  if (mine.practiceCount === base.practiceCount || theirs.practiceCount === base.practiceCount) {
+    return {};
+  }
+  const { lastResult, practicedAt } =
+    (mine.practicedAt ?? '') > (theirs.practicedAt ?? '') ? mine : theirs;
+  const practiceCount = theirs.practiceCount + mine.practiceCount - base.practiceCount;
+  return { lastResult, practicedAt, practiceCount };
 }
 
 /**

@@ -2,12 +2,15 @@ import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { conceptOfLink } from './links';
 
-/** Where the links in a note lead. It is Markdown: `[words](address)`. */
+/**
+ * Where the links in a note lead. It is Markdown, with `[words](address)` or only an address that somebody has copied. What follows a question mark or a number sign in it does not
+ * matter here.
+ */
 const addressesInNote = (note: string): string[] =>
-  note
-    .split('](')
+  ` ${note}`
+    .split(/\]\(|(?=https?:\/\/)/)
     .slice(1)
-    .map((rest) => rest.split(')')[0]!);
+    .map((rest) => /^[\w\-./:%]*/.exec(rest)![0].replace(/[.:]+$/, ''));
 
 /**
  * Every address in something that is stored: in a property with this name, wherever it stands, and in the links of notes. So a new kind of block or node needs nothing here. The

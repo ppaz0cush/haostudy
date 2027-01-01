@@ -121,10 +121,10 @@ function askFor(
        )
        SELECT p.table_name AS tableName, p.record_id AS id, p.total,
          coalesce(c.title, q.title, t.name, b.name) AS title,
-         coalesce(c.description, q.note, t.description, b.description) AS description,
+         coalesce(nullif(c.missed, ''), c.description, q.note, t.description, b.description) AS description,
          coalesce(c.archived_at, q.archived_at) AS archivedAt,
          d.blocks, (
-           SELECT json_group_object(w.id, w.plain_text) FROM drawings w
+           SELECT json_group_object(w.id, json_object('text', w.plain_text, 'format', coalesce(w.content ->> '$.format', ''))) FROM drawings w
            WHERE w.workspace_id = ${CURRENT_WORKSPACE} AND w.id IN (SELECT value FROM json_each(p.drawing_ids))
          ) AS drawn
        FROM page p
@@ -152,7 +152,10 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
   const foldedTitle = normalizeText(title);
   const missing = words.filter((word) => !foldedTitle.includes(word));
   const wanted = missing.length > 0 ? missing : words;
-  const drawn = JSON.parse(row.drawn ?? '{}') as Record<string, string>;
+  const drawings = JSON.parse(row.drawn ?? '{}') as Record<string, { text: string; format: string }>;
+  const drawn = Object.fromEntries(
+    Object.entries(drawings).map(([drawingId, { text }]) => [drawingId, text]),
+  );
   // A board that is a drawing has no text around it.
   const blocks = row.blocks
     ? (JSON.parse(row.blocks) as DocBlock[])
@@ -165,6 +168,7 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
   const passage = findPassage(blocks, wanted, drawn) ?? findPassage(blocks, words, drawn);
   const isDescribed =
     rateLine(description, wanted) > (passage ? rateLine(passage.text, wanted) : 0);
+  const format = drawings[passage?.drawingId ?? '']?.format;
   return {
     type: TYPES[tableName]!,
     id,
@@ -181,5 +185,8 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
             : 'text',
     excerpt: passage && excerptOf(passage.text.trim(), words, EXCERPT),
     blockId: passage?.blockId || null,
+    noteOn: passage?.noteOn ?? null,
+    drawing:
+      passage?.drawingId && format !== undefined ? { id: passage.drawingId, format } : null,
   };
 }

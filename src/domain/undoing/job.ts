@@ -4,15 +4,16 @@ import {
   type Question,
   type Relationship,
 } from '../entities';
+import { summarizeResults } from '../operations/practice-results';
 import { summarizeReviews, takeBackCorrection } from '../operations/questions';
 import { isSameConnection } from '../operations/relationships';
-import { afterDeletion, fitRestored, listsOf } from '../operations/restoring';
+import { afterDeletion, fitRestored, listsOf, type ParentOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
 import { contentFieldsOf, idsIn } from '../references';
 import { isSame } from '../same';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
-import { applyListChange } from './fields';
+import { applyListChange, listsIn } from './fields';
 import { missingOwnersOf } from './owners';
 import { takeBackFields, workedOnFields } from './record';
 
@@ -44,6 +45,8 @@ export interface JobChanges {
   uses: readonly Use[];
   /** Other things that it has created, whose turn comes later. */
   undecided: ReadonlySet<Id>;
+  /** What topics were in that are deleted by now. */
+  parentOf?: ParentOf;
 }
 
 type Lookup = Pick<Tx, 'get'>;
@@ -60,7 +63,17 @@ type Stays = Map<RecordRef, Stay>;
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  { notes, incomplete, created, newBoards, deleted, rewritten, uses, undecided }: JobChanges,
+  {
+    notes,
+    incomplete,
+    created,
+    newBoards,
+    deleted,
+    rewritten,
+    uses,
+    undecided,
+    parentOf,
+  }: JobChanges,
 ): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[]; unclear: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
@@ -79,7 +92,7 @@ export function takeBackJob(
     const creation = history.at(-1)!;
     if (creation.before) continue;
     isNew.add(id);
-    const fields = workedOnSince(now, history, newBoards, deleted);
+    const fields = workedOnSince(now, history, newBoards, deleted, parentOf);
     if (!fields) continue;
     workedOn.add(id);
     const ref = existing.get(id) ?? creation;
@@ -108,6 +121,9 @@ export function takeBackJob(
   // Practice stays as long as its question does, which has numbers about it.
   const isUnclear = ({ collection, id }: RecordRef): boolean => {
     if (unclear.has(id)) return true;
+    if (collection === 'practiceResults') {
+      return unclear.has(tx.get(collection, id)?.conceptId ?? '');
+    }
     const isPractice = collection === 'questionReviews' || collection === 'attempts';
     return isPractice && unclear.has(tx.get(collection, id)?.questionId ?? '');
   };
@@ -131,6 +147,13 @@ export function takeBackJob(
     if (collection !== 'questions' || !before || !after) continue;
     if (before.lastReviewedAt !== after.lastReviewedAt) summarizeReviews(tx, id);
   }
+  summarizeResults(tx, [
+    ...new Set(
+      changes.flatMap(({ collection, before, after }) =>
+        collection === 'practiceResults' ? (before ?? after)!.conceptId : [],
+      ),
+    ),
+  ]);
   for (const [id, { confidence }] of ratings) {
     if (tx.get('questions', id)?.confidence !== confidence)
       tx.update('questions', id, { confidence });
@@ -167,7 +190,12 @@ function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): Reado
       if (workedOnFields(before, after).length > 0) stays.set(note, { because: 'deleted' });
       continue;
     }
-    const { patch, stayed } = takeBackFields(collection, { ...note, before, after }, current);
+    const { patch, stayed } = takeBackFields(
+      collection,
+      { ...note, before, after },
+      current,
+      listsIn(tx),
+    );
     if (Object.keys(patch).length > 0) tx.update(collection, id, patch);
     if (!takeBackRating(tx, note, ratings)) stayed.push('confidence');
     if (stayed.length > 0) stays.set(note, { because: 'changed', fields: stayed });
@@ -315,12 +343,15 @@ function completeLists(tx: Tx, now: Lookup, notes: readonly JobNote[]): void {
 function findLostLabels(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   for (const note of notes) {
     const { collection, id, before, after } = note;
-    if (collection !== 'relationships' || !before?.label || after) continue;
+    if (collection !== 'relationships' || after || !(before?.label || before?.note)) continue;
     if (stays.has(note) || tx.get(collection, id)) continue;
     const other = tx.list(collection).find((it) => isSameConnection(it, before));
-    if (other?.label === before.label) continue;
+    const lost = (['label', 'note'] as const).filter(
+      (field) => before[field] && other?.[field] !== before[field],
+    );
+    if (lost.length === 0) continue;
     leave(notes, id, stays, { because: 'changed' });
-    stays.set(note, { because: 'changed', fields: ['label'] });
+    stays.set(note, { because: 'changed', fields: lost });
   }
 }
 

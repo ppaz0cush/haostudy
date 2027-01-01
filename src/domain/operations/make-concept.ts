@@ -1,7 +1,11 @@
 import type { Concept } from '../entities/concept';
 import type { Id } from '../entities/common';
 import type { RichDocument } from '../entities/document';
+import { documentToPlainText } from '../document/plain-text';
+import { documentIdFor } from '../ids';
+import { noteToBlocks } from '../notes';
 import type { Tx } from '../transaction';
+import { createConcept } from './concepts';
 
 /** What is only text until now: a node of a drawing, or words on a page. */
 export interface MakeConceptFrom {
@@ -26,3 +30,23 @@ export interface MadeConcept {
  * the rest in the same step, so that one Ctrl+Z takes all of it back: puts `link` where the text was, takes the note away there, and stores `document`.
  */
 export type MakeConcept = (tx: Tx, from: MakeConceptFrom) => MadeConcept;
+
+export const makeConcept: MakeConcept = (tx, { text, note, pageOf }) => {
+  const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
+  const concept = createConcept(tx, { title: text, topicIds });
+  const link = `/concepts/${concept.id}`;
+  if (!note.trim()) return { concept, link, document: null };
+  const { createdAt, updatedAt } = concept;
+  const blocks = noteToBlocks(note);
+  const document: RichDocument = {
+    id: documentIdFor(concept.id),
+    format: 'blocks',
+    formatVersion: 1,
+    blocks,
+    plainText: documentToPlainText(blocks),
+    createdAt,
+    updatedAt,
+  };
+  tx.update('concepts', concept.id, { documentId: document.id });
+  return { concept: tx.get('concepts', concept.id) ?? concept, link, document };
+};

@@ -42,7 +42,7 @@ const rename = (id: string, title: string, scope?: string) =>
 
 beforeEach(() => {
   replaceEntities(emptySnapshot().collections);
-  transact({ label: 'setup' }, ensureFallbackRelationshipType);
+  transact({ label: 'setup' }, (tx) => ensureFallbackRelationshipType(tx));
   clearHistory();
 });
 

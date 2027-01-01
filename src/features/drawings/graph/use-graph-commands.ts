@@ -13,6 +13,7 @@ import {
   findFreeCenter,
   findNode,
   forceLayout,
+  makeConcept,
   moveTo,
   nodesInFrame,
   pastePart,
@@ -41,7 +42,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines';
-import { makeConcept, storePages } from '../nodes/make-concept';
+import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';

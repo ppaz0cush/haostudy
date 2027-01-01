@@ -1,9 +1,11 @@
 import { copyText } from '@/data';
-import { isEmptyDocument, type Template } from '@/domain';
+import { isEmptyDocument } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
 import { openAroundCursor } from './cursor';
 import { toEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
+import type { StartingText } from './starting-texts';
 
 const isEmptyLine = ({ content, children }: EditorBlock) =>
   Array.isArray(content) && content.length === 0 && children.length === 0;
@@ -25,14 +27,19 @@ export function isUntouched(editor: DocumentEditor): boolean {
  */
 export async function insertTemplate(
   editor: DocumentEditor,
-  { name, documentId }: Template,
+  { name, documentId }: StartingText,
 ): Promise<boolean> {
   try {
     const blocks = documentId ? await copyText(documentId) : [];
     // The user may have left the page meanwhile.
     if (!editor.domElement) return false;
     if (isEmptyDocument(blocks)) {
-      toast({ title: `“${name}” is empty`, description: 'Write in it under Settings, Templates.' });
+      toast({
+        title: `“${name}” is empty`,
+        description: IS_NEW
+          ? 'Open it and write what new pages begin with.'
+          : 'Write in it under Settings, Templates.',
+      });
       return false;
     }
     editor.transact(() => {

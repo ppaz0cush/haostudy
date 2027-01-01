@@ -100,12 +100,10 @@ export const documentSchema = named(
         .object({
           type: z.enum(['concept', 'question', 'attempt', 'template', 'result']),
           id: z.string(),
-          title: z
-            .string()
-            .meta({
-              description:
-                'For an attempt, that of its question, and for a result, that of its concept',
-            }),
+          title: z.string().meta({
+            description:
+              'For an attempt, that of its question, and for a result, that of its concept',
+          }),
         })
         .nullable()
         .meta({

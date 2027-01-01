@@ -1,6 +1,6 @@
 import { isContentTable, migrateRecord, TABLE_NAMES, type TableName } from '@/contract';
 import type { CollectionName, Id, JobNote } from '@/domain';
-import { selectAll, selectNeighbours, type State } from '../shared/neighbours';
+import { selectAll, selectNeighbours, selectTrees, type State } from '../shared/neighbours';
 import {
   all,
   belongsTo,
@@ -23,6 +23,8 @@ export interface Loaded {
   incomplete: JobNote[];
   /** They cannot return, because their text was deleted for good. */
   withoutText: Note[];
+  /** What topics were in that are deleted. */
+  parentOf: (topicId: Id) => Id | null | undefined;
 }
 
 /**
@@ -75,7 +77,22 @@ export async function loadRecords(
     notes: new Map([...read].filter(([{ id }]) => !lost.has(id) && !later.has(id))),
     incomplete: [...read.keys()].filter(({ id }) => later.has(id)),
     withoutText,
+    parentOf: await readParentsOfDeleted(db, workspace.id),
   };
+}
+
+/** Few topics are ever deleted, so asking which of them matter would take longer. */
+async function readParentsOfDeleted(db: D1Database, workspaceId: Id): Promise<Loaded['parentOf']> {
+  const { results } = await db
+    .prepare(
+      `SELECT c.record_id AS id, c.before->>'$.parentId' AS parentId FROM changes c INDEXED BY changes_deletions
+       WHERE c.workspace_id = ?1 AND c.table_name = 'topics' AND c.kind = 'delete' AND c.before IS NOT NULL
+       ORDER BY c.revision`,
+    )
+    .bind(workspaceId)
+    .all<{ id: Id; parentId: Id | null }>();
+  const parents = new Map(results.map(({ id, parentId }) => [id, parentId]));
+  return (topicId) => parents.get(topicId);
 }
 
 /**
@@ -159,12 +176,22 @@ function selectOthers(
         : [],
     ),
   ];
+  const returning = notes.flatMap(({ collection, id, before, after }) =>
+    collection === 'concepts' && before && !after ? id : [],
+  );
   return [
     ...selectNeighbours(states),
+    select(
+      'practiceResults',
+      belongsTo([...questions, ...returning], 'practice_results_by_concept'),
+    ),
+    // Whether a value is a list depends on its field.
+    ...(states.some(([collection]) => collection === 'concepts') ? [all('fields')] : []),
     select('boards', refersTo('boards', 'hiddenRelationshipIds', connections)),
     withIds('questions', questions),
+    withIds('concepts', questions),
     select('questionReviews', belongsTo(questions, 'question_reviews_by_question')),
     select('attempts', belongsTo(questions, 'attempts_by_question')),
-    ...(portion.some(({ table }) => table === 'subpages') ? [all('subpages')] : []),
+    ...selectTrees(portion.map(({ table }) => table)),
   ];
 }

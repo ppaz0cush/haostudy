@@ -1,5 +1,13 @@
 import type { ActivityField, ActivityThing } from '@/contract';
-import { isSame, linkFieldsOf, NO_DATES, type CollectionName, type Id } from '@/domain';
+import {
+  isSame,
+  linkFieldsOf,
+  NO_DATES,
+  ownFieldIn,
+  spreadValues,
+  type CollectionName,
+  type Id,
+} from '@/domain';
 import { inShort } from './in-short';
 import type { Ref } from './names';
 import { SEARCH_LINKS } from './search-settings';
@@ -31,13 +39,21 @@ export function differencesIn(
     collection ? linkFieldsOf(collection) : SEARCH_LINKS,
   );
   const found = new Map<string, Difference>();
-  for (const { before, after } of changes) {
+  const targetOf = (name: string, value: unknown) =>
+    ownFieldIn(name) !== null && Array.isArray(value) ? 'choices' : targets.get(name);
+  for (const change of changes) {
+    const [before, after] = [change.before, change.after].map(spreadValues) as [Fields, Fields];
     const setsDates = !isSame(before.datesSetAt, after.datesSetAt);
     for (const name of Object.keys({ ...before, ...after })) {
       if (isSame(before[name], after[name]) || FOLLOWING.includes(name)) continue;
       if (name in NO_DATES && (!setsDates || name === 'datesSetAt')) continue;
       const { from } = found.get(name) ?? { from: before[name] };
-      found.set(name, { name, from, to: after[name], target: targets.get(name) });
+      found.set(name, {
+        name,
+        from,
+        to: after[name],
+        target: targetOf(name, before[name] ?? after[name]),
+      });
     }
   }
   return [...found.values()].filter(({ from, to }) => !isSame(from, to)).map(onlyDifferent);

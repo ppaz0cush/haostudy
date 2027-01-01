@@ -35,6 +35,14 @@ const REFERRING = COLLECTION_NAMES.flatMap((collection) =>
   }),
 );
 
+/** What the user has chosen in the fields that were created, and which of their choices. Both are in the values of a concept. */
+const IN_VALUES = ['fields', 'choices'].map((target) => ({
+  target,
+  statement: `SELECT ${target === 'fields' ? 'v.key' : 'v.atom'} AS of, 'concepts' AS collection, t.id
+    FROM concepts t CROSS JOIN json_tree(t.field_values) v WHERE t.workspace_id = ?1 AND t.field_values <> '{}'
+    AND ${target === 'fields' ? 'v.key' : 'v.atom'} IN (SELECT value FROM json_each(?2))`,
+}));
+
 /** In Tech and Life, a question, a board or a template has become a concept with the same id, and the addresses from before lead to it. */
 const addresses = (isNew: boolean) =>
   (isNew ? ['concepts', 'questions', 'boards', 'templates'] : ['concepts', 'questions'])
@@ -122,8 +130,8 @@ export async function findUses(
   const mentions = texts.flatMap(({ id, value }) =>
     [...wordsIn(value).matchAll(isNew ? MENTION_IN_NEW : MENTION)].map(([, of]) => [id, of]),
   );
-  const referring = REFERRING.flatMap(({ target, statement }) => {
-    const ids = kinds.get(target)?.map(({ id }) => id);
+  const referring = [...REFERRING, ...IN_VALUES].flatMap(({ target, statement }) => {
+    const ids = kinds.get(target as RecordRef['collection'])?.map(({ id }) => id);
     return ids ? [db.prepare(statement).bind(workspaceId, JSON.stringify(ids))] : [];
   });
   const mentioned = db
