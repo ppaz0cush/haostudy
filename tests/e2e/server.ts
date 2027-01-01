@@ -16,11 +16,11 @@ export interface Database {
   batch: (statements: Statement[]) => Promise<unknown>;
 }
 
-/** The Worker at which strangers open the pages of Render. Here it has a name that every browser finds on this computer. */
-function publicDoor() {
+/** The Worker at which strangers open what is public. Here it has a name that every browser finds on this computer. */
+function publicDoor(build: string) {
   const configPath = path('server/render/door/wrangler.jsonc');
   const { name, main, services, compatibility_date } = unstable_readConfig({ config: configPath });
-  const directory = resolve(configPath, '../public');
+  const directory = resolve(build, 'door');
   const routes = ['render.localhost/*'];
   return { name, main, services, compatibility_date, assets: { directory }, routes };
 }
@@ -62,7 +62,10 @@ export async function startTestServer(
   build = path('dist-test'),
 ): Promise<TestServer> {
   const harness = createTestHarness({
-    workers: [{ configPath: resolve(build, 'haostudy/wrangler.json') }, { config: publicDoor() }],
+    workers: [
+      { configPath: resolve(build, 'haostudy/wrangler.json') },
+      { config: publicDoor(build) },
+    ],
   });
   const { origin } = (await harness.listen()).url;
   const { DB: db } = (await harness.getWorker().getEnv()) as unknown as { DB: Database };
@@ -109,6 +112,7 @@ export async function startTestServer(
     db.prepare('DELETE FROM credentials'),
     db.prepare('DELETE FROM settings'),
     db.prepare('DELETE FROM render_pages'),
+    db.prepare('DELETE FROM public_links'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
   /** The database would reach the limit of 500 MB after ninety tests. */

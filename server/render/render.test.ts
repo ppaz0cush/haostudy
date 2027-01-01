@@ -5,7 +5,7 @@ import { createId } from '@/domain';
 import { signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 import door from './door/index';
-import { isPublicAddress, publicAddress } from './public';
+import { isPublicAddress, publicAddress } from '../public/address';
 
 /** With a script, an accent and an emoji. */
 const HTML = '<!doctype html><title>Đồng bộ</title><script>document.title += " 🎯"; 1 < 2</script>';
@@ -197,11 +197,11 @@ describe('everybody', () => {
   });
 
   it('is told in plain words when it does not work, and only what could be a page asks the database', async () => {
-    const { sendPublicPage } = await import('./public');
+    const { sendPublic } = await import('../public/send');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = { prepare: () => expect.unreachable() } as unknown as D1Database;
     const ask = (path: string) =>
-      sendPublicPage(new Request(`https://render.example${path}`), { ...env, DB: broken });
+      sendPublic(new Request(`https://render.example${path}`), { ...env, DB: broken });
     expect((await ask('/not a link')).status).toBe(404);
     expect((await ask(`/${'k'.repeat(101)}`)).status).toBe(404);
     expect(log).not.toHaveBeenCalled();

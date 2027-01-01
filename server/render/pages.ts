@@ -26,9 +26,13 @@ async function save(
   db: D1Database,
   id: string,
   sha256: string | undefined,
-  change: D1PreparedStatement,
+  ...changes: D1PreparedStatement[]
 ): Promise<RenderPage> {
-  const [, found] = await db.batch<Row>([change, db.prepare(`${PAGES} WHERE p.id = ?1`).bind(id)]);
+  const results = await db.batch<Row>([
+    ...changes,
+    db.prepare(`${PAGES} WHERE p.id = ?1`).bind(id),
+  ]);
+  const found = results.at(-1);
   const page = found?.results[0];
   // The change has done nothing then: it asks for the file itself, because one that is missing would be noticed by a stranger first.
   if (sha256 && page?.sha256 !== sha256) {
@@ -58,6 +62,12 @@ export function addPage(
          SELECT ?1, ?2, ?3, sha256, ?5, ?6, ?7 FROM files WHERE sha256 = ?4 ON CONFLICT (id) DO NOTHING`,
       )
       .bind(id, link, title, sha256, isArchived ? now : null, page.createdAt ?? now, now),
+    db
+      .prepare(
+        `INSERT INTO public_links (link, kind, target_id, since) SELECT link, 'render', id, ?2 FROM render_pages WHERE id = ?1
+         AND NOT EXISTS (SELECT 1 FROM public_links WHERE target_id = ?1)`,
+      )
+      .bind(id, now),
   );
 }
 
@@ -93,6 +103,6 @@ export async function removePage(db: D1Database, id: string): Promise<void> {
   await db.prepare('DELETE FROM render_pages WHERE id = ?1').bind(id).run();
 }
 
-/** The checksum of the HTML that a link leads to. */
-export const findContent = (db: D1Database, link: string): Promise<string | null> =>
-  db.prepare('SELECT sha256 FROM render_pages WHERE link = ?1').bind(link).first<string>('sha256');
+/** The checksum of its HTML. */
+export const findContent = (db: D1Database, id: string): Promise<string | null> =>
+  db.prepare('SELECT sha256 FROM render_pages WHERE id = ?1').bind(id).first<string>('sha256');

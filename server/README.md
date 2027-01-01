@@ -20,7 +20,8 @@ request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts 
 | `maintenance/`                                                                           | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)                     |
 | `concepts/`, `topics/`, `fields/`, `folders/`, `table-views/`, `practice/`, `documents/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                        |
 | `lines/`, `drawings/`                                                                    | What they can only read                                                                                              |
-| `render/`                                                                                | Pages of HTML that everybody with the link can open, see [below](#render)                                            |
+| `public/`                                                                                | What everybody can open without a password, and nothing else, see [below](#what-is-public)                           |
+| `render/`                                                                                | Pages of HTML, see [below](#render), and the door to what is public                                                  |
 | `overview/`, `search/`, `graph/`, `mentions/`, `uses/`                                   | Finding one's way. The app uses `search/`, `mentions/` and `uses/` as well, for what is inside of texts and drawings |
 | `ai/`                                                                                    | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                            |
 | `shared/`                                                                                | What these areas have in common: selecting, reading and changing records                                             |
@@ -66,19 +67,32 @@ which `'current'`, `'kept'` and `'importing'` in a statement mean those of Life.
 - **The kinds of line** are [the same in both](../docs/decisions/0026-shared-kinds.md). `saveChanges` does it (`workspaces/shared-kinds.ts`), so nobody else has to think of it.
 - `workspaces/spaces.test.ts` fills both of them and asks every route and every tool that reads for what is in the other one. It finds new ones by itself.
 
+## What is public
+
+The user can show single concepts and pages of Render to everybody who has the link ([why like this](../docs/decisions/0027-sharing.md)). It is at an address of its own, and the only thing that strangers can reach.
+
+```
+everybody   render.<name>.workers.dev/<link> ──► render/door ──► Pages (index.ts) ──► public/send.ts ──► public/kinds.ts ─► concept/ or ../render/send.ts
+the user    HaoStudy, "Share"                ──► /api/v1/sharing ──► public/routes.ts ─► public_links
+```
+
+- **What is in `public_links` is public, and nothing else is.** `links.ts` is the only file that reads and writes it. No AI, no program and no backup gets it.
+- **`render/door` is a second Worker** with an address of its own, and passes on whatever it is asked. It can reach only `Pages`, no data and no other route. It uses `public/notice.ts`, so nothing there may need the rest of the server. What it has itself are the
+  files of the page for strangers, so that they cost no requests.
+- **What is private gets the answer of what does not exist:** `nothingHere`, after the same look into the database. A kind that finds out later that there is nothing returns null, and never an answer of its own. What cannot be a link never asks the database, because anybody can send requests.
+- **Nothing there knows the session of HaoStudy,** and nothing may set one. A page of Render can run any script at this address.
+- **`public/concept` is a list of what is sent,** not of what is left out: `text.ts` for blocks and styles, `drawing.ts` for drawings, `links.ts` for everything that leads somewhere. Something new in the app stays at home until somebody has decided about it there; the compiler or `allowed.test.ts` asks for that. Each
+  request looks at the page as it is saved, so a file or a drawing can be had only as long as the page shows it.
+- **What ends it are triggers** (`0004_public_links.sql`): deleting the concept, and putting data aside.
+- **Another kind** is a word in `types.ts`, an entry in `kinds.ts`, a folder that says what strangers get, and a trigger for its end.
+- **The page itself** is `reader.html`, which is part of the app: [src/app](../src/app/README.md). `sendConcept` puts the content into it.
+- **Without the door,** in `npm run dev`, the name `render.localhost` stands for it (`isPublicAddress`). `RENDER_ADDRESS` says where it is on the website, and only a release knows that.
+
 ## Render
 
-Pages of HTML that everybody can open who has the link, at [an address of their own](../docs/decisions/0020-render.md). They are no records and belong to no workspace.
+Pages of HTML, at [the same address](../docs/decisions/0020-render.md). They are no records and belong to no workspace: `/api/v1/render/pages` is for the user in the app, `pages.ts` reads and writes them, and `send.ts` is what strangers get.
 
-```
-the user    HaoStudy /render ──► /api/v1/render/pages ──► pages.ts ─► D1, R2
-everybody   render.<name>.workers.dev/<link> ──► door/ ──► Pages (index.ts) ──► public.ts ─► D1, R2
-```
-
-- **`door/` is a second Worker** with an address of its own, and passes on whatever it is asked. It can reach only `Pages`, no data and no other route. It uses `notice.ts`, so nothing there may need the rest of the server.
-- **`public.ts` answers strangers.** It sends the HTML of a page or says that there is none. What cannot be a link never asks the database, because anybody can send requests.
 - **HTML is never sent as a page from the address of the app.** It could do there whatever the user can. The app gets it like every other file, as something to download.
-- **Without the door,** in `npm run dev`, the name `render.localhost` stands for it (`isPublicAddress`). `RENDER_ADDRESS` says where the pages are on the website, and only a release knows that.
 - The routes are only for a browser that has signed in, also for reading. `server/ai/complete/exceptions.ts` says so, and a test tries them with a key.
 
 ## Where a change goes

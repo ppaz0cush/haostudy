@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { persistence, redo, undo } from '@/data';
 import { AccessDialog } from '@/features/account';
-import { DeletionHost } from '@/features/concepts';
+import { DeletionHost, SharingHost } from '@/features/concepts';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
 import { NoteHost } from '@/features/notes';
@@ -59,6 +59,7 @@ export function AppShell() {
       <OverlayHost />
       <HistoryHost />
       <DeletionHost />
+      <SharingHost />
       <AccessDialog />
       <ErrorBoundary inDialog onClose={closeDialog}>
         {/* Never loaded on demand: what is typed until it appears would end up in the document behind it. */}

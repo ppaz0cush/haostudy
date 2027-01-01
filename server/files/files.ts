@@ -110,45 +110,66 @@ interface AttachmentRow {
  */
 const SHOWN = /^((image|video|audio)\/[^,]*|application\/pdf)$/;
 
+export const readAttachment = (
+  db: D1Database,
+  workspaceId: string,
+  id: string,
+): Promise<AttachmentRow | null> =>
+  db
+    .prepare(
+      'SELECT name, mime_type, size, sha256 FROM attachments WHERE workspace_id = ?1 AND id = ?2',
+    )
+    .bind(workspaceId, id)
+    .first<AttachmentRow>();
+
 /**
- * The content of a file for whoever is signed in. It can come from anywhere, for example an SVG from a website, so
- * the browser must neither run scripts in it nor guess that it is something else.
+ * The content of a file. It can come from anywhere, for example an SVG from a website, so the browser must neither run scripts in it nor guess that it is something else. `more` says who may
+ * keep it, and what it is called. Null when the storage does not have it.
  */
+export async function sendContent(
+  files: R2Bucket,
+  { mime_type: type, sha256 }: AttachmentRow,
+  request: Request,
+  more: (isShown: boolean) => Record<string, string>,
+): Promise<Response | null> {
+  const etag = `"${sha256}"`;
+  const isShown = SHOWN.test(type);
+  const headers = {
+    ETag: etag,
+    'Content-Security-Policy':
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'X-Content-Type-Options': 'nosniff',
+    ...more(isShown),
+    'Content-Type': isShown ? type : 'application/octet-stream',
+  };
+  if (request.headers.get('If-None-Match') === etag) {
+    return new Response(null, { status: 304, headers });
+  }
+  const content = await readStoredFile(files, sha256);
+  return (
+    content &&
+    new Response(content.body, { headers: { ...headers, 'Content-Length': String(content.size) } })
+  );
+}
+
+/** For whoever is signed in. */
 export async function sendFile(
   { DB, FILES }: Storage,
   workspaceId: string,
   id: string,
   request: Request,
 ): Promise<Response> {
-  const file = await DB.prepare(
-    'SELECT name, mime_type, size, sha256 FROM attachments WHERE workspace_id = ?1 AND id = ?2',
-  )
-    .bind(workspaceId, id)
-    .first<AttachmentRow>();
+  const file = await readAttachment(DB, workspaceId, id);
   if (!file) throw new ApiError('not_found', 'This file is not stored');
-  const etag = `"${file.sha256}"`;
-  const isShown = SHOWN.test(file.mime_type);
-  const headers = {
-    ETag: etag,
+  const answer = await sendContent(FILES, file, request, (isShown) => ({
     // Content never changes under the same address. "private" keeps it out of shared caches.
     'Cache-Control': 'private, max-age=31536000, immutable',
-    'Content-Type': isShown ? file.mime_type : 'application/octet-stream',
     'Content-Disposition': `${isShown ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-    'Content-Security-Policy':
-      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
-    'Cross-Origin-Resource-Policy': 'same-origin',
-  };
-  if (request.headers.get('If-None-Match') === etag) {
-    return new Response(null, { status: 304, headers });
-  }
-  const content = await readStoredFile(FILES, file.sha256);
-  if (!content) {
-    console.error(JSON.stringify({ event: 'file_missing', workspaceId, id, sha256: file.sha256 }));
-    throw new ApiError('not_found', 'The content of this file is missing in the storage');
-  }
-  return new Response(content.body, {
-    headers: { ...headers, 'Content-Length': String(content.size) },
-  });
+  }));
+  if (answer) return answer;
+  console.error(JSON.stringify({ event: 'file_missing', workspaceId, id, sha256: file.sha256 }));
+  throw new ApiError('not_found', 'The content of this file is missing in the storage');
 }
 
 /** For programs, which know nothing about workspaces. */

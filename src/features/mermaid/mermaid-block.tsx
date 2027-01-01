@@ -1,11 +1,12 @@
 import { Copy, Pencil, Trash2, Workflow } from 'lucide-react';
-import { kindOfMermaid, MERMAID_BLOCK, mermaidAddress } from '@/domain';
+import { MERMAID_BLOCK } from '@/domain';
 import { cursorAnchor, definePageBlock, type PageBlockProps } from '@/features/documents';
 import { useResolvedTheme } from '@/shared/preferences';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { askForDiagram, type Diagram } from './DiagramForm';
+import { MermaidLink } from './MermaidLink';
 
 /** A diagram that is written as code: a label on the page, which opens it at mermaid.live. */
 export const mermaidBlock = definePageBlock<Diagram>({
@@ -33,7 +34,6 @@ export const mermaidBlock = definePageBlock<Diagram>({
 function MermaidLabel({ props, onChange, onRemove }: PageBlockProps<Diagram>) {
   const { code, name } = props;
   const theme = useResolvedTheme();
-  const title = name || kindOfMermaid(code);
   const entriesFor = (anchor: PopupAnchor): MenuEntry[] => [
     ...(onChange
       ? [
@@ -49,24 +49,14 @@ function MermaidLabel({ props, onChange, onRemove }: PageBlockProps<Diagram>) {
     ...(onRemove ? [{ label: 'Delete', icon: Trash2, danger: true, onSelect: onRemove }] : []),
   ];
   return (
-    <a
-      // A tab that is opened after waiting would be blocked, so the address is ready before the click.
-      href={mermaidAddress(code, theme)}
-      target="_blank"
-      rel="noopener noreferrer"
-      title="Open the diagram in a new tab"
-      draggable={false}
+    <MermaidLink
+      {...{ code, name, theme }}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
         openMenu({ x: event.clientX, y: event.clientY }, entriesFor(event.currentTarget));
       }}
-      // Not like a link in the text.
-      className="my-0.5 flex w-fit max-w-full items-center gap-2 rounded-md border border-line px-2.5 py-1 text-fg-muted! no-underline! hover:bg-hover hover:text-fg!"
-    >
-      <Workflow size={15} aria-hidden className="shrink-0 text-fg-faint" />
-      <span className="truncate">{title ? `Mermaid · ${title}` : 'Mermaid'}</span>
-    </a>
+    />
   );
 }
 

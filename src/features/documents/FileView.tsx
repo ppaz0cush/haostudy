@@ -1,11 +1,11 @@
 import { FileX, Paperclip } from 'lucide-react';
 import { useState } from 'react';
-import { resolveAttachmentUrl } from '@/data';
 import type { DocBlock } from '@/domain';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { Button } from '@/shared/ui/Button';
 import { position } from './block-look';
-import { fileName, isStoredFile } from './stored-files';
+import { fileName } from './file-name';
+import { useReaderParts } from './reader-parts';
 
 /** An image, video, recording or any other file, with its caption. */
 export function FileView({ block }: { block: DocBlock }) {
@@ -20,7 +20,6 @@ export function FileView({ block }: { block: DocBlock }) {
           kind={type}
           url={url}
           name={fileName(block)}
-          isStored={isStoredFile(block)}
           width={typeof props.previewWidth === 'number' ? props.previewWidth : undefined}
         />
       )}
@@ -33,12 +32,12 @@ interface ContentProps {
   kind: string;
   url: string;
   name: string;
-  isStored: boolean;
   width: number | undefined;
 }
 
-function Content({ kind, url, name, isStored, width }: ContentProps) {
-  const { value: source, problem, reload } = useLoaded(url, resolveAttachmentUrl);
+function Content({ kind, url, name, width }: ContentProps) {
+  const { addressOf } = useReaderParts();
+  const { value: source, problem, reload } = useLoaded(url, addressOf);
   const [isBroken, setBroken] = useState(false);
   const onError = () => setBroken(true);
 
@@ -76,10 +75,13 @@ function Content({ kind, url, name, isStored, width }: ContentProps) {
       return (
         <a
           href={source}
-          {...(isStored ? { download: name } : { target: '_blank', rel: 'noopener' })}
+          // One of his own is saved and never opened: it would belong to the app then, with every script in it.
+          {...(isWebsite(url) ? { target: '_blank', rel: 'noopener' } : { download: name })}
         >
           <Paperclip size={16} aria-hidden /> {name}
         </a>
       );
   }
 }
+
+const isWebsite = (url: string): boolean => /^https?:/.test(url);

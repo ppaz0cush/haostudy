@@ -52,7 +52,7 @@ const featureRules = Object.entries(FEATURE_DEPENDENCIES).map(([feature, allowed
     path: '^src/features/',
     pathNot: [
       `^src/features/${feature}/`,
-      ...allowed.map((name) => `^src/features/${name}/index\\.ts$`),
+      ...allowed.map((name) => `^src/features/${name}/(index|reader)\\.ts$`),
     ],
   },
 }));
@@ -130,7 +130,21 @@ module.exports = {
       name: 'app-uses-public-feature-api',
       severity: 'error',
       from: { path: '^src/app/' },
-      to: { path: '^src/features/[^/]+/', pathNot: '^src/features/[^/]+/(index\\.ts|pages\\.ts)$' },
+      to: {
+        path: '^src/features/[^/]+/',
+        pathNot: '^src/features/[^/]+/(index|pages|reader)\\.ts$',
+      },
+    },
+    {
+      name: 'reader-knows-nothing-of-the-app',
+      comment:
+        'The page for strangers is small, and must never know the store, the sign-in or the editors. Features have a reader.ts for it.',
+      severity: 'error',
+      from: { path: '^src/reader\\.tsx$' },
+      to: {
+        path: '^src/(data|navigation|shared/preferences)/|^src/features/account/|node_modules/(@blocknote|@tiptap|react-router)/',
+        reachable: true,
+      },
     },
     ...featureRules,
     ...libraryRules,

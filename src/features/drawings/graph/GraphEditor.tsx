@@ -51,7 +51,8 @@ import { FindOnGraph } from './FindOnGraph';
 import { FrameActionsContext, FrameView } from './FrameView';
 import { ArrowBar, NodeBar, SelectionBar } from './GraphBar';
 import { GraphToolbar } from './GraphToolbar';
-import { arrowsOn, existingConcept, toDraft, useKnowledge, wordsOf } from './knowledge';
+import { arrowsOn, existingConcept, toDraft, wordsOf } from './knowledge';
+import { useKnowledge } from './use-knowledge';
 import {
   arrangeEntry,
   arrowMenu,

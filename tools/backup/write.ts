@@ -31,6 +31,8 @@ const NOT_INCLUDED: Record<NotCopiedTable, string> = {
   known_browsers: 'Browsers in which somebody has signed in before',
   failed_sign_ins: 'Attempts to sign in',
   uploads: 'Files that were on their way at that moment',
+  public_links:
+    'What everybody can open. Everything is private in an installation that is restored',
   remembered_answers: 'What programs were told about their changes, which is kept for a day',
   search_texts: 'What the search has prepared, which it makes again',
   search_progress: 'How far it has come with that',

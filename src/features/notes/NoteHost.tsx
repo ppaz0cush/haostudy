@@ -1,25 +1,20 @@
 import { Bold, Italic, Link2, List, Trash2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useFollowLink } from '@/navigation';
+import { AppLink, useFollowLink } from '@/navigation';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
 import { isEditable, keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
+import { TextLinkContext } from '@/shared/ui/TextLink';
 import { toast } from '@/shared/ui/toast';
 import { NoteText } from './NoteText';
 import type * as NoteView from './note-view';
 import { beginWriting, closeNote, useOpenNote, type OpenNote } from './open-note';
+import { opensAbove, useLeaving, usePosition } from './popup-place';
 
 type NoteView = ReturnType<typeof NoteView.createNoteView>;
 
-const WIDTH = 320;
-const TALLEST = 420;
-/** With less room than this below, it opens above when there is more. */
-const ENOUGH = 260;
-const GAP = 6;
-/** The mouse needs a moment from the anchor into the note. */
-const LEAVING = 260;
 const SAVE_DELAY = 400;
 /** What everybody expects to work everywhere. All other keys would also do something with a drawing behind the note. */
 const KEYS_OF_APP: readonly string[] = [SHORTCUTS.save.keys, SHORTCUTS.search.keys];
@@ -37,7 +32,9 @@ export function NoteHost() {
   // Within a dialog, because everything outside of it is out of reach. A drawing in full leaves the rest of the page alone.
   const dialog = open.place.element()?.closest('[role="dialog"]:not([data-overlay="full"])');
   return createPortal(
-    <Note key={open.key} note={open} isInDialog={Boolean(dialog)} />,
+    <TextLinkContext value={AppLink}>
+      <Note key={open.key} note={open} isInDialog={Boolean(dialog)} />
+    </TextLinkContext>,
     dialog ?? document.body,
   );
 }
@@ -172,31 +169,7 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
     };
   }, []);
 
-  const leave = useEffectEvent(() => close());
-  useEffect(() => {
-    if (isWriting || isLeaving) return;
-    let timer = 0;
-    const stop = () => {
-      clearTimeout(timer);
-      timer = 0;
-    };
-    const move = (event: PointerEvent) => {
-      const isHere =
-        place.isAt(event) || place.hasFocus() || popup.current?.contains(event.target as Node);
-      if (isHere) stop();
-      else if (timer === 0) timer = window.setTimeout(leave, LEAVING);
-    };
-    const blur = () => {
-      if (place.hasFocus() && timer === 0) timer = window.setTimeout(leave, LEAVING);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('focusout', blur);
-    return () => {
-      stop();
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('focusout', blur);
-    };
-  }, [isWriting, isLeaving, place]);
+  useLeaving(popup, note, () => close());
 
   // Only what is written here stays here: a drawing listens to the whole page.
   useEffect(() => {
@@ -293,77 +266,6 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
       )}
     </div>
   );
-}
-
-/** Where the mouse is, or the first line. */
-function lineOf({ place }: OpenNote): DOMRect {
-  const rects = place.rects();
-  const hovered = rects.find(
-    ({ top, bottom, left, right }) =>
-      pointer.y >= top && pointer.y <= bottom && pointer.x >= left && pointer.x <= right,
-  );
-  return hovered ?? rects[0]!;
-}
-
-const pointer = { x: -1, y: -1 };
-window.addEventListener(
-  'pointermove',
-  ({ clientX, clientY }) => Object.assign(pointer, { x: clientX, y: clientY }),
-  { capture: true, passive: true },
-);
-
-function opensAbove(note: OpenNote): boolean {
-  const { top, bottom } = lineOf(note);
-  const below = window.innerHeight - bottom;
-  return below < ENOUGH && top > below;
-}
-
-/** Beside its anchor, and never outside of the window. What is written moves nothing that was there before. */
-function usePosition(
-  popupRef: React.RefObject<HTMLDivElement | null>,
-  note: OpenNote,
-  isAbove: boolean,
-  isInDialog: boolean,
-): void {
-  const [line] = useState(() => note.place.rects().indexOf(lineOf(note)));
-  const { place, isWriting, key } = note;
-  const close = useEffectEvent(() => {
-    if (!isWriting) closeNote(key);
-  });
-  useLayoutEffect(() => {
-    const element = popupRef.current!;
-    if (isInDialog) element.showPopover?.();
-    const put = () => {
-      const rects = place.rects();
-      const { left, top, bottom } = rects[Math.max(0, line)] ?? rects[0]!;
-      const { innerWidth, innerHeight } = window;
-      const room = (isAbove ? top : innerHeight - bottom) - 2 * GAP;
-      const height = Math.min(TALLEST, Math.max(room, 120));
-      const x = Math.max(GAP, Math.min(left, innerWidth - WIDTH - GAP));
-      const tall = Math.min(element.offsetHeight, height);
-      const y = isAbove ? innerHeight - top + GAP : bottom + GAP;
-      const edge = Math.max(GAP, Math.min(y, innerHeight - tall - GAP));
-      element.style.maxHeight = `${height}px`;
-      element.style.left = `${x}px`;
-      element.style.top = isAbove ? 'auto' : `${edge}px`;
-      element.style.bottom = isAbove ? `${edge}px` : 'auto';
-    };
-    put();
-    const sizes = new ResizeObserver(put);
-    sizes.observe(element);
-    const scroll = ({ target }: Event) => {
-      if (target instanceof Node && element.contains(target)) return;
-      put();
-      close();
-    };
-    window.addEventListener('resize', put);
-    window.addEventListener('scroll', scroll, true);
-    return () => {
-      sizes.disconnect();
-      window.removeEventListener('resize', put);
-      window.removeEventListener('scroll', scroll, true);
-    };
-  }, [popupRef, place, line, isAbove, isInDialog]);
 }
 
 /** After Escape, the keyboard is where it was. The focus of an editor also brings back its cursor. */

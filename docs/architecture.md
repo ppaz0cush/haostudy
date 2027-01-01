@@ -2,7 +2,7 @@
 
 HaoStudy is a single-page React app with a small server: one Cloudflare Worker with a database (D1) and a store for
 files (R2). For development, both run on a computer in the same runtime. [Render](decisions/0020-render.md) is beside it: a page of its own in the app (`render.html`), and a second, tiny Worker at whose address
-everybody can open its pages. Why things are the way they are is recorded in
+everybody can open its pages, and [the concepts that are shared](decisions/0027-sharing.md) (`reader.html`). Why things are the way they are is recorded in
 [decisions](decisions/), and what the user wants in [the model](model.md).
 
 **There is one root, the concept, and everything new plugs in.** A new fact is a field and a new kind of thing is a type, both without code. A kind of drawing, a block on a page, an action on a table view, a section on the page of a concept, an entry of "+ New" and what a field can hold are each

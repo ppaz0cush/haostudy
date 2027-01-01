@@ -1,0 +1,10 @@
+/* The app scrolls inside of its parts. This is an ordinary page, which scrolls as a whole and can be printed. */
+html,
+body,
+#root {
+  height: auto;
+  overflow: visible;
+}
+html {
+  --doc-width: 46rem;
+}

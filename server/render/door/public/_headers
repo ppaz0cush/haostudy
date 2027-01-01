@@ -1,0 +1,7 @@
+# The files of the page for strangers. The name of each of them contains a hash of its content.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow
