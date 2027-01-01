@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import type { DrawingContent, Graph, JsonValue, SceneElement } from '@/domain';
+import type { DrawingContent, Graph, SceneElement } from '@/domain';
 import { TOOLS } from '../../ai/tools';
 import { startWriter, type Writer } from '../ai-writer';
 import { startProgram, type Program } from '../program';
@@ -11,6 +11,8 @@ let topic: string;
 beforeEach(async () => {
   program = await startProgram();
   ai = await startWriter();
+  // Its page is there first, and must stay as it is.
+  await program.create('/concepts', { title: 'Other', document: { markdown: 'Một trang khác' } });
   kafka = await program.create('/concepts', { title: 'Kafka' });
   topic = await program.create('/concepts', { title: 'Topic' });
 });
@@ -22,7 +24,7 @@ interface Answer {
 }
 const draw = (input: object) => ai.use<Answer>('draw', input);
 const sceneOf = async <T>(id: string): Promise<T> =>
-  (await program.ask<DrawingContent>('GET', `/drawings/${id}/content`)).scene as JsonValue as T;
+  (await program.ask<DrawingContent>('GET', `/drawings/${id}/content`)).scene as T;
 const read = async (id: string) =>
   (await ai.use<{ text: string }>('fetch', { id, job: undefined })).text;
 
@@ -45,6 +47,7 @@ it('draws a knowledge graph on a page, where an arrow between two concepts is a 
   });
   expect(url).toBe(`http://localhost/tech/concepts/${kafka}?drawing=${id}`);
   expect(await read(kafka)).toContain(`(drawing:${id})`);
+  expect(await program.ask('GET', `/drawings/${id}`)).toMatchObject({ shownIn: { id: kafka } });
   const { nodes, arrows, frames } = await sceneOf<Graph>(id);
   expect(nodes).toMatchObject([
     { id: 'k', text: 'Kafka', link: `/concepts/${kafka}`, isNamed: true, frameId: 'box' },
@@ -54,7 +57,7 @@ it('draws a knowledge graph on a page, where an arrow between two concepts is a 
   expect(nodes[2]!.frameId).toBeUndefined();
   expect(frames).toMatchObject([{ id: 'box', title: 'Máy chủ 🚀' }]);
   expect(arrows).toMatchObject([{ id: 'ask', from: 'you', to: 'k', text: 'hỏi' }]);
-  expect(await read(id)).toContain('- Kafka → Topic: related to\n  Note: many');
+  expect(await read(id)).toContain('- Kafka — Topic: related to\n  Note: many');
 });
 
 it('changes only what it is asked for, as another computer does', async () => {
@@ -123,8 +126,9 @@ it('draws in Excalidraw, and its arrows follow what moves', async () => {
   });
   expect(await find('sql')).toMatchObject({ x: 205, y: 40, points: [[0, 0], [190, 0]] }); // prettier-ignore
   const before = await find('app');
-  await draw({ on: id, things: [{ id: 'db', x: 800, words: 'Kho' }] });
-  expect(await find('sql')).toMatchObject({ x: 205, points: [[0, 0], [590, 0]] }); // prettier-ignore
+  await draw({ on: id, things: [{ id: 'db', x: -800, words: 'Kho' }] });
+  // To the left, and as Excalidraw stores that: otherwise, it would change it by only opening the drawing.
+  expect(await find('sql')).toMatchObject({ x: -5, width: 590, points: [[0, 0], [-590, 0]] }); // prettier-ignore
   expect((await find('db')).version).toBeGreaterThan(1);
   expect(await find('app')).toEqual(before);
   expect(await read(id)).toContain('Kho');

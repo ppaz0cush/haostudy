@@ -44,9 +44,9 @@ export const thingSchema = z.strictObject({
   }),
   from: z.string().optional().meta({
     description:
-      'Of an arrow: where it begins. Between two nodes that point to concepts, it becomes a line, which is everywhere the same, except in Excalidraw',
+      'Of a new arrow: where it begins. One that is there keeps its ends. Between two nodes that point to concepts, it becomes a line, which is everywhere the same, except in Excalidraw',
   }),
-  to: z.string().optional().meta({ description: 'Of an arrow: where it ends' }),
+  to: z.string().optional().meta({ description: 'Of a new arrow: where it ends' }),
 });
 export type Thing = z.output<typeof thingSchema>;
 

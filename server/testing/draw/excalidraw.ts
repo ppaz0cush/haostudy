@@ -10,7 +10,7 @@ import {
 } from '@/domain';
 import { COLORS, type Color } from '../../drawings/excalidraw/elements';
 import type { WorkingCopy } from '../../shared/working-copy';
-import { sceneOf, type Drawn } from '../scene';
+import { placeInside, sceneOf, type Drawn } from '../scene';
 import {
   boxOfFrame,
   inRows,
@@ -57,7 +57,7 @@ export function drawInExcalidraw(
   copy: WorkingCopy,
 ): JsonValue {
   const elements = new Map(readElements(scene));
-  const isGone = (id: string | null | undefined) => id != null && remove.includes(id);
+  const isGone = (id: string | null = '') => remove.includes(id ?? '');
   for (const one of elements.values()) {
     if (isGone(one.id) || isGone(one.containerId)) elements.delete(one.id);
   }
@@ -79,9 +79,18 @@ export function drawInExcalidraw(
     const { id, words, x = 0, y = 0, width = 0, height = 0, inside, from, to, note } = one;
     const target = targetOf(one, copy);
     return {
-      ...{ id, x, y, width, height, inside, from, to, type: typeOf(one), colors: colorsOf(one) },
+      id,
+      type: typeOf(one),
       words: words ?? target?.title,
       link: target?.link,
+      colors: colorsOf(one),
+      x,
+      y,
+      width,
+      height,
+      inside,
+      from,
+      to,
       own: note ? { customData: { note } } : {},
     };
   });
@@ -105,19 +114,22 @@ export function drawInExcalidraw(
     if (!before || touched.has(one.id)) continue;
     const { x = before.x, y = before.y, width = before.width, height = before.height } = one;
     const [target, colors] = [targetOf(one, copy), colorsOf(one)];
-    const held = wordsIn(one.id);
     const text = one.words === undefined ? null : { text: one.words, originalText: one.words };
     change(one.id, {
-      ...{ x, y, width, height },
+      x,
+      y,
+      width,
+      height,
       ...(target && { link: target.link }),
       ...(colors && { strokeColor: colors[0], backgroundColor: colors[1] }),
       ...(one.note !== undefined && { customData: withNote(before, one.note).customData }),
       ...(text && isFrame(one) && { name: one.words! }),
       ...(text && before.type === 'text' && text),
     });
+    const held = wordsIn(one.id);
     if (held) {
-      const [right, down] = [x - before.x, y - before.y];
-      change(held.id, { x: held.x + right, y: held.y + down, ...text });
+      const words = one.words ?? held.originalText ?? '';
+      change(held.id, { ...text, ...placeInside({ x, y, width, height }, words) });
     }
     touched.add(one.id);
   }
@@ -138,13 +150,10 @@ export function drawInExcalidraw(
     const isMoved = [arrow.id, first?.id, second?.id].some((id) => id && touched.has(id));
     if (!first || !second || !isMoved) continue;
     const way = between(first, second);
-    change(arrow.id, { ...way, points: [[0, 0], [way.width, way.height]] }); // prettier-ignore
+    const [width, height] = [Math.abs(way.width), Math.abs(way.height)];
+    change(arrow.id, { ...way, width, height, points: [[0, 0], [way.width, way.height]] }); // prettier-ignore
     const held = wordsIn(arrow.id);
-    if (!held) continue;
-    change(held.id, {
-      x: way.x + (way.width - held.width) / 2,
-      y: way.y + (way.height - held.height) / 2,
-    });
+    if (held) change(held.id, placeInside(way, held.originalText ?? ''));
   }
   if (elements.size === 0) return EMPTY_DRAWING.scene;
   const all = [...elements.values()];

@@ -3,6 +3,7 @@ import { TABLE_NAMES } from '@/contract';
 import {
   beginMindmap,
   createId,
+  documentIdFor,
   DRAWING_BLOCK,
   EMPTY_DRAWING,
   EMPTY_GRAPH,
@@ -15,13 +16,14 @@ import {
   wordsOnGraph,
   wordsOnMindmap,
   wordsOnScene,
+  type DocBlock,
   type DrawingContent,
   type Id,
   type JsonValue,
 } from '@/domain';
 import { PATHS, urlOf } from '../../ai/addresses';
 import { defineChange } from '../../ai/tool';
-import { textAddition, textEdit } from '../../documents/documents';
+import { writeText } from '../../documents/text';
 import { describeContent } from '../../drawings/describe';
 import { edit } from '../../shared/edit';
 import { requireRecord } from '../../shared/references';
@@ -111,18 +113,14 @@ With \`on\` the id of a concept, it puts a new drawing at the end of its page: a
         },
       });
     }
-    const id = createId('drw');
-    const block = { type: DRAWING_BLOCK, props: { drawingId: id } };
-    // Programs must not put a drawing on a page, and only an earlier text is never asked for that.
-    const added = { ...textAddition({ blocks: [block] }), isEarlier: true };
-    const text = textEdit(editor, on, [added]);
     return edit(editor, {
-      load: [...EVERYTHING, ...text.load],
+      load: EVERYTHING,
       change(copy) {
-        const { id: conceptId, title } = requireRecord(copy, 'concepts', on);
+        const { title } = requireRecord(copy, 'concepts', on);
+        const id = createId('drw');
         put(copy, id, KINDS[kind].begin(title), order);
-        text.change(copy);
-        return { id, url: urlOn(conceptId, id) };
+        showAtEnd(copy, on, id);
+        return { id, url: urlOn(on, id) };
       },
     });
   },
@@ -143,6 +141,14 @@ function put(copy: WorkingCopy, id: Id, before: DrawingContent, order: Order): v
     createdAt,
     updatedAt: nowIso(),
   });
+}
+
+function showAtEnd(copy: WorkingCopy, conceptId: Id, drawingId: Id): void {
+  const id = copy.get('concepts', conceptId)?.documentId ?? documentIdFor(conceptId);
+  const before = JSON.parse(copy.get('documents', id)?.blocks ?? '[]') as DocBlock[];
+  const block = { id: createId('blk'), type: DRAWING_BLOCK, props: { drawingId }, children: [] };
+  const owner = { table: 'concepts', id: conceptId } as const;
+  writeText(copy, { owner, id, blocks: [...before, block] });
 }
 
 /** The concept whose page shows a drawing. */
