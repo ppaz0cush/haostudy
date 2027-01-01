@@ -12,7 +12,7 @@ export const DATE: FieldKind = {
     openValueInput(anchor, {
       type: 'date',
       label: field.name,
-      value: String(value ?? ''),
+      value: String(value.get() ?? ''),
       onChange: (day) => onChange(day || undefined),
     }),
 };

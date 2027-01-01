@@ -20,6 +20,8 @@ interface LinkFilterProps {
   match: Live<LinkMatch>;
   onChange: (value: Id[]) => void;
   onMatchChange: (match: LinkMatch) => void;
+  /** Takes both back at once. */
+  onClear?: () => void;
   /** Empty for what is not to be mentioned. */
   nameOf: (id: Id) => string;
   /** The list to choose from, for example a TopicPicker. */
@@ -34,6 +36,10 @@ export function LinkFilter({
   match,
   onChange,
   onMatchChange,
+  onClear = () => {
+    onChange([]);
+    onMatchChange('any');
+  },
   nameOf,
   picker,
 }: LinkFilterProps) {
@@ -56,10 +62,7 @@ export function LinkFilter({
           </Condition>
         ))
       }
-      onClear={() => {
-        onChange([]);
-        onMatchChange('any');
-      }}
+      onClear={onClear}
     />
   );
 }

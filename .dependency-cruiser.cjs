@@ -33,7 +33,18 @@ const FEATURE_DEPENDENCIES = {
   reading: ['documents', 'drawings', 'notes'],
   render: [],
   welcome: [],
-  settings: ['topics', 'templates', 'account', 'search', 'fields'],
+  settings: [
+    'topics',
+    'templates',
+    'account',
+    'search',
+    'fields',
+    // The page “How it works” shows what they have.
+    'documents',
+    'drawings',
+    'practice',
+    'tables',
+  ],
   knowledge: ['topics', 'subpages', 'documents', 'reading', 'table-views', 'history', 'templates'],
   questions: [
     'topics',

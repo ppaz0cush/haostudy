@@ -15,7 +15,7 @@ export const NUMBER: FieldKind = {
     openValueInput(anchor, {
       type: 'number',
       label: field.name,
-      value: value === undefined ? '' : String(value),
+      value: String(value.get() ?? ''),
       onChange: (text) => onChange(text === '' ? undefined : Number(text)),
     }),
 };

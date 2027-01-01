@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
+import { useLive, type Live } from '@/shared/lib/live';
 import { Textarea } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
@@ -8,7 +9,7 @@ const SAVE_DELAY = 600;
 
 interface TextEditorProps {
   label: string;
-  value: string;
+  value: Live<string>;
   placeholder?: string | undefined;
   onChange: (text: string) => void;
 }
@@ -24,13 +25,12 @@ function TextEditor({
   onChange,
   onClose,
 }: TextEditorProps & { onClose: () => void }) {
-  const [draft, setDraft] = useState(value);
-  const [saved, setSaved] = useState(value);
+  const stored = useLive(value);
+  // What another tab writes meanwhile is shown, as long as he has typed nothing himself.
+  const [draft, setDraft] = useState<string | null>(null);
   const saving = useDebouncedCallback((text: string) => {
     const next = text.trim();
-    if (next === saved) return;
-    setSaved(next);
-    onChange(next);
+    if (next !== value.get()) onChange(next);
   }, SAVE_DELAY);
   return (
     <div className="w-88 p-2">
@@ -39,8 +39,10 @@ function TextEditor({
         placeholder={placeholder}
         autoFocus
         rows={2}
-        value={draft}
-        onFocus={({ currentTarget: field }) => field.setSelectionRange(draft.length, draft.length)}
+        value={draft ?? stored}
+        onFocus={({ currentTarget: field }) =>
+          field.setSelectionRange(field.value.length, field.value.length)
+        }
         onChange={({ target }) => {
           setDraft(target.value);
           saving.call(target.value);

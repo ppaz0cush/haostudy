@@ -1,5 +1,5 @@
 import { CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
-import { copyText, createDocument, transact, useEntities } from '@/data';
+import { copyText, transact, useEntities } from '@/data';
 import {
   choicesOf,
   createConcept,
@@ -30,16 +30,19 @@ export const conceptActions = {
   async duplicate({ title, typeId, topicIds, status, priority, values, documentId }: Concept) {
     const blocks = documentId ? await copyText(documentId) : [];
     const hasText = !isEmptyDocument(blocks);
-    const { id } = transact({ label: 'Duplicate concept' }, (tx) => {
+    const { id } = transact({ label: 'Duplicate concept' }, (tx, contents) => {
       const copy = createConcept(tx, {
         // Lists show the first line.
         title: title.replace(/^.*/, (line) => `${line} (copy)`),
         ...{ typeId, topicIds, status, priority, values },
       });
-      if (hasText) updateConcepts(tx, [copy.id], { documentId: documentIdFor(copy.id) });
+      if (hasText) {
+        const copyOfText = documentIdFor(copy.id);
+        updateConcepts(tx, [copy.id], { documentId: copyOfText });
+        contents.addText({ id: copyOfText, blocks });
+      }
       return copy;
     });
-    if (hasText) createDocument(id, blocks);
     return id;
   },
 };

@@ -1,52 +1,37 @@
 import { List } from 'lucide-react';
-import { useState } from 'react';
-import type { Field, Id } from '@/domain';
+import type { Field, FieldValue, Id } from '@/domain';
+import { useLive, type Live } from '@/shared/lib/live';
 import { openPopover } from '@/shared/ui/overlays';
 import { ChoiceTags } from '../badges';
 import { ChoicePicker } from '../ChoicePicker';
 import type { FieldKind } from '../field-kinds';
 
 const NONE: readonly Id[] = [];
+const idsIn = (value: FieldValue | undefined): readonly Id[] =>
+  Array.isArray(value) ? (value as readonly Id[]) : NONE;
 
-function Editor({
-  field,
-  initial,
-  onChange,
-  onDone,
-}: {
+interface EditorProps {
   field: Field;
-  initial: readonly Id[];
-  onChange: (value: readonly Id[] | undefined) => void;
+  value: Live<FieldValue | undefined>;
+  onChange: (value: FieldValue | undefined) => void;
   onDone: () => void;
-}) {
-  const [value, setValue] = useState(initial);
-  return (
-    <ChoicePicker
-      fieldId={field.id}
-      value={value}
-      isMultiple={field.isMultiple}
-      canBeEmpty
-      onChange={(next) => {
-        setValue(next);
-        onChange(next.length > 0 ? next : undefined);
-      }}
-      onDone={onDone}
-    />
-  );
 }
+
+const Editor = ({ field, value, onChange, onDone }: EditorProps) => (
+  <ChoicePicker
+    fieldId={field.id}
+    value={idsIn(useLive(value))}
+    isMultiple={field.isMultiple}
+    canBeEmpty
+    onChange={(next) => onChange(next.length > 0 ? next : undefined)}
+    onDone={onDone}
+  />
+);
 
 export const CHOICES: FieldKind = {
   holds: 'choices',
   label: 'Choices',
   icon: List,
-  Value: ({ value }) => <ChoiceTags ids={Array.isArray(value) ? value : NONE} />,
-  edit: (anchor, { field, value, onChange }) =>
-    openPopover(anchor, (close) => (
-      <Editor
-        field={field}
-        initial={Array.isArray(value) ? value : NONE}
-        onChange={onChange}
-        onDone={close}
-      />
-    )),
+  Value: ({ value }) => <ChoiceTags ids={idsIn(value)} />,
+  edit: (anchor, given) => openPopover(anchor, (close) => <Editor {...given} onDone={close} />),
 };
