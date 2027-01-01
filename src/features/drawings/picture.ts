@@ -54,7 +54,7 @@ export interface ShownPicture {
 
 const urls = new Map<string, Promise<ShownPicture>>();
 
-const ORIGIN = /^<svg[^>]*\sdata-origin="(-?[\d.]+) (-?[\d.]+)"/;
+const ORIGIN = /^<svg[^>]*?\sdata-origin="(-?[\d.]+) (-?[\d.]+)"/;
 function originOf(svg: string): ShownPicture['origin'] {
   const [, x, y] = ORIGIN.exec(svg) ?? [];
   return x && y ? { x: Number(x), y: Number(y) } : null;
