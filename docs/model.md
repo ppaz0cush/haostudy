@@ -34,7 +34,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 ## Concepts and fields
 
 - Only the name is required. It can have several lines: lists and drawings show the first one, practice shows all.
-- Two concepts of a workspace never have the same name (decided on 2027-01-01). Capitals and spaces at the ends make no difference, accents do. Who types a name that exists is told so, and can open the concept that has it. Where a node or words become a concept, the one that exists is used. Tech and Life do not count for each other, and neither does the trash.
+- Two concepts of a workspace never have the same name (decided on 2027-01-01). Capitals and spaces at the ends make no difference, accents do. Who types a name that exists is told so, and can open the concept that has it. A node or words point to the one that exists. Tech and Life do not count for each other, and neither does the trash.
 
 | Field       | Values                                                                                                         | Filled in by |
 | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
@@ -83,7 +83,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 
 - Three kinds: knowledge graph, mindmap, Excalidraw. Each lives on one page. Its nodes only point to concepts, so a concept can be in many drawings.
 - **"+ New", Knowledge graph, a name, Enter** makes the concept, puts an empty graph on its page, and opens it on the full screen. Closing that leads to the page. "/" on a page does the same there.
-- **A node is the same in all three.** It is text until he chooses "Make it a concept"; its note then becomes the first text of the page. ↗ means that it is a concept, ● that it has a note. They are
+- **A node is the same in all three.** It is text until he chooses "Point to a concept": a list that begins with the words of the node, where he takes the concept that has this name, another one, or a new one. There is no second button for a new one (decided on 2027-01-01). The note of the node becomes the first text of a new page; with a concept that existed, it stays a note. ↗ means that it is a concept, ● that it has a note. They are
   signs, no colors or borders, because those are his in Excalidraw.
 - A click selects a node, a click on ↗ opens its page on the right, and the drawing stays visible. Changing the text of a node changes only this node, not the name of the concept.
 - **Arrows in the knowledge graph:** solid is a line between two concepts, dashed is only drawn, because one end is only text. When both ends are concepts, it becomes a line. Lines between concepts
@@ -104,7 +104,7 @@ A kind from a list, such as "uses", or his own words, as today. A line can have 
 - While writing he sees real bullets. It stays open while the mouse is in it. A click into it edits it.
 - A word has one note. Who selects words of which one has a note gets that one, and nothing is overwritten.
 - It belongs to exactly one place, and is stored in it. Copying, moving, undo and old versions take it along. Deleting the note leaves the words.
-- "Make it a concept" is there for words as well: they become a link.
+- "Point to a concept" is there for words as well: they become a link.
 - A concept has no note, because it has a page. Hover shows notes and nothing else: neither links nor concepts show anything.
 - The search finds notes and leads to their place. No list shows them.
 
