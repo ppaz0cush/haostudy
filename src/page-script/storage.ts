@@ -65,7 +65,7 @@ export interface LocalStorage {
 /** `onWrite` hears of each change that the page makes, unless it only notes another time. */
 export function createLocalStorage(
   memory: Memory,
-  onWrite: (name: string, text: string | undefined) => void,
+  onWrite: (name: string, text: string | undefined, before: string | undefined) => void,
 ): LocalStorage {
   /**
    * What the page has read or written last. Most pages read everything once, and write all of it with each click. What came from another computer in between is not in there, and must not be
@@ -84,7 +84,7 @@ export function createLocalStorage(
       const before = memory.get(LOCAL + name);
       const base = known.has(name) ? known.get(name) : before;
       known.set(name, text);
-      if (!isAlmostSame(before, text)) onWrite(name, text);
+      if (!isAlmostSame(before, text)) onWrite(name, text, before);
       memory.set(LOCAL + name, mergeTexts(base, text, before));
     },
     names: () => memory.names(LOCAL).map((name) => name.slice(LOCAL.length)),

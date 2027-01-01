@@ -87,7 +87,7 @@ it('notes what the page writes, but not when it only writes down the time', () =
   storage.done = '[1]';
   storage.done = '[1]';
   storage.removeItem('done');
-  expect(onWrite.mock.calls).toEqual([
+  expect(onWrite.mock.calls.map(([name, text]) => [name, text])).toEqual([
     ['at', '1798835231000'],
     ['done', '[1]'],
     ['done', undefined],

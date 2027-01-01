@@ -23,6 +23,9 @@ describe('what was ticked on two computers', () => {
     expect(merged({ level: 'mid' }, { level: 'senior' }, { level: 'junior' })).toEqual({ level: 'senior' }); // prettier-ignore
     expect(merged([true], [true, true], [false, false, false])).toEqual([true, true]);
     expect(mergeTexts('light', 'dark', 'blue')).toBe('dark');
+    // They would be no column of a board any more.
+    expect(merged(['In Progress'], ['Code Review'], ['To do'])).toEqual(['Code Review']);
+    expect(merged({ at: '' }, { at: '1/2/2027, 3:05 AM' }, { at: '1/2/2027, 3:04 AM' })).toEqual({ at: '1/2/2027, 3:05 AM' }); // prettier-ignore
     expect(mergeTexts('{"a":1}', 'no JSON', '{"a":2}')).toBe('no JSON');
   });
 
@@ -56,10 +59,20 @@ describe('what was ticked on two computers', () => {
     expect(mergeTexts('Kafka', 'Kafka\nacks=all', 'Kafka\nĐã hiểu 🎯')).toBe(
       'Kafka\nacks=all\nĐã hiểu 🎯',
     );
-    expect(merged({ note: '' }, { note: 'from here' }, { note: 'from there', x: 1 })).toEqual({
-      note: 'from here / from there',
+    const [here, there] = ['Consumer groups share the partitions', 'Offsets are kept by the group itself'].map((text) => text.repeat(2)); // prettier-ignore
+    expect(merged({ note: '' }, { note: here }, { note: there, x: 1 })).toEqual({
+      note: `${here}\n${there}`,
       x: 1,
     });
+    // While he goes on writing, nothing comes once more.
+    let note = mergeTexts('', here, there);
+    let typed = here!;
+    for (const letter of 'and more') {
+      // The page knows only what it has written itself.
+      note = mergeTexts(typed, typed + letter, note);
+      typed += letter;
+    }
+    expect(note).toBe(`${typed}\n${there}`);
     // Once, also when one of them has it already.
     expect(mergeTexts('a', 'a\nb c', 'a\nb c\nd e')).toBe('a\nb c\nd e');
   });

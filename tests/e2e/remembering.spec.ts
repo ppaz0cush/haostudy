@@ -240,7 +240,8 @@ const ROADMAPS: readonly Roadmap[] = [
     act: async (page) => {
       await page.getByLabel('Transactions').check();
       await page.getByLabel('My goal').fill('Senior 🎯');
-      await page.getByLabel('Level').selectOption('senior');
+      // `selectOption` would not be something that he does himself, and only that is remembered.
+      await page.getByLabel('Level').press('s');
     },
     check: async (page) => {
       await expect.poll(() => ticked(page)).toEqual(['Transactions']);
@@ -616,7 +617,7 @@ test('a page with a clock does not save every second', async ({ page, context, b
   await untilSaved(roadmap, () => roadmap.getByRole('checkbox').check());
   await roadmap.reload();
   await expect(roadmap.getByRole('checkbox')).toBeChecked();
-  expect(Number(await roadmap.locator('#time').textContent())).toBeGreaterThan(10);
+  await expect.poll(async () => Number(await roadmap.locator('#time').textContent())).toBeGreaterThan(10); // prettier-ignore
 });
 
 test('a page can have names of its own for everything, and ask before it is closed, and long notes are saved', async ({

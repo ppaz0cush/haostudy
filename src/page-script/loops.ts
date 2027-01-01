@@ -1,6 +1,6 @@
 /** So often, and so soon one after the other. */
 const MOST = 4;
-const SOON = 3_000;
+const SOON = 10_000;
 
 const MARK = 'haostudy';
 const ENTRY = /^haostudy:(\d+):(\d+)$/;

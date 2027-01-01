@@ -85,6 +85,11 @@ room for 200,000 letters. Nothing of it SHALL be in a page that is public, or in
 - **WHEN** the HTML is replaced by a version with more steps and other numbers in it
 - **THEN** the steps with the same words are still ticked, and the new ones are not
 
+#### Scenario: A page that begins anew each day
+
+- **WHEN** a page keeps itself what is ticked, and shows it as empty, such as a habit tracker on the next day
+- **THEN** nothing of the day before is ticked
+
 #### Scenario: The page is reset
 
 - **WHEN** the user presses a button of the page that takes all ticks away

@@ -14,7 +14,9 @@ export interface Name {
   label: string;
   /** The heading above it. */
   section: string;
-  /** For several that are called the same. */
+  /** The words of its card or line, when several have the same label, such as "solved". In front stands how far that reaches: "3:two sum easy". */
+  context: string;
+  /** For several that are called the same nevertheless. */
   count: number;
 }
 export interface Found extends Name {
@@ -61,13 +63,32 @@ const STATE =
 const LONGEST = 160;
 const asLabel = (text: string): string => normalize(normalize(text).replace(STATE, ' '));
 
-/** The words in an element, without those in fields and buttons, and without what is in `control` itself. */
-function wordsIn(node: Node, control?: Control): string {
+/** The words in an element, without those in fields and buttons. In an element in which he can write, they can be others each time. */
+function wordsIn(node: Node, hasEditable = true): string {
   if (node instanceof Text) return node.data;
-  if (node === control) return '';
-  if (node instanceof Element && node.matches(`${FIELDS},button,script,style`)) return '';
-  return Array.from(node.childNodes, (child) => wordsIn(child, control)).join(' ');
+  if (node instanceof Element && node.matches(`${FIELDS},button,script,style${hasEditable ? '' : ',[contenteditable]'}`)) return ''; // prettier-ignore
+  return Array.from(node.childNodes, (child) => wordsIn(child, hasEditable)).join(' ');
 }
+
+/** A page can have thousands of fields, and each of them asks for the same elements around it. */
+interface Around {
+  words: string;
+  fields: readonly Element[];
+}
+const around = { fields: new WeakMap<Element, Around>(), editable: new WeakMap<Element, Around>() };
+function lookAround(element: Element, control: Control): Around {
+  const isField = 'value' in control;
+  const known = isField ? around.fields : around.editable;
+  let found = known.get(element);
+  if (!found) {
+    const fields = Array.from(element.querySelectorAll(isField ? FIELDS : '[contenteditable]'));
+    // Of a whole list, nobody asks for the words.
+    found = { fields, words: fields.length > MOST_IN_LINE ? '' : wordsIn(element, isField) };
+    known.set(element, found);
+  }
+  return found;
+}
+const MOST_IN_LINE = 12;
 
 /** What follows a check box in the same line: `<input type="checkbox"> Partitions<br>`. */
 function wordsAfter(control: Control): string {
@@ -83,21 +104,18 @@ function wordsAfter(control: Control): string {
   return words;
 }
 
-/** A table can have thousands of fields, and each of them asks for the same words. */
-let wordsOfRows = new WeakMap<Element, string>();
-function wordsOfRow(row: Element): string {
-  const known = wordsOfRows.get(row) ?? wordsIn(row);
-  wordsOfRows.set(row, known);
-  return known;
-}
 /** In a table, the beginning of the line and the head of the column. */
 function wordsInTable(control: Control): string {
   const cell = control.closest<HTMLTableCellElement>('td,th');
   const row = cell?.closest('tr');
-  if (!row) return '';
-  const head = row.closest('table')?.rows[0];
-  const top = head && head !== row ? head.cells[cell!.cellIndex] : undefined;
-  return `${'value' in control ? wordsOfRow(row) : wordsIn(row, control)} ${top ? wordsOfRow(top) : ''}`;
+  const table = row?.closest('table');
+  if (!row || !table) return '';
+  const head = table.rows[0]!;
+  const top = head === row ? undefined : head.cells[cell!.cellIndex];
+  const words = lookAround(row, control).words;
+  // With nothing but fields in it, a line is only the third of ten.
+  const line = asLabel(words) ? words : `#${row.rowIndex}/${table.rows.length}`;
+  return top || asLabel(words) ? `${line} ${top ? wordsIn(top) : ''}` : '';
 }
 
 /** What somebody reads beside it. Many pages have no `label`, and only put words into the same line. Empty when nothing says which one it is. */
@@ -116,14 +134,13 @@ function labelOf(control: Control): string {
     if (label) return label.slice(0, LONGEST);
   }
   for (
-    let around = control.parentElement;
-    around && around !== document.body;
-    around = around.parentElement
+    let element = control.parentElement;
+    element && element !== document.body;
+    element = element.parentElement
   ) {
-    const isField = 'value' in control;
-    const fields = Array.from(around.querySelectorAll(isField ? FIELDS : '[contenteditable]'));
-    if (!isField && fields.length > 1) break;
-    const label = asLabel(wordsIn(around, control));
+    const { fields, words } = lookAround(element, control);
+    if (fields.length > MOST_IN_LINE || (!('value' in control) && fields.length > 1)) break;
+    const label = asLabel(words);
     if (!label) continue;
     if (fields.length < 2) return label.slice(0, LONGEST);
     // Several in one line, such as "Kafka ☐ ☐". A whole list says nothing about one of them, and with one more in it, it is another list.
@@ -135,7 +152,7 @@ function labelOf(control: Control): string {
 
 /** Of an ordinary element, what was in it when it was seen first. */
 const firstWords = new WeakMap<Control, string>();
-type OwnName = Omit<Name, 'section' | 'count'>;
+type OwnName = Omit<Name, 'section' | 'context' | 'count'>;
 /** Of each control, what it was called when it was seen first. Null for what is never remembered: a password stays one when a page shows it. */
 const names = new WeakMap<Control, OwnName | null>();
 
@@ -144,7 +161,7 @@ let upToDate = new WeakSet<Control>();
 /** Call it when the page has changed something in itself. */
 export function noteChange(): void {
   upToDate = new WeakSet();
-  wordsOfRows = new WeakMap();
+  [around.fields, around.editable] = [new WeakMap(), new WeakMap()];
 }
 
 /** What he has just used. */
@@ -162,15 +179,24 @@ export function noteUse(target: EventTarget | null): Control | null {
 }
 export const isUsed = (control: Control | undefined): boolean =>
   control !== undefined && control === used?.control;
-/** Many pages draw everything anew with each click. What stands in the place of the one that he has used is the same, whatever its words are now. */
+/**
+ * Many pages draw everything anew with each click. When nothing there has the words of the one that he has used, what stands in its place is the same, whatever its words are now. But what is done
+ * can also move to the end of the list.
+ */
 function followUsed(): void {
   if (!used || used.control.isConnected || Date.now() - used.at > AT_ONCE) return;
   const name = names.get(used.control);
   const all = allControls();
-  const same = (name?.id && document.getElementById(name.id)) || (all.length === used.count && all[used.index]) || null; // prettier-ignore
-  if (!name || !same || names.has(same) || kindOf(same) !== name.kind) return;
-  names.set(same, name);
-  used.control = same;
+  const fresh = all.filter((control) => !names.has(control) && kindOf(control) === name?.kind);
+  const byId = name?.id ? fresh.find(({ id }) => id === name.id) : undefined;
+  const same = byId ?? fresh.find((control) => labelOf(control) === name?.label);
+  const inPlace = all.length === used.count ? all[used.index] : undefined;
+  const control = same ?? (inPlace && fresh.includes(inPlace) ? inPlace : undefined);
+  if (!name || !control) return;
+  if (!same || byId) names.set(control, name);
+  const context = contexts.get(used.control);
+  if (context) contexts.set(control, context);
+  used.control = control;
 }
 
 /**
@@ -186,7 +212,7 @@ function nameOf(control: Control): OwnName | null {
   // Within a group, all radio buttons have the same name, and often check boxes as well.
   const { name: given = '', value = '' } = control as Partial<HTMLInputElement>;
   const id = control.id || (given && (isSwitch(control) ? `${given}=${value}` : given));
-  if (known?.id === id && (control === used?.control || isSimilar(known.label, label))) {
+  if (known?.id === id && (control === used?.control || isMore(known.label, label))) {
     return known;
   }
   const name = kind === null ? null : { kind, id, label };
@@ -195,27 +221,56 @@ function nameOf(control: Control): OwnName | null {
   return name;
 }
 
-/** Whether at least half of the words are the same. */
-export function isSimilar(before: string, now: string): boolean {
+/** Whether one of both only says something more. With another word or number in it, it can be another step: "chapter 1" and "chapter 2". */
+export function isMore(before: string, now: string): boolean {
   if (before === now) return true;
-  const [a, b] = [before, now].map((text) => new Set(text.split(' ')));
-  const common = [...a!].filter((word) => b!.has(word)).length;
-  return common * 2 >= Math.max(a!.size, b!.size);
+  const [a, b] = [before, now].map((text) => new Set(text.split(' ').filter(Boolean)));
+  const [less, more] = a!.size < b!.size ? [a!, b!] : [b!, a!];
+  return less.size > 0 && [...less].every((word) => more.has(word));
 }
 
-const keyOf = ({ kind, id, label, section, count }: Name): string =>
-  [kind, id, label, section, count].join('\n');
+const keyOf = ({ kind, id, label, section, context, count }: Name): string =>
+  [kind, id, label, section, context, count].join('\n');
 export function nameIn(key: string): Name {
-  const [kind = '', id = '', label = '', section = '', count = '0'] = key.split('\n');
-  return { kind, id, label, section, count: Number(count) };
+  const [kind = '', id = '', label = '', section = '', context = '', count = '0'] = key.split('\n');
+  return { kind, id, label, section, context, count: Number(count) };
+}
+
+/** Without how far it reaches, which is something else in another version of the page. */
+export const wordsOfContext = (context: string): string => context.replace(/^\d+:/, '');
+
+/** Labels that several have, and how many elements above the field its card is. It stays so when a filter of the page shows only one of them. */
+const repeated = new Map<string, number>();
+export function noteRepeated({ kind, label, context }: Name): void {
+  if (context) repeated.set(`${kind}\n${label}`, Number.parseInt(context, 10));
+}
+/** How far one can go up until there is another one with the same label: that is the card or the line. */
+function depthOf(control: Control, others: readonly (Control | undefined)[]): number {
+  let depth = 0;
+  for (let element = control.parentElement; element; element = element.parentElement) {
+    if (others.some((other) => other && element.contains(other))) break;
+    depth++;
+  }
+  return depth;
+}
+/** As with its own words, those around it can say something more after the click, such as when that was. */
+const contexts = new WeakMap<Control, string>();
+function contextOf(control: Control, label: string, depth: number): string {
+  let element: Element | null = control;
+  for (let level = 0; level < depth && element; level++) element = element.parentElement;
+  const words = element && element !== document.body ? asLabel(wordsIn(element, false)) : '';
+  const own = words.replace(label, '').trim().slice(0, 80);
+  const known = contexts.get(control) ?? '';
+  const isKnown = known !== '' && (control === used?.control || isMore(wordsOfContext(known), own));
+  const context = isKnown ? known : own && `${depth}:${own}`;
+  contexts.set(control, context);
+  return context;
 }
 
 /** Everything that is on the page at this moment, by its key. */
 export function findControls(): Map<string, Found> {
   followUsed();
-  const found = new Map<string, Found>();
-  /** How many there were with this name so far. */
-  const counts = new Map<string, number>();
+  const all: (OwnName & { control: Control; section: string })[] = [];
   let section = '';
   for (const element of document.querySelectorAll(`h1,h2,h3,h4,h5,h6,summary,legend,${CONTROLS}`)) {
     if (!element.matches(CONTROLS)) {
@@ -224,12 +279,26 @@ export function findControls(): Map<string, Found> {
     }
     const control = element as Control;
     const name = nameOf(control);
-    if (!name) continue;
-    const first = keyOf({ ...name, section, count: 0 });
+    if (name) all.push({ ...name, section, control });
+  }
+  for (const [way, same] of Map.groupBy(all, ({ kind, label }) => `${kind}\n${label}`)) {
+    if (same.length < 2 || !same[0]!.label || repeated.has(way)) continue;
+    const depths = same.map(({ control }, index) =>
+      depthOf(control, [same[index - 1]?.control, same[index + 1]?.control]),
+    );
+    repeated.set(way, Math.min(...depths));
+  }
+  const found = new Map<string, Found>();
+  /** How many there were with this name so far. */
+  const counts = new Map<string, number>();
+  for (const one of all) {
+    const depth = repeated.get(`${one.kind}\n${one.label}`);
+    const context = depth ? contextOf(one.control, one.label, depth) : '';
+    const first = keyOf({ ...one, context, count: 0 });
     const count = counts.get(first) ?? 0;
     counts.set(first, count + 1);
-    const one = { ...name, section, count, control };
-    found.set(keyOf(one), one);
+    const whole = { ...one, context, count };
+    found.set(keyOf(whole), whole);
   }
   return found;
 }
@@ -243,6 +312,14 @@ export function valueOf(control: Control): Value {
   if (isSwitch(control)) return control.checked;
   return 'value' in control ? control.value : control.innerHTML;
 }
+
+/** What the page could call this, besides its words. */
+export const choicesOf = (control: Control): string[] =>
+  control instanceof HTMLSelectElement
+    ? Array.from(control.selectedOptions, ({ value }) => value)
+    : 'value' in control
+      ? []
+      : [control.textContent ?? ''];
 
 /** Whether a script of the page has ticked it, and not the HTML. */
 export const isTickedByScript = (control: Control): boolean =>
@@ -259,13 +336,16 @@ export function isEmpty(control: Control): boolean {
 
 export const isSame = (a: Value, b: Value): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Fills it in as if he had done it, so that the page counts it, moves its progress bar, and goes on from there. Returns whether that was possible: a choice can be missing, or come later. */
-export function fillIn(control: Control, value: Value): boolean {
+/**
+ * Fills it in as if he had done it, so that the page counts it, moves its progress bar, and goes on from there. Returns whether that was possible: a choice can be missing, or come later. A page
+ * that keeps its points would count them twice (`isSilent`).
+ */
+export function fillIn(control: Control, value: Value, isSilent = false): boolean {
   if (isSwitch(control)) {
     // Another button of the group is chosen in its place.
     if (control.type === 'radio' && value !== true) return true;
     // React and others listen to the click.
-    if (control.checked !== value) quietly(() => control.click());
+    if (control.checked !== value && !isSilent) quietly(() => control.click());
     if (control.isConnected && control.checked !== value) setIn(control, 'checked', value);
     return true;
   }

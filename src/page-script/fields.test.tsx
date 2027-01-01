@@ -8,14 +8,21 @@ import { createLocalStorage } from './storage';
 const NEW = 'new';
 const OLD = { html: 'old' };
 type Filled = [
-  name: [kind: string, id: string, label: string, section?: string, count?: number],
+  name: [
+    kind: string,
+    id: string,
+    label: string,
+    section?: string,
+    count?: number,
+    context?: string,
+  ],
   value: unknown,
   more?: { html?: string; keptIn?: string },
 ];
 const remembered = (...filled: Filled[]): Texts =>
   Object.fromEntries(
-    filled.map(([[kind, id, label, section = '', count = 0], value, more]) => [
-      `f:${[kind, id, label, section, count].join('\n')}`,
+    filled.map(([[kind, id, label, section = '', count = 0, context = ''], value, more]) => [
+      `f:${[kind, id, label, section, context, count].join('\n')}`,
       JSON.stringify({ value, html: NEW, ...more }),
     ]),
   );
@@ -96,6 +103,46 @@ describe('in a page that was made again', () => {
     expect(document.querySelector('textarea')!.value).toBe('mine');
   });
 
+  it('another word or number in it is another step', () => {
+    open(
+      box('c1', 'Read chapter 0') +
+        box('h', '5 hard problems') +
+        box('c2', 'Read chapter 1, again'),
+      remembered(
+        [['checkbox', 'c1', 'read chapter 1'], true, OLD],
+        [['checkbox', 'h', '5 easy problems'], true, OLD],
+      ),
+    );
+    expect(ticked()).toEqual([]);
+  });
+
+  it('“Solved” on many cards is found by the words of its card', () => {
+    const card = (title: string, more = '') =>
+      `<div><b>${title}</b> <i>Easy</i><div><label><input type="checkbox"> Solved</label> <label><input type="checkbox"> Review</label></div><textarea placeholder="Notes…">${more}</textarea></div>`; // prettier-ignore
+    const page = open(['Two Sum', 'Valid Anagram', '3Sum'].map((title) => card(title)).join(''));
+    const boxes = () => document.querySelectorAll<HTMLInputElement>('input');
+    page.act(boxes()[2]!, () => boxes()[2]!.click());
+    const notes = document.querySelectorAll('textarea')[1]!;
+    page.act(notes, () => (notes.value = 'sort it'));
+    const texts = Object.fromEntries(page.memory.names('f:').map((name) => [name, page.memory.get(name)!.replace('"new"', '"old"')])); // prettier-ignore
+    const places = () =>
+      Array.from(boxes()).flatMap(({ checked }, index) => (checked ? [index] : []));
+
+    open(
+      ['3Sum', 'Group Anagrams', 'Two Sum', 'Valid Anagram'].map((title) => card(title)).join(''),
+      texts,
+    );
+    expect(places()).toEqual([6]);
+    expect(Array.from(document.querySelectorAll('textarea'), ({ value }) => value)).toEqual(['', '', '', 'sort it']); // prettier-ignore
+
+    // A filter of the page shows only one of them.
+    const same = Object.fromEntries(Object.entries(texts).map(([name, text]) => [name, text.replace('"old"', '"new"')])); // prettier-ignore
+    open(card('3Sum'), same);
+    expect(places()).toEqual([]);
+    open(card('Valid Anagram'), same);
+    expect(places()).toEqual([0]);
+  });
+
   it('what is there more than once is not guessed', () => {
     const list = (week: string) => `<h2>${week}</h2>${box('', 'Review')}${box('', 'Review')}`;
     open(
@@ -143,6 +190,29 @@ describe('in a page that was made again', () => {
     expect(ticked()).toEqual([]);
   });
 
+  it('also when its switch for the night is on, and it keeps all days together', () => {
+    const habits = (...boxes: string[]) =>
+      open(
+        boxes.join(''),
+        {
+          'l:habits': '{"day":"2027-01-01","done":["run"]}',
+          ...remembered(
+            [['checkbox', 'run', 'running'], true, { html: 'old', keptIn: 'habits' }],
+            [['checkbox', 'dark', 'dark mode'], true, { html: 'old', keptIn: 'dark' }],
+          ),
+        },
+        (storage) => {
+          void storage.getItem('habits');
+          void storage.getItem('dark');
+          document.querySelector<HTMLInputElement>('[id^=dark]')!.checked = true;
+        },
+      );
+    habits(box('dark', 'Dark mode'), box('run', 'Running'));
+    expect(ticked()).toEqual(['dark']);
+    habits(box('darker', 'Night'), box('run', 'Running'));
+    expect(ticked()).toEqual(['darker']);
+  });
+
   it('what it keeps in another place by now is filled in', () => {
     const { filled } = open(
       box('a', 'Partitions'),
@@ -163,13 +233,53 @@ describe('in the same page', () => {
     expect(ticked()).toEqual([]);
   });
 
+  it('also with ids in which every part means something', () => {
+    open(box('w1_read', 'Read'), remembered([['checkbox', 'w2_read', 'read'], true]));
+    expect(ticked()).toEqual([]);
+  });
+
+  it('a step that moves to the end when it is done is still that step', () => {
+    const steps = ['Pods', 'Services', 'Probes'];
+    const done = new Set<string>();
+    const draw = () => {
+      document.body.innerHTML = steps
+        .toSorted((a, b) => Number(done.has(a)) - Number(done.has(b)))
+        .map(
+          (step) => `<div><input type="checkbox" ${done.has(step) ? 'checked' : ''}> ${step}</div>`,
+        )
+        .join('');
+    };
+    const page = open('', {}, draw);
+    page.act(document.querySelector('input')!, () => {
+      done.add('Pods');
+      draw();
+    });
+    expect(page.filled()).toEqual({ pods: true });
+  });
+
+  it('the cells of a table in which he can write are found by their line and column', () => {
+    const cells = (rows: number) =>
+      `<table><tr><th>Week</th><th>Goal</th></tr>${'<tr><td contenteditable></td><td contenteditable></td></tr>'.repeat(rows)}</table>`; // prettier-ignore
+    const page = open(cells(3));
+    const fill = (index: number, words: string) => {
+      const cell = document.querySelectorAll('td')[index]!;
+      page.act(cell, () => (cell.textContent = words));
+    };
+    fill(0, 'One');
+    fill(3, 'Kafka');
+    fill(5, 'Redis');
+    const texts = Object.fromEntries(page.memory.names('f:').map((name) => [name, page.memory.get(name)!])); // prettier-ignore
+    open(cells(3), texts);
+    expect(Array.from(document.querySelectorAll('td'), ({ textContent }) => textContent)).toEqual(['One', '', '', 'Kafka', '', 'Redis']); // prettier-ignore
+  });
+
   it('unless its ids are others each time', () => {
     const { memory } = open(
       `<h2>Week 1</h2>${box('x-77112345', 'Partitions')}${box('x-77212345', 'Offsets')}`,
       remembered([['checkbox', 'x-12312345', 'partitions', 'week 1'], true]),
     );
     expect(ticked()).toEqual(['x-77112345']);
-    expect(memory.names('f:')).toEqual(['f:checkbox\nx-77112345\npartitions\nweek 1\n0']);
+    expect(memory.names('f:')).toEqual(['f:checkbox\nx-77112345\npartitions\nweek 1\n\n0']);
   });
 
   it('never passwords, files, sums, and what he was looking for', () => {
@@ -332,10 +442,29 @@ describe('filling in', () => {
     expect(ticked()).toEqual(['all', 'a']);
   });
 
-  it('“Reset all” also counts for what is on another tab, and “Reset week 1” does not', () => {
+  it('points are not counted once more each time', () => {
+    const points = (texts: Texts, act = false) => {
+      const page = open(box('a', 'Partitions') + box('b', 'Offsets'), texts, (storage) => {
+        for (const one of document.querySelectorAll('input')) {
+          one.addEventListener('click', () => {
+            storage.setItem('points', String(Number(storage.getItem('points') ?? 0) + 20));
+          });
+        }
+      });
+      if (act) page.click('#a');
+      return page;
+    };
+    const { memory } = points({}, true);
+    const texts = Object.fromEntries(['l:', 'f:'].flatMap((way) => memory.names(way)).map((name) => [name, memory.get(name)!])); // prettier-ignore
+    const again = points(texts);
+    expect(ticked()).toEqual(['a']);
+    expect(again.storage.getItem('points')).toBe('20');
+  });
+
+  it('“Reset all” also counts for what is on another tab, and “Reset week 1” or “Clear notes” do not', () => {
     const start = () => {
       const page = open(
-        `${box('a', 'Partitions')}<button id="all">Reset all</button><button id="week">Reset week 1</button>`,
+        `${box('a', 'Partitions')}<button id="all">Reset all</button><button id="week">Reset week 1</button><button id="notes">Clear notes</button>`,
         remembered([['checkbox', 'a', 'partitions'], true], [['checkbox', 'z', 'in week 2'], true]),
       );
       const reset = () => (document.querySelector<HTMLInputElement>('#a')!.checked = false);
@@ -344,6 +473,9 @@ describe('filling in', () => {
     const week = start();
     week.act(document.querySelector('#week')!, week.reset);
     expect(week.filled()).toEqual({ a: false, z: true });
+    const notes = start();
+    notes.act(document.querySelector('#notes')!, notes.reset);
+    expect(notes.filled()).toEqual({ a: false, z: true });
     const all = start();
     all.act(document.querySelector('#all')!, all.reset);
     expect(all.filled()).toEqual({ a: false });
@@ -371,6 +503,11 @@ describe('filling in', () => {
       remembered(...steps.map((step): Filled => [['checkbox', `s${step}`, words(step).toLowerCase()], true, OLD])), // prettier-ignore
     );
     expect(ticked()).toHaveLength(3_000);
+    expect(performance.now() - start).toBeLessThan(20_000);
+    start = performance.now();
+    const many = open(`<div>${'<div><input type="checkbox"></div>'.repeat(3_650)}</div>`);
+    many.click('input');
+    expect(Object.values(many.filled())).toEqual([true]);
     expect(performance.now() - start).toBeLessThan(20_000);
     start = performance.now();
     const line = `<tr><td>Exercise</td>${'<td><input type="checkbox"></td>'.repeat(300)}</tr>`;

@@ -1,22 +1,26 @@
 import {
+  choicesOf,
   CONTROLS,
   fillIn,
   findControls,
   isEmpty,
   isSame,
-  isSimilar,
+  isMore,
   isTicked,
   isTickedByScript,
   isUsed,
   nameIn,
+  noteRepeated,
   noteChange,
   noteUse,
   valueOf,
+  wordsOfContext,
   type Control,
   type Found,
   type Name,
   type Value,
 } from './controls';
+import { isCounted, isKeptIn, type Written } from './evidence';
 import type { Memory } from './memory';
 import type { LocalStorage } from './storage';
 
@@ -27,6 +31,8 @@ interface Filled {
   html: string;
   /** Where the page keeps this itself, in its `localStorage`. Then the page decides, and this is only for a later version of it. */
   keptIn?: string | undefined;
+  /** The page has only counted it, such as with points. It is filled in without a click then, or it would count it again. */
+  isCounted?: boolean | undefined;
 }
 interface Remembered {
   key: string;
@@ -38,6 +44,8 @@ const FIELD = 'f:';
 
 /** How long a page may take to fill in itself what it has kept. */
 const OWN_START = 100;
+/** Between two looks at everything. */
+const REST = 200;
 /** How long it may take after it was loaded until it shows what it shows. */
 const START = 1_000;
 /** What the page writes within this time after something that he has done can be because of that. */
@@ -50,20 +58,27 @@ const MOST_TRIES = 5;
 const OFTEN = 3;
 
 /** An id that the page makes up each time that it is opened. */
-const isMadeUp = (id: string): boolean => /\d{6,}|[0-9a-f]{8,}|[«:_]r/i.test(id);
+const isMadeUp = (id: string): boolean => /\d{6,}|[0-9a-f]{8,}|^[«:_]r_?\w+[»:_]$/i.test(id);
 
-/** A button that takes everything away, and not only what belongs to one week. */
+/** A button that takes everything away, and not only what belongs to one week, or only the notes. */
 const isForAll = (words: string): boolean =>
-  /\b(reset|restart|start over|clear|uncheck|untick)\b|đặt lại|làm lại|xo[áa] (hết|tất cả)/i.test(
-    words,
-  ) && !/\b(week|day|month|phase|section|stage|topic|this)\b|tuần|ngày|tháng|phần|này/i.test(words);
+  /^\W*(reset|restart|start over|đặt lại|làm lại)\W*$/i.test(words) ||
+  (/\b(reset|clear|uncheck|untick|delete|remove)\b|đặt lại|làm lại|xo[áa]/i.test(words) &&
+    /\b(all|everything|progress)\b|hết|tất cả|tiến độ/i.test(words) &&
+    !/\b(week|day|month|phase|section|stage|topic|this|notes?|text|filters?|search)\b|tuần|ngày|tháng|phần|này|ghi chú/i.test(
+      words,
+    ));
 
 /** In which ways a field of another version can be the same one. Empty when it has none of that. */
 const WAYS: readonly ((name: Name) => string)[] = [
+  ({ kind, label, section, context }) =>
+    label && [kind, label, section, wordsOfContext(context)].join('\n'),
+  ({ kind, label, context }) => label && context && `${kind}\n${label}\n${wordsOfContext(context)}`,
   ({ kind, label, section }) => label && [kind, label, section].join('\n'),
   ({ kind, label }) => label && `${kind}\n${label}`,
-  ({ kind, id }) => id && `${kind}\n${id}`,
 ];
+const BY_ID = WAYS.length;
+const byId = ({ kind, id }: Name): string => id && `${kind}\n${id}`;
 
 /**
  * For pages that keep nothing themselves: what he ticks, chooses and writes is remembered, and filled in the next time.
@@ -93,7 +108,7 @@ export function createFields(
   /** The words on the button that he has just pressed. */
   let pressed = '';
   /** What the page has written since, and how often each of it without him. */
-  let writes: { name: string; text: string; isAtOnce: boolean }[] = [];
+  let writes = new Map<string, Written>();
   const quiet = new Map<string, number>();
   /** What he has filled in, as long as nobody knows whether the page keeps it itself. */
   const unkept = new Set<string>();
@@ -104,10 +119,15 @@ export function createFields(
     const text = memory.get(FIELD + key);
     return text === undefined ? null : (JSON.parse(text) as Filled);
   };
-  const write = (key: string, { value, keptIn }: Omit<Filled, 'html'>): void =>
+  const write = (key: string, { value, keptIn, isCounted: counted }: Omit<Filled, 'html'>): void =>
     memory.set(
       FIELD + key,
-      JSON.stringify({ value, html, ...(keptIn !== undefined && { keptIn }) }),
+      JSON.stringify({
+        value,
+        html,
+        ...(keptIn !== undefined && { keptIn }),
+        ...(counted && { isCounted: true }),
+      }),
     );
   const all = (): Remembered[] =>
     memory.names(FIELD).map((name) => {
@@ -115,73 +135,66 @@ export function createFields(
       return { key, name: nameIn(key), filled: read(key)! };
     });
 
-  /** Finds what is remembered for a field. */
-  function createSearch(
-    present: ReadonlyMap<string, Found>,
-  ): (key: string, one: Found) => Remembered | null {
+  /** Finds what is remembered for each field. */
+  function findFilled(present: ReadonlyMap<string, Found>): ReadonlyMap<string, Remembered> {
     const remembered = all();
-    const isNew = ({ filled }: Remembered) => filled.html !== html;
     const exact = new Map(remembered.map((one) => [one.key, one]));
+    const found = new Map<string, Remembered>();
     const taken = new Set<string>();
-    const ways = WAYS.map((wayOf) => ({
-      wayOf,
-      before: Map.groupBy(remembered, ({ name }) => wayOf(name)),
-      now: Map.groupBy(present.values(), wayOf),
-    }));
-    const isOnce = (one: Found, index: number): Remembered | null => {
-      const { wayOf, before, now } = ways[index]!;
-      const way = wayOf(one);
-      const [match, ...others] = (way && before.get(way)) || [];
-      return match && others.length === 0 && now.get(way)!.length === 1 && !taken.has(match.key)
-        ? match
-        : null;
+    const take = (key: string, one: Remembered): void => {
+      found.set(key, one);
+      taken.add(one.key);
     };
-    const find = (key: string, one: Found): Remembered | null => {
+    for (const key of present.keys()) {
       const own = exact.get(key);
-      if (own && !isNew(own)) return own;
-      const same = isOnce(one, 0);
-      if (same && (isNew(same) || (isMadeUp(same.name.id) && isMadeUp(one.id)))) return same;
-      const byLabel = isOnce(one, 1);
-      if (byLabel && isNew(byLabel)) return byLabel;
-      // With other words, it can be another step that has got this number. And a check box without words can be any.
-      const byId = isOnce(one, 2);
-      const isSure = byId && isNew(byId) && isSimilar(byId.name.label, one.label);
-      return isSure && (one.label || one.kind !== 'checkbox') ? byId : null;
-    };
-    return (key, one) => {
-      const found = find(key, one);
-      if (found) taken.add(found.key);
-      return found;
-    };
+      if (own && own.filled.html === html) take(key, own);
+    }
+    const isNew = ({ filled }: Remembered) => filled.html !== html;
+    // First everything that has the same words, and only then what has the same number.
+    for (const [index, wayOf] of [...WAYS, byId].entries()) {
+      const before = Map.groupBy(remembered, ({ name }) => wayOf(name));
+      const now = Map.groupBy(present, ([, one]) => wayOf(one));
+      for (const [way, [first, ...others]] of now) {
+        const [match, ...more] = before.get(way) ?? [];
+        if (!way || others.length > 0 || !match || more.length > 0) continue;
+        const [key, one] = first!;
+        if (found.has(key) || taken.has(match.key)) continue;
+        const isSure =
+          index === BY_ID
+            ? // With another word, it can be another step that has got this number. And a check box without words can be any.
+              isNew(match) &&
+              isMore(match.name.label, one.label) &&
+              (one.label || one.kind !== 'checkbox')
+            : isNew(match) || (index === 0 && isMadeUp(match.name.id) && isMadeUp(one.id));
+        if (isSure) take(key, match);
+      }
+    }
+    return found;
   }
 
-  /** Whether what the page has written can keep this field. Most pages write all steps that are done, by their id, their words or their place. */
-  function canKeep(
-    text: string,
-    { id, label }: Name,
-    value: Value,
-    isAtOnce: boolean,
-    boxes: number,
-  ): boolean {
-    if (typeof value !== 'boolean') {
-      return [value].flat().every((words) => words !== '' && (text.includes(words) || text.includes(JSON.stringify(words).slice(1, -1)))); // prettier-ignore
-    }
-    const names = [id, label].filter((words) => words.length > 1);
-    if (names.some((words) => text.toLowerCase().includes(words.toLowerCase()))) return true;
-    if (isAtOnce) return /^[01]$|\b(true|false)\b|\[/.test(text);
-    return (text.match(/\b(true|false)\b/g) ?? []).length === boxes;
-  }
   /** Finds out which fields the page keeps itself. */
   function attribute(present: ReadonlyMap<string, Found>): void {
     const boxes = [...present.values()].filter(({ kind }) => kind === 'checkbox').length;
-    for (const { name, text, isAtOnce } of writes) {
-      if ((quiet.get(name) ?? 0) >= OFTEN) continue;
+    for (const written of writes.values()) {
+      if ((quiet.get(written.place) ?? 0) >= OFTEN) continue;
       for (const key of unkept) {
         const filled = read(key);
-        const isOfThis = isAtOnce && (isFilling || isUsed(present.get(key)?.control));
-        if (!filled || !canKeep(text, nameIn(key), filled.value, isOfThis, boxes)) continue;
-        write(key, { value: filled.value, keptIn: name });
-        unkept.delete(key);
+        if (!filled) continue;
+        const control = present.get(key)?.control;
+        const isAtOnce = written.isAtOnce && (isFilling || isUsed(control));
+        const choices = control ? choicesOf(control) : [];
+        if (
+          isKeptIn(
+            { ...written, isAtOnce },
+            { ...nameIn(key), value: filled.value, choices },
+            boxes,
+          )
+        ) {
+          write(key, { value: filled.value, keptIn: written.place });
+          unkept.delete(key);
+        } else if (isAtOnce && !isFilling && isCounted(written)) {
+          write(key, { ...filled, isCounted: true });
+        }
       }
     }
   }
@@ -193,24 +206,28 @@ export function createFields(
     const isStarting = !isFollowing() && !isActing;
     const isLooking = [...present.keys()].some((key) => isStarting || waiting.has(key) || !shown.has(key)); // prettier-ignore
     if (!isLooking) return;
-    const search = createSearch(present);
+    const filledIn = findFilled(present);
     const before = new Map([...present].map(([key, { control }]) => [key, valueOf(control)]));
     const toFill = new Map<string, Value>();
     const disputed = new Map<string, Value>();
     /** What has another name by now, or is from another version. */
     const moved: { from: string; key: string; filled: Omit<Filled, 'html'> }[] = [];
-    for (const [key, one] of present) {
+    for (const key of present.keys()) {
       if (shown.has(key) && !isStarting && !waiting.has(key)) continue;
       const now = before.get(key)!;
       shown.set(key, now);
-      const found = search(key, one);
+      const found = filledIn.get(key);
       if (!found) continue;
-      const { value, html: version, keptIn } = found.filled;
+      const { value, html: version, keptIn, isCounted: counted } = found.filled;
       const isNew = version !== html;
       const isKept = keptIn !== undefined && (!isNew || local.hasRead(keptIn));
       if (isNew || found.key !== key) {
         // Where the page has kept it before, this version does not look.
-        const filled = { value, keptIn: isNew && !isKept ? undefined : keptIn };
+        const filled = {
+          value,
+          keptIn: isNew && !isKept ? undefined : keptIn,
+          isCounted: counted,
+        };
         moved.push({ from: found.key, key, filled });
       }
       if (isSame(value, now)) continue;
@@ -219,25 +236,42 @@ export function createFields(
     }
     for (const { from } of moved) memory.set(FIELD + from, undefined);
     for (const { key, filled } of moved) write(key, filled);
-    for (const [key, value] of inOtherPlaces(present, disputed)) toFill.set(key, value);
+    for (const [key, value] of inOtherPlaces(present, filledIn, disputed)) toFill.set(key, value); // prettier-ignore
     if (toFill.size > 0 && !isLooping) fill(present, before, toFill);
   }
 
   /**
-   * In a new version, a page that keeps its steps by their number ticks others than before. Then the words count, and not the number. A page that shows nothing that is ticked has not mixed
-   * them up: it has begun anew, such as on another day.
+   * In a new version, a page that keeps its steps by their number shows the ticks of others. Then the words count, and not the number. But that has to be proved: a page can also have begun
+   * anew, such as on another day.
    */
   function inOtherPlaces(
     present: ReadonlyMap<string, Found>,
+    filledIn: ReadonlyMap<string, Remembered>,
     disputed: ReadonlyMap<string, Value>,
   ): ReadonlyMap<string, Value> {
-    const isMixedUp = [...present.values()].some(({ control }) => isTicked(control));
-    if (disputed.size === 0 || !isMixedUp) return new Map();
-    const strangers = [...present].filter(
-      ([key, { kind, control }]) =>
-        kind === 'checkbox' && read(key) === null && isTickedByScript(control),
+    if (disputed.size === 0) return new Map();
+    const movedIds = new Set(
+      [...filledIn].flatMap(([key, { name }]) => (name.id && name.id !== present.get(key)!.id ? [name.id] : [])), // prettier-ignore
     );
-    return new Map([...disputed, ...strangers.map(([key]) => [key, false] as const)]);
+    const sections = new Set([...disputed.keys()].map((key) => present.get(key)!.section));
+    const missing = [...disputed.values()].filter((value) => value === true).length;
+    const strangers = [...present].filter(([key]) => !filledIn.has(key));
+    const ticked = strangers.filter(
+      ([, one]) => one.kind === 'checkbox' && isTickedByScript(one.control),
+    );
+    // It has the number that another step had before, or there are as many as are missing among the others.
+    const wrong = ticked.filter(([, { id, section }]) =>
+      id ? movedIds.has(id) : ticked.length === missing && sections.has(section),
+    );
+    const said = new Set([...disputed.values()].filter((value) => typeof value === 'string' && value !== '')); // prettier-ignore
+    const words = strangers.filter(([, { kind, control }]) => kind === 'text' && said.has(valueOf(control))); // prettier-ignore
+    const isUnticked = [...disputed].some(([key, value]) => value === false && isTicked(present.get(key)!.control)); // prettier-ignore
+    if (wrong.length + words.length === 0 && !isUnticked) return new Map();
+    return new Map<string, Value>([
+      ...disputed,
+      ...wrong.map(([key]) => [key, false] as const),
+      ...words.map(([key]) => [key, ''] as const),
+    ]);
   }
 
   function fill(
@@ -248,7 +282,7 @@ export function createFields(
     onFill();
     isFilling = true;
     const earlier = writes;
-    writes = [];
+    writes = new Map();
     for (const [key, value] of toFill) {
       const count = (tries.get(key) ?? 0) + 1;
       tries.set(key, count);
@@ -257,7 +291,7 @@ export function createFields(
       const given = present.get(key)!.control;
       const control = given.isConnected ? given : findAgain(key);
       if (!control) continue;
-      if (fillIn(control, value)) waiting.delete(key);
+      if (fillIn(control, value, read(key)?.isCounted)) waiting.delete(key);
       else waiting.add(key);
       unkept.add(key);
     }
@@ -293,13 +327,13 @@ export function createFields(
       if (isSame(before, value)) {
         // The page has decided otherwise, such as when it was reset.
         const isOutdated = filled?.keptIn !== undefined && !isSame(filled.value, value);
-        if (isOutdated && isFollowing() && !isLooping) write(key, { value, keptIn: filled.keptIn });
+        if (isOutdated && isFollowing() && !isLooping) write(key, { ...filled, value });
         continue;
       }
       changed.push(one);
       shown.set(key, value);
       waiting.delete(key);
-      write(key, { value, keptIn: filled?.keptIn });
+      write(key, { ...filled, value });
       if (filled?.keptIn === undefined) unkept.add(key);
     }
     if (
@@ -309,7 +343,10 @@ export function createFields(
       changed.every(({ control }) => isEmpty(control))
     ) {
       // Also what is on other tabs of the page.
-      for (const { key } of all()) if (!present.has(key)) memory.set(FIELD + key, undefined);
+      const kinds = new Set(changed.map(({ kind }) => kind));
+      for (const { key, name } of all()) {
+        if (!present.has(key) && kinds.has(name.kind)) memory.set(FIELD + key, undefined);
+      }
       pressed = '';
     }
     attribute(present);
@@ -333,28 +370,40 @@ export function createFields(
   const noteMutations = (): void => hear(observer.takeRecords());
 
   let timer = 0;
+  let lookedAt = 0;
   /** With time for the page to fill in first what it keeps. */
   function appear(): void {
     clearTimeout(timer);
-    if (memory.names('l:').length === 0) settle();
-    else timer = window.setTimeout(settle, OWN_START);
+    const isKeeping = memory.names('l:').length > 0;
+    // A page can also draw a field anew for each picture of an animation.
+    const delay = Math.max(isKeeping ? OWN_START : 0, lookedAt + REST - Date.now());
+    const act = (): void => {
+      lookedAt = Date.now();
+      settle();
+    };
+    if (delay > 0) timer = window.setTimeout(act, delay);
+    else act();
   }
 
   return {
     /** What the page writes into its `localStorage`. */
-    noteWrite(name: string, text: string | undefined): void {
+    noteWrite(place: string, after: string | undefined, before: string | undefined): void {
       const time = Date.now() - actedAt;
-      if (isFilling || time < AFTER)
-        writes.push({ name, text: text ?? '', isAtOnce: isFilling || time < AT_ONCE });
-      else if (hasStarted) quiet.set(name, (quiet.get(name) ?? 0) + 1);
+      if (!isFilling && time > AFTER) {
+        if (hasStarted) quiet.set(place, (quiet.get(place) ?? 0) + 1);
+        return;
+      }
+      const first = writes.get(place);
+      const isAtOnce = isFilling || time < AT_ONCE || first?.isAtOnce === true;
+      writes.set(place, { place, before: first ? first.before : before, after, isAtOnce });
     },
     /** Whether this is something that the page writes again and again without him. */
     isQuiet: (name: string): boolean => (quiet.get(name) ?? 0) >= OFTEN,
     /** He is about to use this. */
     noteAction(target: EventTarget | null): void {
       // What the page has written because of the one before.
-      if (writes.length > 0 && unkept.size > 0) attribute(findNow());
-      writes = [];
+      if (writes.size > 0 && unkept.size > 0) attribute(findNow());
+      writes = new Map();
       [hasTouched, isActing, actedAt] = [true, true, Date.now()];
       const field = noteUse(target);
       const button =
@@ -366,6 +415,7 @@ export function createFields(
     look,
     start(given: LocalStorage): void {
       local = given;
+      for (const { name } of all()) noteRepeated(name);
       appear();
       observer.observe(document, { childList: true, characterData: true, subtree: true });
       // Some pages only begin when their pictures are there.

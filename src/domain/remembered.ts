@@ -98,11 +98,15 @@ function byName(list: readonly unknown[]): Map<string, unknown> {
   return named;
 }
 
-/** Notes that were written in both places: what was added there comes below. For a single word, such as a level, the one from here counts. */
+/** As short as that, it is a word of the page and no note: a level, a date, or the name of a column. */
+const SHORT = 40;
+
+/** Notes that were written in both places: what was added there comes below. */
 function joinWords(base: string, mine: string, theirs: string): string {
-  if (![mine, theirs].some((text) => /\s/.test(text.trim()))) return mine;
+  const isNote =
+    `${mine}${theirs}`.includes('\n') || (mine.length >= SHORT && theirs.length >= SHORT);
+  if (!isNote || mine.trim() === '' || theirs.trim() === '') return mine;
   const known = new Set(`${base}\n${mine}`.split('\n').map((line) => line.trim()));
   const added = theirs.split('\n').filter((line) => line.trim() && !known.has(line.trim()));
-  const isOneLine = !`${base}${mine}${theirs}`.includes('\n');
-  return [mine, ...added].join(isOneLine ? ' / ' : '\n');
+  return [mine, ...added].join('\n');
 }

@@ -11,7 +11,7 @@ const NAME = 'virtual:page-script';
  * `tests/build/page-script.test.ts` says what is missing.
  */
 const USED =
-  'window document fetch setTimeout clearTimeout setInterval clearInterval Object Array String Number JSON Math Date Map Set WeakMap WeakSet RegExp Promise Error TypeError Proxy Reflect Storage URL TextEncoder AbortSignal MutationObserver Event Text Element HTMLInputElement HTMLSelectElement HTMLTextAreaElement'.split(
+  'window document fetch setTimeout clearTimeout setInterval clearInterval Object Array String Number Boolean JSON Math Date Map Set WeakMap WeakSet RegExp Promise Error TypeError Proxy Reflect Storage URL TextEncoder AbortSignal MutationObserver Event Text Element HTMLInputElement HTMLSelectElement HTMLTextAreaElement'.split(
     ' ',
   );
 
