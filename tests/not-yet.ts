@@ -28,23 +28,6 @@ export const NOT_YET = {
   addresses: { start: 'E', folder: 'E', practice: 'E' } as Plan,
   /** Blocks that a feature brings to the editor, and has not brought: those in `BLOCK_KINDS` with `isPluggedIn`. */
   blocks: {} as Plan,
-  /** Exports that nobody imports, for `npm run unused` (tools/unused.ts). The package is the first that needs it. */
-  unused: {
-    openConcept: 'A',
-    OpenConceptOptions: 'B',
-    NoteRequest: 'B',
-    definePageBlock: 'B',
-    BlockProps: 'B',
-    PageBlockProps: 'B',
-    ValueProps: 'A',
-    FieldKind: 'A',
-    fieldKindOf: 'A',
-    OFFERED_DRAWINGS: 'B',
-    DrawingKind: 'B',
-    TableAction: 'D',
-    ShownTableView: 'D',
-    startPractice: 'D',
-  } as Plan,
 };
 
 /** What is missing and not planned, and what is planned and not missing. Both have to be empty, as in `AS_PLANNED`. */

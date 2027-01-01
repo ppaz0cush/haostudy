@@ -41,7 +41,7 @@ interface SpaceRowProps {
   content: string;
   whenFull: string;
   used: number;
-  /** The free plan of Cloudflare has one for the database, the user's own computer does not. */
+  /** The free plan of Cloudflare has one for the database, a computer does not. */
   limit: number | null;
 }
 
