@@ -27,12 +27,12 @@ export function createTextSteps(
   editor: DocumentEditor,
   appSteps: ReturnType<typeof createAppSteps>,
   /** Whose text it is, and how to store it as it is right now. */
-  given: () => { ownerId: Id; store: () => Id },
+  given: { ownerId: Id; store: () => Id },
 ): TextSteps {
   const run = ({ label, change }: TextStep) => {
-    const documentId = given().store();
+    const documentId = given.store();
     // The editor shows it before anybody can go on typing.
-    flushSync(() => transact({ label }, (tx, contents) => void change(tx, contents, documentId)));
+    flushSync(() => transact({ label }, (tx, contents) => change(tx, contents, documentId)));
     appSteps.add();
   };
   return {
@@ -72,7 +72,8 @@ export function createTextSteps(
               if (!isEmptyLine(present)) return [present, ...put];
               const index = put.findIndex(isEmptyLine);
               // The steps of the editor that were made in the line can still be taken back then.
-              put = index < 0 ? [...put, present] : put.with(index, { ...put[index]!, id: present.id });
+              put =
+                index < 0 ? [...put, present] : put.with(index, { ...put[index]!, id: present.id });
               return put;
             }),
           );
@@ -85,7 +86,7 @@ export function createTextSteps(
         label: 'Make a concept',
         change: (tx, contents, documentId) => {
           const { text } = place.words;
-          const { link, document } = makeConcept(tx, { text, note, pageOf: given().ownerId });
+          const { link, document } = makeConcept(tx, { text, note, pageOf: given.ownerId });
           contents.write(documentId, (blocks) => withLinkAt(blocks, place, link));
           if (document) contents.addText(document);
         },

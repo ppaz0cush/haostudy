@@ -69,6 +69,17 @@ export interface BlockEditorProps {
   takeTyped: () => string;
 }
 
+/** For what lives as long as the editor and calls something later: it gets what was true in the last render. */
+function createHolder<T>(first: T): { get: () => T; set: (next: T) => void } {
+  let present = first;
+  return {
+    get: () => present,
+    set: (next) => {
+      present = next;
+    },
+  };
+}
+
 /** The rich-text editor. It fails with content that its schema does not know, see SafeEditor. */
 export function BlockEditor({
   ownerId,
@@ -88,7 +99,16 @@ export function BlockEditor({
   const theme = useResolvedTheme();
   const follow = useFollowLink();
   /** For handlers that the editor keeps from the first rendering on. */
-  const latest = useRef({ follow, save: () => {}, flush: () => {} });
+  const [latest] = useState(() =>
+    createHolder({
+      follow,
+      save: () => {},
+      flush: () => {},
+      store: (): Id => {
+        throw new Error('The editor is not there yet');
+      },
+    }),
+  );
 
   const editor: DocumentEditor = useCreateBlockNote({
     schema,
@@ -105,13 +125,13 @@ export function BlockEditor({
       isValidLink: (href) => /^(https?:|mailto:|\/)/.test(href),
       onClick: (event) => {
         const href = (event.target as Element).closest('a')?.getAttribute('href');
-        if (href) latest.current.follow(href, event);
+        if (href) latest.get().follow(href, event);
       },
     },
     pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
       if (!insertImageFile(event, target) && !pasteDrawings(event, target)) {
         const paste = () => pasteContent(event, target, defaultPasteHandler);
-        finishBeforeLeaving(storeInsertedImages(target, paste, () => latest.current.save()));
+        finishBeforeLeaving(storeInsertedImages(target, paste, () => latest.get().save()));
       }
       return true;
     },
@@ -147,10 +167,6 @@ export function BlockEditor({
     onChange(blocks, basedOn);
   }, UI.documentSaveDelay);
 
-  useEffect(() => {
-    latest.current = { follow, save: save.call, flush: save.flush };
-  });
-
   const store = (): Id => {
     save.cancel();
     const basedOn = synced.current;
@@ -158,21 +174,22 @@ export function BlockEditor({
     synced.current = blocks;
     return onStore(blocks, basedOn);
   };
-  const owning = useRef({ ownerId, store });
   useEffect(() => {
-    owning.current = { ownerId, store };
+    latest.set({ follow, save: save.call, flush: save.flush, store });
   });
-  const [appSteps] = useState(() => createAppSteps(editor, () => latest.current.flush()));
-  const [steps] = useState(() => createTextSteps(editor, appSteps, () => owning.current));
+  const [appSteps] = useState(() => createAppSteps(editor, () => latest.get().flush()));
+  const [steps] = useState(() =>
+    createTextSteps(editor, appSteps, { ownerId, store: () => latest.get().store() }),
+  );
   const [notes] = useState(() =>
-    createNotes(editor, () => ({
+    createNotes(editor, {
       makeConcept: steps.makeConcept,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
-        latest.current.save();
-        latest.current.flush();
+        latest.get().save();
+        latest.get().flush();
       },
-    })),
+    }),
   );
   useLayoutEffect(() => () => notes.close(), [notes]);
 
@@ -228,7 +245,7 @@ export function BlockEditor({
               storeInsertedImages(
                 editor,
                 () => insertion,
-                () => latest.current.save(),
+                () => latest.get().save(),
               ),
             );
           }

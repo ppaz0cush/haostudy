@@ -64,7 +64,9 @@ export async function restorePage(
   const changing = then.flatMap((drawing) => (drawing.revision === null ? [] : drawing.id));
   const undo = await goTo({ revision }, changing);
   if (!undo) return undefined;
-  return async () => void (await goTo(undo, undo.drawings?.map(({ id }) => id) ?? []));
+  return async () => {
+    await goTo(undo, undo.drawings?.map(({ id }) => id) ?? []);
+  };
 }
 
 /** Runs something while nobody can draw in these. */

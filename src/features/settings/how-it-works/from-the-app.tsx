@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import type { ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEntities } from '@/data';
 import {

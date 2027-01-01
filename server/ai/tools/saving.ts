@@ -103,7 +103,7 @@ export function saveOne<
 }
 
 /** The same for what an AI cannot create. */
-export function changeOne<K extends TableName, C extends z.ZodType, T extends { version: string }>(
+function changeOne<K extends TableName, C extends z.ZodType, T extends { version: string }>(
   { id, version, ...given }: { id: string; version?: string | undefined },
   { fields, step }: Fields<C, (id: Id, change: z.output<C>) => RecordStep<K, T>>,
 ): Step<Omit<T, 'version'> & { version: string | undefined }> {

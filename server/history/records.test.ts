@@ -170,7 +170,7 @@ describe('after a long time', () => {
 
   const changedTopic = (name: string): RecordChange => {
     const { value, ...change } = topic('top_1');
-    return { ...change, value: { ...value!, name } as never };
+    return { ...change, value: { ...value!, name } };
   };
 
   it('keeps the trash with what belongs to it, overruled edits, and one state a month', async () => {

@@ -72,7 +72,7 @@ export async function findOnlyUsedHere(
   const documentIds = pages.flatMap((id) => conceptOf.get(id)?.documentId ?? []);
   const [written, drawn] = (
     await Promise.all([findWritten(db, documentIds), findDrawn(db, documentIds)])
-  ).map((ids) => new Set(ids)) as [Set<Id>, Set<Id>];
+  ).map((all) => new Set(all)) as [Set<Id>, Set<Id>];
   const titleOf = (id: Id) => `"${conceptOf.get(id)?.title ?? id}"`;
   const describe = (id: Id, because: readonly UsePlace[] = []): Affected => {
     const { title, documentId } = conceptOf.get(id)!;

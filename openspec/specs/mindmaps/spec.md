@@ -151,7 +151,7 @@ A mindmap SHALL be ready for writing when it opens, as long as no other tab has 
 #### Scenario: Two computers without a connection
 
 - **WHEN** both have changed the same mindmap
-- **THEN** both versions stay until the user chooses one
+- **THEN** both changes are on it, unless they are about the same branch: then both versions stay until the user chooses one
 
 ### Requirement: What others see
 

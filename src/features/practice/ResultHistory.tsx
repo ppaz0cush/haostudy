@@ -23,7 +23,7 @@ export default function ResultHistory({ concept: { id } }: { concept: Concept })
             className="group -ml-2 flex h-7 items-center gap-3 rounded-md px-2 hover:bg-hover"
           >
             <span className="w-14">
-              <ResultBadge result={result.rating!} />
+              <ResultBadge result={result.rating} />
             </span>
             <RelativeTime at={result.practicedAt} className="text-fg-muted" />
             <IconButton

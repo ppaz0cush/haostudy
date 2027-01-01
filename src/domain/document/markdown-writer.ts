@@ -71,7 +71,7 @@ function withNote({ type, props }: DocBlock, lines: string[]): string[] {
   const note = writeNoteSign(String(props.note));
   const isText = (BLOCK_KINDS[type]?.content ?? 'inline') === 'inline';
   if (!isText || lines.length === 0) return [...lines, note];
-  return lines.with(-1, `${lines.at(-1)} ${note}`.trimStart());
+  return [...lines.slice(0, -1), `${lines.at(-1)} ${note}`.trimStart()];
 }
 
 /** Without the marker of a list. Nothing for a paragraph without text, which is only an empty line in the editor. */

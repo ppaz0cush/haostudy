@@ -30,7 +30,7 @@ export const saveTopicTool = defineChange({
       change: (copy) => {
         const { id, version, name, parentId } = change(copy);
         return withNotes(
-          { id, version, name, parentId, url: urlOf({ origin, space }, PATHS.topic(id)) },
+          { id, version, name, parentId, url: urlOf({ origin, space }, PATHS.topic()) },
           aboutTitles(copy, 'topics', names),
         );
       },

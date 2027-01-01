@@ -79,8 +79,14 @@ export function arrowsOn(graph: Graph, knowledge: Knowledge): ShownArrow[] {
       const type = relationshipTypes.get(relationship.typeId);
       const { id, label, directed } = relationship;
       return {
-        ...{ id, from, to, words: label || (type?.name ?? 'related to'), isOwnWords: label !== '' },
-        ...{ color: type?.color ?? ('gray' as const), isDrawn: false, isDirected: directed },
+        id,
+        from,
+        to,
+        words: label || (type?.name ?? 'related to'),
+        isOwnWords: label !== '',
+        color: type?.color ?? ('gray' as const),
+        isDrawn: false,
+        isDirected: directed,
         note: relationship.note,
       };
     }),
@@ -89,8 +95,15 @@ export function arrowsOn(graph: Graph, knowledge: Knowledge): ShownArrow[] {
       .map(({ id, from, to, text, typeId, note = '' }) => {
         const type = relationshipTypes.get(typeId ?? '');
         return {
-          ...{ id, from, to, words: text || (type?.name ?? ''), isOwnWords: text !== '' },
-          ...{ color: type?.color ?? ('gray' as const), isDrawn: true, isDirected: true, note },
+          id,
+          from,
+          to,
+          words: text || (type?.name ?? ''),
+          isOwnWords: text !== '',
+          color: type?.color ?? ('gray' as const),
+          isDrawn: true,
+          isDirected: true,
+          note,
         };
       }),
   ];

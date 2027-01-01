@@ -78,8 +78,8 @@ export const rulesOf = ({ rules = [], advanced }: TableFilter): TableRule[] => [
   ...advanced.rules.flatMap((part) => (isRuleGroup(part) ? part.rules : [part])),
 ];
 
-export const isRuleGroup = (rule: TableRule | TableRuleGroup): rule is TableRuleGroup =>
-  'rules' in rule;
+export const isRuleGroup = (part: TableRule | TableRuleGroup): part is TableRuleGroup =>
+  'rules' in part;
 
 /** After these days, nobody can rely on a result any more. */
 export const FORGOTTEN_AFTER_DAYS = 90;

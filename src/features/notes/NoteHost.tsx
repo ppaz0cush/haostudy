@@ -8,10 +8,10 @@ import { isEditable, keyOf, SHORTCUTS } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { toast } from '@/shared/ui/toast';
 import { NoteText } from './NoteText';
-import type { createNoteView, NoteState } from './note-view';
+import type * as NoteView from './note-view';
 import { beginWriting, closeNote, useOpenNote, type OpenNote } from './open-note';
 
-type NoteView = ReturnType<typeof createNoteView>;
+type NoteView = ReturnType<typeof NoteView.createNoteView>;
 
 const WIDTH = 320;
 const TALLEST = 420;
@@ -24,7 +24,7 @@ const SAVE_DELAY = 400;
 /** What everybody expects to work everywhere. All other keys would also do something with a drawing behind the note. */
 const KEYS_OF_APP: readonly string[] = [SHORTCUTS.save.keys, SHORTCUTS.search.keys];
 
-let loaded: typeof import('./note-view') | null = null;
+let loaded: typeof NoteView | null = null;
 /** What is needed for writing. Until it is there, a note can be read. */
 export async function loadNoteView(): Promise<void> {
   loaded = await import('./note-view');
@@ -48,7 +48,11 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
   const field = useRef<HTMLDivElement>(null);
   const view = useRef<NoteView>(null);
   const [hasView, setHasView] = useState(loaded !== null);
-  const [state, setState] = useState<NoteState>({ isBold: false, isItalic: false, isList: false });
+  const [state, setState] = useState<NoteView.NoteState>({
+    isBold: false,
+    isItalic: false,
+    isList: false,
+  });
   const [isAbove] = useState(() => opensAbove(note));
   const [opener] = useState(() => document.activeElement);
   const follow = useFollowLink();
@@ -101,7 +105,7 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
   });
   const canWrite = useEffectEvent(() => useOpenNote.getState().open?.isWriting ?? false);
   useLayoutEffect(() => {
-    if (!field.current || readOnly || !loaded) return;
+    if (!field.current || readOnly || !hasView || !loaded) return;
     const created = loaded.createNoteView(field.current, value, {
       label,
       isEditable: () => canWrite(),
@@ -127,7 +131,7 @@ function Note({ note, isInDialog }: { note: OpenNote; isInDialog: boolean }) {
   // A click has put the cursor where it belongs.
   const hasClicked = useRef(false);
   useLayoutEffect(() => {
-    if (!isWriting || !view.current) return;
+    if (!isWriting || !hasView || !view.current) return;
     view.current.setProps({});
     if (!hasClicked.current) loaded?.focusAtEnd(view.current);
   }, [isWriting, hasView]);
@@ -320,7 +324,7 @@ function opensAbove(note: OpenNote): boolean {
 
 /** Beside its anchor, and never outside of the window. What is written moves nothing that was there before. */
 function usePosition(
-  popup: React.RefObject<HTMLDivElement | null>,
+  popupRef: React.RefObject<HTMLDivElement | null>,
   note: OpenNote,
   isAbove: boolean,
   isInDialog: boolean,
@@ -331,7 +335,7 @@ function usePosition(
     if (!isWriting) closeNote(key);
   });
   useLayoutEffect(() => {
-    const element = popup.current!;
+    const element = popupRef.current!;
     if (isInDialog) element.showPopover?.();
     const put = () => {
       const rects = place.rects();
@@ -363,7 +367,7 @@ function usePosition(
       window.removeEventListener('resize', put);
       window.removeEventListener('scroll', scroll, true);
     };
-  }, [popup, place, line, isAbove, isInDialog]);
+  }, [popupRef, place, line, isAbove, isInDialog]);
 }
 
 /** After Escape, the keyboard is where it was. The focus of an editor also brings back its cursor. */

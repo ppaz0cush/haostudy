@@ -73,9 +73,9 @@ If no tool has it, make one first: an AI can do whatever the user can do. server
       PATHS.drawing('cpt_1', ID),
       PATHS.folder(ID),
       PATHS.tableView({ folderId: 'fol_1', id: ID }),
-      PATHS.topic(ID),
-      PATHS.field(ID),
-      PATHS.lineKind(ID),
+      PATHS.topic(),
+      PATHS.field(),
+      PATHS.lineKind(),
       PATHS.trash,
     ]).toEqual([
       routes.concept(ID),

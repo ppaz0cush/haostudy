@@ -109,8 +109,7 @@ export function PageList({ pages, switcher }: PageListProps) {
     [renamingId, isSearching],
   );
   const columns = useMemo(
-    () =>
-      shown?.flatMap((id) => allColumns.find((column) => column.id === id) ?? []) ?? allColumns,
+    () => shown?.flatMap((id) => allColumns.find((column) => column.id === id) ?? []) ?? allColumns,
     [shown, allColumns],
   );
 
@@ -254,7 +253,9 @@ export function PageList({ pages, switcher }: PageListProps) {
         layout={layout}
         onLayoutChange={(patch) => setLayout((current) => ({ ...current, ...patch }))}
         onReorder={setShown}
-        onHide={(id) => setShown(columns.flatMap((column) => (column.id === id ? [] : [column.id])))}
+        onHide={(id) =>
+          setShown(columns.flatMap((column) => (column.id === id ? [] : [column.id])))
+        }
         onOpen={openPage}
         selection={selection}
         onSelectionChange={setSelection}

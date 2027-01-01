@@ -16,7 +16,7 @@ import { editWords } from './edit-words';
 import { showNoteOn } from './note';
 
 /** The kind of line used last; the next one usually is of the same kind. */
-export const useLastKind = createPersistedStore('last-line', {
+const useLastKind = createPersistedStore('last-line', {
   typeId: z.string().catch(FALLBACK_RELATIONSHIP_TYPE_ID),
 });
 
@@ -41,7 +41,7 @@ export const nameOfKind = (typeId: Id | undefined): string =>
   useEntities.getState().relationshipTypes.get(typeId ?? '')?.name ?? '';
 
 /** What a line says: his own words, or the name of its kind. */
-export const wordsOfLine = (id: Id): string => {
+const wordsOfLine = (id: Id): string => {
   const line = useEntities.getState().relationships.get(id);
   return line?.label || nameOfKind(line?.typeId) || 'this line';
 };
@@ -55,7 +55,7 @@ export const lineKindMenu = (id: Id, anchor: PopupAnchor): MenuEntry[] => [
   { label: 'Words of your own…', icon: Pencil, onSelect: () => editLineWords(id, anchor) },
 ];
 
-export function editLineWords(id: Id, anchor: PopupAnchor): void {
+function editLineWords(id: Id, anchor: PopupAnchor): void {
   const line = useEntities.getState().relationships.get(id);
   if (!line) return;
   const kind = nameOfKind(line.typeId);

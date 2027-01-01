@@ -67,8 +67,8 @@ const needed = z.string({ error: 'is needed for this `kind`' });
 /** Everything that there is, by the `kind` that an AI asks for. */
 export const LISTS = {
   concepts: list(page.extend(conceptFilters), listConcepts, ({ id }) => PATHS.concept(id)),
-  topics: list(page, listTopics, ({ id }) => PATHS.topic(id)),
-  fields: list(page, listFields, ({ id }) => PATHS.field(id)),
+  topics: list(page, listTopics, () => PATHS.topic()),
+  fields: list(page, listFields, () => PATHS.field()),
   folders: list(page, listFolders, ({ id }) => PATHS.folder(id)),
   table_views: list(
     page.extend({ folderId: z.string().optional() }),
@@ -76,7 +76,7 @@ export const LISTS = {
     PATHS.tableView,
   ),
   lines: list(page.extend({ conceptIds: ids, kindIds: ids }), listLines),
-  line_kinds: list(page, listLineKinds, ({ id }) => PATHS.lineKind(id)),
+  line_kinds: list(page, listLineKinds, () => PATHS.lineKind()),
   results: list(page.extend({ conceptId: needed }), (db, { conceptId, ...rest }) =>
     listResults(db, conceptId, rest),
   ),

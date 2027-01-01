@@ -44,8 +44,7 @@ function bringMarks(base: DocBlock, marked: DocBlock, text: DocBlock): DocBlock 
   if (before.some(({ letter }, index) => letter !== after[index]!.letter)) return null;
   if (!isSameContent({ ...marked, content: [] }, { ...base, content: [] })) return null;
 
-  const isSame = (index: number, place: number) =>
-    before[index]!.letter === letters[place]!.letter;
+  const isSame = (index: number, place: number) => before[index]!.letter === letters[place]!.letter;
   const length = Math.min(before.length, letters.length);
   let start = 0;
   while (start < length && isSame(start, start)) start++;
@@ -65,7 +64,11 @@ function bringMarks(base: DocBlock, marked: DocBlock, text: DocBlock): DocBlock 
   // What was written within a link belongs to it, and would be the only thing that still leads there.
   const neighbor = start > 0 ? before[start - 1] : undefined;
   if (neighbor?.href !== undefined && after[start - 1]!.href !== neighbor.href) {
-    for (let place = start; place < end + shift && letters[place]!.href === neighbor.href; place++) {
+    for (
+      let place = start;
+      place < end + shift && letters[place]!.href === neighbor.href;
+      place++
+    ) {
       result[place] = { ...letters[place]!, href: after[start - 1]!.href };
     }
   }

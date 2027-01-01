@@ -19,7 +19,7 @@ import { connect, resetServer, type Network } from './testing-server';
 const openTabs: { close: () => void }[] = [];
 
 /** What a computer remembers of the workspace. */
-export const copyOn = (on: number): CopyStore => {
+const copyOn = (on: number): CopyStore => {
   const computer = computerWith(on);
   return {
     read: async () => JSON.parse(computer.copy ?? 'null') as WorkspaceCopy | null,
@@ -63,7 +63,7 @@ async function importApp() {
 let latestImport: Promise<unknown> = Promise.resolve();
 
 /** A freshly opened tab: new module state, same browser storage. */
-export async function openTab(network?: Network) {
+async function openTab(network?: Network) {
   // Two tabs that open at the same time would share some of the modules.
   const imported = latestImport.then(importApp, importApp);
   latestImport = imported;
