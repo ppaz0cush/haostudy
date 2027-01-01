@@ -102,7 +102,12 @@ export const TECH_FOLDERS: readonly ExampleFolder[] = [
     parentId: null,
     views: [
       view('k8s', 'All', KUBERNETES, { columns: WITH_RESULTS }),
-      view('k8s-questions', 'Questions', { ...KUBERNETES, ...QUESTIONS }, { columns: PRACTICE_COLUMNS }),
+      view(
+        'k8s-questions',
+        'Questions',
+        { ...KUBERNETES, ...QUESTIONS },
+        { columns: PRACTICE_COLUMNS },
+      ),
       view(
         'k8s-weak',
         'Not good yet',
@@ -117,7 +122,12 @@ export const TECH_FOLDERS: readonly ExampleFolder[] = [
     parentId: 'fol_k8s',
     views: [
       view('deployment', 'All', DEPLOYMENT, { columns: WITH_RESULTS }),
-      view('deployment-questions', 'Questions', { ...DEPLOYMENT, ...QUESTIONS }, { columns: PRACTICE_COLUMNS }),
+      view(
+        'deployment-questions',
+        'Questions',
+        { ...DEPLOYMENT, ...QUESTIONS },
+        { columns: PRACTICE_COLUMNS },
+      ),
     ],
   },
   {
@@ -162,7 +172,12 @@ export const TECH_FOLDERS: readonly ExampleFolder[] = [
       }),
       view('almost-empty', 'Almost empty', { statuses: ['new'] }),
       view('without-topic', 'Without a topic', asking('topics', 'empty')),
-      view('templates', 'Templates', { typeIds: [TEMPLATE_TYPE_ID] }, { columns: ['title', 'topics', 'updated'] }),
+      view(
+        'templates',
+        'Templates',
+        { typeIds: [TEMPLATE_TYPE_ID] },
+        { columns: ['title', 'topics', 'updated'] },
+      ),
     ],
   },
 ];
@@ -181,7 +196,9 @@ export const LIFE_FOLDERS: readonly ExampleFolder[] = [
     id: 'fol_everything',
     name: 'Everything',
     parentId: null,
-    views: [view('everything', 'Everything', {}, { columns: [...FIRST_COLUMNS, nameOfField(AMOUNT)] })],
+    views: [
+      view('everything', 'Everything', {}, { columns: [...FIRST_COLUMNS, nameOfField(AMOUNT)] }),
+    ],
   },
   {
     id: 'fol_plans',

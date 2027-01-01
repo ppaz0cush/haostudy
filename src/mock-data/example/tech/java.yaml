@@ -187,7 +187,7 @@ concepts:
       - Do not put them in a pool. Make a new one for each task.
       - They take away the natural limit that a pool had. If the database allows 20 connections, you need a limit for that yourself, such as a `Semaphore`.
   q-memory-leak:
-    name: "How do you find a memory leak in production?"
+    name: 'How do you find a memory leak in production?'
     type: question
     topics: [garbage-collection]
     status: learning

@@ -49,7 +49,10 @@ const EXAMPLES = {
 const DAY = 86_400_000;
 
 /** Everything that is in the workspace then, also what each has from the beginning. Only dates depend on `now`. */
-export function generateExample(space: 'tech' | 'life', now: number = Date.now()): ExampleWorkspace {
+export function generateExample(
+  space: 'tech' | 'life',
+  now: number = Date.now(),
+): ExampleWorkspace {
   const { files, drawings, folders, own, kinds } = EXAMPLES[space];
   const random = createRandom(7);
   const daysAgo = (days: number) => new Date(now - days * DAY).toISOString();

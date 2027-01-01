@@ -1,5 +1,6 @@
 import { CONCEPT_SECTIONS, NEW_ENTRIES } from '@/features/concepts';
 import { PAGE_BLOCKS } from '@/features/documents';
+import { practiceAction, practiceHistory } from '@/features/practice';
 import { TABLE_ACTIONS } from '@/features/tables';
 
 /**
@@ -11,7 +12,7 @@ import { TABLE_ACTIONS } from '@/features/tables';
  */
 export function plugIn(): void {
   NEW_ENTRIES.plug([]);
-  TABLE_ACTIONS.plug([]);
+  TABLE_ACTIONS.plug([practiceAction]);
   PAGE_BLOCKS.plug([]);
-  CONCEPT_SECTIONS.plug([]);
+  CONCEPT_SECTIONS.plug([practiceHistory]);
 }

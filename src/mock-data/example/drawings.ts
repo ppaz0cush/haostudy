@@ -133,11 +133,7 @@ const ROLLING_UPDATE = graph('drw_rolling-update', {
 
 const branch = (
   text: string,
-  {
-    concept,
-    children = [],
-    ...rest
-  }: Partial<Omit<Branch, 'text'>> & { concept?: string } = {},
+  { concept, children = [], ...rest }: Partial<Omit<Branch, 'text'>> & { concept?: string } = {},
 ): Branch => ({
   id: text.toLowerCase().replace(/\W+/g, '-'),
   text,
@@ -235,7 +231,12 @@ const element = (id: string, type: string, seed: number) => ({
 const LINE_HEIGHT = 1.25;
 const FONT_SIZE = 20;
 
-const words = (id: string, containerId: string, text: string, middle: readonly [number, number]) => {
+const words = (
+  id: string,
+  containerId: string,
+  text: string,
+  middle: readonly [number, number],
+) => {
   const lines = text.split('\n');
   const width = Math.max(...lines.map(({ length }) => length)) * 10;
   const height = lines.length * FONT_SIZE * LINE_HEIGHT;
