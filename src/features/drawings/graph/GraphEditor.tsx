@@ -36,10 +36,11 @@ import { setPreferences, usePreferences } from '@/shared/preferences';
 import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import { openMenu } from '@/shared/ui/overlays';
-import { toast, toastUndo } from '@/shared/ui/toast';
+import { toast } from '@/shared/ui/toast';
 import type { DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
 import { loadFont } from '../text-lines';
+import { sayUndo } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
 import { ArrowNoteContext, ArrowView } from './ArrowView';
 import { copyTo, readPasted } from './clipboard';
@@ -125,8 +126,8 @@ function Canvas({
       history: {
         takeTurn,
         turns: () => historyTurns(),
-        undo: () => toastUndo('undone', undo()),
-        redo: () => toastUndo('redone', redo()),
+        undo: () => sayUndo('undone', undo()),
+        redo: () => sayUndo('redone', redo()),
       },
       onChange: (next) => onChange(() => toDraft(next, useEntities.getState())),
       onWriting,

@@ -47,7 +47,6 @@ import type {
 import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
@@ -131,6 +130,12 @@ const MARGIN = 40;
 const conceptIn = (element: SceneElement): string | null => {
   const id = conceptOfLink(pointerOf(element) ?? '');
   return id && useEntities.getState().concepts.has(id) ? id : null;
+};
+
+/** Something in `customData` stays, also when it says nothing: Excalidraw cannot take back a change to or from nothing at all. */
+const noted = (element: ExcalidrawElement, note: string): ExcalidrawElement => {
+  const next = withNote(element, note);
+  return { ...next, customData: next.customData ?? {} };
 };
 
 const versionOf = (elements: readonly ExcalidrawElement[], color: string) =>
@@ -269,21 +274,31 @@ function Canvas({
     ids: readonly string[],
     edit: (element: ExcalidrawElement) => ExcalidrawElement,
   ) => {
-    const changed = api.current?.getSceneElementsIncludingDeleted().map((element) =>
-      ids.includes(element.id)
-        ? {
-            ...edit(element),
-            version: element.version + 1,
-            versionNonce: Math.floor(Math.random() * 2 ** 31),
-            updated: Date.now(),
-          }
-        : element,
-    );
-    if (!changed) return;
-    api.current?.updateScene({
-      elements: changed,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+    const update = (
+      next: (element: ExcalidrawElement) => ExcalidrawElement,
+      captureUpdate: (typeof CaptureUpdateAction)[keyof typeof CaptureUpdateAction],
+    ) => {
+      const elements = api.current?.getSceneElementsIncludingDeleted().map((element) =>
+        ids.includes(element.id)
+          ? {
+              ...next(element),
+              version: element.version + 1,
+              versionNonce: Math.floor(Math.random() * 2 ** 31),
+              updated: Date.now(),
+            }
+          : element,
+      );
+      if (elements) api.current?.updateScene({ elements, captureUpdate });
+    };
+    // Undo needs something to go back to (`noted`).
+    const isNew = drawn.get(ids[0] ?? '')?.customData === undefined;
+    if (isNew) {
+      update(
+        (element) => ({ ...element, customData: element.customData ?? {} }),
+        CaptureUpdateAction.NEVER,
+      );
+    }
+    update(edit, CaptureUpdateAction.IMMEDIATELY);
   };
   /** Moves the canvas only as far as needed to show an element, once something beside it has taken its room. */
   const reveal = (elementId: string) => {
@@ -324,12 +339,13 @@ function Canvas({
     const text = given.title ?? wordsOfElement(element, drawn);
     if (!text.trim()) return;
     const note = given.note ?? noteOfElement(element);
-    const made = transact({ label: 'Make a concept' }, (tx) =>
-      makeConcept(tx, { text, note, pageOf }),
-    );
-    storePages([made.document]);
+    const link = transact({ label: 'Make a concept' }, (tx, contents) => {
+      const made = makeConcept(tx, { text, note, pageOf });
+      if (made.document) contents.addText(made.document);
+      return made.link;
+    });
     // Its page begins with the note.
-    change([id], (one) => withNote(pointElement(one, made.link), ''));
+    change([id], (one) => noted(pointElement(one, link), ''));
   };
   const choosePointer = (id: string, anchor: PopupAnchor) => {
     const element = drawn.get(id);
@@ -355,7 +371,7 @@ function Canvas({
       anchor,
       isWriting,
       value: noteOfElement(element),
-      onChange: (note) => change([id], (one) => withNote(one, note)),
+      onChange: (note) => change([id], (one) => noted(one, note)),
       ...(isText && { onMakeConcept: (note) => makeItConcept(id, { note }) }),
     });
   };

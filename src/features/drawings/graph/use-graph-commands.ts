@@ -19,6 +19,7 @@ import {
   pastePart,
   planArrangement,
   pointTo,
+  putBack,
   removeFrom,
   setHidden,
   setNoteOn,
@@ -42,7 +43,6 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
@@ -136,16 +136,16 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
 
   const makeConcepts = (ids: readonly string[], given?: { note?: string; title?: string }) => {
     if (!pageOf) return;
-    const pages: ReturnType<typeof makeConcept>['document'][] = [];
     editing.both((copy) => {
       const nodes = copy.nodes.filter(
         (node) =>
           ids.includes(node.id) &&
           (given?.title || node.text.trim()) &&
-          !existingConcept(node, knowledgeNow()),
+          // With a name, it is a new one in the place of the one that it points to.
+          (given?.title || !existingConcept(node, knowledgeNow())),
       );
       if (nodes.length === 0) return;
-      transact({ label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' }, (tx) => {
+      transact({ label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' }, (tx, contents) => {
         for (const node of nodes) {
           const text = (given?.title ?? node.text).trim();
           const note = given?.note ?? node.note ?? '';
@@ -156,12 +156,11 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
           });
           // Its page begins with it.
           delete node.note;
-          pages.push(made.document);
+          if (made.document) contents.addText(made.document);
         }
         turnIntoLines(tx, copy);
       });
     });
-    storePages(pages);
   };
 
   const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);
@@ -386,13 +385,18 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     remove(ids: readonly string[]): void {
       if (ids.length === 0) return;
       const concepts = ids.filter(isConcept).length;
+      const before = graphNow();
       editing.commit((copy) => removeFrom(copy, ids));
       if (concepts === 0) return;
       toast({
         id: 'removed',
         title: `Removed ${plural(concepts, 'concept')} from this graph`,
         description: concepts === 1 ? 'Its page is still there.' : 'Their pages are still there.',
-        action: { label: 'Undo', onClick: () => editing.undo() },
+        // Something else may have been done since, and that stays.
+        action: {
+          label: 'Undo',
+          onClick: () => editing.commit((copy) => putBack(copy, before, ids)),
+        },
       });
     },
     nudge(ids: readonly string[], right: number, down: number): void {

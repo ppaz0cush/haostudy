@@ -5,6 +5,7 @@ import {
   changeGraph,
   createNode,
   findNode,
+  isSame,
   readGraph,
   removeFrom,
   restyle,
@@ -91,14 +92,17 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
   let beforeAdding: Pick<EditingState, 'future' | 'changedAt'> = { future: [], changedAt: 0 };
   let last: { key: string; at: number; changedAt: number } | null = null;
 
-  const step = (edit: (copy: Graph) => void, along?: number): void =>
-    steps.step(changeGraph(get().graph, edit), along);
+  const step = (edit: (copy: Graph) => void): void =>
+    steps.step(changeGraph(get().graph, edit));
   const report = () => around.onChange(get().graph);
 
   /** `key` puts what is done several times in a row into one step, such as moving with the arrow keys. */
   function commit(edit: (copy: Graph) => void, key?: string): void {
     finish();
     const { graph, changedAt } = get();
+    const next = changeGraph(graph, edit);
+    // Nothing that could be redone is given up for something that changes nothing.
+    if (isSame(next, graph)) return;
     const now = performance.now();
     const isGoingOn =
       key !== undefined &&
@@ -106,8 +110,8 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
       last.changedAt === changedAt &&
       now - last.at < ONE_STEP &&
       around.history.turns().changedAt < changedAt;
-    if (isGoingOn) steps.extend(changeGraph(graph, edit));
-    else step(edit);
+    if (isGoingOn) steps.extend(next);
+    else steps.step(next);
     last = key === undefined ? null : { key, at: now, changedAt: get().changedAt };
     report();
   }
@@ -229,8 +233,10 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
     /** Changes the knowledge and the graph in one step. `change` gets the graph as it will be. */
     both(change: (copy: Graph) => void): void {
       finish();
-      const copy = structuredClone(get().graph);
+      const { graph } = get();
+      const copy = structuredClone(graph);
       const along = turnOf(around.history, () => change(copy));
+      if (along === undefined && isSame(copy, graph)) return;
       steps.step(copy, along);
       report();
     },

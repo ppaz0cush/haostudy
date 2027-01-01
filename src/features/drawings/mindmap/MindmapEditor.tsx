@@ -40,12 +40,12 @@ import { keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openMenu } from '@/shared/ui/overlays';
-import { toast, toastUndo } from '@/shared/ui/toast';
+import { toast } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
+import { sayUndo } from '../say-undo';
 import { showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
@@ -153,8 +153,8 @@ function Canvas({
       history: {
         takeTurn,
         turns: () => historyTurns(scopes, openId),
-        undo: () => toastUndo('undone', undo(scopes, openId)),
-        redo: () => toastUndo('redone', redo(scopes, openId)),
+        undo: () => sayUndo('undone', undo(scopes, openId)),
+        redo: () => sayUndo('redone', redo(scopes, openId)),
       },
       onChange: (next) => onChange(() => toDraft(next, useEntities.getState())),
       onWriting,
@@ -310,14 +310,19 @@ function Canvas({
     if (!branch || !pageOf || !text) return;
     const note = given.note ?? branch.note ?? '';
     editing.both(() => {
-      const made = transact({ label: 'Make a concept' }, (tx) =>
-        makeConcept(tx, { text, note, pageOf }),
-      );
-      storePages([made.document]);
+      const made = transact({ label: 'Make a concept' }, (tx, contents) => {
+        const { link, concept, document } = makeConcept(tx, { text, note, pageOf });
+        if (document) contents.addText(document);
+        return { link, title: concept.title };
+      });
       return ({ root }) => {
         const copy = findBranch(root, id);
         if (!copy) return;
-        Object.assign(copy, { link: made.link, text: made.concept.title, isNamed: true });
+        // What he has written on it stays, if he has called the concept something else.
+        const isNamed = !copy.text.trim() || copy.text.trim() === made.title;
+        copy.link = made.link;
+        if (isNamed) Object.assign(copy, { text: made.title, isNamed });
+        else delete copy.isNamed;
         delete copy.note;
       };
     });

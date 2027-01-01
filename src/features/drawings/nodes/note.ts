@@ -1,9 +1,17 @@
 import { onOneLine } from '@/domain';
 import { openNote, type NoteRequest } from '@/features/notes';
 
+let closeLast = () => {};
+
 /** Opens the note of something drawn. `onMakeConcept` only for what is only text until now. */
-export const showNoteOn = (
+export function showNoteOn(
   name: string,
   { value = '', ...request }: Omit<NoteRequest, 'label' | 'value'> & { value: string | undefined },
-): (() => void) =>
-  openNote({ ...request, value, label: `Note on ${onOneLine(name).slice(0, 80) || 'this'}` });
+): () => void {
+  const label = `Note on ${onOneLine(name).slice(0, 80) || 'this'}`;
+  closeLast = openNote({ ...request, value, label });
+  return closeLast;
+}
+
+/** Before the canvas goes away that has to store it. Does nothing when none is open. */
+export const finishNote = (): void => closeLast();

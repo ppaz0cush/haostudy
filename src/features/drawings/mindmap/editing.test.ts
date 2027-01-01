@@ -28,8 +28,8 @@ function fakeHistory() {
     change: () => Object.assign(general, { undo: ++turn, changedAt: turn, redo: 0 }),
     takeTurn: () => ++turn,
     turns: () => general,
-    undo: vi.fn(() => Object.assign(general, { undo: 0, redo: ++turn })),
-    redo: vi.fn(() => Object.assign(general, { redo: 0, undo: ++turn })),
+    undo: vi.fn(() => Boolean(Object.assign(general, { undo: 0, redo: ++turn }))),
+    redo: vi.fn(() => Boolean(Object.assign(general, { redo: 0, undo: ++turn }))),
   };
 }
 

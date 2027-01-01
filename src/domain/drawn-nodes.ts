@@ -86,6 +86,8 @@ export const arrowsIn = (
 ): Omit<DrawnNode, 'conceptId'>[] =>
   asNodes(read(content)?.arrows).map(({ id, text, note }) => ({ id, text, note }));
 
+const newNonce = () => Math.floor(Math.random() * 2 ** 31);
+
 /** The drawing with another note on one of its nodes or arrows, as if it had been written on its canvas. An empty one takes it away. */
 export function changeNote(content: DrawingContent, id: string, note: string): DrawingContent {
   const { format, scene } = content;
@@ -105,7 +107,12 @@ export function changeNote(content: DrawingContent, id: string, note: string): D
       return { ...content, scene: writeMindmap(map), plainText: wordsOnMindmap(map) };
     }
     case EMPTY_DRAWING.format: {
-      const next = changeElements(scene, (one) => (one.id === id ? withNote(one, note) : one));
+      const next = changeElements(scene, (one) =>
+        // A canvas that is open notices only what has another version.
+        one.id === id
+          ? { ...withNote(one, note), version: (one.version ?? 0) + 1, versionNonce: newNonce() }
+          : one,
+      );
       return { ...content, scene: next, plainText: wordsOnScene(readElements(next)) };
     }
     default:
