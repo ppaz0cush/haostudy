@@ -4,45 +4,34 @@ import { findText } from '../../documents/read';
 import type { Env } from '../../env';
 import { ApiError } from '../../http/errors';
 import { DEFINITIONS } from '../../records/definitions';
-import { readRecord } from '../../shared/read';
 import { CURRENT_WORKSPACE } from '../../shared/selection';
-import { readConcept, readConnection, readKind } from './knowledge';
-import { readBoard, readFrame, readNode, readSubpage, readTopic, readView } from './places';
-import { readAttempt, readQuestion, readReview } from './practice';
-import { readDrawing, readFile, readTemplate, readText } from './texts';
+import {
+  readChoice,
+  readConcept,
+  readField,
+  readLine,
+  readLineKind,
+  readResult,
+  readTopic,
+} from './knowledge';
+import { readFolder, readTableView } from './tables';
+import { readDrawing, readFile, readText } from './texts';
 import type { Reader, Thing } from './thing';
-
-/** What only Tech and Life have. Package E says more about it (docs/redesign/design.md). */
-const readPlain =
-  (table: TableName): Reader =>
-  async ({ DB: db }, id) => {
-    const { value } = await readRecord(db, table, id);
-    return { title: 'name' in value ? value.name : '', text: '', path: '/', fields: { ...value } };
-  };
 
 /** How each kind of record is read. The compiler asks for a new one. */
 const READERS: Readonly<Record<TableName, Reader>> = {
   concepts: readConcept,
-  questions: readQuestion,
-  boards: readBoard,
   topics: readTopic,
-  subpages: readSubpage,
-  relationships: readConnection,
-  relationshipTypes: readKind,
-  boardFrames: readFrame,
-  boardNodes: readNode,
-  questionReviews: readReview,
-  attempts: readAttempt,
-  savedViews: readView,
-  templates: readTemplate,
+  fields: readField,
+  choices: readChoice,
+  folders: readFolder,
+  tableViews: readTableView,
+  relationships: readLine,
+  relationshipTypes: readLineKind,
+  practiceResults: readResult,
   documents: readText,
   drawings: readDrawing,
   attachments: readFile,
-  fields: readPlain('fields'),
-  choices: readPlain('choices'),
-  folders: readPlain('folders'),
-  tableViews: readPlain('tableViews'),
-  practiceResults: readPlain('practiceResults'),
 };
 
 const TABLES = Object.keys(READERS) as TableName[];

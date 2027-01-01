@@ -144,12 +144,13 @@ function readRows(database: DatabaseSync, table: string) {
 
 export const quote = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 
+/** Wrangler removes these words, or refuses everything because of them, even when they belong to a note about databases. */
+export const forWrangler = (text: string): string =>
+  text.replaceAll(/(BEGIN )(TRANSACTION)/gi, "$1'||'$2");
+
 function literal(value: Value): string {
   if (value === null) return 'NULL';
-  if (typeof value === 'string') {
-    // Wrangler removes the first of these words from a file, even when it belongs to a note about databases.
-    return `'${value.replaceAll("'", "''").replaceAll(/(BEGIN )(TRANSACTION)/gi, "$1'||'$2")}'`;
-  }
+  if (typeof value === 'string') return forWrangler(`'${value.replaceAll("'", "''")}'`);
   if (typeof value === 'bigint') return String(value);
   if (typeof value === 'number') return /[.e]/.test(String(value)) ? String(value) : `${value}.0`;
   return `X'${Buffer.from(value).toString('hex')}'`;

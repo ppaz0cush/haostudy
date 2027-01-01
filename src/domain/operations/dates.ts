@@ -3,7 +3,7 @@ import { nowIso } from '../ids';
 import type { Tx } from '../transaction';
 
 /** Collections whose dates the user can correct. */
-export type DatedCollection = 'concepts' | 'questions' | 'boards';
+export type DatedCollection = 'concepts';
 export type DatesProblem = 'invalid' | 'future' | 'reversed';
 
 /** Seconds cannot be chosen, so two dates in the same minute count as equal. */

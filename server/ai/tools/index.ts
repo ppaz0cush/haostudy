@@ -9,19 +9,15 @@ import { getGraphTool } from './graph';
 import { getHistoryTool } from './history';
 import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
-import { readTextTool } from './read-text';
 import { previewDeletionTool } from './preview-deletion';
+import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
 import { restoreTool } from './restore';
-import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
-import { saveConnectionKindTool } from './save-connection-kind';
-import { saveQuestionsTool } from './save-questions';
-import { saveSearchTemplateTool } from './save-search-template';
-import { saveSubpageTool } from './save-subpage';
-import { saveTemplateTool } from './save-template';
+import { saveFieldTool } from './save-field';
+import { saveFolderTool } from './save-folder';
+import { saveTableViewTool } from './save-table-view';
 import { saveTopicTool } from './save-topic';
-import { saveViewTool } from './save-view';
 import { searchTool } from './search';
 import { getSettingsTool } from './settings';
 import { listTrashTool } from './trash';
@@ -43,14 +39,10 @@ export const TOOLS: readonly Tool[] = [
 
   saveConceptsTool,
   editTextTool,
-  saveQuestionsTool,
-  saveBoardTool,
   saveTopicTool,
-  saveSubpageTool,
-  saveConnectionKindTool,
-  saveViewTool,
-  saveTemplateTool,
-  saveSearchTemplateTool,
+  saveFieldTool,
+  saveFolderTool,
+  saveTableViewTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,

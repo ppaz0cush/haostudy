@@ -5,15 +5,7 @@ import type { LivePictureProps } from '../engine';
 import { Signs } from '../nodes/Signs';
 import { FONT } from '../text-lines';
 import { lookOf, targetOf, useKnowledge, type Knowledge } from './knowledge';
-import {
-  boundsOf,
-  layout,
-  LINE_HEIGHT,
-  MARK_WIDTH,
-  styleOf,
-  UNTITLED,
-  type PlacedBranch,
-} from './layout';
+import { boundsOf, layout, LINE_HEIGHT, styleOf, UNTITLED, type PlacedBranch } from './layout';
 import { MapLines } from './MapLines';
 
 const PADDING = 16;
@@ -67,7 +59,6 @@ export function MapPicture({
         <BranchPicture
           key={item.branch.id}
           item={item}
-          knowledge={knowledge}
           colors={colors}
           widthOf={isForFile ? look.measure : null}
         />
@@ -96,46 +87,28 @@ export function MapPicture({
 
 function BranchPicture({
   item: { branch, depth, tone, side, x, y, width, height, lines },
-  knowledge,
   colors,
   widthOf,
 }: {
   item: PlacedBranch;
-  knowledge: Knowledge;
   colors: Colors;
   widthOf: ((text: string, size: number, weight: number) => number) | null;
 }) {
   const { size, weight, across, down } = styleOf(depth);
   const own = colors.tone(tone);
-  const target = targetOf(branch, knowledge);
   const isMain = depth === 1;
   const box =
     depth === 0
       ? { fill: colors.center, stroke: 'none' }
       : isMain
         ? { fill: own.background, stroke: own.line }
-        : branch.link && !IS_NEW
-          ? { fill: colors.raised, stroke: colors.line }
-          : null;
-  // In Tech and Life, a sign at its corner says it.
-  const isMarked = branch.link !== undefined && !IS_NEW;
-  const start = x + across / 2 + (isMarked ? MARK_WIDTH : 0);
+        : null;
+  const start = x + across / 2;
   const isUntitled = lines.join() === UNTITLED && !branch.text;
   return (
     <g data-tone={tone} opacity={isUntitled ? 0.6 : undefined}>
       {box && (
         <rect x={x} y={y} width={width} height={height} rx={depth === 0 ? 14 : 8} style={box} />
-      )}
-      {isMarked && (
-        <rect
-          data-tone={target?.tone ?? 'gray'}
-          x={x + across / 2}
-          y={y + height / 2 - 4}
-          width={8}
-          height={8}
-          rx={3}
-          style={{ fill: colors.tone(target?.tone ?? 'gray').solid }}
-        />
       )}
       {lines.map((line, index) => (
         <text

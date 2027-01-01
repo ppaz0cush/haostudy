@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { createNewConcept, transact } from '@/data';
-import { filterTable, type Id, type TableContext } from '@/domain';
+import { transact } from '@/data';
+import { createConcept, filterTable, type Id, type TableContext } from '@/domain';
 import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import { changeConcepts } from '@/features/fields';
 import { openConcept } from '@/navigation';
@@ -30,7 +30,7 @@ export function NewRow({ view, context, given }: NewRowProps) {
     }
     const name = `“${nameOf({ title })}”`;
     const concept = transact({ label: `Create ${name}` }, (tx) =>
-      createNewConcept(tx, { ...given, title }),
+      createConcept(tx, { ...given, title }),
     );
     made.current = { id: concept.id, title };
     const isShown = filterTable([concept], view.filter, context).length > 0;

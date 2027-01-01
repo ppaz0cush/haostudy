@@ -12,8 +12,7 @@ export interface ContentSummary extends WorkspaceSize {
 export const summarize = (collections: WorkspaceCollections): ContentSummary => ({
   concepts: collections.concepts.length,
   relationships: collections.relationships.length,
-  questions: collections.questions.length,
-  boards: collections.boards.length,
+  folders: collections.folders.length,
   changedAt: lastChangeIn(collections),
 });
 
@@ -26,15 +25,15 @@ export function summarizeCurrent(): ContentSummary {
   );
 }
 
-type Dated = Partial<Record<'updatedAt' | 'reviewedAt', unknown>>;
+type Dated = { updatedAt?: unknown };
 
 export function lastChangeIn(tables: object): IsoDateTime | null {
   let latest = '';
   for (const [table, records] of Object.entries(tables) as [string, readonly Dated[]][]) {
-    // An empty workspace has kinds of connection as well, so they say nothing about the work of the user.
+    // An empty workspace has kinds of line as well, so they say nothing about the work of the user.
     if (table === 'relationshipTypes') continue;
-    for (const { updatedAt, reviewedAt } of records) {
-      const date = String(updatedAt ?? reviewedAt ?? '');
+    for (const { updatedAt } of records) {
+      const date = String(updatedAt ?? '');
       if (date > latest) latest = date;
     }
   }

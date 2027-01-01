@@ -14,7 +14,6 @@ import {
 const look: Look = {
   measure: (text, size) => text.length * size * 0.55,
   wordsOf: ({ text }) => text,
-  isMarked: ({ link }) => link !== undefined,
   labels: new Map(),
 };
 

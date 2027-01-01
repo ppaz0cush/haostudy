@@ -81,11 +81,7 @@ export function ReadyMadeFields({ meanings, types, statuses }: ReadyMadeFieldsPr
     status: (
       <ul className="mt-1 space-y-0.5">
         {STATUSES.map((status) => (
-          <Meant
-            key={status}
-            value={<StatusBadge status={status} />}
-            meaning={statuses[status]}
-          />
+          <Meant key={status} value={<StatusBadge status={status} />} meaning={statuses[status]} />
         ))}
       </ul>
     ),

@@ -33,7 +33,6 @@ function nameOfThing(thing: Pick<ActivityThing, 'type' | 'id' | 'title'>): strin
   const title = `“${shorten(titleOf(thing))}”`;
   if (thing.type === 'document') return `the text of ${title}`;
   if (thing.type === 'drawing') return `a drawing in ${title}`;
-  if (thing.type === 'node') return `the place of ${title}`;
   if (thing.type === 'setting') return `the setting ${title}`;
   return title;
 }

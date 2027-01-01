@@ -142,30 +142,25 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   };
   const change = (table: TableName, record: object & { id: string }) =>
     ({ table, id: record.id, value: { ...record, updatedAt: now } }) as unknown as StorageChange;
-  const { concepts, questions, questionReviews, boardNodes, relationships } = collections;
-  const typical = snapshot.documents.find(({ id }) => id === 'doc_rate-limiting')!;
-  const long = snapshot.documents.toSorted((a, b) => b.blocks.length - a.blocks.length)[0]!;
+  const { concepts, practiceResults, relationships } = collections;
+  const byLength = snapshot.documents.toSorted((a, b) => b.blocks.length - a.blocks.length);
+  const long = byLength[0]!;
+  const typical = byLength[Math.floor(byLength.length / 2)]!;
   const removal = (table: TableName, id: string): StorageChange => ({ table, id, value: null });
   const { history } = gateway;
   const latestVersion = async (id: string) =>
     (await history.readVersions('documents', id)).earlier[0]!.revision;
   const deleted = async () => (await history.readTrash()).entries[0]!;
-  const nodes = boardNodes.toSorted((a, b) => a.boardId.localeCompare(b.boardId));
-  const onBoards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
-  const [largest] = [...onBoards.values()].toSorted((a, b) => b.length - a.length);
-  const onBoard = largest!.map(({ conceptId }) => conceptId);
 
   const actions: [string, (run: number) => Promise<unknown>][] = [
     ['Start the app', () => gateway.loadWorkspace()],
     ['Look for news, there are none', () => gateway.fetchChanges(workspaceId, position)],
     ['Open a document', () => gateway.getContent('documents', typical.id)],
     ['Open the longest document', () => gateway.getContent('documents', long.id)],
-    ['Look what leads to the concepts of the largest board', () => gateway.findLeading(onBoard)],
+    ['Ask for the first time where everything is used', () => gateway.readLeads(null)],
     ['Edit a document', () => save([change('documents', typical)])],
     ['Edit the longest document', () => save([change('documents', long)])],
-    ['Rate a question', (run) => save([change('questions', questions[run]!)])],
     ['Edit a concept', (run) => save([change('concepts', concepts[run]!)])],
-    ['Move 50 nodes', () => save(nodes.slice(0, 50).map((node) => change('boardNodes', node)))],
     [
       'Change 400 records, the most at once',
       () => save(relationships.slice(0, 400).map((it) => change('relationships', it))),
@@ -173,13 +168,15 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   ];
   const past: typeof actions = [
     [
-      'Delete a question',
+      'Delete a concept',
       (run) => {
-        const { id } = questions.at(-1 - run)!;
-        const lost = questionReviews.filter(({ questionId }) => questionId === id);
+        const { id } = concepts.at(-1 - run)!;
+        const results = practiceResults.filter(({ conceptId }) => conceptId === id);
+        const lines = relationships.filter((it) => it.sourceId === id || it.targetId === id);
         return save([
-          ...lost.map((it) => removal('questionReviews', it.id)),
-          removal('questions', id),
+          ...results.map((it) => removal('practiceResults', it.id)),
+          ...lines.map((it) => removal('relationships', it.id)),
+          removal('concepts', id),
         ]);
       },
     ],
@@ -197,7 +194,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
       async () => history.readVersion('documents', long.id, await latestVersion(long.id)),
     ],
     [
-      'Delete a question for good',
+      'Delete a concept for good',
       async () => {
         const { step } = await deleted();
         await history.deleteForGood({ until: position.revision, step, keep: [] });
@@ -212,7 +209,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   }
   action = 'Get what another computer has saved';
   const before = position;
-  await save([change('concepts', concepts[0]!), change('questions', questions[0]!)]);
+  await save([change('concepts', concepts[0]!), change('concepts', concepts[1]!)]);
   action = 'Get what another computer has saved';
   for (let run = 0; run < runs; run++) await gateway.fetchChanges(workspaceId, before);
   action = 'Backup';

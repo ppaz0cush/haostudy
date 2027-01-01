@@ -58,7 +58,7 @@ export function openConcept(id: Id, options: OpenConceptOptions = {}): void {
   goTo(routes.concept(id, blockId, { drawingId: options.drawingId }));
 }
 
-/** Opens a drawing on the full screen, in Tech and Life. `pageOf` is the concept on whose page it is. */
+/** Opens a drawing on the full screen. `pageOf` is the concept on whose page it is. */
 export const showDrawing = (id: Id, pageOf: Id | null): void => router().drawing.open(id, pageOf);
 
 /** Closes it, and leads back to where it was opened. */

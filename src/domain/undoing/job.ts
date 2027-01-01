@@ -1,16 +1,9 @@
-import {
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  type Id,
-  type Question,
-  type Relationship,
-} from '../entities';
+import { FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Relationship } from '../entities';
 import { summarizeResults } from '../operations/practice-results';
-import { summarizeReviews, takeBackCorrection } from '../operations/questions';
 import { isSameConnection } from '../operations/relationships';
 import { afterDeletion, fitRestored, listsOf, type ParentOf } from '../operations/restoring';
 import { indexBy } from '../queries/indexes';
 import { contentFieldsOf, idsIn } from '../references';
-import { isSame } from '../same';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import { neededOf, removeCreated, workedOnSince, type RecordRef, type Use } from './created';
 import { applyListChange, listsIn } from './fields';
@@ -35,8 +28,6 @@ export interface JobChanges {
   incomplete: readonly JobNote[];
   /** Everything that it has created and that still exists. */
   created: readonly RecordRef[];
-  /** The boards that it has created, also those that are gone. Arranging something on them is no work of its own. */
-  newBoards: ReadonlySet<Id>;
   /** What it has deleted, also what is back already. */
   deleted: ReadonlySet<Id>;
   /** Created things in whose text or drawing somebody else has worked. */
@@ -63,17 +54,7 @@ type Stays = Map<RecordRef, Stay>;
 export function takeBackJob(
   tx: Tx,
   now: Lookup,
-  {
-    notes,
-    incomplete,
-    created,
-    newBoards,
-    deleted,
-    rewritten,
-    uses,
-    undecided,
-    parentOf,
-  }: JobChanges,
+  { notes, incomplete, created, deleted, rewritten, uses, undecided, parentOf }: JobChanges,
 ): { stays: ReadonlyMap<RecordRef, Stay>; going: RecordRef[]; unclear: RecordRef[] } {
   const stays: Stays = new Map();
   const existing = new Map(created.map((ref) => [ref.id, ref]));
@@ -92,7 +73,7 @@ export function takeBackJob(
     const creation = history.at(-1)!;
     if (creation.before) continue;
     isNew.add(id);
-    const fields = workedOnSince(now, history, newBoards, deleted, parentOf);
+    const fields = workedOnSince(now, history, deleted, parentOf);
     if (!fields) continue;
     workedOn.add(id);
     const ref = existing.get(id) ?? creation;
@@ -104,7 +85,7 @@ export function takeBackJob(
   const changes = notes.filter(
     ({ id, after }) => (!isNew.has(id) || workedOn.has(id)) && !(deletedSince.has(id) && !after),
   );
-  const ratings = takeBackChanges(tx, changes, stays);
+  takeBackChanges(tx, changes, stays);
   keepConnections(tx, now, changes, (id) => isNew.has(id) && !workedOn.has(id), stays);
 
   leaveOut(tx, changes, stays);
@@ -118,15 +99,10 @@ export function takeBackJob(
   const ids = new Set(existing.keys());
   const { needed, unclear } = neededOf(tx, ids, workedOn, found, undecided);
   for (const [id, by] of needed) stays.set(existing.get(id)!, { because: 'needed', by });
-  // Practice stays as long as its question does, which has numbers about it.
-  const isUnclear = ({ collection, id }: RecordRef): boolean => {
-    if (unclear.has(id)) return true;
-    if (collection === 'practiceResults') {
-      return unclear.has(tx.get(collection, id)?.conceptId ?? '');
-    }
-    const isPractice = collection === 'questionReviews' || collection === 'attempts';
-    return isPractice && unclear.has(tx.get(collection, id)?.questionId ?? '');
-  };
+  // A result stays as long as its concept does, which has a summary of it.
+  const isUnclear = ({ collection, id }: RecordRef): boolean =>
+    unclear.has(id) ||
+    (collection === 'practiceResults' && unclear.has(tx.get(collection, id)?.conceptId ?? ''));
   const [later, going] = [true, false].map((isLater) =>
     created.filter((ref) => !stays.has(ref) && isUnclear(ref) === isLater),
   ) as [RecordRef[], RecordRef[]];
@@ -143,10 +119,6 @@ export function takeBackJob(
     if (!note.before && !isNew.has(note.id) && isThere) stays.set(note, { because: 'changed' });
   }
   findLostLabels(tx, changes, stays);
-  for (const { collection, id, before, after } of changes) {
-    if (collection !== 'questions' || !before || !after) continue;
-    if (before.lastReviewedAt !== after.lastReviewedAt) summarizeReviews(tx, id);
-  }
   summarizeResults(tx, [
     ...new Set(
       changes.flatMap(({ collection, before, after }) =>
@@ -154,25 +126,11 @@ export function takeBackJob(
       ),
     ),
   ]);
-  for (const [id, { confidence }] of ratings) {
-    if (tx.get('questions', id)?.confidence !== confidence)
-      tx.update('questions', id, { confidence });
-  }
   return { stays, going, unclear: later };
 }
 
-type Rating = Pick<Question, 'confidence' | 'lastReviewedAt'>;
-const ratingOf = ({ confidence, lastReviewedAt }: Rating): Rating => ({
-  confidence,
-  lastReviewedAt,
-});
-
-/**
- * Takes back what has become of records that were there before. Returns the confidence that questions had, for those whose
- * confidence comes from the job and not from a later review.
- */
-function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): ReadonlyMap<Id, Rating> {
-  const ratings = new Map<Id, Rating>();
+/** Takes back what has become of records that were there before. */
+function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): void {
   const repeated = findRepeated(notes);
   const originals = new Map(notes.map((note) => [note.id, note.before]));
   for (const note of notes) {
@@ -197,16 +155,14 @@ function takeBackChanges(tx: Tx, notes: readonly JobNote[], stays: Stays): Reado
       listsIn(tx),
     );
     if (Object.keys(patch).length > 0) tx.update(collection, id, patch);
-    if (!takeBackRating(tx, note, ratings)) stayed.push('confidence');
     if (stayed.length > 0) stays.set(note, { because: 'changed', fields: stayed });
   }
-  return ratings;
 }
 
 /**
  * Something that the job has deleted is there again, because somebody else has put it back. The job can have changed it
  * before that, and others since: these are the fields that are not as they were in `earlier`. Links are left out, because
- * some of them may still return, and so is a confidence, because it comes from practice.
+ * some of them may still return.
  */
 function restoredOtherwise(
   { collection }: JobNote,
@@ -217,16 +173,13 @@ function restoredOtherwise(
     afterDeletion(collection, it, () => true),
   );
   const [first = [], ...others] = had.map((it) => workedOnFields(it, found!));
-  return first.filter(
-    (field) => field !== 'confidence' && others.every((fields) => fields.includes(field)),
-  );
+  return first.filter((field) => others.every((fields) => fields.includes(field)));
 }
 
 /** What the job had removed before somebody put it back, and the job removed that as well. Only the last one returns. */
 function findRepeated(notes: readonly JobNote[]): ReadonlySet<JobNote> {
   const removed = indexBy(notes, ({ collection, before, after }) => {
     if (!before || after) return [];
-    if (collection === 'boardNodes') return [`${before.boardId} ${before.conceptId}`];
     if (collection !== 'relationships') return [];
     return [[before.sourceId, before.targetId].toSorted().join(' ')];
   });
@@ -239,26 +192,6 @@ function findRepeated(notes: readonly JobNote[]): ReadonlySet<JobNote> {
       same.filter((note, index) => same.slice(0, index).some((later) => isRepeated(note, later))),
     ),
   );
-}
-
-/** Returns false when somebody has set another confidence since. A later review is no reason to tell: it is the new one. */
-function takeBackRating(tx: Tx, note: JobNote, ratings: Map<Id, Rating>): boolean {
-  if (note.only && !note.only.includes('confidence')) return true;
-  if (note.collection === 'questionReviews' && note.before && note.after) {
-    const { before, after } = note;
-    if (before.confidence === after.confidence) return true;
-    takeBackCorrection(tx, before, after);
-    return tx.get('questionReviews', note.id)?.confidence === before.confidence;
-  }
-  if (note.collection === 'questions' && note.before && note.after) {
-    const [before, after] = [ratingOf(note.before), ratingOf(note.after)];
-    const current = ratings.get(note.id) ?? ratingOf(tx.get('questions', note.id)!);
-    if (isSame(current, after)) ratings.set(note.id, before);
-    else if (before.lastReviewedAt === after.lastReviewedAt) {
-      return before.confidence === after.confidence || current.confidence === before.confidence;
-    }
-  }
-  return true;
 }
 
 const CONNECTION = ['sourceId', 'targetId', 'typeId', 'directed'] as const;

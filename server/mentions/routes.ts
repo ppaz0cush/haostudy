@@ -8,9 +8,9 @@ export const mentionRoutes = createRouter().openapi(
     method: 'get',
     path: '/mentions',
     tags: ['Overview and search'],
-    summary: 'Find the texts and boards that link to a concept or question',
+    summary: 'Find the pages that lead to a concept',
     description:
-      'Concepts whose text, and questions whose answer has a link to `/concepts/<id>` or `/questions/<id>`, questions first, and then the boards on which a shape leads to it. Ask before you delete something: the links stay, and lead nowhere. A link inside of a text is no connection, see GET /graph for those',
+      'Concepts whose page has a link to `/concepts/<id>`, or a drawing in which something leads to it. Ask before you delete something: the links stay, and lead nowhere. A link inside of a text is no line, see GET /graph for those',
     request: { query: mentionQuery },
     responses: answers(mentionPageSchema, 'One page of what links to it'),
   }),

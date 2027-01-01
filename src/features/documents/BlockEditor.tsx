@@ -4,15 +4,7 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
-import {
-  isEmptyDocument,
-  isSame,
-  mergeBlocks,
-  withStoredLinks,
-  type DocBlock,
-  type Id,
-} from '@/domain';
-import { IS_NEW, SPACE } from '@/shared/config/space';
+import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -30,7 +22,6 @@ import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-sche
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { MentionMenu, prepareEnter } from './MentionMenu';
-import { ChangeDiagramContext, type ChangeDiagram } from './open-diagram';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
@@ -147,7 +138,7 @@ export function BlockEditor({
    * yet must not look as if it had been deleted here.
    */
   const synced = useRef(stored ?? []);
-  const readEditor = () => withStoredLinks(fromEditor(editor.document), SPACE);
+  const readEditor = () => fromEditor(editor.document);
   const save = useDebouncedCallback(() => {
     const basedOn = synced.current;
     const blocks = readEditor();
@@ -157,19 +148,6 @@ export function BlockEditor({
 
   useEffect(() => {
     latest.current = { follow, save: save.call, flush: save.flush };
-  });
-
-  const [changeDiagram] = useState(() => {
-    const change: ChangeDiagram = (id, edit) => {
-      const block = editor.getBlock(id);
-      // It can have been deleted elsewhere while somebody was typing its name.
-      if (block?.type !== 'diagram') return;
-      editor.updateBlock(id, { props: edit(block.props) });
-      // The editor does not report changes any more once it has disappeared.
-      latest.current.save();
-      latest.current.flush();
-    };
-    return change;
   });
 
   const store = (): Id => {
@@ -188,7 +166,7 @@ export function BlockEditor({
   const [steps] = useState(() => createTextSteps(editor, appSteps, () => owning.current));
   const [notes] = useState(() =>
     createNotes(editor, () => ({
-      makeConcept: IS_NEW && onStore ? steps.makeConcept : undefined,
+      makeConcept: onStore ? steps.makeConcept : undefined,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.current.save();
@@ -223,7 +201,7 @@ export function BlockEditor({
   const [startsEmpty] = useState(() => offersTemplates && isEmptyDocument(stored ?? []));
 
   return (
-    <ChangeDiagramContext value={isReadOnly ? null : changeDiagram}>
+    <>
       <BlockNoteView
         editor={editor}
         theme={theme}
@@ -277,7 +255,7 @@ export function BlockEditor({
           if (event.target !== editor.domElement) return;
           if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
             startLine.current.querySelector('button')?.focus();
-          } else if (IS_NEW && !isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
+          } else if (!isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
             notes.openSelected();
           } else if (isReadOnly || !takesStep(event.nativeEvent, appSteps)) {
             if (event.key !== 'Enter') return;
@@ -295,7 +273,7 @@ export function BlockEditor({
         slashMenu={false}
         formattingToolbar={false}
         linkToolbar={false}
-        sideMenu={!blockActions && !isReadOnly && !IS_NEW}
+        sideMenu={false}
         className={cn(
           'doc-editor',
           isLast && 'doc-editor-last',
@@ -308,13 +286,13 @@ export function BlockEditor({
           <>
             <BlockMenu editor={editor} steps={steps} onInserted={save.flush} />
             <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
-            <EditorToolbar notes={IS_NEW ? notes : null} />
+            <EditorToolbar notes={notes} />
             <LinkBar />
           </>
         )}
-        {(blockActions || IS_NEW) && !isReadOnly && (
+        {!isReadOnly && (
           <BlockActionsContext value={blockActions ?? null}>
-            <BlockHandle notes={IS_NEW ? notes : null} />
+            <BlockHandle notes={notes} />
           </BlockActionsContext>
         )}
         {offersTemplates && !isReadOnly && (
@@ -327,6 +305,6 @@ export function BlockEditor({
           />
         )}
       </BlockNoteView>
-    </ChangeDiagramContext>
+    </>
   );
 }

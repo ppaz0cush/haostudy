@@ -9,8 +9,8 @@ const PAGE_SIZE = 100;
 /** An entry names this many of the things that were deleted. */
 const ITEMS_SHOWN = 5;
 
-/** What the user deletes on purpose comes first. Views can belong to a subpage, table views to a folder, choices to a field, and frames to a board. Places on boards and reviews only ever belong to something. */
-const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'savedViews' THEN 1 WHEN 'boardFrames' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 WHEN 'practiceResults' THEN 2 WHEN 'choices' THEN 1 WHEN 'tableViews' THEN 1 ELSE 0 END`;
+/** What the user deletes on purpose comes first. A line can go with a concept, a table view with a folder, and a choice with a field. Results only ever belong to something. */
+const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'choices' THEN 1 WHEN 'tableViews' THEN 1 WHEN 'practiceResults' THEN 2 ELSE 0 END`;
 
 interface EntryRow {
   step: string;
@@ -22,7 +22,7 @@ interface EntryRow {
 
 /**
  * What was deleted, latest first: one entry for each step. A step stays here until everything in it exists again or
- * was deleted for good. Taking something off a board is no entry of its own.
+ * was deleted for good. A result alone is no entry of its own.
  */
 export async function readTrash(
   db: D1Database,
@@ -122,18 +122,17 @@ async function describeEntries(
 }
 
 /** The title of what the deleted record refers to, which may be in the trash as well. */
-const titleOf = (field: string, table: 'concepts' | 'questions' = 'concepts') => `coalesce(
-  (SELECT t.title FROM ${table} t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
+const titleOf = (field: string) => `coalesce(
+  (SELECT t.title FROM concepts t WHERE t.workspace_id = ?1 AND t.id = r.before->>'$.${field}'),
   (SELECT c.before->>'$.title' FROM changes c INDEXED BY changes_deletions
-   WHERE c.workspace_id = ?1 AND c.table_name = '${table}' AND c.record_id = r.before->>'$.${field}'
+   WHERE c.workspace_id = ?1 AND c.table_name = 'concepts' AND c.record_id = r.before->>'$.${field}'
      AND c.kind = 'delete' AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
-  'a deleted ${NAMES[table]}')`;
+  'a deleted ${NAMES.concepts}')`;
 
-/** Connections and attempts have no name of their own. */
+/** Lines and results have no name of their own. */
 const NAME = `CASE d.table_name
   WHEN 'relationships' THEN
     ${titleOf('sourceId')} || iif(r.before->>'$.directed', ' → ', ' – ') || ${titleOf('targetId')}
-  WHEN 'attempts' THEN ${titleOf('questionId', 'questions')}
   WHEN 'practiceResults' THEN ${titleOf('conceptId')}
   ELSE coalesce(r.before->>'$.title', r.before->>'$.name', '') END`;
 

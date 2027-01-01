@@ -39,8 +39,6 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   audio: { content: 'none', props: file },
   file: { content: 'none', props: file },
   drawing: { content: 'none', props: { drawingId: 'text', caption: 'text', width: 'number' } },
-  diagram: { content: 'none', props: { name: 'text' } },
-  boxNote: { content: 'inline', props: { key: 'text' } },
   question: { content: 'none', props: { href: 'text' }, isPluggedIn: true },
 };
 

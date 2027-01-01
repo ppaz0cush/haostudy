@@ -18,12 +18,6 @@ import { revert } from './revert';
 /** These can be part of others, and are deleted with them. */
 const PARTS: readonly TableName[] = [
   'relationships',
-  'boardFrames',
-  'boardNodes',
-  'questionReviews',
-  'attempts',
-  'subpages',
-  'savedViews',
   'choices',
   'folders',
   'tableViews',
@@ -48,8 +42,7 @@ const withoutLinks = <K extends CollectionName>(
 ) => afterDeletion(table, record as Collections[K], (_, id) => ids.has(id), parentOf);
 
 /**
- * A deletion also takes away what belongs to a record: the reviews of a question and the attempts at it, or the connections of a concept, its
- * places on boards and the links to it. `overruled` are deletions that do not happen after all, because somebody has
+ * A deletion also takes away what belongs to a record: the lines and results of a concept, or the table views of a folder. `overruled` are deletions that do not happen after all, because somebody has
  * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records.
  */
 export function keepBelongings(overruled: readonly UnsavedChange[]): void {
@@ -64,7 +57,7 @@ export function keepBelongings(overruled: readonly UnsavedChange[]): void {
       (value || (steps.has(step) && PARTS.includes(table))),
   );
   const belongings = new Set<UnsavedChange>();
-  // Until nothing is added: a board refers to a connection that it hides, and only the connection to the concept, and folders can be in each other.
+  // Until nothing is added: folders can be in each other.
   for (let known = -1; known < belongings.size;) {
     known = belongings.size;
     for (const change of candidates) {

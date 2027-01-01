@@ -6,25 +6,20 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Workflow,
 } from 'lucide-react';
+import { undoHandle } from '@/data';
 import {
   addSection,
-  addToSection,
-  createDiagramBlock,
-  diagramsIn,
-  freeName,
   moveSection,
   nestSection,
   removeSection,
   type Id,
   type Section,
 } from '@/domain';
-import { createEmptyDrawing } from '@/features/drawings';
 import { copyLink } from '@/navigation';
 import type { MenuEntry } from '@/shared/ui/menu-types';
-import { toastRemoved } from './diagram-actions';
-import type { Edit, Go, TextAccess } from './text-access';
+import { toast } from '@/shared/ui/toast';
+import type { Edit, TextAccess } from './text-access';
 
 /** Returns the new heading. */
 export function createSection(text: TextAccess, behindId: Id | null, name: string): Id {
@@ -43,7 +38,6 @@ interface SectionMenuOptions {
   isEditing: boolean;
   onRename: () => void;
   onAdd: () => void;
-  onGo: Go;
 }
 
 export function sectionMenu({
@@ -52,40 +46,35 @@ export function sectionMenu({
   isEditing,
   onRename,
   onAdd,
-  onGo,
 }: SectionMenuOptions): MenuEntry[] {
-  const link = addressOf ? [copyLink(addressOf(blockId))] : [];
-  if (!isEditing || !change) return link;
+  const link = copyLink(addressOf(blockId));
+  if (!isEditing || !change) return [link];
   const step = (label: string, icon: MenuIcon, edit: Edit) => ({
     label,
     icon,
     disabled: edit(blocks) === blocks,
     onSelect: () => change(label, edit),
   });
-  const addDiagram = () => {
-    const taken = diagramsIn(blocks).map((diagram) => diagram.name);
-    const diagram = createDiagramBlock(freeName('Diagram', taken), createEmptyDrawing());
-    change('Add diagram', (now) => addToSection(now, blockId, diagram));
-    onGo(diagram.id);
-  };
   return [
     { label: 'Rename', icon: Pencil, onSelect: onRename },
     { label: 'New section below', icon: Plus, onSelect: onAdd },
-    { label: 'Add diagram', icon: Workflow, onSelect: addDiagram },
     { type: 'separator' },
     step('Move up', ArrowUp, (now) => moveSection(now, blockId, -1)),
     step('Move down', ArrowDown, (now) => moveSection(now, blockId, 1)),
     step('Move in', IndentIncrease, (now) => nestSection(now, blockId, 1)),
     step('Move out', IndentDecrease, (now) => nestSection(now, blockId, -1)),
     { type: 'separator' },
-    ...link,
+    link,
     {
       label: 'Delete section',
       icon: Trash2,
       danger: true,
       onSelect: () => {
         change('Delete section', (now) => removeSection(now, blockId));
-        toastRemoved(`Deleted “${name}” with its text`);
+        toast({
+          title: `Deleted “${name}” with its text`,
+          action: { label: 'Undo', onClick: undoHandle() },
+        });
       },
     },
   ];

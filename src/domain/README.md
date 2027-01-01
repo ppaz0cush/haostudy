@@ -12,7 +12,7 @@ on this folder; it depends on nothing.
 | `mindmap/`    | What is on a mindmap: its branches and lines, how they are stored, and lists of other programs                                                     |
 | `graph/`      | The same for a knowledge graph, and what can be done with one: `changeGraph` with what `editing.ts`, `frames.ts`, `copying.ts` and `lines.ts` have |
 | `excalidraw/` | What an element of Excalidraw says, leads to and has as a note, and how somebody else than Excalidraw changes one                                  |
-| `notes/`      | What a note can have: reading, writing, its words, and turning it into the first blocks of a page. Where notes are in a text is in `document/`             |
+| `notes/`      | What a note can have: reading, writing, its words, and turning it into the first blocks of a page. Where notes are in a text is in `document/`     |
 | `undoing/`    | What taking back a change, or restoring from the trash, means when others have gone on since                                                       |
 
 `drawn-nodes.ts` says what is on a drawing, whichever kind it is (`nodesIn`, `arrowsIn`). Whoever wants to know what a drawing leads to or says asks that, and not one of the kinds.

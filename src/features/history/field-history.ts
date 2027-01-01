@@ -36,13 +36,8 @@ export function findChanges(stored: readonly Stored[], present: object): FieldCh
 
 function isWorthShowing(field: FieldName, before: Details, after: Details): boolean {
   if (isSame(before[field], after[field])) return false;
-  // Rating a recall changes the confidence as well, and the reviews of the question show that already.
-  if (field === 'confidence') return before.reviewCount === after.reviewCount;
   // It is saved while the user is typing. Half a word is of no use when the whole one is there.
-  if (field === 'note' || field === 'missed') {
-    return !isWithin(before[field] ?? '', after[field] ?? '');
-  }
-  return true;
+  return field !== 'missed' || !isWithin(before.missed ?? '', after.missed ?? '');
 }
 
 const isListedLater = (field: FieldName, value: Details, older: readonly State[]): boolean =>

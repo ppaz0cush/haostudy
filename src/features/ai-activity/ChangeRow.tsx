@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ActivityChange, ActivityStay, ActivityType } from '@/contract';
-import { openHistory, type HistoryOwner } from '@/features/history';
+import type { TextOwner } from '@/data';
+import { openHistory } from '@/features/history';
 import { routes } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/Button';
@@ -28,7 +29,7 @@ export function ChangeRow({ change }: { change: ActivityChange }) {
         <p className="wrap-anywhere">
           <ThingLink thing={change} className={cn('font-medium', isUndone && 'text-fg-muted')} />{' '}
           <span className="text-fg-faint">
-            · {type === 'node' && of ? `place on the board “${of.title}”` : nouns[0]} · {DONE[did]}
+            · {nouns[0]} · {DONE[did]}
             {sinceThen(change)}
           </span>
           {isText && (
@@ -61,18 +62,9 @@ export function ChangeRow({ change }: { change: ActivityChange }) {
   );
 }
 
-const OWNERS: Partial<Record<ActivityType, HistoryOwner['collection']>> = {
-  concept: 'concepts',
-  question: 'questions',
-  attempt: 'attempts',
-  template: 'templates',
-  board: 'boards',
-};
 /** Whose version history has a drawing: pictures are compared by looking at them. */
-function ownerOf({ type, id }: NonNullable<ActivityChange['of']>): HistoryOwner | undefined {
-  const collection = OWNERS[type];
-  return collection && { collection, id };
-}
+const ownerOf = ({ type, id }: NonNullable<ActivityChange['of']>): TextOwner | undefined =>
+  type === 'concept' ? { collection: 'concepts', id } : undefined;
 
 /** Whether it is still as the AI has left it. */
 function sinceThen({ did, exists, isUndone, stays }: ActivityChange): string {
