@@ -42,7 +42,17 @@ The app SHALL restore an earlier page as a normal change, with its notes, and it
 #### Scenario: Restore and change one's mind
 
 - **WHEN** the user restores a version
-- **THEN** the text from before is a version itself, and Undo brings it back
+- **THEN** the text from before is a version itself, and Undo brings it back together with the drawings that were replaced
+
+#### Scenario: Something was written since
+
+- **WHEN** somebody has written or drawn on the page after it was restored, and the user chooses Undo
+- **THEN** nothing is changed, and a message says why and where the page from before is
+
+#### Scenario: A drawing of that time is not there
+
+- **WHEN** a drawing was not kept as it was at that time, or was deleted for good
+- **THEN** the preview says so in one sentence, with the date of the drawing that it shows instead
 
 #### Scenario: Something was typed just before
 

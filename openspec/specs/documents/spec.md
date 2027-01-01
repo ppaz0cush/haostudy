@@ -381,6 +381,12 @@ An empty page SHALL offer the concepts of the type "template", and insert a copy
 - **WHEN** the user presses Tab on an empty page, or types "/" and the name of a template
 - **THEN** its text is there as a copy with its drawings and notes, and one Ctrl+Z takes it back
 
+#### Scenario: A template with a question
+
+- **WHEN** the template has a question in its text
+- **THEN** the page gets a question of its own, with the answer of the other one and a line to this page
+- **AND** the same Ctrl+Z takes it back
+
 ### Requirement: Questions on a page
 
 The user SHALL be able to put a question on a page with "/". It SHALL be a concept of the type "question" that is connected with this page by a line (see [lines](../lines/spec.md)).
