@@ -9,6 +9,7 @@ import {
   SearchTemplates,
   type SearchFilterStore,
 } from '@/features/search';
+import { IS_NEW } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Tooltip } from '@/shared/ui/Tooltip';
@@ -23,7 +24,7 @@ interface FilterRowProps {
 /** What is looked for. The templates stand above it, as the views do in tables: there, none of them moves away when it is clicked. */
 export function FilterRow({ filters, field, onClear }: FilterRowProps) {
   const filter = useStore(filters);
-  const hasTemplates = useSearchTemplates().length > 0;
+  const hasTemplates = useSearchTemplates().length > 0 && !IS_NEW;
   const isFiltered = isSearchFiltered(filter);
 
   /** Whoever types or goes through the results means the field, also when a button has the focus. */
@@ -54,13 +55,15 @@ export function FilterRow({ filters, field, onClear }: FilterRowProps) {
         <SearchFilters filters={filters} />
         {isFiltered && (
           <div className="ml-auto flex">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={(event) => askForSearchTemplate(event.currentTarget, filter)}
-            >
-              Save as template…
-            </Button>
+            {!IS_NEW && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={(event) => askForSearchTemplate(event.currentTarget, filter)}
+              >
+                Save as template…
+              </Button>
+            )}
             <Tooltip label="Search everything" shortcut={SHORTCUTS.searchEverything.keys}>
               <Button size="sm" variant="ghost" icon={X} onClick={onClear}>
                 Clear filters

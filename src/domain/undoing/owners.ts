@@ -14,6 +14,9 @@ const OWNERS: Partial<Record<CollectionName, readonly [field: string, owner: Col
   ],
   questionReviews: [['questionId', 'questions']],
   attempts: [['questionId', 'questions']],
+  choices: [['fieldId', 'fields']],
+  tableViews: [['folderId', 'folders']],
+  practiceResults: [['conceptId', 'concepts']],
 };
 
 /** What a record cannot exist without, as far as it is gone. */

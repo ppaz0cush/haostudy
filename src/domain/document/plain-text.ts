@@ -26,8 +26,9 @@ export function textLinesOf(block: DocBlock): string[] {
   return typeof title === 'string' && title ? [title] : [];
 }
 
-/** Every note on the words of a block, and on the block itself. */
-export function notesOf({ content, props }: DocBlock): string[] {
+/** Every note on the words of a block, and on the block itself, with what it is on. */
+export function notedIn(block: DocBlock): { on: string; note: string }[] {
+  const { content, props } = block;
   const texts = isTable(content)
     ? content.rows.flatMap(({ cells }) => cells.map(cellContent))
     : [Array.isArray(content) ? content : []];
@@ -35,14 +36,26 @@ export function notesOf({ content, props }: DocBlock): string[] {
     // Pieces within a link are not told apart from outside.
     groupByNote(text.flatMap((item) => ('content' in item ? item.content : item))),
   );
-  return [...onWords.map(({ note }) => note), props.note].flatMap((note) =>
-    note ? String(note) : [],
-  );
+  return [
+    ...onWords.map(({ note, content: words }) => ({ on: inlineToText(words), note })),
+    { on: textLinesOf(block)[0] ?? '', note: props.note },
+  ].flatMap(({ on, note }) => (note ? [{ on, note: String(note) }] : []));
 }
 
+export const notesOf = (block: DocBlock): string[] => notedIn(block).map(({ note }) => note);
+
+const wordsInLines = (note: string): string[] => noteWords(note).split('\n').filter(Boolean);
+
 /** The words of the notes, each line on its own. */
-export const noteLinesOf = (block: DocBlock): string[] =>
-  notesOf(block).flatMap((note) => noteWords(note).split('\n').filter(Boolean));
+export const noteLinesOf = (block: DocBlock): string[] => notesOf(block).flatMap(wordsInLines);
+
+/** What can be read in a block, without the blocks inside of it, each line with what it is a note on. Notes follow its own text. */
+export const readableLinesOf = (block: DocBlock): { text: string; noteOn?: string }[] => [
+  ...textLinesOf(block).map((text) => ({ text })),
+  ...notedIn(block).flatMap(({ on, note }) =>
+    wordsInLines(note).map((text) => ({ text, noteOn: on })),
+  ),
+];
 
 /** What can be read in a block, without the blocks inside of it. Notes follow its own text. */
 export const linesOf = (block: DocBlock): string[] => [

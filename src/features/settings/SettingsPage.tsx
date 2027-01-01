@@ -6,6 +6,7 @@ import {
   LayoutTemplate,
   Palette,
   Search,
+  SlidersHorizontal,
   Spline,
   Tags,
   UserRound,
@@ -28,8 +29,10 @@ import { AppearanceSettings } from './AppearanceSettings';
 import { ConnectionSettings } from './ConnectionSettings';
 import { DataSettings } from './DataSettings';
 import { DeveloperSettings } from './DeveloperSettings';
+import { FieldSettings } from './FieldSettings';
 import { ShortcutList } from './ShortcutList';
 import { TopicSettings } from './TopicSettings';
+import { TopicTreeSettings } from './TopicTreeSettings';
 import { UpdateSettings } from './UpdateSettings';
 
 interface Section {
@@ -40,10 +43,15 @@ interface Section {
 
 const SECTIONS: Record<SettingsSection, Section> = {
   appearance: { label: 'Appearance', icon: Palette, Content: AppearanceSettings },
-  topics: { label: IS_WIKI ? 'Tags' : 'Topics', icon: Tags, Content: TopicSettings },
+  topics: {
+    label: IS_WIKI ? 'Tags' : 'Topics',
+    icon: Tags,
+    Content: IS_NEW ? TopicTreeSettings : TopicSettings,
+  },
+  fields: { label: 'Fields', icon: SlidersHorizontal, Content: FieldSettings },
   templates: { label: 'Templates', icon: LayoutTemplate, Content: TemplateSettings },
   search: { label: 'Search', icon: Search, Content: SearchTemplateSettings },
-  relationships: { label: 'Connections', icon: Spline, Content: ConnectionSettings },
+  relationships: { label: IS_NEW ? 'Lines' : 'Connections', icon: Spline, Content: ConnectionSettings },
   data: { label: 'Data and backup', icon: Database, Content: DataSettings },
   updates: { label: 'Updates', icon: CircleArrowUp, Content: UpdateSettings },
   account: { label: 'Account', icon: UserRound, Content: AccountSettings },
@@ -51,9 +59,12 @@ const SECTIONS: Record<SettingsSection, Section> = {
   shortcuts: { label: 'Shortcuts', icon: Keyboard, Content: ShortcutList },
   developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 };
+/** A template is a type of concept in Tech and Life, which have no saved filters of the search. Only they have fields, and the Wiki has no connections. */
+const MISSING: readonly SettingsSection[] = IS_NEW
+  ? ['templates', 'search']
+  : ['fields', ...(IS_WIKI ? ['relationships' as const] : [])];
 const LIST = (Object.entries(SECTIONS) as [SettingsSection, Section][]).filter(
-  // The Wiki has no connections, and a template is a type of concept in Tech and Life.
-  ([id]) => id !== (IS_WIKI ? 'relationships' : IS_NEW ? 'templates' : null),
+  ([id]) => !MISSING.includes(id),
 );
 
 export function SettingsPage() {

@@ -3,6 +3,7 @@ import { useStore, type StoreApi } from 'zustand';
 import { selectSubpages, selectTopics, useEntities } from '@/data';
 import type { Id, SearchFilter } from '@/domain';
 import { PLACES as MAIN_PAGES } from '@/features/subpages';
+import { IS_NEW } from '@/shared/config/space';
 import { live } from '@/shared/lib/live';
 import { ChoiceFilter, FilterButton, FilterToggle } from '@/shared/ui/FilterButton';
 import { OptionPicker, type Option } from '@/shared/ui/OptionPicker';
@@ -17,13 +18,15 @@ export function SearchFilters({ filters }: { filters: SearchFilterStore }) {
   const entities = useEntities();
   return (
     <>
-      <ChoiceFilter
-        icon={Shapes}
-        label="Type"
-        options={TYPES}
-        value={live(filters, ({ types }) => types)}
-        onChange={(types) => filters.setState({ types })}
-      />
+      {!IS_NEW && (
+        <ChoiceFilter
+          icon={Shapes}
+          label="Type"
+          options={TYPES}
+          value={live(filters, ({ types }) => types)}
+          onChange={(types) => filters.setState({ types })}
+        />
+      )}
       {PLACES.map((place) => (
         <FilterButton
           key={place.key}
@@ -45,7 +48,7 @@ export function SearchFilters({ filters }: { filters: SearchFilterStore }) {
         }
         onClick={() => filters.setState({ titlesOnly: !filter.titlesOnly })}
       >
-        Titles only
+        {IS_NEW ? 'Names only' : 'Titles only'}
       </FilterToggle>
     </>
   );

@@ -13,6 +13,8 @@ import {
   idsIn,
   repairReferences,
   textFieldsOf,
+  PERMANENT_IDS,
+  STARTING_RECORDS,
   type Attempt,
   type Board,
   type CollectionName,
@@ -20,10 +22,11 @@ import {
   type Concept,
   type Drawing,
   type Id,
+  type PracticeResult,
   type Question,
   type RichDocument,
 } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
+import { IS_WIKI, SPACE } from '@/shared/config/space';
 import { createRecordingTx, type EntityState } from './entity-store';
 import { toWire } from './server/wire';
 
@@ -50,6 +53,19 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   if (!IS_WIKI) {
     // An import that was interrupted only goes on with the same content, so nothing here may depend on the time.
     ensureFallbackRelationshipType(tx, snapshot.collections.concepts[0]?.createdAt);
+  }
+  if (SPACE === 'tech' || SPACE === 'life') {
+    const { fields, choices } = STARTING_RECORDS[SPACE];
+    for (const [collection, records] of [
+      ['fields', fields],
+      ['choices', choices],
+    ] as const) {
+      for (const record of records) {
+        if (PERMANENT_IDS.includes(record.id) && !tx.get(collection, record.id)) {
+          tx.put(collection, record);
+        }
+      }
+    }
   }
   repairReferences(
     tx,
@@ -113,6 +129,9 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
     describe(removed('boardFrames'), 'frame', 'on a board that does not exist', 'left out'),
     describe(removed('questionReviews'), 'review', 'of a question that does not exist', 'left out'),
     describe(removed('attempts'), 'attempt', 'at a question that does not exist', 'left out'),
+    describe(removed('choices'), 'choice', 'of a field that does not exist', 'left out'),
+    describe(removed('tableViews'), 'table view', 'in a folder that does not exist', 'left out'),
+    describe(removed('practiceResults'), 'result', 'of a concept that does not exist', 'left out'),
     describe(
       changes.filter(
         ({ before, after }) =>
@@ -139,11 +158,13 @@ export function fitSnapshot(complete: WorkspaceSnapshot): {
   };
 }
 
+type WithText = Concept | Question | Attempt | PracticeResult;
+
 /** Every record that can have a text, once for each. */
 const listTextFields = ({ collections }: WorkspaceSnapshot) =>
   COLLECTION_NAMES.flatMap((collection) =>
     textFieldsOf(collection).flatMap((field) =>
-      (collections[collection] as readonly (Concept | Question | Attempt)[]).map((record) => ({
+      (collections[collection] as readonly WithText[]).map((record) => ({
         collection,
         field,
         record,
@@ -151,16 +172,16 @@ const listTextFields = ({ collections }: WorkspaceSnapshot) =>
     ),
   );
 
-/** An attempt is called like its question. */
-const titleOf = (
-  { collections }: WorkspaceSnapshot,
-  record: Concept | Question | Attempt | Board,
-) =>
-  'title' in record
-    ? record.title
-    : 'name' in record
-      ? record.name
-      : (collections.questions.find(({ id }) => id === record.questionId)?.title ?? record.id);
+/** An attempt is called like its question, and a result like its concept. */
+const titleOf = ({ collections }: WorkspaceSnapshot, record: WithText | Board) => {
+  if ('title' in record) return record.title;
+  if ('name' in record) return record.name;
+  const owner =
+    'questionId' in record
+      ? collections.questions.find(({ id }) => id === record.questionId)
+      : collections.concepts.find(({ id }) => id === record.conceptId);
+  return owner?.title ?? record.id;
+};
 
 /** One record that is too large must not keep everything else from being imported. */
 function withoutTooLarge(snapshot: WorkspaceSnapshot) {
@@ -195,9 +216,9 @@ const lacksIds = (before: object, after: object): boolean =>
     return Array.isArray(ids) && Array.isArray(kept) && ids.some((id) => !kept.includes(id));
   });
 
-/** Whether a subpage or a node is not in another one or in its frame any more, because that is missing or does not fit. */
+/** Whether a subpage, topic, folder or node is not in another one or in its frame any more, or a concept has lost its type, because that is missing or does not fit. */
 const isMoved = (before: object, after: object): boolean =>
-  ['parentId', 'frameId'].some(
+  ['parentId', 'frameId', 'typeId'].some(
     (field) =>
       (before as Record<string, unknown>)[field] !== (after as Record<string, unknown>)[field],
   );

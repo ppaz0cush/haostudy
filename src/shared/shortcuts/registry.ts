@@ -5,6 +5,8 @@ export interface Shortcut {
   group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Practice';
   /** Only the main workspace has questions, see `HAS_QUESTIONS`. Everything in the group "Practice" is about them anyway. */
   isAboutQuestions?: true;
+  /** Only Tech and Life have what it is for. */
+  isNew?: true;
 }
 
 /** Every keyboard shortcut in the app. The help dialog lists this object. */
