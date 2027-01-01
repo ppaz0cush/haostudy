@@ -7,7 +7,7 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   document can be read. Give it a `key` with the owner's id. An editor that is open is never unmounted, whatever happens to the
   document: the user may be typing, and without the editor the letters would be shortcuts. For the same reason, `use-early-typing.tsx` has
   the keyboard while the editor of a new text is still loading, and hands over what was typed.
-- `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page. With `drawingAsItWas`, an earlier text shows its drawings from that time.
+- `StoredReader` and `DocumentReader` show a document without the editor. Many of them fit on one page. With `renderDrawing`, an earlier text shows its drawings from that time.
 - `show-passage.ts` scrolls to the `passage` that `EditableDocument` is given and marks it. It finds blocks by their id in the
   editor and in the reader. It must not change the editor's elements, because the editor would take that for something written.
 - `MissingText` is what both show when a concept refers to a text that is not stored. That must not look empty.

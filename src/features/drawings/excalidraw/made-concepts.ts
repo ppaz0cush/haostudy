@@ -39,8 +39,12 @@ export function createMadeConcepts() {
     /** Right after the step that made it. */
     add: (elementId: string, link: string, note: string) =>
       void made.set(elementId, {
-        ...{ link, note, turn: historyTurns().undo, takeBack: undoHandle() },
-        ...{ isThere: true, isTakenOff: false },
+        link,
+        note,
+        turn: historyTurns().undo,
+        takeBack: undoHandle(),
+        isThere: true,
+        isTakenOff: false,
       }),
     /** After each change, with whether it was made here and not received from another computer. */
     follow(at: (elementId: string) => Pointing | undefined, isOwn: boolean): Restored[] {

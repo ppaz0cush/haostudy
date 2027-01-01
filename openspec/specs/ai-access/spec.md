@@ -187,6 +187,11 @@ An AI that may write SHALL be able to create, change and delete everything that 
 - **WHEN** the user asks for a list, such as all Kafka questions that he does not know well
 - **THEN** it is a tab in a folder at once, and shows the same concepts as the AI gets with the same filter
 
+#### Scenario: Conditions about something deleted
+
+- **WHEN** an AI changes a table view with a condition about a field or a choice that is in the trash
+- **THEN** it is told of that condition, and it stays unless the AI leaves it out
+
 #### Scenario: A template
 
 - **WHEN** an AI creates a concept of the type "template"

@@ -37,7 +37,7 @@ What is open in the app shows the changes by itself, within ten seconds, or at o
 When you ask an AI for one of these, it says why not, and what you can do instead:
 
 - **Draw, and make lines between concepts,** because you learn by it. It sees all of it, without a screenshot: every node with the concept that it leads to, every line and every note. So it can be your tutor and say what is missing, what
-  does not fit and what you could draw next. It cannot see what is in an image, and it cannot take a drawing away from a page or bring an earlier one back.
+  does not fit and what you could draw next. It cannot see what is in an image, and it cannot take a drawing away from a page, or bring back a drawing or a line that you have deleted.
 - **Set the status,** because only you know how good a page is. It can tell you what is missing.
 - **Write into "Missed",** and change what you have practiced in the past. It notes how well you knew something only when you ask for it, and you choose between no, partly and good.
 - **Connect a question with what it is about,** because that is a line: use "Add a line" on one of the two pages.

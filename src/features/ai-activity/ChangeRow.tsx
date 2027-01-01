@@ -21,7 +21,8 @@ export function ChangeRow({ change }: { change: ActivityChange }) {
   const { icon: Icon, nouns } = KINDS[type];
   const isText = type === 'document' && versions !== null;
   // Pictures are compared by looking at them.
-  const drawnIn = type === 'drawing' && did === 'changed' && of?.exists && of.type === 'concept' ? of.id : null;
+  const drawnIn =
+    type === 'drawing' && did === 'changed' && of?.exists && of.type === 'concept' ? of.id : null;
   return (
     <li aria-label={titleOf(change)} className="flex gap-2.5 py-1">
       <Icon size={14} aria-hidden className="mt-0.75 shrink-0 text-fg-faint" />

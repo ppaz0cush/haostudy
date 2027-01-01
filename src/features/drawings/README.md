@@ -25,7 +25,7 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 - `content.scene` belongs to the engine. Nothing outside of its folder looks into it; `null` means empty. The server has a folder for
   Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
 - **What something drawn leads to is an address** (`/concepts/<id>`), in all three kinds, so whoever looks for addresses finds it. `nodesIn(content)` in `src/domain/drawn-nodes.ts` tells what is on any drawing,
-  with words, note and concept, and `conceptOfLink` also knows the addresses and ids from before (`/questions/<id>`, `/boards/<id>`). Nothing that is stored is rewritten for that. The note of an element of
+  with words, note and concept. The note of an element of
   Excalidraw is its `customData.note`.
 - **What was drawn on two computers at the same time is joined** (`joinDrawings` in the domain). Only where both have changed the same thing, such as the place of one shape, the later change counts.
   The other version is kept then, and the drawing says so, on the page as well as in its bar, until he has chosen. Excalidraw gives each shape new numbers by only opening a drawing (`version`, `index` …):

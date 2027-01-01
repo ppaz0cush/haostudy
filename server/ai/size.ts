@@ -1,3 +1,5 @@
+import { isSame } from '@/domain';
+
 /** What an answer can have at most. AIs cut off what is longer, or put it aside without reading it. */
 export const MAX_ANSWER = 40_000;
 
@@ -51,13 +53,11 @@ export function withShortTexts<T>(value: T, room = 2_000): T {
 
 /**
  * A record in a list. Without its version when a text of it was cut off, because with that an AI could replace the whole text although it has
- * only seen the beginning.
+ * only seen the beginning. So also when it is the value of a field.
  */
 export function shortRecord<T extends object>(record: T, room?: number): T {
   const short = withShortTexts(record, room);
-  const names = Object.keys(record) as (keyof T)[];
-  const isCut = names.some((it) => typeof record[it] === 'string' && short[it] !== record[it]);
-  return isCut ? { ...short, version: undefined } : short;
+  return isSame(short, record) ? short : { ...short, version: undefined };
 }
 
 /** As many of the first items as there is room for, and at least one, so that whoever turns the pages gets on. */

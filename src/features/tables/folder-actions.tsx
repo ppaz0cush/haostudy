@@ -93,7 +93,7 @@ function FolderName({ id, onDone }: { id: Id; onDone: () => void }) {
   );
 }
 
-export const openFolderName = (anchor: PopupAnchor, id: Id): void =>
+const openFolderName = (anchor: PopupAnchor, id: Id): void =>
   openPopover(anchor, (close) => <FolderName id={id} onDone={close} />);
 
 /** All folders as a tree, without these and what is in them. */

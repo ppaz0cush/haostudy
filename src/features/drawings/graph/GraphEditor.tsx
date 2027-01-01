@@ -161,7 +161,9 @@ function Canvas({
   const onCanvas = useMemo(
     () =>
       toCanvas(shown, knowledge, {
-        ...{ writingId, selectedIds, isSelecting },
+        writingId,
+        selectedIds,
+        isSelecting,
         alwaysShowsWords: labels === 'always',
       }),
     [shown, knowledge, writingId, selectedIds, isSelecting, labels],
@@ -178,7 +180,7 @@ function Canvas({
   const arrow = chosenId ? arrowsOn(graph, knowledge).find(({ id }) => id === chosenId) : undefined;
 
   const focus = () => area.current?.focus({ preventScroll: true });
-  useEffect(() => focus(), []);
+  useEffect(() => area.current?.focus({ preventScroll: true }), [area]);
 
   const select = (ids: readonly string[]) => {
     setChosenId(null);

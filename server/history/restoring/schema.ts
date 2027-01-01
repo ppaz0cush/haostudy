@@ -14,9 +14,9 @@ export const restoredEntrySchema = named(
     stays: z
       .array(
         namedRecord.extend({
-          because: z.enum(['needs', 'exists', 'practice']).meta({
+          because: z.enum(['needs', 'exists', 'lines', 'practice']).meta({
             description:
-              'needs: it cannot exist without what `needs` says, which is deleted itself. Restore that first, and then this entry again. exists: the same was created again since. practice: a result comes back only together with its concept, unless the user restores it in the app',
+              'needs: it cannot exist without what `needs` says, which is deleted itself. Restore that first, and then this entry again. exists: the same was created again since. lines: only the user brings back a line on its own. practice: a result comes back only together with its concept, unless the user restores it in the app',
           }),
           needs: z.array(namedRecord).optional(),
         }),

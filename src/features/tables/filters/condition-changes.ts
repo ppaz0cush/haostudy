@@ -11,14 +11,6 @@ export type Path = readonly number[];
 
 type Entry = TableRule | TableRuleGroup;
 
-export function ruleAt(
-  { rules }: TableConditions,
-  [index = -1, inner = -1]: Path,
-): TableRule | undefined {
-  const entry = rules[index];
-  return entry && isRuleGroup(entry) ? entry.rules[inner] : entry;
-}
-
 const replaced = <T extends object>(list: readonly T[], at: number, next: Partial<T> | null): T[] =>
   list.flatMap((item, index) => (index !== at ? [item] : next ? [{ ...item, ...next }] : []));
 

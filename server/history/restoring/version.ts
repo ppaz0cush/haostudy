@@ -1,6 +1,7 @@
 import type { ContentTable, PageChoice, WireRecords } from '@/contract';
 import { nowIso, type DocBlock, type Id, type IsoDateTime } from '@/domain';
 import { textEdit } from '../../documents/documents';
+import { requireHisUntouched } from '../../documents/his';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
 import { edit, type Edit, type Editor } from '../../shared/edit';
@@ -27,7 +28,20 @@ export async function restoreText(
   }
   const { documentId } = await findText(editor.db, given);
   const { blocks } = await findVersion(editor.db, 'documents', documentId, revision);
-  return edit(editor, textBack(editor, given, blocks, version));
+  return edit(editor, textBack(editor, given, blocks, version, requireSameDrawings));
+}
+
+/** The text of a page says which drawings and questions are on it. So an earlier one can only come back when these were the same. */
+function requireSameDrawings(present: readonly DocBlock[], earlier: readonly DocBlock[]): void {
+  try {
+    requireHisUntouched(present, earlier);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    throw new ApiError(
+      error.code,
+      'Nothing was changed: at that time, other drawings or questions were on this page, and only the user changes which ones are. He can bring this version back himself, with "Version history…" in the menu of the concept. Or read the earlier text, and write what he misses into the present one',
+    );
+  }
 }
 
 /**
@@ -48,13 +62,13 @@ export const restorePage = (
       revision === undefined ? null : await findVersion(db, 'documents', documentId, revision);
     const wanted: readonly { id: Id; revision: number | null; drawnAt?: IsoDateTime }[] =
       chosen ?? (await findDrawingsThen(db, workspaceId, documentId, revision!));
-    const drawings: { then: WireRecords['drawings']; drawnAt: IsoDateTime | undefined }[] = [];
+    const drawings: { old: WireRecords['drawings']; drawnAt: IsoDateTime | undefined }[] = [];
     for (const { id, revision: drawn, drawnAt } of wanted) {
       if (drawn === null) continue;
-      const then = await readEarlier(db, workspaceId, 'drawings', id, drawn);
-      drawings.push({ then, drawnAt });
+      const old = await readEarlier(db, workspaceId, 'drawings', id, drawn);
+      drawings.push({ old, drawnAt });
     }
-    const ids = drawings.map(({ then }) => then.id);
+    const ids = drawings.map(({ old }) => old.id);
     const present = await readRevisions(db, workspaceId, ids);
     const text = textBack(editor, given, earlier?.blocks ?? null, version);
     return {
@@ -62,13 +76,13 @@ export const restorePage = (
       since,
       load: [...text.load, withIds('drawings', ids), pictureOf(ids)],
       change: (copy) => {
-        const replaced = drawings.flatMap(({ then, drawnAt }) => {
-          const { id } = then;
+        const replaced = drawings.flatMap(({ old, drawnAt }) => {
+          const { id } = old;
           const now = copy.get('drawings', id);
           const replacedRevision = present.get(id);
           if (!now || replacedRevision === undefined) return [];
           requireVersion(now.updatedAt, drawnAt);
-          if (!putDrawingBack(copy, then)) return [];
+          if (!putDrawingBack(copy, old)) return [];
           const { updatedAt } = copy.get('drawings', id)!;
           return [{ id, revision: replacedRevision, drawnAt: updatedAt }];
         });
@@ -102,12 +116,16 @@ function textBack(
   earlier: string | null,
   /** The present one that the caller has read. */
   seen: string | undefined,
+  requireAllowed?: (present: readonly DocBlock[], earlier: readonly DocBlock[]) => void,
 ): Edit<RestoredPage> {
   const blocks = earlier === null ? null : (JSON.parse(earlier) as DocBlock[]);
   const { load, change } = textEdit(editor, given, [
     {
       isEarlier: true,
-      change: (present) => ({ blocks: blocks ?? present, written: [], removed: [] }),
+      change: (present) => {
+        if (blocks) requireAllowed?.(present, blocks);
+        return { blocks: blocks ?? present, written: [], removed: [] };
+      },
     },
   ]);
   return {

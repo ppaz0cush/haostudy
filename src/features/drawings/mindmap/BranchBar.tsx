@@ -27,7 +27,7 @@ export function BranchBar({
     <>
       <ConceptButtons
         words={branch.text}
-        conceptId={target?.title == null ? null : target.id}
+        conceptId={target && target.title !== null ? target.id : null}
         isPointing={branch.link !== undefined}
         hasNote={branch.note !== undefined}
         onMakeConcept={

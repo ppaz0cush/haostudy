@@ -191,6 +191,8 @@ export function OptionPicker({
                       <span
                         {...handle}
                         data-handle
+                        // For the mouse only, as the pencil beside it.
+                        aria-hidden
                         onMouseDown={(event) => event.stopPropagation()}
                         onClick={(event) => event.stopPropagation()}
                         // The press has taken the keyboard from the field.
@@ -205,7 +207,7 @@ export function OptionPicker({
                         title="Drag to another place"
                         className="-my-1 -mr-1.5 flex h-6 shrink-0 cursor-grab items-center text-fg-muted opacity-0 group-data-highlighted:opacity-100"
                       >
-                        <GripVertical size={13} aria-hidden />
+                        <GripVertical size={13} />
                       </span>
                     )}
                     {canEdit(item) && (

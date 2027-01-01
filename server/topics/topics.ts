@@ -48,7 +48,7 @@ export const topicChange = (
   table: 'topics',
   id,
   load: [all('topics')],
-  change: (copy, topic) => {
+  change: (copy) => {
     requireReferences(copy, 'topics', 'body.parentId', parentId ? [parentId] : []);
     if (parentId !== undefined && !moveTopic(copy, id, parentId)) {
       throw new ApiError(
@@ -56,7 +56,8 @@ export const topicChange = (
         `body.parentId: "${parentId}" is below this topic itself, so it cannot be above it`,
       );
     }
-    const patch = differing(topic, change);
+    // Another place in the tree gives it another order, and then the old one is a change again.
+    const patch = differing(copy.get('topics', id)!, change);
     if (patch) updateTopic(copy, id, patch);
     return toTopic(copy.found('topics', id));
   },

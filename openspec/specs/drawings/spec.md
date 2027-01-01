@@ -143,15 +143,15 @@ Only one tab SHALL draw in a drawing at a time. What two computers have drawn wi
 - **WHEN** a drawing is open in one tab and is opened in another one
 - **THEN** the second one says so and does not change it
 
-#### Scenario: Different shapes on two computers
+#### Scenario: Two computers, one perhaps without a connection
 
-- **WHEN** two computers draw different shapes in the same drawing at the same time, one of them perhaps without a connection
-- **THEN** both show all shapes once they have reached the server
+- **WHEN** one computer adds a node or a shape and the other one moves another one
+- **THEN** the drawing has both changes as soon as both are online, and nobody is asked
 
-#### Scenario: The same shape on two computers
+#### Scenario: The same node
 
-- **WHEN** both have moved the same shape to different places
-- **THEN** the later place counts, and the drawing and its page say that there is another version
+- **WHEN** both have changed the words or the place of the same node
+- **THEN** the later change counts, the drawing and its page say that there is another version, and the user can look at both before he chooses
 
 ### Requirement: Drawings stay on the computer
 

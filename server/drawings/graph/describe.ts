@@ -46,7 +46,10 @@ export function describeGraph({ scene }: DrawingContent): DrawnElement[] {
       };
     }),
     ...arrows.map(({ id, from, to, text, note }): DrawnElement => ({
-      ...{ id, kind: 'arrow', from, to },
+      id,
+      kind: 'arrow',
+      from,
+      to,
       ...(text && { words: text }),
       ...(note && { note }),
     })),
@@ -105,7 +108,9 @@ const tellArrows = (
 ): string[] =>
   arrows.map(({ from, to, text, typeId, note }) =>
     tellArrow({
-      ...{ from: nameOf(from), to: nameOf(to), note },
+      from: nameOf(from),
+      to: nameOf(to),
+      note,
       words: text || (typeId && kindOf(typeId)?.name) || '',
     }),
   );

@@ -92,9 +92,10 @@ export function parseInline(
       result.push({
         type: 'link',
         href,
-        content: content.map(({ text: words, styles: { code: _, ...look } }) =>
-          text(words, { ...styles, ...look }),
-        ),
+        content: content.map((item) => {
+          const { code: _, ...look } = item.styles;
+          return text(item.text, { ...styles, ...look });
+        }),
       });
     } else if (address !== undefined) {
       result.push({ type: 'link', href: address, content: [text(address, styles)] });

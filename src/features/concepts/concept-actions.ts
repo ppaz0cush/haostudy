@@ -35,7 +35,11 @@ export const conceptActions = {
       const copy = createConcept(tx, {
         // Lists show the first line.
         title: title.replace(/^.*/, (line) => `${line} (copy)`),
-        ...{ typeId, topicIds, status, priority, values },
+        typeId,
+        topicIds,
+        status,
+        priority,
+        values,
       });
       if (hasText) {
         const copyOfText = documentIdFor(copy.id);

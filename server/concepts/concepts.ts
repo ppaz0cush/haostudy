@@ -25,7 +25,7 @@ import { all, belongsTo, none, select, withIds } from '../shared/selection';
 import { within, type RecordStep, type Step } from '../shared/steps';
 import { matchesTable } from '../shared/table-filter';
 import { differing, type WorkingCopy } from '../shared/working-copy';
-import { toTableFilter } from '../table-views/filter';
+import { conceptsIn, toTableFilter } from '../table-views/filter';
 import { readNames } from '../table-views/table-views';
 import { findPlacesOf } from '../uses/appears';
 import { whyNever } from '../workspaces/spaces';
@@ -45,10 +45,12 @@ export async function listConcepts(
   db: D1Database,
   { tableViewId, due, sort = 'modified', timeZone = 'UTC', limit, offset, ...given }: ConceptFilter,
 ): Promise<Page<ConceptAnswer>> {
-  const [known, view] = await Promise.all([
+  const [names, view, { concepts }] = await Promise.all([
     readNames(db),
     tableViewId ? readRecord(db, 'tableViews', tableViewId) : null,
+    read(db, { concepts: withIds('concepts', conceptsIn(given)) }),
   ]);
+  const known = { ...names, concepts: new Set(concepts.map(({ id }) => id)) };
   if (!known.isPracticed && (due || sort === 'practice')) {
     throw new ApiError('bad_request', 'Nothing is practiced in Life. Only Tech has practice');
   }

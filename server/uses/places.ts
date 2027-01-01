@@ -33,12 +33,6 @@ export const USE_COUNTS = `SELECT concept_id, count(*) AS number FROM (
     UNION ALL SELECT target_id FROM relationships WHERE workspace_id = ${CURRENT_WORKSPACE}
   ) GROUP BY concept_id`;
 
-/** Whether the concept `t` is used in more places than this. “Less than 3” is “not more than 2”. */
-export const isUsedMoreThan = (number: number): Condition => ({
-  sql: `t.id IN (SELECT concept_id FROM (${USE_COUNTS}) WHERE number > ?)`,
-  values: [number],
-});
-
 /** Whether the concept `t` has a drawing on its page, of any kind or of this one, such as `GRAPH_FORMAT`. */
 export const hasDrawing = (format?: string): Condition => ({
   sql: `EXISTS (SELECT 1 FROM uses u CROSS JOIN json_each(u.drawing_ids) shown
@@ -98,6 +92,20 @@ export async function findWritten(db: D1Database, documentIds: readonly Id[]): P
        WHERE EXISTS (SELECT 1 FROM json_tree(d.blocks) t
          WHERE (t.key = 'text' AND trim(t.atom, ' ' || char(9, 10, 160)) <> '')
            OR (t.key = 'type' AND t.atom NOT IN (${SAYS_NOTHING.map((type) => `'${type}'`).join(', ')})))`,
+    )
+    .bind(JSON.stringify(documentIds))
+    .all<{ id: Id }>();
+  return results.map(({ id }) => id);
+}
+
+/** Which of these texts show a drawing that exists, also one that leads to no concept. All of it is only right behind `bringUpToDate`. */
+export async function findDrawn(db: D1Database, documentIds: readonly Id[]): Promise<Id[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.record_id AS id FROM json_each(?1) r
+       CROSS JOIN uses u ON u.workspace_id = ${CURRENT_WORKSPACE} AND u.table_name = 'documents' AND u.record_id = r.value
+       WHERE EXISTS (SELECT 1 FROM json_each(u.drawing_ids) shown
+         CROSS JOIN uses d ON d.workspace_id = u.workspace_id AND d.table_name = 'drawings' AND d.record_id = shown.value)`,
     )
     .bind(JSON.stringify(documentIds))
     .all<{ id: Id }>();

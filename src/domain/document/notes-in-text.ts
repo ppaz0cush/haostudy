@@ -51,8 +51,10 @@ function lettersOf(block: DocBlock): { text: string; notes: Notes } {
   return { text, notes };
 }
 
-const withStyle = ({ note: _, ...styles }: DocText['styles'], note?: string): DocText['styles'] =>
-  note ? { ...styles, note } : styles;
+function withStyle(styles: DocText['styles'], note?: string): DocText['styles'] {
+  const { note: _, ...others } = styles;
+  return note ? { ...others, note } : others;
+}
 
 /** The block with these notes on its letters. */
 function withLetterNotes(block: DocBlock, notes: Notes): DocBlock {
@@ -75,7 +77,7 @@ function withLetterNotes(block: DocBlock, notes: Notes): DocBlock {
       at += 1;
     },
   );
-  return { ...next, content: joinContent(next.content) } as DocBlock;
+  return { ...next, content: joinContent(next.content) };
 }
 
 const withBlockNote = (block: DocBlock, note: unknown): DocBlock => {

@@ -88,9 +88,7 @@ const DefaultTopics = ({ value, onChange }: Omit<DefaultOptions, 'anchor'>) => (
     value={useLive(value).topicIds ?? NONE}
     onChange={(ids) => {
       const topicIds = nearestTopics(useEntities.getState().topics, ids);
-      onChange(
-        withChange(value.get(), { topicIds: topicIds.length > 0 ? topicIds : undefined }),
-      );
+      onChange(withChange(value.get(), { topicIds: topicIds.length > 0 ? topicIds : undefined }));
     }}
   />
 );

@@ -37,14 +37,10 @@ const sectionsOf = (document: string): Set<string> =>
     ),
   );
 
-/** It says what will be there. */
-const PLANS = join(ROOT, 'docs/redesign');
-
 /** Agents rely on the documentation to find their way, so it must not name what no longer exists. */
 describe('documentation', () => {
   it('names only files that exist', () => {
-    const present = documents.filter((document) => dirname(document) !== PLANS);
-    const missing = present.flatMap((document) => {
+    const missing = documents.flatMap((document) => {
       const mentioned = readFileSync(document, 'utf8').matchAll(
         /`((?:[\w.@-]+\/)*[\w.-]+\.(?:tsx?|css|cjs|yaml|md))`/g,
       );

@@ -2,7 +2,8 @@ import { baseKeymap, chainCommands, toggleMark } from '@tiptap/pm/commands';
 import { history, redo, undo } from '@tiptap/pm/history';
 import { InputRule, inputRules, undoInputRule } from '@tiptap/pm/inputrules';
 import { keymap } from '@tiptap/pm/keymap';
-import { Fragment, Schema, Slice, type MarkType, type Node } from '@tiptap/pm/model';
+import type { Fragment } from '@tiptap/pm/model';
+import { Schema, Slice, type MarkType, type Node } from '@tiptap/pm/model';
 import { EditorState, Plugin, TextSelection, type Command } from '@tiptap/pm/state';
 import { EditorView } from '@tiptap/pm/view';
 import { readNote, writeNote, type DocInline, type DocLink, type NoteLine } from '@/domain';
@@ -89,7 +90,7 @@ function toNode(note: string): Node {
     });
     return line.create({ kind, number }, pieces);
   });
-  return schema.nodes.doc!.create(null, lines);
+  return schema.nodes.doc.create(null, lines);
 }
 
 const linesIn = (fragment: Fragment): NoteLine[] =>

@@ -15,5 +15,3 @@ export function createRandom(seed: number) {
     pick: <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)]!,
   };
 }
-
-export type Random = ReturnType<typeof createRandom>;
