@@ -44,8 +44,6 @@ import { useDroppedFiles } from './use-dropped-files';
 
 const NEWEST_FIRST: TableLayout = {
   sorting: [{ id: 'created', desc: true }],
-  hiddenColumns: [],
-  columnOrder: [],
   columnWidths: {},
 };
 const NONE: ReadonlySet<string> = new Set();
@@ -81,6 +79,8 @@ export function PageList({ pages, switcher }: PageListProps) {
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState(NONE);
   const [layout, setLayout] = useState(NEWEST_FIRST);
+  /** The columns in an order that was chosen here, without those that were hidden. */
+  const [shown, setShown] = useState<readonly string[]>();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'add' | { linkOf: string } | null>(null);
   const [isPacking, setIsPacking] = useState(false);
@@ -99,7 +99,7 @@ export function PageList({ pages, switcher }: PageListProps) {
   );
   const selected = rows.filter(({ id }) => selection.has(id));
   const archived = pages.filter(({ isArchived }) => isArchived).length;
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       pageColumns({
         renamingId,
@@ -107,6 +107,11 @@ export function PageList({ pages, switcher }: PageListProps) {
         marksArchived: isSearching,
       }),
     [renamingId, isSearching],
+  );
+  const columns = useMemo(
+    () =>
+      shown?.flatMap((id) => allColumns.find((column) => column.id === id) ?? []) ?? allColumns,
+    [shown, allColumns],
   );
 
   const add = async (files: readonly File[]) => {
@@ -244,10 +249,12 @@ export function PageList({ pages, switcher }: PageListProps) {
       <DataTable<RenderPage>
         ref={table}
         label="Pages"
-        rows={sortRows(rows, columns, layout.sorting)}
+        rows={sortRows(rows, allColumns, layout.sorting)}
         columns={columns}
         layout={layout}
         onLayoutChange={(patch) => setLayout((current) => ({ ...current, ...patch }))}
+        onReorder={setShown}
+        onHide={(id) => setShown(columns.flatMap((column) => (column.id === id ? [] : [column.id])))}
         onOpen={openPage}
         selection={selection}
         onSelectionChange={setSelection}

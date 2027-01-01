@@ -20,7 +20,6 @@ import {
   linesOfRows,
   pageEnd,
   placeOf,
-  visibleColumns,
   type DataTableColumn,
   type TableLayout,
 } from './table-model';
@@ -38,9 +37,13 @@ interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
   label: string;
   /** In their order. */
   rows: readonly T[];
+  /** Those that are shown, in their order. */
   columns: readonly DataTableColumn<T>[];
   layout: TableLayout;
   onLayoutChange: (patch: Partial<TableLayout>) => void;
+  /** The same columns in another order. */
+  onReorder: (ids: string[]) => void;
+  onHide: (id: string) => void;
   /** The row shown in the side panel. */
   openId?: string | null;
   /** Tables with the same key resume at the same scroll position. */
@@ -60,9 +63,11 @@ export function DataTable<T extends { id: string }>({
   ref,
   label,
   rows,
-  columns: allColumns,
+  columns,
   layout,
   onLayoutChange,
+  onReorder,
+  onHide,
   onOpen,
   openId = null,
   selection,
@@ -81,7 +86,6 @@ export function DataTable<T extends { id: string }>({
   const scroller = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const orderedIds = useMemo(() => rows.map(({ id }) => id), [rows]);
-  const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
   const lineHeight = lineHeightOf(usePreferences((state) => state.interfaceScale));
   const heights = useMemo(
     () => linesOfRows(rows, columns).map((lines) => rowHeight + (lines - 1) * lineHeight),
@@ -218,9 +222,10 @@ export function DataTable<T extends { id: string }>({
       <div className="w-max min-w-full">
         <DataTableHeader
           columns={columns}
-          allColumns={allColumns}
           layout={layout}
           onLayoutChange={onLayoutChange}
+          onReorder={onReorder}
+          onHide={onHide}
           selectionState={allSelected ? 'all' : selectedVisible > 0 ? 'some' : 'none'}
           onToggleAll={() => onSelectionChange(allSelected ? new Set() : new Set(orderedIds))}
           end={headerEnd}

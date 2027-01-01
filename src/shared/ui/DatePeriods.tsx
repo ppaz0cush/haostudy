@@ -1,10 +1,8 @@
-import type { LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import { ANY_DATE, type DateFilter } from '@/domain';
 import { cn } from '../lib/cn';
 import { formatDay } from '../lib/format';
 import { useLive, type Live } from '../lib/live';
-import { FilterButton } from './FilterButton';
 import { Input } from './Input';
 import { openPopover } from './overlays';
 
@@ -26,36 +24,6 @@ export function describeDates(filter: DateFilter): string {
 
 /** Without a limit, the browser takes years with more digits, which no filter understands. */
 const LAST_DAY = '9999-12-31';
-
-interface DateFilterButtonProps {
-  icon: LucideIcon;
-  label: string;
-  value: Live<DateFilter>;
-  onChange: (value: DateFilter) => void;
-  /** Among many others, it is only an icon in a small window. */
-  isMinor?: boolean;
-}
-
-/** Shows only what is from a time, such as the last seven days or between two dates. */
-export function DateFilterButton({
-  icon,
-  label,
-  value,
-  onChange,
-  isMinor = true,
-}: DateFilterButtonProps) {
-  const current = useLive(value);
-  return (
-    <FilterButton
-      icon={icon}
-      label={label}
-      summary={describeDates(current)}
-      onOpen={(anchor) => openDates(anchor, { label, value, onChange })}
-      onClear={() => onChange(ANY_DATE)}
-      isMinor={isMinor}
-    />
-  );
-}
 
 interface DatePeriodsProps<V> {
   label: string;

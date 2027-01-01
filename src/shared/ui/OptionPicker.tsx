@@ -60,6 +60,7 @@ export function OptionPicker({
   const [pinned] = useState(() => new Set(multiple ? value : []));
   const [edited, setEdited] = useState<{ value: string; isOpen: boolean } | null>(null);
   const highlighted = useRef<string>(undefined);
+  const field = useRef<HTMLInputElement>(null);
   const byValue = new Map(options.map((option) => [option.value, option]));
   const drag = useRowDrag(
     options.map((option) => option.value),
@@ -131,6 +132,7 @@ export function OptionPicker({
       <div className="flex max-h-[min(20rem,var(--available-height,20rem))] w-64 flex-col">
         <div className="border-b border-line p-1.5">
           <Combobox.Input
+            ref={field}
             aria-label={label}
             aria-keyshortcuts={renderEditor && 'F2'}
             placeholder={placeholder}
@@ -151,6 +153,7 @@ export function OptionPicker({
         <Combobox.List className="min-h-0 flex-1 overflow-y-auto p-1 empty:hidden">
           {(item: string) => {
             const option = byValue.get(item);
+            const { onDragEnd, ...handle } = drag.handleFor(item);
             return (
               <Combobox.Item
                 key={item}
@@ -186,10 +189,19 @@ export function OptionPicker({
                     )}
                     {onReorder && name === '' && (
                       <span
-                        {...drag.handleFor(item)}
+                        {...handle}
                         data-handle
                         onMouseDown={(event) => event.stopPropagation()}
                         onClick={(event) => event.stopPropagation()}
+                        // The press has taken the keyboard from the field.
+                        onMouseUp={(event) => {
+                          event.stopPropagation();
+                          field.current?.focus();
+                        }}
+                        onDragEnd={() => {
+                          onDragEnd();
+                          field.current?.focus();
+                        }}
                         title="Drag to another place"
                         className="-my-1 -mr-1.5 flex h-6 shrink-0 cursor-grab items-center text-fg-muted opacity-0 group-data-highlighted:opacity-100"
                       >

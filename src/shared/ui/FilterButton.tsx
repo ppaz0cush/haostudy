@@ -97,6 +97,7 @@ interface ChoiceListProps<T, V> {
   onChange: (value: T[]) => void;
 }
 
+/** The choices of a property with a few fixed values. The list stays open for several of them. */
 export const openChoiceList = <T extends string | number>(
   anchor: HTMLElement,
   list: ChoiceListProps<T, Live<readonly T[]>>,
