@@ -77,6 +77,7 @@ export const PAGES: Readonly<Record<string, Page>> = {
 export const SETTINGS = {
   appearance: { title: 'Appearance', shows: 'How the app looks and behaves. get_settings has it' },
   topics: { title: 'Topics', shows: 'All topics. list_records has them: `kind` topics' },
+  fields: { title: 'Fields', shows: 'In Tech and Life: the types of concepts, and the fields that the user has made' },
   templates: {
     title: 'Templates',
     shows: 'What texts can start with. list_records has them: `kind` templates',

@@ -23,14 +23,17 @@ export const DRAWING_IDS = `CASE WHEN instr(d.blocks, ${DRAWING}) > 0 THEN (
 const DRAWN = `(SELECT json_group_array(l.drawing_id) FROM board_drawings l
   WHERE l.workspace_id = ?1 AND l.board_id = b.id HAVING count(*) > 0)`;
 
-/** What is searched, and which column has the text of it. */
+/** What is searched, and what the text of it is. Only the old workspaces have descriptions, and only Tech has what was missed. */
 const SOURCES = {
-  c: { table: 'concepts', text: 'description' },
-  q: { table: 'questions', text: 'note' },
-  t: { table: 'topics', text: 'description' },
-  b: { table: 'boards', text: 'description' },
-  d: { table: 'documents', text: 'plain_text' },
-  w: { table: 'drawings', text: 'plain_text' },
+  c: {
+    table: 'concepts',
+    text: `iif(c.missed = '', c.description, trim(c.description || char(10) || c.missed, char(10)))`,
+  },
+  q: { table: 'questions', text: 'q.note' },
+  t: { table: 'topics', text: 't.description' },
+  b: { table: 'boards', text: 'b.description' },
+  d: { table: 'documents', text: 'd.plain_text' },
+  w: { table: 'drawings', text: 'w.plain_text' },
 } satisfies Record<string, { table: TableName; text: string }>;
 const EACH = Object.entries(SOURCES);
 export const TABLES: TableName[] = EACH.map(([, { table }]) => table);
@@ -41,9 +44,9 @@ const JOINS = EACH.map(
     `LEFT JOIN ${table} ${name} ON r."table" = '${table}' AND ${name}.workspace_id = ?1 AND ${name}.id = r.id`,
 ).join('\n');
 
-const TEXT = `coalesce(${EACH.map(([name, { text }]) => `${name}.${text}`).join(', ')})`;
+const TEXT = `coalesce(${EACH.map(([, { text }]) => text).join(', ')})`;
 /** In bytes, which the database knows without reading the text. */
-const SIZE = `coalesce(${EACH.map(([name, { text }]) => `octet_length(${name}.${text})`).join(', ')}, 0)`;
+const SIZE = `coalesce(${EACH.map(([, { text }]) => `octet_length(${text})`).join(', ')}, 0)`;
 
 /** What else a concept has in words, which filters look through (`shared/table-filter.ts`). */
 const SIZE_OF_FIELDS = 'coalesce(octet_length(c.missed) + octet_length(c.field_values), 0)';
