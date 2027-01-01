@@ -82,6 +82,49 @@ beforeEach(() => {
   document.body.innerHTML = '';
 });
 
+// The first one, because every page that a test has opened goes on watching the same document.
+it('is quick, also with thousands that have another number by now, and in a table', () => {
+  const steps = Array.from({ length: 3_000 }, (_, index) => index);
+  const words = (step: number) => `Step about ${step * 7} things`;
+  let start = performance.now();
+  open(
+    steps.map((step) => box(`s${step + 1}`, words(step))).join(''),
+    remembered(...steps.map((step): Filled => [['checkbox', `s${step}`, words(step).toLowerCase()], true, OLD])), // prettier-ignore
+  );
+  expect(ticked()).toHaveLength(3_000);
+  expect(performance.now() - start).toBeLessThan(20_000);
+  start = performance.now();
+  const all = open(
+    `<button>Check all</button>${steps.map((step) => box('', words(step))).join('')}`,
+    {},
+    (storage) => {
+      const save = () => storage.setItem('s', JSON.stringify(Array.from(document.querySelectorAll('input'), ({ checked }) => checked))); // prettier-ignore
+      document.querySelector('button')!.addEventListener('click', () => {
+        for (const one of document.querySelectorAll('input')) one.checked = true;
+        save();
+      });
+      document.body.addEventListener('change', save);
+    },
+  );
+  all.click('button');
+  all.click('input');
+  expect(Object.values(all.filled()).filter((one) => JSON.stringify(one) === '[true,"s"]')).toHaveLength(499); // prettier-ignore
+  // The page has them, and there is room for them.
+  expect(JSON.stringify(all.texts()).length).toBeLessThan(100_000);
+  expect(performance.now() - start).toBeLessThan(20_000);
+  start = performance.now();
+  const many = open(`<div>${'<div><input type="checkbox"></div>'.repeat(3_650)}</div>`);
+  many.click('input');
+  expect(Object.values(many.filled())).toEqual([true]);
+  expect(performance.now() - start).toBeLessThan(20_000);
+  start = performance.now();
+  const line = `<tr><td>Exercise</td>${'<td><input type="checkbox"></td>'.repeat(300)}</tr>`;
+  const page = open(`<table>${line.repeat(10)}</table>`);
+  page.click('input');
+  expect(Object.keys(page.filled())).toHaveLength(1);
+  expect(performance.now() - start).toBeLessThan(20_000);
+});
+
 describe('in a page that was made again', () => {
   it('the same words are the same step, whatever its number is now', () => {
     const { memory } = open(
@@ -759,47 +802,5 @@ describe('filling in', () => {
     vi.useRealTimers();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(drawn).toBeLessThan(30);
-  });
-
-  it('is quick, also with thousands that have another number by now, and in a table', () => {
-    const steps = Array.from({ length: 3_000 }, (_, index) => index);
-    const words = (step: number) => `Step about ${step * 7} things`;
-    let start = performance.now();
-    open(
-      steps.map((step) => box(`s${step + 1}`, words(step))).join(''),
-      remembered(...steps.map((step): Filled => [['checkbox', `s${step}`, words(step).toLowerCase()], true, OLD])), // prettier-ignore
-    );
-    expect(ticked()).toHaveLength(3_000);
-    expect(performance.now() - start).toBeLessThan(20_000);
-    start = performance.now();
-    const all = open(
-      `<button>Check all</button>${steps.map((step) => box('', words(step))).join('')}`,
-      {},
-      (storage) => {
-        const save = () => storage.setItem('s', JSON.stringify(Array.from(document.querySelectorAll('input'), ({ checked }) => checked))); // prettier-ignore
-        document.querySelector('button')!.addEventListener('click', () => {
-          for (const one of document.querySelectorAll('input')) one.checked = true;
-          save();
-        });
-        document.body.addEventListener('change', save);
-      },
-    );
-    all.click('button');
-    all.click('input');
-    expect(Object.values(all.filled()).filter((one) => JSON.stringify(one) === '[true,"s"]')).toHaveLength(499); // prettier-ignore
-    // The page has them, and there is room for them.
-    expect(JSON.stringify(all.texts()).length).toBeLessThan(100_000);
-    expect(performance.now() - start).toBeLessThan(20_000);
-    start = performance.now();
-    const many = open(`<div>${'<div><input type="checkbox"></div>'.repeat(3_650)}</div>`);
-    many.click('input');
-    expect(Object.values(many.filled())).toEqual([true]);
-    expect(performance.now() - start).toBeLessThan(20_000);
-    start = performance.now();
-    const line = `<tr><td>Exercise</td>${'<td><input type="checkbox"></td>'.repeat(300)}</tr>`;
-    const page = open(`<table>${line.repeat(10)}</table>`);
-    page.click('input');
-    expect(Object.keys(page.filled())).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(20_000);
   });
 });

@@ -56,7 +56,8 @@ test('a table view of an AI is there at once, shows what it found, and goes with
 async function deleteKey(page: Page): Promise<string[]> {
   await page.goto('/concepts/cpt_idempotency-key');
   const related = page.getByRole('main').getByRole('region');
-  await expect(related.first()).toBeVisible();
+  // What the server has to look for comes last.
+  await expect(related.filter({ hasText: 'Appears in' })).toBeVisible();
   const before = await related.allInnerTexts();
   await page.getByRole('button', { name: 'Concept actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
