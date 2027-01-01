@@ -40,7 +40,10 @@ export function takeBackStep(
     const current = tx.get(collection, id);
     if (!after) {
       if (!current) tx.put(collection, before);
-    } else if (collection === 'practiceResults' && before.rating !== after.rating) {
+    } else if (
+      collection === 'practiceResults' &&
+      (before.rating !== after.rating || before.practicedAt !== after.practicedAt)
+    ) {
       takeBackCorrectedResult(tx, before, after);
     } else if (current && !settled.has(id)) {
       tx.update(

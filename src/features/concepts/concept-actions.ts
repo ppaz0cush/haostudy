@@ -1,4 +1,4 @@
-import { CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
+import { CalendarClock, CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
 import { copyText, transact, useEntities } from '@/data';
 import {
   choicesOf,
@@ -12,10 +12,11 @@ import {
   type ConceptPatch,
   type Id,
 } from '@/domain';
+import { openDatesEditor } from '@/features/fields';
 import { openHistory } from '@/features/history';
 import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
 import { reasonOf } from '@/shared/lib/format';
-import type { MenuEntry, MenuItem } from '@/shared/ui/menu-types';
+import type { MenuEntry, MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
 import { nameOf } from './concept-name';
 import { removeConcepts } from './deleting/remove-concepts';
@@ -56,6 +57,8 @@ const typeEntries = ({ id, typeId }: Concept): MenuItem[] =>
   }));
 
 export interface ConceptMenuOptions {
+  /** Where a popup of an entry belongs. */
+  anchor: PopupAnchor;
   /** Whether it fills the window already. */
   isPage?: boolean;
   /** Called after it has disappeared, where it is open. */
@@ -65,7 +68,7 @@ export interface ConceptMenuOptions {
 /** What can be done with one concept, wherever it is shown. */
 export const conceptMenu = (
   concept: Concept,
-  { isPage, onDeleted }: ConceptMenuOptions = {},
+  { anchor, isPage, onDeleted }: ConceptMenuOptions,
 ): MenuEntry[] => {
   const { id } = concept;
   const path = routes.concept(id);
@@ -105,6 +108,11 @@ export const conceptMenu = (
       label: 'Version history…',
       icon: History,
       onSelect: () => openHistory({ collection: 'concepts', id }),
+    },
+    {
+      label: 'Created and modified…',
+      icon: CalendarClock,
+      onSelect: () => openDatesEditor(anchor, id),
     },
     { type: 'separator' },
     {
