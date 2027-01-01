@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { sha256Of } from '../checksum.ts';
 import { Refusal } from '../command.ts';
-import { MANIFEST_PATH, readText, type Contents } from './contents.ts';
+import { MANIFEST_PATH, parseOrEmpty, readText, type Contents } from './contents.ts';
 
 const manifestSchema = z.object({
   app: z.literal('haostudy'),
-  /** Of the backup itself. The data has its own version. */
-  format: z.literal(1),
+  /** Of the backup itself. The data has its own version. 1 was before there were Tech and Life. */
+  format: z.literal(2),
   createdAt: z.string(),
   /** The commit of the app that made it. */
   commit: z.string(),
@@ -31,18 +31,14 @@ export async function readManifest(contents: Contents): Promise<Manifest | null>
     return manifestSchema.parse(JSON.parse(text));
   } catch (error) {
     const { app, format } = parseOrEmpty(text);
-    if (app === 'haostudy' && typeof format === 'number' && format > 1) {
-      throw new Refusal('This backup was made by a newer version of HaoStudy. Use that version.');
+    if (app === 'haostudy' && typeof format === 'number' && format !== 2) {
+      throw new Refusal(
+        format > 2
+          ? 'This backup was made by a newer version of HaoStudy. Use that version.'
+          : 'This backup is from before Tech and Life, and cannot be opened any more. Its texts can still be read: unpack it and open index.html.',
+      );
     }
     throw new Refusal(`${MANIFEST_PATH} is damaged: ${(error as Error).message}`);
-  }
-}
-
-function parseOrEmpty(text: string): { app?: unknown; format?: unknown } {
-  try {
-    return (JSON.parse(text) ?? {}) as object;
-  } catch {
-    return {};
   }
 }
 

@@ -7,6 +7,7 @@ import { currentSchemaVersion } from '@/contract';
 import { createZip, type ZipEntry } from '@/data/zip';
 import { readBuild } from '../build-information.ts';
 import { sha256Of } from '../checksum.ts';
+import { isCurrent, spaceOf } from '../../server/workspaces/workspaces.ts';
 import { Refusal } from '../command.ts';
 import { REPOSITORY } from '../data/folder.ts';
 import { readMigrations } from '../data/migrations.ts';
@@ -20,7 +21,7 @@ import { writeCurrentContent } from './current-content.ts';
 import { writeDump } from './dump.ts';
 import { fetchFiles } from './files.ts';
 import type { Manifest } from './manifest.ts';
-import { README } from './readme.ts';
+import { INDEX, README } from './readme.ts';
 
 /** Most belong to one installation. Whoever finds a backup must not be able to sign in with it. */
 const NOT_INCLUDED: Record<NotCopiedTable, string> = {
@@ -38,29 +39,32 @@ const NOT_INCLUDED: Record<NotCopiedTable, string> = {
 };
 
 /**
- * Writes everything that a source has into one archive. It contains what Settings downloads, under the same names, so
- * that the app can restore it, too.
+ * Writes everything that a source has into one archive. For each workspace, it contains what Settings downloads there, so that the
+ * app can restore it, too.
  */
 export async function writeArchive(source: Source, target: string): Promise<Manifest> {
   requirePresentVersion(source);
-  const current = readWorkspaces(source.db).find(({ status }) => status === 'current');
-  if (!current) throw new Refusal(`There is nothing to back up in ${source.description} yet.`);
   const temporary = temporaryFolder();
   try {
     const files = await fetchFiles(source, temporary.path);
     const createdAt = new Date().toISOString();
-    const records = readRecords(source.db, current.id);
-    const used = new Set(records.attachments.map(({ sha256 }) => sha256));
+    const present = readWorkspaces(source.db)
+      .filter(isCurrent)
+      .map((workspace) => ({
+        space: spaceOf(workspace),
+        records: readRecords(source.db, workspace.id),
+      }));
+    const used = new Set(
+      present.flatMap(({ records }) => records.attachments.map(({ sha256 }) => sha256)),
+    );
     const dump = join(temporary.path, DUMP_PATH);
     writeDump(source.db, dump);
     const entries: ZipEntry[] = [
       { path: 'README.txt', content: new Blob([README]) },
-      ...(await writeCurrentContent(
-        source.db,
-        records,
-        files.found,
-        `A backup from ${createdAt.slice(0, 10)}:`,
-      )),
+      { path: 'index.html', content: new Blob([INDEX]) },
+      ...present.flatMap(({ space, records }) =>
+        writeCurrentContent(source.db, space, records, files.found),
+      ),
       { path: DUMP_PATH, content: await openAsBlob(dump), compress: true },
       ...[...files.found]
         .filter(([sha256]) => !used.has(sha256))
@@ -68,7 +72,7 @@ export async function writeArchive(source: Source, target: string): Promise<Mani
     ];
     const manifest: Manifest = {
       app: 'haostudy',
-      format: 1,
+      format: 2,
       createdAt,
       commit: readBuild(REPOSITORY).commit,
       source: source.description,
