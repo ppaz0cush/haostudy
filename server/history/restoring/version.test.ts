@@ -1,9 +1,7 @@
-import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ContentVersions } from '@/contract';
-import { ONE_OF_EACH } from '../../testing/one-of-each';
 import { startProgram, type Program } from '../../testing/program';
-import { concept, drawing, removal, text } from '../../testing/records';
+import { concept, removal, text } from '../../testing/records';
 
 let program: Program;
 beforeEach(async () => {
@@ -108,48 +106,5 @@ describe('an earlier version of a text', () => {
     const restore = async (id: string) =>
       program.ask('POST', `/documents/${id}/restore`, { revision: await first('documents', id) });
     expect(await restore('doc_1')).toMatchObject({ error: { code: 'inconsistent' } });
-  });
-});
-
-describe('an earlier version of a drawing', () => {
-  const [old, now] = ['{"elements":[{"id":"cũ 🎨"}]}', '{"elements":[]}'];
-  const later = '2026-05-01T00:00:00.000Z';
-  const picture = ONE_OF_EACH.attachments;
-  const read = () =>
-    env.DB.prepare('SELECT content, preview, plain_text AS words FROM drawings WHERE id = ?1')
-      .bind('drw_1')
-      .first();
-
-  it('comes back without the picture of the present one', async () => {
-    await env.DB.prepare("INSERT INTO files (sha256, size, stored_at) VALUES (?1, 11, '')")
-      .bind(picture.sha256)
-      .run();
-    await program.store([
-      drawing('drw_1', old),
-      text('doc_1', 'words', ['drw_1']),
-      concept('cpt_1', { documentId: 'doc_1' }),
-      { table: 'attachments', id: picture.id, value: picture },
-    ]);
-    const { value } = drawing('drw_1', now, later);
-    await program.store([
-      {
-        table: 'drawings',
-        id: 'drw_1',
-        value: {
-          ...value!,
-          plainText: 'now',
-          preview: { attachmentId: picture.id, width: 10, height: 10 },
-        } as never,
-      },
-    ]);
-    const revision = await first('drawings', 'drw_1');
-    expect(await program.ask('POST', '/drawings/drw_1/restore', { revision })).toEqual({
-      id: 'drw_1',
-      version: expect.any(String) as string,
-      owner: null,
-    });
-    expect(await read()).toEqual({ content: old, preview: null, words: 'drw_1' });
-    expect(await env.DB.prepare('SELECT id FROM attachments').first()).toBeNull();
-    expect((await versions('drawings', 'drw_1')).earlier).toHaveLength(2);
   });
 });

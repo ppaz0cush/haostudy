@@ -3,7 +3,7 @@ import { nowIso, type DocBlock, type Id } from '@/domain';
 import { textEdit } from '../../documents/documents';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
-import { edit, editRecord, type Edit, type Editor } from '../../shared/edit';
+import { edit, type Edit, type Editor } from '../../shared/edit';
 import { NAMES } from '../../shared/references';
 import { CURRENT_WORKSPACE, isOneOf, select, withIds } from '../../shared/selection';
 import { requireVersion } from '../../shared/steps';
@@ -11,7 +11,7 @@ import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { findDrawingsThen } from '../drawings-then';
 import { readEarlier, readVersions } from '../records';
-import type { RestoredPage, RestoredVersion } from './schema';
+import type { RestoredPage } from './schema';
 
 /** Puts an earlier version of a text in place of the present one, which becomes a version itself. `seen` is the present one that the caller has read. */
 export async function restoreText(
@@ -27,7 +27,7 @@ export async function restoreText(
 
 /**
  * The same with each drawing of the page as it was at that time, in one step. All that it replaces become versions of the same moment, so going back to the text from before brings its
- * drawings back as well. A drawing that is gone stays away, and one of which that moment is not kept gets the nearest one (`findDrawingsThen`). An AI never changes a drawing, so it only has `restoreText`.
+ * drawings back as well. A drawing that is gone stays away, and one of which that moment is not kept gets the nearest one (`findDrawingsThen`). Programs and AIs never change a drawing, so they only have `restoreText`.
  */
 export const restorePage = (editor: Editor, given: Id, revision: number): Promise<RestoredPage> =>
   edit(editor, async (): Promise<Edit<RestoredPage>> => {
@@ -108,27 +108,6 @@ function putDrawingBack(
   if (!present || present.content === content) return;
   copy.update('drawings', id, { content, plainText, preview: null, updatedAt: nowIso() });
   if (present.preview) copy.remove('attachments', present.preview.attachmentId);
-}
-
-/** The same as `restoreText` for a drawing. */
-export async function restoreDrawing(
-  editor: Editor,
-  id: Id,
-  revision: number,
-  seen?: string,
-): Promise<RestoredVersion> {
-  const { content, plainText } = await findVersion(editor.db, 'drawings', id, revision);
-  return editRecord(editor, {
-    table: 'drawings',
-    id,
-    keepsVersion: true,
-    load: [pictureOf([id])],
-    change: (copy) => {
-      requireVersion(copy.found('drawings', id).version, seen);
-      putDrawingBack(copy, { id, content, plainText });
-      return { id, version: copy.found('drawings', id).version, owner: null };
-    },
-  });
 }
 
 async function findVersion<K extends ContentTable>(

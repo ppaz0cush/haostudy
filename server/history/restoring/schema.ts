@@ -55,26 +55,12 @@ export const versionChoiceSchema = named(
   { revision: 398 },
 );
 
-export const restoredVersionSchema = named(
-  'RestoredVersion',
-  z.object({
-    id: z.string().meta({ description: 'The id of the document or drawing' }),
-    version: versionField,
-    owner: documentSchema.shape.owner.meta({
-      description: 'Whose text this is. Null for a drawing',
-    }),
-  }),
-  {
-    id: 'doc_cpt_cache_aside',
-    version: '413-3f9a1c07',
-    owner: { type: 'concept', id: 'cpt_cache_aside', title: 'Cache-aside' },
-  },
-);
-export type RestoredVersion = z.output<typeof restoredVersionSchema>;
-
 export const restoredPageSchema = named(
   'RestoredPage',
-  restoredVersionSchema.extend({
+  z.object({
+    id: z.string().meta({ description: 'The id of the document' }),
+    version: versionField,
+    owner: documentSchema.shape.owner.meta({ description: 'Whose text this is' }),
     before: z.int().nullable().meta({
       description:
         'The revision of what was there until now. Going back to that one takes this back. Null when there was no text, or the same one',
