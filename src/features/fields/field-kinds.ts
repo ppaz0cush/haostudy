@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { Field, FieldHolds, FieldValue } from '@/domain';
+import type { Live } from '@/shared/lib/live';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { CHOICES } from './kinds/choices';
 import { DATE } from './kinds/date';
@@ -21,14 +22,14 @@ export interface FieldKind {
   /** The value in a cell, on a card and on the page of a concept. Only shown when there is one. */
   Value: ComponentType<ValueProps>;
   /**
-   * Lets the user choose or write another value, in a popup beside `anchor`. `onChange` is called for each change at once; undefined takes the value away. With several
-   * concepts at a time, `value` is what all of them have.
+   * Lets the user choose or write another value, in a popup beside `anchor`. `onChange` is called with each new value; undefined takes it away. With several concepts at a time,
+   * `value` is what all of them have. It can change while the popup is open, for example in another tab.
    */
   edit: (
     anchor: PopupAnchor,
     given: {
       field: Field;
-      value: FieldValue | undefined;
+      value: Live<FieldValue | undefined>;
       onChange: (value: FieldValue | undefined) => void;
     },
   ) => void;

@@ -7,8 +7,6 @@ import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { ColorChoice } from './ColorChoice';
 import { fieldActions } from './field-actions';
 
-const NOTHING = 'nothing';
-
 interface ChoicePickerProps {
   fieldId: Id;
   value: readonly Id[];
@@ -32,19 +30,14 @@ export function ChoicePicker({
   const all = useEntities((state) => state.choices);
   const choices = choicesOf(all.values(), fieldId);
   const noun = fieldId === TYPE_FIELD_ID ? 'type' : 'choice';
-  return (
+  const picker = (
     <OptionPicker
       label={`Choose a ${noun}`}
       placeholder={`Find or create a ${noun}…`}
-      options={[
-        ...choices.map(({ id, name, color }) => ({ value: id, label: name, tone: color })),
-        ...(canBeEmpty && !isMultiple && value.length > 0
-          ? [{ value: NOTHING, label: 'Empty', fixed: true }]
-          : []),
-      ]}
+      options={choices.map(({ id, name, color }) => ({ value: id, label: name, tone: color }))}
       value={value}
       multiple={isMultiple}
-      onChange={(next) => onChange(next.filter((id) => id !== NOTHING))}
+      onChange={onChange}
       onDone={onDone}
       onCreate={(name) => {
         const choice = fieldActions.createChoice(fieldId, name);
@@ -54,6 +47,25 @@ export function ChoicePicker({
         <ChoiceEditor choiceId={id} onDone={onBack} backLabel={`Back to all ${noun}s`} />
       )}
     />
+  );
+  if (isMultiple || !canBeEmpty) return picker;
+  // Not in the list, where whoever makes a choice called “None” would find it first. It is there as well when several concepts have different ones.
+  return (
+    <div>
+      {picker}
+      <div className="border-t border-line p-1">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            onChange([]);
+            onDone();
+          }}
+          className="w-full justify-start px-2"
+        >
+          Clear
+        </Button>
+      </div>
+    </div>
   );
 }
 

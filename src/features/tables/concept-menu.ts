@@ -7,15 +7,21 @@ import { plural } from '@/shared/lib/format';
 import { SHORTCUTS } from '@/shared/shortcuts';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 
+/** Those that he can change for so many concepts. One text for several would take the place of what he has written in each of them. */
+export const changeable = (facts: readonly ConceptFact[], count: number): ConceptFact[] =>
+  facts.filter(({ edit, text }) => edit && (count === 1 || !text));
+
 /** An entry for each of these facts that can be changed. */
 export const factEntries = (
   facts: readonly ConceptFact[],
   ids: readonly Id[],
   anchor: PopupAnchor,
 ): MenuEntry[] =>
-  facts.flatMap(({ label, icon, edit }) =>
-    edit ? [{ label: `${label}…`, icon, onSelect: () => edit(anchor, ids) }] : [],
-  );
+  changeable(facts, ids.length).map(({ label, icon, edit }) => ({
+    label: `${label}…`,
+    icon,
+    onSelect: () => edit?.(anchor, ids),
+  }));
 
 /** Those that are ready-made one by one, and his own ones in a list, because there can be many. */
 function allFacts(

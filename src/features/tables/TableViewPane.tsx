@@ -19,7 +19,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { AddExampleContent } from './AddExampleContent';
 import { ColumnsButton } from './ColumnsButton';
-import { factEntries } from './concept-menu';
+import { changeable, factEntries } from './concept-menu';
 import { clearFilter, isFiltered, TableFilters } from './filters/TableFilters';
 import { layoutOf } from './layouts';
 import type { OpenTableView } from './open-view';
@@ -55,7 +55,8 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
   const selected = concepts.filter((concept: Concept) => selection.has(concept.id));
   const selectedIds = selected.map((concept) => concept.id);
 
-  const ownFacts = facts.filter(({ own }) => own);
+  const forAll = changeable(facts, selected.length);
+  const ownFacts = forAll.filter(({ own }) => own);
   const table = useRef<DataTableHandle>(null);
   const goToTable = useTableKeys(table);
 
@@ -79,16 +80,14 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
       </div>
       {selected.length > 0 ? (
         <SelectionBar label={plural(selected.length, 'concept')} onClear={() => select(NONE)}>
-          {facts.map(
+          {forAll.map(
             ({ name, label, icon, edit, own }) =>
-              edit &&
-              !own &&
-              name !== 'missed' && (
+              !own && (
                 <Button
                   key={name}
                   size="sm"
                   icon={icon}
-                  onClick={({ currentTarget }) => edit(currentTarget, selectedIds)}
+                  onClick={({ currentTarget }) => edit?.(currentTarget, selectedIds)}
                 >
                   {label}
                 </Button>

@@ -11,7 +11,7 @@ export const TEXT: FieldKind = {
   edit: (anchor, { field, value, onChange }) =>
     openTextEditor(anchor, {
       label: field.name,
-      value: typeof value === 'string' ? value : '',
+      value: { ...value, get: () => String(value.get() ?? '') },
       onChange: (text) => onChange(text || undefined),
     }),
 };
