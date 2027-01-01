@@ -25,7 +25,7 @@ export function AddPageDialog({ onChooseFiles, onAdd, onClose }: AddPageDialogPr
       open
       onOpenChange={onClose}
       title="Add page"
-      description="Everybody who has its link can open it at once, without a password. You can also drop files into the list, or press Ctrl+V there."
+      description="Only you can open it, until you make it public. You can also drop files into the list, or press Ctrl+V there."
       className="w-[min(36rem,calc(100vw-2rem))]"
     >
       <form

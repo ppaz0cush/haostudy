@@ -80,7 +80,7 @@ the user    HaoStudy, "Share"                ──► /api/v1/sharing ──►
 - **`render/door` is a second Worker** with an address of its own, and passes on whatever it is asked. It can reach only `Pages`, no data and no other route. It uses `public/notice.ts`, so nothing there may need the rest of the server. What it has itself are the
   files of the page for strangers, so that they cost no requests.
 - **What is private gets the answer of what does not exist:** `nothingHere`, after the same look into the database. A kind that finds out later that there is nothing returns null, and never an answer of its own. What cannot be a link never asks the database, because anybody can send requests.
-- **Nothing there knows the session of HaoStudy,** and nothing may set one. A page of Render can run any script at this address.
+- **Nothing there knows the session of HaoStudy,** and nothing may set one. A page of Render can run any script at this address. He himself comes to a private page with a [pass for it](#render).
 - **`public/concept` is a list of what is sent,** not of what is left out: `text.ts` for blocks and styles, `drawing.ts` for drawings, `links.ts` for everything that leads somewhere. Something new in the app stays at home until somebody has decided about it there; the compiler or `allowed.test.ts` asks for that. Each
   request looks at the page as it is saved, so a file or a drawing can be had only as long as the page shows it.
 - **What ends it are triggers** (`0004_public_links.sql`): deleting the concept, and putting data aside.
@@ -90,7 +90,18 @@ the user    HaoStudy, "Share"                ──► /api/v1/sharing ──►
 
 ## Render
 
-Pages of HTML, at [the same address](../docs/decisions/0020-render.md). They are no records and belong to no workspace: `/api/v1/render/pages` is for the user in the app, `pages.ts` reads and writes them, and `send.ts` is what strangers get.
+Pages of HTML, at [the same address](../docs/decisions/0020-render.md). They are no records and belong to no workspace: `/api/v1/render/pages` is for the user in the app, `pages.ts` reads and writes them, and `send.ts` is what strangers get of one that is public.
+
+[A private one](../docs/decisions/0028-private-pages.md) is only for him:
+
+```
+HaoStudy    /render#open=<link>                 ──► POST /api/v1/render/open ──► passes.ts: a ticket, for a minute and once
+the browser <address>/<link>?haostudy-ticket=…  ──► private.ts takes it       ──► 303 to /<link>, with the pass as a cookie for this page
+            <address>/<link>                    ──► private.ts               ──► the HTML, as a stranger for every other page
+```
+
+- **Everything about who gets a private page is in `private.ts`** and its answer for everybody else is null, which becomes `nothingHere`. It looks at how the browser asks, because a script of another page sends the pass along as well.
+- **Nothing makes a page public but `isPublic: true`** in a change from the user. `addPage` cannot, and no other change does.
 
 - **HTML is never sent as a page from the address of the app.** It could do there whatever the user can. The app gets it like every other file, as something to download.
 - The routes are only for a browser that has signed in, also for reading. `server/ai/complete/exceptions.ts` says so, and a test tries them with a key.

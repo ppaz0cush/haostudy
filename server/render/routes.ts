@@ -1,14 +1,19 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
   newRenderPageSchema,
+  openRenderPageSchema,
   renderPageChangeSchema,
   type RenderPage,
   type RenderPages,
 } from '@/contract';
 import { requireBrowser } from '../auth/access';
 import { answers, body, createRouter, described } from '../http/router';
-import { addPage, changePage, listPages, removePage } from './pages';
 import { publicAddress } from '../public/address';
+import { findPublic } from '../public/links';
+import { ApiError } from '../http/errors';
+import { addPage, changePage, listPages, removePage } from './pages';
+import { createTicket } from './passes';
+import { TICKET_IN_ADDRESS } from './private';
 
 const tags = ['Render'];
 const page = described<RenderPage>('The page as it is now');
@@ -23,7 +28,7 @@ renderRoutes
       method: 'get',
       path: '/render/pages',
       tags,
-      summary: 'All pages, and the address at which everybody can open them',
+      summary: 'All pages, and the address at which they are',
       responses: answers(described<RenderPages>('The address and the pages'), 'The newest first'),
     }),
     async (c) =>
@@ -34,7 +39,8 @@ renderRoutes
       method: 'post',
       path: '/render/pages',
       tags,
-      summary: 'Adds a page that everybody can open. Its HTML is stored before, with PUT /files',
+      summary:
+        'Adds a page that only the user can open. Its HTML is stored before, with PUT /files',
       request: { body: body(newRenderPageSchema) },
       responses: answers(page, 'The new page'),
     }),
@@ -45,12 +51,35 @@ renderRoutes
       method: 'patch',
       path: '/render/pages/{id}',
       tags,
-      summary: 'Changes the title, the link or the HTML of a page, or whether it is archived',
+      summary:
+        'Changes the title, the link or the HTML of a page, whether it is archived, and who can open it',
       request: { params, body: body(renderPageChangeSchema) },
       responses: answers(page, 'The changed page'),
     }),
     async (c) =>
       c.json(await changePage(c.env.DB, c.req.valid('param').id, c.req.valid('json')), 200),
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/render/open',
+      tags,
+      summary:
+        'Where this browser can open a page. The address of a private one has a ticket in it that is valid for a minute and once',
+      request: { body: body(openRenderPageSchema) },
+      responses: answers(z.object({ url: z.string() }), 'The address to go to'),
+    }),
+    async (c) => {
+      const { link } = c.req.valid('json');
+      const { DB } = c.env;
+      const url = new URL(`/${link}`, publicAddress(c.env, c.req.url));
+      if (!(await findPublic(DB, link))) {
+        const ticket = await createTicket(DB, link, c.get('session').id);
+        if (!ticket) throw new ApiError('not_found', 'There is no page with this link any more');
+        url.searchParams.set(TICKET_IN_ADDRESS, ticket);
+      }
+      return c.json({ url: url.href }, 200);
+    },
   )
   .openapi(
     createRoute({

@@ -14,7 +14,7 @@ import { createZip, openZip } from './zip';
 interface RenderState {
   /** Null until they were loaded. */
   pages: readonly RenderPage[] | null;
-  /** Where everybody finds them: a page is at `<address>/<link>`. */
+  /** Where they are: a page is at `<address>/<link>`. */
   address: string;
 }
 export const useRender = create<RenderState>()(() => ({ pages: null, address: '' }));
@@ -64,8 +64,8 @@ export async function changeRenderPage(
   page: RenderPage,
   change: RenderPageChange,
 ): Promise<RenderPage> {
-  const { id, title, link, sha256, isArchived } = page;
-  const before = { title, link, sha256, isArchived };
+  const { id, title, link, sha256, isArchived, isPublic } = page;
+  const before = { title, link, sha256, isArchived, isPublic };
   const changed = Object.keys(change) as (keyof RenderPageChange)[];
   const saved = await save({
     show: () => showChange(id, change),
@@ -75,6 +75,21 @@ export async function changeRenderPage(
   });
   showChange(id, { size: saved.size, updatedAt: saved.updatedAt });
   return saved;
+}
+
+/** Where this browser can open a page, such as "kafka#ack", also when it is private. What follows the link goes along. */
+export async function findRenderPage(page: string): Promise<string> {
+  // Only its path counts: nothing in the address of this page can lead to another website.
+  const asked = new URL(`/${page}`, window.location.origin);
+  const link = asked.pathname
+    .slice(1)
+    .toLowerCase()
+    .replace(/\.html?$/, '');
+  const { url } = await connection.send<{ url: string }>('POST', '/render/open', { link });
+  const found = new URL(url);
+  for (const [name, value] of asked.searchParams) found.searchParams.append(name, value);
+  found.hash = asked.hash;
+  return found.href;
 }
 
 /** For good. */
@@ -93,7 +108,7 @@ async function store(html: Blob): Promise<string> {
   return sha256;
 }
 
-/** Everybody can open it from now on. With the same id, it can be tried again when the answer was lost. */
+/** Only he can open it. With the same id, it can be tried again when the answer was lost. */
 export async function addRenderPage(
   html: Blob,
   details: Omit<NewRenderPage, 'sha256'>,

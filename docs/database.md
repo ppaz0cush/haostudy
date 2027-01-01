@@ -37,7 +37,7 @@ says what a record looks like (`MIGRATIONS` in `src/contract/migrations.ts`).
 | Files                                       | `files`, `files_total`, `uploads`                                                                                                                                                                                    |
 | Settings and access                         | `settings`, `credentials`, `sessions`, `known_browsers`, `failed_sign_ins`, `remembered_answers`, `ai_tokens`                                                                                                        |
 | [What is public](decisions/0027-sharing.md) | `public_links`: what is in it, everybody can open, and everything else is private                                                                                                                                    |
-| [Render](decisions/0020-render.md)          | `render_pages`, which belong to no workspace                                                                                                                                                                         |
+| [Render](decisions/0020-render.md)          | `render_pages`, which belong to no workspace, and `render_passes`, with which his browser opens private ones                                                                                                         |
 
 - **A new field of the user is no new column.** All values of a concept are in `concepts.field_values`, as JSON by the id of the field. An id in it can be that of a field or choice that was deleted, so it is no reference, and everything that
   reads it has to get along with that.

@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react';
+import { Copy, Globe, Lock } from 'lucide-react';
 import type { RenderPage } from '@/contract';
 import { cn } from '@/shared/lib/cn';
 import { formatSize } from '@/shared/lib/format';
@@ -7,7 +7,7 @@ import { CELL_TEXT, type DataTableColumn } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { Tag } from '@/shared/ui/Tag';
-import { addressOf, changePage, copyLink } from './page-actions';
+import { addressOf, changePage, copyLink, hrefOfPage } from './page-actions';
 
 interface ColumnOptions {
   renamingId: string | null;
@@ -47,7 +47,7 @@ export const pageColumns = ({
       ) : (
         <>
           <a
-            href={addressOf(page)}
+            href={hrefOfPage(page)}
             target="_blank"
             rel="noopener noreferrer"
             title={page.title}
@@ -87,6 +87,28 @@ export const pageColumns = ({
         </Button>
       </>
     ),
+  },
+  {
+    id: 'access',
+    header: 'Access',
+    width: 88,
+    compare: (a, b) => Number(b.isPublic) - Number(a.isPublic),
+    render: ({ isPublic }) => {
+      const Icon = isPublic ? Globe : Lock;
+      return (
+        <span
+          title={
+            isPublic
+              ? 'Everybody who has the link can open it'
+              : 'Only you can open it, in HaoStudy'
+          }
+          className={cn('flex items-center gap-1.5', !isPublic && 'text-fg-muted')}
+        >
+          <Icon size={13} aria-hidden className="shrink-0" />
+          {isPublic ? 'Public' : 'Private'}
+        </span>
+      );
+    },
   },
   {
     id: 'size',

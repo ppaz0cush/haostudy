@@ -6,6 +6,8 @@ import { signedInClient, type Client } from '../testing/client';
 import { resetDatabase } from '../testing/database';
 import door from './door/index';
 import { isPublicAddress, publicAddress } from '../public/address';
+import { sendPublic } from '../public/send';
+import { startProgram } from '../testing/program';
 
 /** With a script, an accent and an emoji. */
 const HTML = '<!doctype html><title>Đồng bộ</title><script>document.title += " 🎯"; 1 < 2</script>';
@@ -38,8 +40,13 @@ const pageWith = async (page: Partial<NewRenderPage> & { html?: string } = {}) =
   };
   return complete;
 };
-const add = async (page?: Parameters<typeof pageWith>[0]) =>
+/** One that is private, as every new one. */
+const addPrivate = async (page?: Parameters<typeof pageWith>[0]) =>
   user.ask<RenderPage>('POST', '/render/pages', await pageWith(page));
+const add = async (page?: Parameters<typeof pageWith>[0]) => {
+  const added = await addPrivate(page);
+  return added.error ? added : change(added.id, { isPublic: true });
+};
 const change = (id: string, changes: RenderPageChange) =>
   user.ask<RenderPage>('PATCH', `/render/pages/${id}`, changes);
 const list = async () => (await user.ask<RenderPages>('GET', '/render/pages')).pages;
@@ -55,7 +62,7 @@ const seen = async (path: string) => {
 describe('the user', () => {
   it('adds pages, and has them in a list with the newest first', async () => {
     const createdAt = '2026-06-20T05:06:07.000Z';
-    const old = await add({ title: ' Cũ 🎯 ', link: 'old', isArchived: true, createdAt });
+    const old = await addPrivate({ title: ' Cũ 🎯 ', link: 'old', isArchived: true, createdAt });
     expect(old).toEqual({
       id: old.id,
       title: 'Cũ 🎯',
@@ -63,6 +70,7 @@ describe('the user', () => {
       sha256: await store(HTML),
       size: new TextEncoder().encode(HTML).byteLength,
       isArchived: true,
+      isPublic: false,
       createdAt,
       updatedAt: expect.stringMatching(/^20/),
     });
@@ -135,6 +143,282 @@ describe('the user', () => {
   });
 });
 
+describe('whether a page is public', () => {
+  it('is decided by the user alone: a new one is private, and everything else leaves that as it is', async () => {
+    const page = await addPrivate();
+    expect(page.isPublic).toBe(false);
+    expect(await seen('/kafka')).toBe(404);
+    for (let time = 0; time < 2; time++) {
+      expect(await change(page.id, { isPublic: true })).toMatchObject({ isPublic: true });
+    }
+    expect(await seen('/kafka')).toBe(HTML);
+    for (const changes of [
+      { isArchived: true },
+      { title: 'ACK' },
+      { link: 'ack' },
+      { sha256: await store('new') },
+      { isArchived: false },
+    ]) {
+      expect((await change(page.id, changes)).isPublic, JSON.stringify(changes)).toBe(true);
+    }
+    expect(await seen('/ack')).toBe('new');
+    for (let time = 0; time < 2; time++) {
+      expect(await change(page.id, { isPublic: false })).toMatchObject({ isPublic: false });
+    }
+    expect(await seen('/ack')).toBe(404);
+    // In one step, it is the new link that is public, and not the one from before.
+    await change(page.id, { link: 'kafka', isPublic: true });
+    expect([await seen('/kafka'), await seen('/ack')]).toEqual(['new', 404]);
+  });
+
+  it('ends with the page: another one that gets its link is private', async () => {
+    const { id } = await add();
+    await user.ask('DELETE', `/render/pages/${id}`);
+    expect((await addPrivate({ html: 'another' })).isPublic).toBe(false);
+    expect(await seen('/kafka')).toBe(404);
+  });
+});
+
+describe('a private page', () => {
+  const OPENED = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  const open = (path: string, headers: Record<string, string> = {}) =>
+    visit(path, { headers: { ...OPENED, ...headers }, redirect: 'manual' });
+  const findUrl = async (link = 'kafka') => {
+    const { url } = await user.ask<{ url: string }>('POST', '/render/open', { link });
+    const { origin, pathname, search } = new URL(url);
+    expect(origin).toBe('http://render.localhost');
+    return pathname + search;
+  };
+  /** What the browser has after that: the header that it sends along. */
+  const passFor = async (link = 'kafka') => {
+    const answer = await open(await findUrl(link));
+    return { Cookie: answer.headers.get('Set-Cookie')!.split(';')[0]! };
+  };
+  const age = (days: number) =>
+    env.DB.prepare(
+      `UPDATE render_passes SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', expires_at, ?1)`,
+    )
+      .bind(`-${days} days`)
+      .run();
+
+  it('opens for the user from the app, and again after that, and the ticket is gone from the address', async () => {
+    await addPrivate();
+    const url = await findUrl();
+    const ticket = new URL(url, 'https://x').searchParams.get('haostudy-ticket')!;
+    expect(ticket).toMatch(/^[\w-]{43}$/);
+    const answer = await open(`${url}&from=notes`);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get('Location')).toBe('/kafka?from=notes');
+    const cookie = answer.headers.get('Set-Cookie')!;
+    expect(cookie).toMatch(
+      /^__Secure-page=[\w-]{43}; Path=\/kafka; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure$/,
+    );
+    expect(cookie).not.toContain(ticket);
+
+    const pass = { Cookie: cookie.split(';')[0]! };
+    for (let time = 0; time < 2; time++) {
+      const page = await open('/kafka?from=notes', pass);
+      expect(await page.text()).toBe(HTML);
+      expect(Object.fromEntries(page.headers)).toMatchObject({
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      });
+      // It is a stranger for all other pages, and for HaoStudy.
+      const policy = page.headers.get('Content-Security-Policy')!;
+      expect(policy).toMatch(/^sandbox .*allow-scripts/);
+      expect(policy).not.toContain('allow-same-origin');
+      expect(page.headers.has('ETag')).toBe(false);
+      expect(page.headers.has('Set-Cookie')).toBe(false);
+    }
+    // Nothing in the database opens it.
+    const { results } = await env.DB.prepare('SELECT * FROM render_passes').all();
+    const stored = JSON.stringify(results);
+    expect(stored).not.toContain(ticket);
+    expect(stored).not.toContain(cookie.slice('__Secure-page='.length, 40));
+  });
+
+  it('takes a ticket once, for a minute, and only for its own page', async () => {
+    await addPrivate();
+    await addPrivate({ link: 'salary', html: 'secret' });
+    const used = await findUrl();
+    await open(used);
+    const late = await findUrl();
+    await age(1);
+    const other = (await findUrl()).replace('/kafka', '/salary');
+    for (const url of [used, late, other, '/kafka?haostudy-ticket=', '/none?haostudy-ticket=x']) {
+      const answer = await open(url);
+      // Also then, it does not stay in the address.
+      expect(answer.status, url).toBe(303);
+      expect(answer.headers.get('Location')).toBe(new URL(url, 'https://x').pathname);
+      expect(answer.headers.has('Set-Cookie'), url).toBe(false);
+    }
+  });
+
+  it('opens with its own pass and with no other', async () => {
+    await addPrivate();
+    await addPrivate({ link: 'salary', html: 'secret' });
+    const pass = await passFor('kafka');
+    expect((await open('/kafka', pass)).status).toBe(200);
+    expect((await open('/salary', pass)).status).toBe(404);
+    expect((await open('/salary', { Cookie: `__Secure-page=x; ${pass.Cookie}` })).status).toBe(404);
+  });
+
+  it('is not there for a script or a frame of another page, although the browser sends the pass along', async () => {
+    await addPrivate();
+    const pass = await passFor();
+    const ticket = await findUrl();
+    for (const headers of [
+      { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+      { 'Sec-Fetch-Mode': 'same-origin', 'Sec-Fetch-Dest': 'empty' },
+      { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' },
+      { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'script' },
+      // A browser that is too old to say it.
+      { 'Sec-Fetch-Mode': '', 'Sec-Fetch-Dest': '' },
+    ]) {
+      const answer = await open('/kafka', { ...pass, ...headers });
+      expect(answer.status, JSON.stringify(headers)).toBe(404);
+      const taken = await open(ticket, headers);
+      expect([taken.status, taken.headers.has('Set-Cookie')]).toEqual([404, false]);
+    }
+    const head = await visit('/kafka', { method: 'HEAD', headers: { ...OPENED, ...pass } });
+    expect(head.status).toBe(404);
+    // Nobody has used it up.
+    expect((await open(ticket)).headers.has('Set-Cookie')).toBe(true);
+  });
+
+  it('closes when he signs out, when it is deleted, and when it was not used for a month', async () => {
+    const { id } = await addPrivate();
+    const pass = await passFor();
+    await age(28);
+    expect((await open('/kafka', pass)).status).toBe(200);
+    // That was a use.
+    await age(28);
+    expect((await open('/kafka', pass)).status).toBe(200);
+    await age(31);
+    expect((await open('/kafka', pass)).status).toBe(404);
+
+    const another = await passFor();
+    await change(id, { link: 'ack' });
+    expect((await open('/ack', another)).status).toBe(200);
+    expect((await open('/kafka', another)).status).toBe(404);
+    await user.ask('POST', '/account/sign-out');
+    expect((await open('/ack', another)).status).toBe(404);
+
+    user = await signedInClient();
+    const last = await passFor('ack');
+    await user.ask('DELETE', `/render/pages/${id}`);
+    await addPrivate({ link: 'ack', html: 'another' });
+    expect((await open('/ack', last)).status).toBe(404);
+    const left = await env.DB.prepare('SELECT count(*) AS count FROM render_passes').first('count');
+    expect(left).toBe(0);
+  });
+
+  it('is found by the app where everybody finds it once it is public', async () => {
+    const { id } = await addPrivate();
+    await change(id, { isPublic: true });
+    expect(await findUrl()).toBe('/kafka');
+    const unknown = await user.ask('POST', '/render/open', { link: 'none' });
+    expect(unknown.error?.code).toBe('not_found');
+  });
+
+  it('gives a ticket to nobody but him, in the app', async () => {
+    const program = await startProgram();
+    user = await signedInClient();
+    await addPrivate();
+    const body = { link: 'kafka' };
+    expect((await program.send('POST', '/render/open', body)).status).toBe(403);
+    for (const origin of ['http://render.localhost', 'https://evil.example', 'null']) {
+      const answer = await user.send('POST', '/render/open', body, { Origin: origin });
+      expect(answer.status, origin).toBe(403);
+    }
+    const count = await env.DB.prepare('SELECT count(*) AS count FROM render_passes').first(
+      'count',
+    );
+    expect(count).toBe(0);
+  });
+
+  it('looks exactly like what does not exist, whoever asks for it in whichever way', async () => {
+    await addPrivate();
+    await addPrivate({ link: 'archived', isArchived: true });
+    const once = await add({ link: 'once-public' });
+    await change(once.id, { isPublic: false });
+    const cookies = [...user.memory().cookies].map(([name, value]) => `${name}=${value}`);
+    const ways: RequestInit[] = [
+      {},
+      { headers: OPENED },
+      { headers: { ...OPENED, Cookie: '__Secure-page=abc' } },
+      // He himself, when the browser sends along what it has.
+      { headers: { ...OPENED, Cookie: cookies.join('; '), 'X-Session': user.memory().half ?? '' } },
+      { method: 'HEAD', headers: OPENED },
+      { method: 'POST', body: 'x' },
+      { headers: { 'If-None-Match': `"${once.sha256}"`, Range: 'bytes=0-1' } },
+    ];
+    for (const init of ways) {
+      const answerTo = async (path: string) => {
+        const { asked, db } = watched();
+        const answer = await sendPublic(new Request(`https://render.example${path}`, init), {
+          ...env,
+          DB: db,
+        });
+        return [answer.status, [...answer.headers], await answer.text(), asked];
+      };
+      for (const [suffix, more] of [
+        ['', ''],
+        ['.html', ''],
+        ['', '/x'],
+      ] as const) {
+        const expected = await answerTo(`/no-such-page${suffix}${more}`);
+        expect(expected[0]).toBe(404);
+        for (const link of ['kafka', 'archived', 'once-public']) {
+          expect(await answerTo(`/${link}${suffix}${more}`), link).toEqual(expected);
+        }
+      }
+    }
+  });
+
+  it('never gives or takes the session of HaoStudy', async () => {
+    await addPrivate();
+    await add({ link: 'redis' });
+    const pass = await passFor();
+    for (const path of ['/kafka', '/redis', '/none', await findUrl()]) {
+      const answer = await open(path, pass);
+      expect(answer.headers.get('Set-Cookie') ?? '', path).not.toMatch(/session/i);
+    }
+    // The pass opens nothing of the app.
+    const value = pass.Cookie.split('=')[1]!;
+    for (const headers of [
+      ['Cookie', `haostudy_session=${value}`],
+      ['Authorization', `Bearer ${value}`],
+    ] as const) {
+      const answer = await exports.default.fetch(
+        new Request('http://localhost/api/v1/render/pages', { headers: [[...headers]] }),
+      );
+      expect(answer.status).toBe(401);
+    }
+  });
+});
+
+/** A database that notes what it is asked, and how much it has to read for that. */
+function watched() {
+  const asked: unknown[] = [];
+  const watch = (statement: D1PreparedStatement, sql: string): D1PreparedStatement =>
+    new Proxy(statement, {
+      get(target, name) {
+        if (name === 'bind') return (...values: unknown[]) => watch(target.bind(...values), sql);
+        return async () => {
+          const answer = await target.all();
+          asked.push([sql, answer.meta.rows_read, answer.meta.rows_written]);
+          return name === 'first' ? (answer.results[0] ?? null) : answer;
+        };
+      },
+    });
+  const db = {
+    prepare: (sql: string) => watch(env.DB.prepare(sql), sql),
+  } as unknown as D1Database;
+  return { asked, db };
+}
+
 describe('everybody', () => {
   it('opens a page without a password, exactly as it was stored', async () => {
     await add({ isArchived: true });
@@ -197,7 +481,6 @@ describe('everybody', () => {
   });
 
   it('is told in plain words when it does not work, and only what could be a page asks the database', async () => {
-    const { sendPublic } = await import('../public/send');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = { prepare: () => expect.unreachable() } as unknown as D1Database;
     const ask = (path: string) =>

@@ -20,7 +20,8 @@ never costs money. A repair that costs him a step every day has to prevent somet
 - A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
 - A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.
 - A page of Render is a neighbor of HaoStudy for the browser, so it can set cookies for both: enough of them push the session out, and he has to sign in again, or are so large that Cloudflare refuses every request of this browser until they are deleted
-  ([how](deployment.md#investigating-problems)). Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
+  ([how](deployment.md#investigating-problems)). Public pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted. A private page has an origin of its own, which none of them can look into ([decision 0028](decisions/0028-private-pages.md)).
+- **Whoever uses his browser** while he is signed in can open his private pages there, also those for which this browser has a pass: up to 30 days after the last use, or until he signs out.
 - Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
 - **What is public** ([decision 0027](decisions/0027-sharing.md)): whoever has a link can pass it on and keep what he has seen. A picture is sent as it was added, so a photo can say where it was taken, and of one that is cropped in a drawing, the rest can be seen as well; the app says that when he shares such a page. Names on a graph are shown, also of concepts that are private. A page that has pictures of
   other websites lets these see the visitor, as every website does.

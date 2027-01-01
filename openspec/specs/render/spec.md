@@ -2,22 +2,22 @@
 
 ## Purpose
 
-A place for pages of HTML that an AI has made, such as a visualization of a concept. Everybody who has the link of a page can open it. Render has nothing to do with the notes: neither of both turns up in the other.
+A place for pages of HTML that an AI has made, such as a visualization of a concept or a roadmap with check boxes. Only the user can open a page, until he makes it public. Then everybody who has its link can. Render has nothing to do with the notes: neither of both turns up in the other.
 
 ## Requirements
 
-### Requirement: Everybody with the link can open a page
+### Requirement: Everybody with the link can open a page that is public
 
-Every page SHALL have an address of its own, `https://render.<name>.workers.dev/<link>`, which never has to be renewed. It SHALL show the page in the whole window, exactly as its HTML was added, without a password and without anything around it. Nothing else SHALL be found there, and search engines SHALL be asked not to list it.
+Every page SHALL have an address of its own, `https://render.<name>.workers.dev/<link>`, which never has to be renewed. When the page is public, it SHALL show it in the whole window, exactly as its HTML was added, without a password and without anything around it. Nothing else SHALL be found there, and search engines SHALL be asked not to list it.
 
 #### Scenario: Somebody else
 
-- **WHEN** somebody who has never signed in opens the link of a page
+- **WHEN** somebody who has never signed in opens the link of a public page
 - **THEN** he sees the page, also when it is archived
 
 #### Scenario: Another address there
 
-- **WHEN** somebody opens an address that no page has
+- **WHEN** somebody opens an address that no page has, or that of a private page
 - **THEN** he reads that there is no page, and nothing says whose pages these are or which there are
 
 #### Scenario: New HTML
@@ -30,19 +30,60 @@ Every page SHALL have an address of its own, `https://render.<name>.workers.dev/
 - **WHEN** the page cannot be read at the moment
 - **THEN** he reads that, and that he can try again in a few minutes
 
+### Requirement: Public or private
+
+A new page SHALL be private. Every page SHALL say whether it is public or private, and the user SHALL change that with "Make public" and "Make private", also for several pages at once. Nothing else SHALL make a page public: not archiving, restoring, renaming, another link or new HTML. Pages that were there before they could be private SHALL stay
+public. The link SHALL be the same in both cases.
+
+#### Scenario: A stranger and a private page
+
+- **WHEN** somebody opens the link of a private page, in whatever way
+- **THEN** he gets exactly the answer of a page that does not exist
+
+#### Scenario: Making it private again
+
+- **WHEN** the user makes a public page private
+- **THEN** whoever opens or reloads its link finds nothing from then on
+
+#### Scenario: Only the public ones
+
+- **WHEN** the user chooses "Public" or "Private" above the list
+- **THEN** only those pages are shown, also while searching
+
+### Requirement: Opening a private page
+
+The user SHALL open a private page with a click in the list, and with a click on its link in a text or a note of HaoStudy, also with the middle button. It SHALL open at its own address in a new tab. Reloading that tab, and coming back to it until he signs out or has not used it for 30 days, SHALL work. What opens it SHALL open no other page and
+nothing of HaoStudy.
+
+#### Scenario: He is signed out
+
+- **WHEN** the user clicks on a link to a private page, and this browser is not signed in
+- **THEN** he is asked for the password, and comes to the page after that
+
+#### Scenario: The page is gone
+
+- **WHEN** a link leads to a page that was deleted or has another link by now
+- **THEN** HaoStudy says so, and offers the list
+
+#### Scenario: Another page asks for it
+
+- **WHEN** a script of another page at that address, public or private, asks for a private page, puts it into a frame or opens it in a window while this browser can open it
+- **THEN** it gets nothing of it
+
 ### Requirement: The list
 
-`/render` SHALL list all pages behind the password of the app, the newest first, with title, link, size and dates. Active and archived pages SHALL be apart. Archiving SHALL only tidy the list.
+`/render` SHALL list all pages behind the password of the app, the newest first, with title, link, access, size and dates. Active and archived pages SHALL be apart. Archiving SHALL only tidy the list.
 
 #### Scenario: Opening a page
 
 - **WHEN** the user clicks on a page
-- **THEN** it opens at its public address in a new tab of the browser
+- **THEN** it opens at its own address in a new tab of the browser
 
 #### Scenario: Copying a link
 
 - **WHEN** the user presses "Copy link" in a row, or in the bar for several pages that are selected
-- **THEN** the public addresses are in the clipboard, one in each line
+- **THEN** their addresses are in the clipboard, one in each line
+- **AND** of a private page, the app says that only he can open it, in HaoStudy
 
 #### Scenario: Searching
 
@@ -51,7 +92,7 @@ Every page SHALL have an address of its own, `https://render.<name>.workers.dev/
 
 ### Requirement: Adding pages
 
-The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctrl+V when HTML is copied, or with "Add page", which takes files and any HTML. They SHALL be public at once. The title SHALL come from the page, or else from the file, and the link from the name of the file.
+The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctrl+V when HTML is copied, or with "Add page", which takes files and any HTML. They SHALL be private. The title SHALL come from the page, or else from the file, and the link from the name of the file.
 
 #### Scenario: Several files, and one that is no page
 
@@ -61,7 +102,7 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 #### Scenario: Something else is copied
 
 - **WHEN** the user presses Ctrl+V, and the text does not begin like a whole page
-- **THEN** nothing becomes public, and the app says why
+- **THEN** nothing is added, and the app says why
 
 #### Scenario: Another page has the link
 
@@ -71,7 +112,7 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 #### Scenario: It cannot be sent
 
 - **WHEN** there is no connection, or the server refuses it
-- **THEN** it stays above the list as not public yet, with the reason, and the user can try again
+- **THEN** it stays above the list as not saved yet, with the reason, and the user can try again
 - **AND** the browser asks before the page is closed
 
 ### Requirement: Changing and deleting
@@ -91,7 +132,7 @@ The user SHALL be able to rename a page, change its link, replace its HTML, arch
 
 ### Requirement: Taking pages along
 
-The user SHALL be able to download one page as its HTML, and all of them in one archive. Adding that archive, or the one of the site from before, SHALL bring them back with their titles, links and dates, and whether they are archived.
+The user SHALL be able to download one page as its HTML, and all of them in one archive. Adding that archive, or the one of the site from before, SHALL bring them back with their titles, links and dates, and whether they are archived. They are private then.
 
 #### Scenario: A page of the archive is there already
 
