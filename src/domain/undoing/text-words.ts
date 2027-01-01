@@ -1,5 +1,6 @@
 import type { DocBlock } from '../entities/document';
-import { cellContent, inlineToText, isTable, linesOf } from '../document/plain-text';
+import { inlineToText } from '../document/inline-text';
+import { cellContent, isTable, linesOf } from '../document/plain-text';
 
 const HAS_LETTER = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 /** Whoever makes two sentences of one also changes a comma, and the size of a letter. "C++" and "C#" are not "C". */

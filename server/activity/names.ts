@@ -28,6 +28,7 @@ const NAMED_AFTER: { readonly [K in Ref['table']]?: readonly string[] } = {
   boardNodes: ['conceptId'],
   questionReviews: ['questionId'],
   attempts: ['questionId'],
+  practiceResults: ['conceptId'],
 };
 /** Where the user finds what has no page of its own. */
 const FOUND_AT: { readonly [K in Ref['table']]?: string } = {
@@ -36,6 +37,9 @@ const FOUND_AT: { readonly [K in Ref['table']]?: string } = {
   boardNodes: 'boardId',
   questionReviews: 'questionId',
   attempts: 'questionId',
+  practiceResults: 'conceptId',
+  choices: 'fieldId',
+  tableViews: 'folderId',
 };
 
 /** Enough for a list. */

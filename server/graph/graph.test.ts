@@ -8,6 +8,7 @@ import {
   type Id,
   type Relationship,
 } from '@/domain';
+import { NO_TYPE } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import type { Graph } from './schema';
 
@@ -33,6 +34,7 @@ const concepts = Array.from({ length: 60 }, (_, index): WireRecords['concepts'] 
   documentId: null,
   datesSetAt: null,
   archivedAt: index % 9 === 8 ? T : null,
+  ...NO_TYPE,
   ...dates,
 }));
 const relationships: Relationship[] = Array.from({ length: 90 }, (_, index) => {
@@ -44,6 +46,7 @@ const relationships: Relationship[] = Array.from({ length: 90 }, (_, index) => {
     typeId: KINDS[upTo(2)]!,
     directed: upTo(3) > 0,
     label: `says ${index}`,
+    note: '',
     ...dates,
   };
 });

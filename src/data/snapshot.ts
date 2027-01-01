@@ -1,4 +1,10 @@
-import { COLLECTION_NAMES, STARTING_TEMPLATE_TEXTS, STARTING_TEMPLATES } from '@/domain';
+import {
+  COLLECTION_NAMES,
+  STARTING_RECORDS,
+  STARTING_TEMPLATE_TEXTS,
+  STARTING_TEMPLATES,
+} from '@/domain';
+import { SPACE } from '@/shared/config/space';
 import type { WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import type { CompleteSnapshot, UnsavedChange } from './gateway/types';
 import { applyChanges, recognizeOwn } from './merge';
@@ -39,7 +45,19 @@ export const emptySnapshot = (
 /** What somebody who starts without content gets. */
 export const startingSnapshot = (
   relationshipTypes: WorkspaceCollections['relationshipTypes'],
-): WorkspaceSnapshot => ({
-  ...emptySnapshot({ relationshipTypes, templates: [...STARTING_TEMPLATES] }),
-  documents: [...STARTING_TEMPLATE_TEXTS],
-});
+): WorkspaceSnapshot => {
+  if (SPACE === 'tech' || SPACE === 'life') {
+    const { fields, choices, folders, tableViews } = STARTING_RECORDS[SPACE];
+    return emptySnapshot({
+      relationshipTypes,
+      fields: [...fields],
+      choices: [...choices],
+      folders: [...folders],
+      tableViews: [...tableViews],
+    });
+  }
+  return {
+    ...emptySnapshot({ relationshipTypes, templates: [...STARTING_TEMPLATES] }),
+    documents: [...STARTING_TEMPLATE_TEXTS],
+  };
+};

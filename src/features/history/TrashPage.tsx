@@ -1,11 +1,15 @@
 import {
+  CircleDot,
   File,
   Frame,
   FileText,
+  Folder,
+  Gauge,
   Hash,
   Lightbulb,
   MessageCircleQuestion,
   PenTool,
+  SlidersHorizontal,
   Spline,
   Table2,
   Timer,
@@ -39,6 +43,11 @@ const ICONS: Partial<Record<TrashEntry['items'][number]['table'], LucideIcon>> =
   relationships: Spline,
   relationshipTypes: Spline,
   savedViews: Table2,
+  fields: SlidersHorizontal,
+  choices: CircleDot,
+  folders: Folder,
+  tableViews: Table2,
+  practiceResults: Gauge,
 };
 
 /** Everything that was deleted, latest first, with a way back. */

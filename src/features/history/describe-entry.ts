@@ -19,6 +19,11 @@ export const NOUNS: Record<CollectionName, [string, string]> = {
   boardNodes: ['place on a board', 'places on boards'],
   questionReviews: ['review', 'reviews'],
   attempts: ['attempt', 'attempts'],
+  fields: ['field', 'fields'],
+  choices: ['choice', 'choices'],
+  folders: ['folder', 'folders'],
+  tableViews: ['table view', 'table views'],
+  practiceResults: ['result', 'results'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
 /** What belongs to something else. Connections, attempts, frames and views can also be deleted on their own. */
@@ -29,6 +34,9 @@ const BELONGINGS: readonly CollectionName[] = [
   'questionReviews',
   'attempts',
   'savedViews',
+  'choices',
+  'tableViews',
+  'practiceResults',
 ];
 
 /** For example "a, b and c". */
