@@ -17,19 +17,21 @@ type Status = (typeof WORDS)[number];
 
 /**
  * How each workspace has these three in the database, with `$1` in the place of the word. So there can be one current workspace of each kind, and a version of the app
- * from before Draft or the Wiki neither finds nor changes theirs. That is why the word comes last for the Wiki: the version with only two workspaces takes whatever ends
+ * from before one of them neither finds nor changes its data. That is why the word comes last in all since the Wiki: the version with only two workspaces takes whatever ends
  * with "current" and does not begin with "draft-" for the main one.
  */
 export const STATUS_IN = {
   main: '$1',
   draft: 'draft-$1',
   wiki: '$1-wiki',
+  tech: '$1-tech',
+  life: '$1-life',
 } as const satisfies Record<Space, string>;
 
 export interface WorkspaceRow {
   id: string;
   /** See `STATUS_IN`. */
-  status: Status | `draft-${Status}` | `${Status}-wiki`;
+  status: Status | `draft-${Status}` | `${Status}-${'wiki' | 'tech' | 'life'}`;
   revision: number;
   head: string;
   log_revision: number;
@@ -38,6 +40,9 @@ export interface WorkspaceRow {
   created_at: string;
   kept_at: string | null;
   tidied_at: string | null;
+  /** `0022_one_model.sql` says what these two are for. Nothing writes them yet. */
+  converted_from: string | null;
+  start_revision: number;
 }
 
 export const positionOf = ({ revision, head }: WorkspaceRow): Position => ({ revision, head });

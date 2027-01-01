@@ -12,7 +12,7 @@ added, such as an empty table, is mentioned, but is no difference.
 
   --content           Only the present data of every workspace, without history, kept data and settings. For the same data
                       on two servers. Always so when one of them has nothing else, such as what Settings downloads. That is
-                      only the main workspace, and Draft and the Wiki are not compared then
+                      only the main workspace, and the others are not compared then
 
 ${PLACES}`,
   options: { content: { type: 'boolean' } },
@@ -24,7 +24,7 @@ ${PLACES}`,
         const what =
           spacesIn(old, present).length > 1
             ? 'Only the present data is compared.'
-            : 'Only the present data of the main workspace is compared, because one of them has nothing else. This says nothing about Draft and the Wiki.';
+            : 'Only the present data of the main workspace is compared, because one of them has nothing else. This says nothing about Draft, the Wiki, Tech and Life.';
         const result = await compareSources(old, present, isPartial ? 'content' : 'everything');
         return {
           isFine: result.isSame,

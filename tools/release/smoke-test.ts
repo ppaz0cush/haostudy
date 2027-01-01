@@ -81,6 +81,8 @@ export async function checkServer(
     '/main/concepts/none',
     '/draft/concepts/none',
     '/wiki/concepts/none',
+    '/tech/concepts/none',
+    '/life/concepts/none',
     '/concepts/none',
   ]) {
     const answer = await get(path);

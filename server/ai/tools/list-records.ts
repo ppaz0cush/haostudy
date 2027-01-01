@@ -83,6 +83,9 @@ const NOT_EVERYWHERE: Partial<Record<ListKind, TableName>> = {
   board_frames: 'boardFrames',
   connections: 'relationships',
   connection_kinds: 'relationshipTypes',
+  subpages: 'subpages',
+  views: 'savedViews',
+  templates: 'templates',
 };
 
 /** Enough to see what there is, when it is much. */

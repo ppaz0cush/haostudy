@@ -123,9 +123,9 @@ describe('a backup', () => {
     expect(verification.passed).toHaveLength(5);
     expect(verification.problems).toEqual([]);
     expect(verification.findings.filter(({ isProblem }) => isProblem)).toEqual([]);
-    // The present data, what was put aside, Draft and the Wiki.
+    // The present data, what was put aside, and the four other workspaces.
     expect(manifest.counts).toMatchObject({
-      workspaces: 4,
+      workspaces: 6,
       settings: 1,
       content_versions: 3,
       ai_jobs: 1,
@@ -376,12 +376,14 @@ describe('what Settings downloads', () => {
     writeFileSync(download, new Uint8Array(await file.arrayBuffer()));
     expect(await verify(download)).toMatchObject({ manifest: null, problems: [] });
     const empty = temporaryFolder();
-    expect((await runRestore(download, empty)).text).toContain('Draft and the Wiki are empty now');
+    expect((await runRestore(download, empty)).text).toContain(
+      'Draft, the Wiki, Tech and Life are empty now',
+    );
     const result = await comparePlaces(data.path, empty.path, 'content');
     expect(describeComparison(result)).toContain('The same');
 
     // It says nothing about what it does not have. The installation has it, so that one must not be compared with less.
-    for (const status of ['draft-current', 'current-wiki']) {
+    for (const status of ['draft-current', 'current-wiki', 'current-tech', 'current-life']) {
       changeByHand(
         data,
         `INSERT INTO topics SELECT id, 'top_place', 'Caching', '', 'blue', 1, created_at, created_at, 1 FROM workspaces WHERE status = ?`,
@@ -395,9 +397,10 @@ describe('what Settings downloads', () => {
     });
     const withDownload = (await compareCommand.run(words(download))) as Report;
     expect(withDownload.isFine).toBe(true);
-    expect(withDownload.text).toContain('This says nothing about Draft and the Wiki');
+    expect(withDownload.text).toContain('This says nothing about Draft, the Wiki, Tech and Life');
     const withInstallation = (await compareCommand.run(words(empty.path))) as Report;
     expect(withInstallation.isFine).toBe(false);
     expect(withInstallation.text).toContain('top_place in the Wiki');
+    expect(withInstallation.text).toContain('top_place in Tech');
   });
 });

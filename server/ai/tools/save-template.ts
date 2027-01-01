@@ -16,6 +16,7 @@ export const saveTemplateTool = defineChange({
 
 To write or change the text of a template that exists, use edit_text with the id of the template. Texts that were started with it before stay as they are, also when it is deleted (delete_records).`,
   effect: 'changes',
+  about: 'templates',
   input: z.strictObject({ ...which, ...templateChangeSchema.shape, markdown }),
   covers: ['POST /templates', 'PATCH /templates/{id}'],
   run({ editor, origin, space }, template) {

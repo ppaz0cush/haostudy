@@ -3,7 +3,7 @@ import type { BoardNode } from '../entities/board';
 import type { Id } from '../entities/common';
 import type { DrawingContent } from '../entities/drawing';
 import { isSame } from '../same';
-import type { Space } from '../spaces';
+import { isNewSpace, type Space } from '../spaces';
 
 /** What the search can be asked for. A page of the user has nothing but its name. */
 export const SEARCH_TYPES = ['concept', 'question', 'board', 'topic', 'subpage'] as const;
@@ -90,8 +90,16 @@ export function matchSearch(
 /** Why a filter can find nothing in a workspace, because that has no such things. Null when it can. */
 export function whyNeverFound(
   space: Space,
-  { types, boardIds }: Pick<SearchFilter, 'types' | 'boardIds'>,
+  { types, boardIds, subpageIds }: Pick<SearchFilter, 'types' | 'boardIds' | 'subpageIds'>,
 ): string | null {
+  if (isNewSpace(space)) {
+    const isAboutOld =
+      types.some((type) => type !== 'concept' && type !== 'topic') ||
+      boardIds.length + subpageIds.length > 0;
+    return isAboutOld
+      ? 'Tech and Life have no questions, boards and pages, because all of it is a concept there'
+      : null;
+  }
   if (space !== 'main' && types.includes('question')) {
     return `${space === 'draft' ? 'Draft' : 'The Wiki'} has no questions`;
   }

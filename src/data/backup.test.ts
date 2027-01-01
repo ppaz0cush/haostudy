@@ -168,6 +168,8 @@ describe('a backup', () => {
     for (const [name, origin] of [
       ['haostudy-draft', 'Draft'],
       ['haostudy-wiki', 'the Wiki'],
+      ['haostudy-tech', 'Tech'],
+      ['haostudy-life', 'Life'],
     ]) {
       await expect(
         tab.readBackup(new Blob([JSON.stringify({ ...backup, app: name })])),
@@ -239,6 +241,8 @@ describe('the Wiki', () => {
     const statuses = await runSql('SELECT status FROM workspaces ORDER BY status');
     expect(statuses.map(({ status }) => status)).toEqual([
       'current',
+      'current-life',
+      'current-tech',
       'current-wiki',
       'draft-current',
       'kept-wiki',
@@ -248,5 +252,37 @@ describe('the Wiki', () => {
     await expect((await openTab()).readBackup(file)).rejects.toThrow(
       'This backup is from the Wiki',
     );
+  });
+});
+
+describe.each(['tech', 'life'])('%s', (space) => {
+  beforeEach(() => vi.stubGlobal('location', { pathname: `/${space}` }));
+  afterEach(() => vi.stubGlobal('location', undefined));
+
+  it('gets its backup back, with its own kinds of line, and nobody else can restore it', async () => {
+    const app = await openApp();
+    const concept = app.addConcept('Redis');
+    const { relationshipTypes } = app.useEntities.getState();
+    expect(relationshipTypes.has('rlt_uses')).toBe(true);
+    expect(relationshipTypes.has('rlt_asks-about')).toBe(space === 'tech');
+    app.saveDocument('doc_1', markdownToBlocks('Note'));
+    expect(await app.persistence.flush()).toBe(true);
+    const { file, problem } = await app.createBackup();
+    expect(problem).toBeNull();
+
+    const { missingFiles: _, settings, source, ...backup } = await app.readBackup(file);
+    expect(settings).toEqual({});
+    const { snapshot, repairs } = app.fitSnapshot(backup);
+    expect(repairs).toEqual([]);
+    await app.gateway.replaceAll(snapshot, { source });
+    const restored = (await openApp()).useEntities.getState();
+    expect(restored.concepts.get(concept.id)).toEqual(concept);
+    expect(restored.relationshipTypes).toEqual(relationshipTypes);
+
+    vi.stubGlobal('location', { pathname: space === 'tech' ? '/life' : '/tech' });
+    const other = await openTab();
+    await expect(other.readBackup(file)).rejects.toThrow('This backup is from');
+    vi.stubGlobal('location', { pathname: '/main' });
+    await expect((await openTab()).readBackup(file)).rejects.toThrow('This backup is from');
   });
 });

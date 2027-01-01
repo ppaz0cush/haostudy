@@ -1,11 +1,12 @@
 import { dirname, posix } from 'node:path';
-import { attachmentIdFromUrl, type Id } from '@/domain';
+import { attachmentIdFromUrl, SPACES, type Id } from '@/domain';
 import type { WorkspaceSnapshot } from '@/contract';
 import type { Addresses, Page } from './page.ts';
 
 /** Links that copy the address of the browser have the name of a server and of a workspace in front. */
-const PAGE_OF_APP =
-  /^(?:https?:\/\/[^/?#]+)?(?:\/(?:main|draft|wiki))?(\/(?:concepts|questions|documents|boards)\/[\w-]+)\/?(?:[?#].*)?$/;
+const PAGE_OF_APP = new RegExp(
+  String.raw`^(?:https?:\/\/[^/?#]+)?(?:\/(?:${SPACES.join('|')}))?(\/(?:concepts|questions|documents|boards)\/[\w-]+)\/?(?:[?#].*)?$`,
+);
 /** Everything else, above all `javascript:`, must not run when somebody opens a backup. */
 const HARMLESS = /^(https?|mailto|tel):/i;
 

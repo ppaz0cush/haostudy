@@ -1,4 +1,4 @@
-import { BASES, spaceAt, type Space } from '@/domain';
+import { BASES, isNewSpace, spaceAt, type Space } from '@/domain';
 
 /** The workspace that this page shows. Going to another one loads the page anew, so it never changes. */
 export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
@@ -6,10 +6,14 @@ export const SPACE: Space = spaceAt(globalThis.location?.pathname ?? '/');
 export const PAGES_BASE = BASES[SPACE].pages;
 /** What comes before every path of the API. */
 export const API_BASE = BASES[SPACE].api;
-/** Only the main workspace is practiced. Whatever is about questions, practice or revision asks this before it shows itself. */
+/** Only the main workspace has the questions of old, with revision. Whatever is about them asks this before it shows itself. */
 export const HAS_QUESTIONS = SPACE === 'main';
 /** The Wiki has nothing but texts with their diagrams. */
 export const IS_WIKI = SPACE === 'wiki';
+/** Tech and Life: everything is a concept, in folders with table views (docs/redesign/model.md). What only the others have, or only these two, asks this. */
+export const IS_NEW = isNewSpace(SPACE);
+/** In Tech and Life, a drawing lives on the page of a concept. */
+export const HAS_BOARDS = !IS_WIKI && !IS_NEW;
 /** What groups things: the same records are called tags in the Wiki. */
 export const TOPIC_WORDS = IS_WIKI
   ? { one: 'tag', many: 'tags', title: 'Tags' }

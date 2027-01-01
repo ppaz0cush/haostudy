@@ -15,6 +15,8 @@ const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also revi
 
 **The Wiki** is a third one, for texts about system design, in the same way below \`/wiki/api/v1\`. What the app calls a wiki is a concept there, and a tag is a topic. It has no questions, boards, connections or kinds of connection, and an error says so. Nothing in one workspace is ever found in another. Only use one of these two when he speaks of it.
 
+**Tech and Life**, below \`/tech/api/v1\` and \`/life/api/v1\`, are to take the place of all three. Everything is a concept there, so they have no questions, boards, templates, views and subpages, and an error says so.
+
 **Changing.** Only the fields that you send change; a list, such as \`topicIds\`, is replaced as a whole. The open app shows a change within seconds, with the name of the key as its author. Every record has a \`version\`: send it as \`If-Match\` if your change depends on what you have read. Send an \`Idempotency-Key\` if you may have to repeat a request.
 
 **Texts** consist of blocks. To correct one paragraph, read \`GET /documents/{id}?format=parts\` and replace only that block. For a new text, look whether one of \`GET /templates\` fits, and use its headings. Markdown cannot express everything that a text can have, for example colors. Nothing gets lost by accident: such a request is refused, and the error says which blocks it is about.

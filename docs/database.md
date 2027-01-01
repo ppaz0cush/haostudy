@@ -60,26 +60,30 @@ The compiler and `npm run check` name nearly every place that has to follow. Wha
 - **Whoever reads a backup without the app** finds what is new in a topic, concept, question or template: `tests/tools/pages.test.ts` asks for it, but not for boards.
 - **An open tab from before the update** cannot save in the old form. It is asked to reload, and what it had not saved is upgraded.
 
-## Three workspaces
+## Workspaces
 
 Every record belongs to a workspace (`workspace_id`), and `workspaces.status` says what that is. There is one that is `current`, those that were put aside when a backup was restored are `kept`, and one that an import is
-still filling is `importing`. The other two have the same three with a word of their own (`STATUS_IN` in `server/workspaces/workspaces.ts`):
+still filling is `importing`. The others have the same three with a word of their own (`STATUS_IN` in `server/workspaces/workspaces.ts`):
 
 | Workspace                                       | Present         | Put aside    | Being filled      |
 | ----------------------------------------------- | --------------- | ------------ | ----------------- |
 | The main one                                    | `current`       | `kept`       | `importing`       |
 | [Draft](decisions/0018-draft.md)                | `draft-current` | `draft-kept` | `draft-importing` |
 | [The Wiki](decisions/0022-wiki-and-diagrams.md) | `current-wiki`  | `kept-wiki`  | `importing-wiki`  |
+| [Tech](redesign/model.md#workspaces)            | `current-tech`  | `kept-tech`  | `importing-tech`  |
+| [Life](redesign/model.md#workspaces)            | `current-life`  | `kept-life`  | `importing-life`  |
 
-The word comes last for the Wiki, because the version from before it takes whatever ends with `current` and does not begin with `draft-` for the main workspace. With `wiki-current`, it could compare the kinds of
+The word comes last since the Wiki, because the version from before it takes whatever ends with `current` and does not begin with `draft-` for the main workspace. With `wiki-current`, it could compare the kinds of
 connection of Draft with those of the Wiki, which has none, and delete them.
 
-- **A request is about one of them.** The code of the server only knows `'current'`, `'kept'` and `'importing'`, and for a request about Draft or the Wiki these words mean its own (`server/workspaces/spaces.ts`). That is only true for statements
+- **A request is about one of them.** The code of the server only knows `'current'`, `'kept'` and `'importing'`, and for a request about another one than the main one these words mean its own (`server/workspaces/spaces.ts`). That is only true for statements
   that go through `env.DB`, so compare a status in TypeScript with `isCurrent` and its neighbors.
-- **What has to see all** says so with `LIKE '%current%'` or `NOT LIKE '%importing%'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out Draft and the Wiki, and one with `'%current'` the Wiki.
+- **What has to see all** says so with `LIKE '%current%'` or `NOT LIKE '%importing%'`: the daily tidying, the files that are still needed, and every migration that changes records. One that names `'current'` would leave out all but the main one, and one with `'%current'` all since the Wiki.
 - **Not separate** are settings, sessions, keys, and the content of files.
 - **The kinds of connection** are in the main workspace and in Draft, and [have to be the same](decisions/0021-shared-kinds.md). `saveChanges` looks after that. Whoever changes `relationship_types` with SQL changes both.
 - **The Wiki has none,** and no questions, boards and connections: the server refuses them (`isNeverInWiki` in `src/domain/spaces.ts`). What everybody should have from the beginning is therefore not always for the Wiki.
+- **Tech and Life are to take the place of the other three** ([design](redesign/design.md)), and have none of their questions, boards, views, pages and templates. What only they have, the others refuse: `ONLY_IN_OLD` and `ONLY_IN_NEW` in `src/domain/spaces.ts`. Each has
+  kinds of connection of its own. Such a workspace says what it was converted from (`converted_from`), and with which revision it began (`start_revision`).
 - **The pages of [Render](decisions/0020-render.md)** belong to none. `render_pages` has them, no record knows them, and their HTML is among the files under its SHA-256.
 
 ## Migrations of the database
@@ -173,6 +177,7 @@ Nothing is lost by going back to an earlier version, and nearly everything is as
 
 | To a version before                     | What is different there                                                                                                                                                                                                       | With the newer version again                                                                                                                                                                                                                            |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tech and Life (`0022_one_model.sql`)    | Nothing leads to them or changes them. A tab that still shows one cannot save, and keeps what it has not saved. Their files stay, also after `clean-files`                                                                    | They are there again. The search prepares their texts once more                                                                                                                                                                                         |
 | Mindmaps (20)                           | One in a text is a picture that cannot be changed. The page of a board that is one says that it cannot be shown, and the list calls it a drawing. A backup has all of them, but not which boards are mindmaps                 | They are as they were. A board that was deleted there and brought back is called a drawing in the list, and works like a mindmap                                                                                                                        |
 | Diagrams in texts (2026-12-31)          | A text with one can be read, with its layers and notes one below the other, but not changed. “Undo all” of an AI job takes a diagram as one piece                                                                             | It is as it was                                                                                                                                                                                                                                         |
 | The Wiki (`0019_wiki.sql`)              | Nothing leads to the Wiki or changes it. A tab that still shows it cannot save, and keeps what it has not saved. Its files stay, also after `clean-files`                                                                     | The Wiki is there again. The search prepares its texts once more                                                                                                                                                                                        |

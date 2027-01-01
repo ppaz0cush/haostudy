@@ -6,13 +6,13 @@ const files = readdirSync('server', { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|^testing/.test(file))
   .map((file) => join('server', file));
 
-/** For Draft and the Wiki, the statements of the server are changed on their way to the database (`server/workspaces/spaces.ts`). What is no statement is not. */
+/** For all workspaces but the main one, the statements of the server are changed on their way to the database (`server/workspaces/spaces.ts`). What is no statement is not. */
 it('only statements name the status of a workspace', () => {
   expect(files.length).toBeGreaterThan(100);
   const compared = files.flatMap((file) =>
     [
       ...readFileSync(file, 'utf8').matchAll(
-        /[=!]== ?'(draft-)?(current|kept|importing)(-wiki)?'/g,
+        /[=!]== ?'(draft-)?(current|kept|importing)(-wiki|-tech|-life)?'/g,
       ),
     ].map(([found]) => `${file}: ${found}`),
   );

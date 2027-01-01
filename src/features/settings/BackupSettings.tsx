@@ -24,11 +24,15 @@ const ABOUT: Readonly<Record<Space, string>> = {
   draft:
     'One file with everything in Draft: concepts, documents, drawings, images and boards. It is a ZIP archive that you can also open without this app.',
   wiki: 'One file with everything in the Wiki: wikis, documents, drawings and images. It is a ZIP archive that you can also open without this app.',
+  tech: 'One file with everything in Tech: concepts, documents, drawings and images. It is a ZIP archive that you can also open without this app.',
+  life: 'One file with everything in Life: concepts, documents, drawings and images. It is a ZIP archive that you can also open without this app.',
 };
 
 function describeDownload(isMadeDaily: boolean, lastAt: string | null): string {
   if (SPACE === 'draft') return 'The backup of the main workspace does not contain Draft.';
   if (SPACE === 'wiki') return 'The backup of the main workspace does not contain the Wiki.';
+  if (SPACE === 'tech') return 'No other backup that you download contains Tech.';
+  if (SPACE === 'life') return 'No other backup that you download contains Life.';
   if (isMadeDaily) return 'To keep one yourself, or to move to another computer.';
   return lastAt ? `The last backup is from ${formatDateTime(lastAt)}` : 'There is no backup yet.';
 }

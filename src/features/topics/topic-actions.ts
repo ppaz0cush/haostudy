@@ -1,6 +1,6 @@
 import { transact, undoHandle } from '@/data';
 import { deleteTopic, updateTopic, type Id, type Topic, type TopicPatch } from '@/domain';
-import { HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { HAS_QUESTIONS, IS_NEW, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { toast } from '@/shared/ui/toast';
 
 /** Changes to topics made from the interface, with their wording and undo. */
@@ -19,7 +19,7 @@ export const topicActions = {
         ? 'It is in the trash. Its wikis were kept.'
         : HAS_QUESTIONS
           ? 'It is in the trash. Its concepts, questions and boards were kept.'
-          : 'It is in the trash. Its concepts and boards were kept.',
+          : `It is in the trash. Its concepts ${IS_NEW ? '' : 'and boards '}were kept.`,
       action: { label: 'Undo', onClick: undoHandle() },
     });
   },

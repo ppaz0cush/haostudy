@@ -2,7 +2,7 @@
   "get_overview": {
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "search": {
@@ -39,7 +39,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "fetch": {
@@ -52,7 +52,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "list_records": {
@@ -152,7 +152,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "get_graph": {
@@ -175,7 +175,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "read_text": {
@@ -192,7 +192,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "get_file": {
@@ -205,7 +205,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "get_history": {
@@ -224,7 +224,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "list_trash": {
@@ -242,7 +242,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "preview_deletion": {
@@ -252,7 +252,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "get_settings": {},
@@ -305,7 +305,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "edit_text": {
@@ -343,7 +343,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_questions": {
@@ -437,7 +437,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_topic": {
@@ -469,7 +469,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_subpage": {
@@ -498,7 +498,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_connection_kind": {
@@ -534,7 +534,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_view": {
@@ -639,7 +639,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_template": {
@@ -667,7 +667,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "save_search_template": {
@@ -709,7 +709,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "record_practice": {
@@ -752,7 +752,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "change_settings": {
@@ -829,7 +829,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "restore": {
@@ -857,7 +857,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "list_ai_activity": {
@@ -878,7 +878,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "undo_ai_job": {
@@ -891,7 +891,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki"
+      "values": "main draft wiki tech life"
     }
   },
   "get_screen": {},

@@ -130,7 +130,7 @@ export const workspaceButton = (page: Page): Locator =>
 /** The link to a workspace, in the menu that this opens. */
 export async function workspaceLink(
   page: Page,
-  name: 'Main' | 'Draft' | 'Wiki' | 'Render',
+  name: 'Main' | 'Draft' | 'Wiki' | 'Tech' | 'Life' | 'Render',
 ): Promise<Locator> {
   await workspaceButton(page).click();
   return page.getByRole('group', { name: 'Workspaces' }).getByRole('link', { name });

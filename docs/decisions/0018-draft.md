@@ -29,6 +29,6 @@ an AI, and he throws most of it away from time to time.
 
 - Password, sessions, connections of AIs, settings such as the theme, and the space for files are the same for both. So are the kinds of connection since [0021](0021-shared-kinds.md). An image that only Draft had stays in the storage when it is deleted, as everywhere else.
 - A backup from the settings has one workspace, and only the main one reminds of it. What is copied as a whole has both: before each release, and by `npm run tool -- backup`.
-- Whatever has to see both must not name a status: `LIKE '%current%'`, `NOT LIKE '%importing%'` ([what is stored](../database.md#three-workspaces), also since [the Wiki](0022-wiki-and-diagrams.md)).
+- Whatever has to see both must not name a status: `LIKE '%current%'`, `NOT LIKE '%importing%'` ([what is stored](../database.md#workspaces), also since [the Wiki](0022-wiki-and-diagrams.md)).
 - Not everything in Draft is temporary: what matters, such as what he learns about finances, stays there for good (2026-12-31). So it is kept as safe as the main one, and only “Clean up” or he himself takes something away.
 - After going back to a version from before, Draft cannot be seen, and is there again with the newer one.
