@@ -10,7 +10,16 @@ import {
   type SceneElement,
 } from '@/domain';
 import type { DrawnElement } from '../schema';
-import { inReadingOrder, namesOf, section, tellArrow, tellThing, type TitleOf } from '../telling';
+import {
+  inReadingOrder,
+  leadsTo,
+  namesOf,
+  section,
+  tellArrow,
+  tellThing,
+  type ArrowSign,
+  type TitleOf,
+} from '../telling';
 import { COLORS, KINDS, type Color, type Kind } from './elements';
 
 const OTHER_KINDS: Partial<Record<string, DrawnElement['kind']>> = {
@@ -79,6 +88,9 @@ function colorOf(element: SceneElement): Color | undefined {
   return (Object.keys(COLORS) as Color[]).find((name) => isSame(COLORS[name]));
 }
 
+const HEAD_AT_ITS_START = 'a head only at its start';
+const HEADS_AT_BOTH_ENDS = 'heads at both ends';
+
 /** What the fields do not say. */
 function notesOn(element: SceneElement, text: SceneElement | undefined): string[] {
   const { type, strokeColor, backgroundColor, points = [], groupIds, angle } = element;
@@ -94,7 +106,9 @@ function notesOn(element: SceneElement, text: SceneElement | undefined): string[
     ...(element.strokeStyle === 'solid' ? [] : [element.strokeStyle]),
     ...(element.opacity === 100 ? [] : [`${element.opacity} % opaque`]),
     ...(isSceneArrow(element) && points.length > 2 ? [`${points.length} points`] : []),
-    ...(element.startArrowhead ? ['a head at its start'] : []),
+    ...(element.startArrowhead
+      ? [element.endArrowhead ? HEADS_AT_BOTH_ENDS : HEAD_AT_ITS_START]
+      : []),
     ...(text && text !== element && text.strokeColor !== COLORS.black[0]
       ? [`words in ${text.strokeColor}`]
       : []),
@@ -103,6 +117,15 @@ function notesOn(element: SceneElement, text: SceneElement | undefined): string[
     ...(element.locked ? ['locked by the user'] : []),
   ];
 }
+
+const signOf = ({ kind, more = [] }: DrawnElement): ArrowSign =>
+  kind === 'line'
+    ? '—'
+    : more.includes(HEAD_AT_ITS_START)
+      ? '←'
+      : more.includes(HEADS_AT_BOTH_ENDS)
+        ? '↔'
+        : '→';
 
 /** Its places matter more than in the other kinds: only they say what belongs together. */
 export function tellElements(content: DrawingContent, titleOf: TitleOf): string[] {
@@ -147,6 +170,7 @@ export function tellElements(content: DrawingContent, titleOf: TitleOf): string[
     ...inOrder(frames).flatMap((frame) => [
       [
         `In the frame "${nameOf(frame.id)}", ${placeOf(frame)}:`,
+        ...(frame.note || frame.linkTo ? [tell(frame)] : []),
         ...inOrder(others.filter(({ inside }) => inside === frame.id)).map(tell),
       ].join('\n'),
     ]),
@@ -156,7 +180,8 @@ export function tellElements(content: DrawingContent, titleOf: TitleOf): string[
     ),
     ...section(
       'Arrows and lines, which are only drawn:',
-      arrows.map(({ kind, from, to, words = '', note, color, more = [], ...place }) => {
+      arrows.map((arrow) => {
+        const { from, to, words = '', note, linkTo, color, more = [], ...place } = arrow;
         const { x = 0, y = 0, width = 0, height = 0 } = place;
         return tellArrow({
           from: from ? nameOf(from) : `(${x}, ${y})`,
@@ -165,8 +190,12 @@ export function tellElements(content: DrawingContent, titleOf: TitleOf): string[
             : from && place.x === undefined
               ? ''
               : `(${x + width}, ${y + height})`,
-          ...{ sign: kind === 'line' ? '—' : '→', words, note },
-          more: [...(color ? [color] : []), ...more],
+          ...{ sign: signOf(arrow), words, note },
+          more: [
+            ...(color ? [color] : []),
+            ...more.filter((one) => one !== HEAD_AT_ITS_START && one !== HEADS_AT_BOTH_ENDS),
+            ...(linkTo ? [leadsTo(linkTo, titleOf)] : []),
+          ],
         });
       }),
     ),

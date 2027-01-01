@@ -1,36 +1,37 @@
 # drawings
 
-Drawings inside documents: the picture in the text, and the canvas that covers the app while drawing. And the canvas that is a part of the page: that of a board that is a drawing
-(`features/boards/DrawnBoard.tsx`), and of a layer of a diagram (`features/reading/DiagramPane.tsx`).
+Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas on the full screen. Each lives on the page of one concept, as a block of its text.
 
-| File                                       | Responsibility                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `DrawingView.tsx`                          | The picture. Works without the drawing library                                            |
-| `DrawingPicture.tsx`                       | The picture of any content, for example of an earlier version                             |
-| `DrawingHost.tsx`                          | The full-screen dialog, mounted once in the app shell. Reserves the drawing               |
-| `DrawingCanvas.tsx`, `collect-files.ts`    | What is in the dialog, and new images                                                     |
-| `DrawingOnPage.tsx`, `reserve.ts`          | The canvas on a page: only looking or drawing, reserved only for drawing                  |
-| `LinkBar.tsx`, `pasted-links.ts`           | What stands below selected shapes there, and links of shapes that are pasted              |
-| `waiting-for-images.tsx`                   | Nobody leaves the page before a pasted image has arrived                                  |
-| `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version, for both kinds                    |
-| `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                          |
-| `engine.ts`, `engines.ts`                  | What the app needs from a drawing library, and which library opens which format           |
-| `excalidraw/`                              | The only folder that knows Excalidraw                                                     |
-| `mindmap/`                                 | Mindmaps, [below](#mindmaps)                                                              |
-| `graph/`                                   | Knowledge graphs, [below](#knowledge-graphs)                                              |
-| `nodes/`                                   | What every node and arrow can be and have in Tech and Life: signs, notes, concepts, lines |
-| `steps.ts`, `text-lines.ts`, `colors.ts`   | Undo together with the knowledge, breaking text into lines, colors of pictures            |
-| `use-addressed-drawing.ts`                 | In Tech and Life, `?drawing=` in the address says what is on the full screen              |
+| File or folder                             | Responsibility                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `DrawingView.tsx`                          | The picture on a page. Works without the drawing library                                                     |
+| `DrawingPicture.tsx`                       | The picture of any content, for example of an earlier version                                                |
+| `DrawingHost.tsx`                          | The full screen, mounted once in the app shell. Reserves the drawing (`reserve.ts`)                          |
+| `use-addressed-drawing.ts`                 | `?drawing=` in the address says what is on the full screen                                                   |
+| `DrawingCanvas.tsx`, `collect-files.ts`    | What is on the full screen, and new images                                                                   |
+| `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version                                                       |
+| `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                                             |
+| `engine.ts`, `engines.ts`                  | What the app needs from a kind of drawing, and the list of all kinds                                         |
+| `graph/`                                   | Knowledge graphs, [below](#knowledge-graphs)                                                                 |
+| `mindmap/`                                 | Mindmaps, [below](#mindmaps)                                                                                 |
+| `excalidraw/`                              | The only folder that knows Excalidraw                                                                        |
+| `nodes/`                                   | What every node and arrow can be and have, whichever kind of drawing it is on: signs, notes, concepts, lines |
+| `LinkBar.tsx`                              | The bar at what is selected                                                                                  |
+| `steps.ts`, `text-lines.ts`, `colors.ts`   | Undo together with the knowledge, breaking text into lines, colors of pictures                               |
 
 ## Rules
 
 - Documents store a drawing's id, never anything of the library. Storage is in `src/data/drawings.ts`.
 - `content.scene` belongs to the engine. Nothing outside of its folder looks into it; `null` means empty. The server has a folder for
   Excalidraw as well, so that AIs know what is drawn: `server/drawings/excalidraw`.
+- **What something drawn leads to is an address** (`/concepts/<id>`), in all three kinds, so whoever looks for addresses finds it. `nodesIn(content)` in `src/domain/drawn-nodes.ts` tells what is on any drawing,
+  with words, note and concept, and `conceptOfLink` also knows the addresses and ids from before (`/questions/<id>`, `/boards/<id>`). Nothing that is stored is rewritten for that. The note of an element of
+  Excalidraw is its `customData.note`.
+- **What was drawn on two computers at the same time is joined** (`joinDrawings` in the domain), as long as both have not changed the same thing. Otherwise both versions stay, and he chooses.
 - One tab draws at a time (`reserveDrawing`). It gives the drawing back once everything is saved. Drawing begins at once, also without a connection, because
   this is only between the tabs of one browser: what the server has in addition arrives a moment later.
 - **What arrives from elsewhere is never drawn over.** The canvas takes it over once it is ready, and not while a text is open (`onWriting`), because Excalidraw writes its
-  words over everything when it is closed. Until then, what is saved says what it is based on, and both versions stay.
+  words over everything when it is closed. Until then, what is saved says what it is based on.
 - **Almost nothing may happen in every frame.** Excalidraw reports a change for each one while the canvas only moves. The user's screen shows 200 a second,
   which leaves 5 ms, and Excalidraw needs most of them. So what is selected is only looked up again when it has changed (`createDescriber`), only
   changed shapes are copied for saving (`copies.ts`), the view is stored when it rests, and long work waits until the browser has time
@@ -42,23 +43,17 @@ Drawings inside documents: the picture in the text, and the canvas that covers t
 - **Nobody ever sees an old picture**, because it would be wrong after the drawing was changed elsewhere. When the server puts an earlier version back, it cannot make a picture, so
   it takes the old one away, and the first tab that shows the drawing makes a new one. Until then a tab says that it is being made, in the
   place of the last one.
-- **On a page, the app decides what a click opens** while the user only looks (`elementAt` in `excalidraw/links.ts`). Excalidraw takes a canvas below 730 pixels for a
-  phone, where only the small icon of a link can be clicked, and beside the open panel it is that narrow. In a frame with a link it would open that of the frame.
-- On a page, keys belong to the canvas only while it has the focus. Ctrl+K, Ctrl+S and those of the sidebar always go to the app (`KEYS_OF_APP`).
-- In a single drawing of a document, shapes get no link to the app: nobody offers it. On a board they lead to concepts and questions, and in a diagram also to headings of its text and to notes, with `/notes/<key>`. Such a link only means something in
-  its diagram, so whoever shows the canvas says what becomes of it when shapes are pasted (`onPasteLinks`); without that, it goes (`keepPastedLinks`).
 - The canvas is not part of the document's block, because an editor may replace its blocks at any time.
-
-## In Tech and Life
-
 - **The address says what is on the full screen** (`usePageDrawing` in `src/navigation`), so Back closes it. `openDrawing(id, pageOf)` opens one, and `pageOf` is the concept on whose page it is: what
   becomes a concept in the drawing gets its topics. The page of a concept can be open beside it. Escape closes that first.
 - **Everything around the full screen gets no keys** while it is there, except those for every page (`InFrontContext`, `data-in-front`).
 - **↗ and ● are ours in all three kinds** (`nodes/Signs.tsx`), and a part of an SVG, so they look the same on the canvas, on the page and in a stored picture. They are never a color or a border.
 - On a page, the picture is the button, and the signs lie on it. A kind that depends on names and lines brings a `Picture` that is drawn anew; the others say with `signsOn` where the signs belong on the
   stored one.
-- **"Make it a concept" is one step** with the line that an arrow becomes (`both` in `editing.ts`, `along` in `steps.ts`). In Excalidraw, undo is that of Excalidraw: it takes the concept off again, and
-  the page that was made stays.
+- **"Make it a concept" is one step** with the line that an arrow becomes (`both` in `editing.ts`, `along` in `steps.ts`). Excalidraw has a history of its own, so `excalidraw/made-concepts.ts` looks what undo
+  and redo have done to the pointer, and does the same with the page. A page on which somebody has written since always stays. Such a step is only taken back on the canvas (`say-undo.ts`): after the drawing was closed, Ctrl+Z on the page would only take the page away, and
+  the node would point to nothing.
+- **A note that is changed on the page is a step of the general history.** The text around it learns of it by `StepInTextContext`, because its editor gets the keys.
 - **In Excalidraw, the concept is the `link` of the element where it is stored, and `customData.concept` while it is open** (`excalidraw/concept-links.ts`), because Excalidraw draws a sign of its own on
   everything with a link.
 
@@ -71,7 +66,7 @@ What is on one, and everything that changes it, is in `src/domain/graph`. It use
 | `editing.ts`                                                      | The state, writing, and undo. Knows no React                               |
 | `use-graph-commands.ts`                                           | Everything that can be done, for keys, menus, buttons and gestures         |
 | `GraphEditor.tsx`                                                 | Keys, gestures, selection, copy and paste                                  |
-| `nodes.ts`, `ThingView.tsx`, `ArrowView.tsx`                      | What the canvas draws                                                      |
+| `nodes.ts`, `ThingView.tsx`, `FrameView.tsx`                      | What the canvas draws. Arrows are in `graph-canvas`                        |
 | `sizes.ts`                                                        | How large a node is for its words. One that he has resized keeps that size |
 | `GraphPicture.tsx`                                                | The picture on a page and in files                                         |
 | `menus.ts`, `GraphBar.tsx`, `GraphToolbar.tsx`, `FindOnGraph.tsx` | Menus and buttons                                                          |
@@ -79,6 +74,7 @@ What is on one, and everything that changes it, is in `src/domain/graph`. It use
 - **A line between two concepts is solid and in no graph:** it is a `Relationship`, and `linesOn` finds it. An arrow with an end that is only text is dashed and stored. As soon as both ends are concepts, it
   becomes a line with its words and note (`turnIntoLines`). When a concept is taken off, its lines go on here as arrows.
 - A concept is on a graph once. Pasting it again leaves it where it is.
+- **With each letter, only what changes is drawn.** What all nodes and arrows read or get must stay the same object (`useSameActions`), or 300 of them are drawn again.
 - A node never leaves out its handles, also while it is written: the canvas measures them once, and draws no arrow to a node without any.
 
 ## Mindmaps
@@ -89,19 +85,17 @@ A mindmap is a drawing with the format `mindmap` ([why](../../../docs/decisions/
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | `layout.ts`                                                              | Where every branch is, moving, sorting, and finding room. Knows no browser |
 | `editing.ts`                                                             | Everything that can be done, and undo. Knows no React                      |
-| `knowledge.ts`                                                           | What a branch leads to, and which connections are shown                    |
+| `knowledge.ts`                                                           | What a branch leads to, and which lines are shown                          |
 | `MindmapEditor.tsx`                                                      | The canvas (React Flow): keys, dragging, copying, choosing                 |
 | `BranchView.tsx`, `nodes.ts`                                             | A branch on it. One that has not changed is not drawn again                |
 | `BranchBar.tsx`, `map-menus.tsx`, `related-picker.tsx`, `MapToolbar.tsx` | Buttons and menus                                                          |
 | `MapLines.tsx`, `MapPicture.tsx`, `colors.ts`                            | The lines, and the picture for texts and files                             |
 
 - **Opening one never changes it.** Titles that are newer and branches that had to be rescued are shown, and stored with the next real change.
-- **What needs other features comes from outside** (`MapSupport` in `engine.ts`, made by `features/boards/map-support.ts`): creating concepts, and the menus of connections.
 - **Every letter is reported** while words are written, and `onWriting` keeps changes from elsewhere away until they are finished.
 - In a text, `DrawingView` draws it from what is stored and from the knowledge. The stored picture is only for backups, programs and the version before.
-- It counts as "drawing" for an AI that wants to open a page only while words are written, because it is always ready for writing.
 
-Tests: `layout.test.ts`, `editing.test.ts`, `src/domain/mindmap/mindmap.test.ts`, `tests/e2e/mindmaps.spec.ts`, `tests/perf/mindmap.spec.ts`.
+Tests: `layout.test.ts`, `editing.test.ts`, `src/domain/mindmap/mindmap.test.ts`, `tests/perf/mindmap.spec.ts`.
 
 ## Replacing Excalidraw
 
@@ -115,5 +109,4 @@ Excalidraw is loaded when a canvas opens or a picture has to be made (2 MB). `vi
 otherwise come from the internet. The pen and libraries are hidden in `excalidraw.css`, because there is no setting
 for them.
 
-Tests: `src/data/drawings.test.ts` (storage), `DrawingView.test.tsx` (never an old picture), `tests/e2e/drawings.spec.ts` (everything
-visible), `tests/e2e/drawings-from-elsewhere.spec.ts` (what is drawn on another computer, in tabs that are open, and what an AI sees), `tests/e2e/drawn-boards.spec.ts`.
+Tests: `src/data/drawings.test.ts` (storage), `DrawingView.test.tsx` (never an old picture).

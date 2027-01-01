@@ -12,6 +12,8 @@ import type { PlacedSigns } from '../engine';
 const POINTER = 'concept';
 /** Where the address of a website is stored, for something that also points to a concept: an element has only one link. */
 const WEBSITE = 'website';
+/** While it is open: the user has chosen himself where it leads, or that it leads nowhere. Undo and redo carry it along with that. */
+const CHOSEN = 'isChosen';
 
 type Linked = Pick<SceneElement, 'link' | 'customData'>;
 
@@ -21,11 +23,22 @@ export const pointerOf = ({ link, customData }: Linked): string | null => {
   return typeof pointer === 'string' ? pointer : link && conceptOfLink(link) ? link : null;
 };
 
+export const isChosen = ({ customData }: Linked): boolean => customData?.[CHOSEN] === true;
+
 /** Null takes it off. */
-export function pointElement<T extends Linked>(element: T, pointer: string | null): T {
-  const { [POINTER]: _old, ...others } = element.customData ?? {};
+export function pointElement<T extends Linked>(
+  element: T,
+  pointer: string | null,
+  byUser = false,
+): T {
+  const { [POINTER]: _old, [CHOSEN]: _before, ...others } = element.customData ?? {};
   const link = element.link && conceptOfLink(element.link) ? null : element.link;
-  return { ...element, link, customData: pointer ? { ...others, [POINTER]: pointer } : others };
+  const customData = {
+    ...others,
+    ...(pointer && { [POINTER]: pointer }),
+    ...(byUser && { [CHOSEN]: true }),
+  };
+  return { ...element, link, customData };
 }
 
 /**
@@ -43,7 +56,7 @@ export const asOnCanvas = <T extends Linked>(elements: readonly T[]): T[] =>
 
 export function asStored<T extends Linked>(element: T): T {
   if (!element.customData) return element;
-  const { [POINTER]: pointer, ...own } = element.customData;
+  const { [POINTER]: pointer, [CHOSEN]: _chosen, ...own } = element.customData;
   const website = typeof pointer === 'string' && element.link ? { [WEBSITE]: element.link } : {};
   const others = { ...own, ...website };
   const { customData: _all, ...rest } = element;

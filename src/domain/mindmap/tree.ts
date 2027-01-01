@@ -41,7 +41,7 @@ export interface Mindmap {
   /** Everything stays where it is. Otherwise, the map arranges itself. */
   isFree?: boolean;
   center?: { x: number; y: number };
-  /** Connections between its concepts are not shown. */
+  /** Lines between its concepts are not shown. */
   hidesConnections?: boolean;
 }
 

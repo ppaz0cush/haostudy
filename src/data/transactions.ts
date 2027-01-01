@@ -34,6 +34,7 @@ interface HistoryEntry extends ChangeSet {
   turn: number;
   /** Texts and drawings that were changed together with the records. */
   contents: readonly ContentStep[];
+  isPossible?: (() => boolean) | undefined;
 }
 
 /** A text that was changed from outside of its editor, which has a history of its own. */
@@ -107,6 +108,8 @@ export interface TransactOptions {
   mergeKey?: string;
   /** Set to false for bookkeeping that is not an action of its own. */
   undoable?: boolean;
+  /** Asked before it is taken back or done again. For a step that only makes sense together with something else, such as a node on a canvas that points to what was made. */
+  isPossible?: () => boolean;
   restoresDates?: ChangeSet['restoresDates'];
 }
 
@@ -162,7 +165,7 @@ export function transact<T>(
   const result = operation(tx, staged);
   const changes = tx.changes();
   const contents = steps();
-  const { label, mergeKey, undoable = true, restoresDates } = options;
+  const { label, mergeKey, undoable = true, isPossible, restoresDates } = options;
   // Arranging what is arranged already, for example. Undoing it could only say that it was kept.
   if (undoable && contents.length === 0 && !hasEffect({ changes, restoresDates })) {
     setHistory({ latestId: null });
@@ -188,7 +191,17 @@ export function transact<T>(
   const merged = mergedContents && mergeChanges(last!.changes, changes);
   const entry = merged
     ? { ...last!, changes: merged, contents: mergedContents, at, turn }
-    : { id: nextEntryId++, label, changes, contents, mergeKey, restoresDates, at, turn };
+    : {
+        id: nextEntryId++,
+        label,
+        changes,
+        contents,
+        mergeKey,
+        isPossible,
+        restoresDates,
+        at,
+        turn,
+      };
   const earlier = merged ? done.slice(0, -1) : done;
   setHistory({
     // A step may end where it began, like a concept that was moved to the right and back.
@@ -290,7 +303,7 @@ function reversed(content: ContentStep): ContentStep {
 function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean } {
   const { contents } = entry;
   const refused = { opposite: entry, done: false };
-  if (contents.some(isInTheWay)) return refused;
+  if (entry.isPossible?.() === false || contents.some(isInTheWay)) return refused;
   const changes = revert(entry);
   if (entry.changes.length > 0 && changes.length === 0) return refused;
   const opposite = {

@@ -19,7 +19,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
-import { historyTurns, redo, takeTurn, undo, useEntities } from '@/data';
+import { historyTurns, takeTurn, useEntities } from '@/data';
 import { findFrame, findNode, resizeFrame, resizeNode, type Box, type Point } from '@/domain';
 import {
   ArrowSignContext,
@@ -43,7 +43,7 @@ import { toast } from '@/shared/ui/toast';
 import type { DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
 import { loadFont } from '../text-lines';
-import { sayUndo } from '../say-undo';
+import { takeBackOnCanvas } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
 import { Signs } from '../nodes/Signs';
 import { copyTo, readPasted } from './clipboard';
@@ -128,8 +128,8 @@ function Canvas({
       history: {
         takeTurn,
         turns: () => historyTurns(),
-        undo: () => sayUndo('undone', undo()),
-        redo: () => sayUndo('redone', redo()),
+        undo: () => takeBackOnCanvas('undone'),
+        redo: () => takeBackOnCanvas('redone'),
       },
       onChange: (next) => onChange(() => toDraft(next, useEntities.getState())),
       onWriting,

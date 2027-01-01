@@ -4,7 +4,7 @@ import type { Placement } from './place-concepts';
 
 /** What the user has made of an exploration. */
 export interface Picture {
-  /** Concepts whose connections were added, in this order. */
+  /** Concepts whose lines were added, in this order. */
   expandedIds: readonly Id[];
   hiddenIds: readonly Id[];
   placement: Placement;

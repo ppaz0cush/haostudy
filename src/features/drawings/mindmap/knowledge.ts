@@ -56,7 +56,7 @@ export function withPresentTitles(map: Mindmap, knowledge: Knowledge): Mindmap {
   return copy;
 }
 
-/** A line between two branches: a connection of the knowledge, or one that is only drawn. */
+/** A line between two branches: one between concepts, or one that is only drawn. */
 export interface Drawn {
   note?: string | undefined;
   id: string;
@@ -75,14 +75,14 @@ interface OnMap {
   drawn: readonly Drawn[];
   /** What stands on the line to a branch, because it is connected with the one above it. */
   labels: ReadonlyMap<string, string>;
-  /** The connection behind such a label. */
+  /** The line behind such a label. */
   behindLabels: ReadonlyMap<string, Id>;
 }
 
 const BEND = 34;
 const APART = 26;
 
-/** The connections between the concepts on a map appear by themselves. A branch is none, and says nothing about them. */
+/** The lines between the concepts on a map appear by themselves. A branch is none, and says nothing about them. */
 export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
   const drawn: Drawn[] = [];
   const labels = new Map<string, string>();
