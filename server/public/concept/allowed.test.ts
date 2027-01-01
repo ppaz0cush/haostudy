@@ -110,6 +110,26 @@ describe('what nobody has decided about is not sent', () => {
   );
 });
 
+it('what stands in columns goes through the same list, and a column without anything for strangers is none', () => {
+  const column = (...children: DocBlock[]) => block('column', { props: { width: 2 }, children });
+  const [secret, own] = ['secret', 'own'].map((text) => words(text));
+  const hidden = block('vault', { content: [secret!] });
+  const shown = block('paragraph', {
+    props: { secret: 'secret' },
+    content: [own!, link('/concepts/cpt_private', 'link')],
+  });
+  const both = clean([block('columnList', { children: [column(hidden, shown), column(shown)] })]);
+  expect(JSON.stringify(both.blocks)).not.toMatch(/secret|cpt_private/);
+  expect(
+    both.blocks[0]!.children.map(({ type, props, children }) => [type, props, children.length]),
+  ).toEqual([
+    ['column', { width: 2 }, 1],
+    ['column', { width: 2 }, 1],
+  ]);
+  const one = clean([block('columnList', { children: [column(hidden), column(shown)] })]);
+  expect(one.blocks.map(({ type }) => type)).toEqual(['paragraph']);
+});
+
 it('everything else of a text arrives as it was written', () => {
   const styles = { bold: true, italic: true, underline: true, strike: true, textColor: 'red' };
   const blocks = [

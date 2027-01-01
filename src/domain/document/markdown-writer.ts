@@ -1,6 +1,7 @@
 import type { DocBlock, DocTable } from '../entities/document';
 import { MERMAID_BLOCK } from '../mermaid/kinds';
 import { CALLOUT_BLOCK, calloutKind } from './callouts';
+import { COLUMN, COLUMN_LIST } from './columns';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { longerThanIn, writeInline, writeNoteSign } from './inline-markdown';
 import { inlineToText } from './inline-text';
@@ -37,6 +38,7 @@ function writeWithChildren(block: DocBlock, number: number): string[] {
   const children = writeBlocks(block.children);
   if (block.type === CALLOUT_BLOCK) return writeCallout(block, children);
   if (isFoldable(block)) return writeFoldable(block, children);
+  if (block.type === COLUMN_LIST || block.type === COLUMN) return writeColumns(block, children);
   const lines = writeBlock(block);
   // Without an empty line, a paragraph would continue the text above it.
   const isInnerList = isListItem(block) && isListItem(block.children[0]);
@@ -64,6 +66,14 @@ function writeFoldable(block: DocBlock, children: string[]): string[] {
   const title = block.type === 'heading' ? `<${heading}>${text}</${heading}>` : text;
   const inner = children.length > 0 ? ['', ...children, ''] : [];
   return ['<details>', `<summary>${title}</summary>`, ...inner, '</details>'];
+}
+
+/** Markdown has nothing for this. Where nobody knows these tags, what is in them stands below each other. */
+function writeColumns({ type, props }: DocBlock, children: string[]): string[] {
+  if (type === COLUMN_LIST) return ['<columns>', ...children, '</columns>'];
+  const { width = 1 } = props;
+  const inside = children.length > 0 ? ['', ...children, ''] : [];
+  return [width === 1 ? '<column>' : `<column width="${width}">`, ...inside, '</column>'];
 }
 
 /** The note of a block is the last thing in its text. What has no text, such as a table, has it in a line of its own. */

@@ -49,7 +49,7 @@ Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the ne
   pull request of its own, so that it can be taken back alone. Not in its proposals: `compatibility_date` in `wrangler.jsonc`, and the version of OpenSpec in `package.json`.
 - `.npmrc` leaves out versions that are less than three days old, because most bad ones are noticed by then. When a hole is already being used and the repair is younger, take exactly that version:
   `npm install <library>@<version> --min-release-age=0`. "Check" stops every branch as long as `npm audit --omit=dev --audit-level=high` finds something that reaches him, so nothing else is published before.
-- These belong together: the three of `@blocknote` with `@tiptap/pm`, which has to be the version of `@tiptap/core` that they bring; the four of `@shikijs`; `wrangler` with
+- These belong together: the four of `@blocknote` with `@tiptap/pm`, which has to be the version of `@tiptap/core` that they bring; the four of `@shikijs`; `wrangler` with
   `@cloudflare/*`, so that `npm ls miniflare workerd` shows one version of each. The plug-in for Vite often lags a few days behind.
 - A new Playwright needs its browser once more: `npx playwright install chromium`.
 - `npx vitest run --project tools` creates and finds databases, so it fails when a new Wrangler keeps them in another place. Then adapt the path in
@@ -70,6 +70,8 @@ Rehearsed on 2026-12-26 with 17 outdated libraries: 15 needed nothing but the ne
 | `@blocknote/*`                          | 0.58            | 0.59.1, or some weeks without complaints. 0.59.0 of 2026-12-22 rebuilds tables, and many of its repairs are of its own mistakes. All checks pass with it. What he writes with is worth waiting for                                                                                                                                                                                                                             |
 | `wrangler`, `@cloudflare/vitest-plugin` | 4.176.1, 1.13.1 | A `@cloudflare/vite-plugin` 1.72.5 or later brings the same version of Wrangler as the new one: with 4.177.0 of 2026-12-22 there are two of Wrangler and of Miniflare. Nothing in it is needed here, and the hole in `ws` that `npm audit` reports is in both. It is only used while developing                                                                                                                                |
 | `@types/node`                           | `.nvmrc`        | The project needs a newer Node. A test compares them                                                                                                                                                                                                                                                                                                                                                                           |
+
+**Columns** (`@blocknote/xl-multi-column`) are the reason for the [license of the project](decisions/0029-columns.md). `column-blocks.ts` changes three things of the add-on by the names of its parts (`multiColumnDropHandler`, `columnResize`). When an update renames them, the add-on works as it is made, and `columns.spec` fails.
 
 **BlockNote:** `TextColors.tsx` replaces the list of colors inside of its menus. It finds them by a class name, and its entries only work in them as long as both use one copy of Base UI (`npm ls @base-ui/react`).
 `documents.spec` opens these menus and fails when an update changes that.

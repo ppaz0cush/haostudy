@@ -4,7 +4,7 @@ import { DEFAULT_CALLOUT } from './callouts';
 /** Values that an editor writes out although nobody has chosen them. */
 const NEUTRAL: readonly unknown[] = [undefined, null, '', false, 'default', 'left'];
 /** Properties that are 1 unless somebody has chosen something else. */
-const ONE_BY_DEFAULT: readonly unknown[] = ['level', 'start', 'colspan', 'rowspan'];
+const ONE_BY_DEFAULT: readonly unknown[] = ['level', 'start', 'colspan', 'rowspan', 'width'];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;

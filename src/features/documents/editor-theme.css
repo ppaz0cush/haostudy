@@ -140,9 +140,12 @@ html .bn-root.bn-root {
   min-height: calc(var(--start-line) + 1.625rem);
 }
 
-.doc-editor .doc-hidden,
 .doc-editor-part .bn-trailing-block {
   display: none;
+}
+.doc-editor .doc-hidden {
+  /* A list of columns has its own written on it. */
+  display: none !important;
 }
 .doc-editor .bn-editor.bn-editor {
   padding-inline: 0;
@@ -280,6 +283,49 @@ html .bn-root.bn-root {
   }
   .doc-callout {
     --bn-editor-indent-guide-color: transparent;
+  }
+
+  /* What is beside each other begins on the same line as what is above and below. Nothing is cut off at its edge, such as the ● of a note. */
+  .bn-block-column {
+    padding-block: 0;
+    overflow: visible;
+    min-width: 0;
+  }
+  .bn-block-column-list {
+    --bn-column-border-offset: 1px;
+    --bn-column-border-color: var(--line);
+    --bn-column-resize-color: var(--line-strong);
+  }
+  .bn-column-resize-border {
+    --bn-column-border-offset: 3px;
+  }
+  /* While only a section in one of them is shown. */
+  .bn-block-column-list:has(> .doc-hidden) > .bn-block-column {
+    padding-inline: 0;
+  }
+  @container columns (width < 25rem) {
+    .bn-block-column-list {
+      flex-direction: column;
+    }
+    .bn-block-column {
+      padding-inline: 0;
+    }
+  }
+  @container columns (width < 35rem) {
+    .bn-block-column-list:has(> :nth-child(3)) {
+      flex-direction: column;
+      > .bn-block-column {
+        padding-inline: 0;
+      }
+    }
+  }
+  @container columns (width < 42rem) {
+    .bn-block-column-list:has(> :nth-child(4)) {
+      flex-direction: column;
+      > .bn-block-column {
+        padding-inline: 0;
+      }
+    }
   }
 
   .bn-file-caption {

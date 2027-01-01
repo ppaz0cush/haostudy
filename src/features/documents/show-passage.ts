@@ -5,7 +5,7 @@ import { scrollTo } from '@/shared/lib/scroll-to';
 
 const MARK_TIME = 2600;
 
-const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
+export const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
 
 /** What a block shows itself, without the blocks that are nested below it. A drawing is empty for a moment. */

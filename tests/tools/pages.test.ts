@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK_KINDS, type DocBlock, type RichDocument } from '@/domain';
+import { BLOCK_KINDS, markdownToBlocks, type DocBlock, type RichDocument } from '@/domain';
 import { createNames } from '../../tools/backup/pages/file-names.ts';
 import { writePages } from '../../tools/backup/pages/write-pages.ts';
 import { awkwardContent } from './awkward-content.ts';
@@ -166,6 +166,19 @@ describe('pages for reading without the app', () => {
         expect(page).toContain(words);
       }
     }
+  });
+
+  it('shows columns beside each other, and in Markdown as the app reads them', () => {
+    const html = everything().get('concepts/Everything.html')!;
+    expect(html).toMatch(
+      /<div class="columns"><div style="flex-grow:1.5"><h\d.*>Left &lt;column&gt;<\/h\d>[^]*att_image.png[^]*<div style="flex-grow:0.5"><p>On the right<\/p><\/div><\/div>/,
+    );
+    const markdown = everything().get('concepts/Everything.md')!;
+    const columns = markdownToBlocks(markdown.slice(markdown.indexOf('<columns>'))).at(0)!;
+    expect(columns.children.map(({ type, props }) => [type, props.width])).toEqual([
+      ['column', 1.5],
+      ['column', 0.5],
+    ]);
   });
 
   it('shows the text of blocks that nobody knows yet', () => {

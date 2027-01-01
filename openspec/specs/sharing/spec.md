@@ -35,7 +35,7 @@ written there later. No AI and no program SHALL be able to share something or to
 
 ### Requirement: What others see
 
-Everybody who has the link SHALL see the page as it is saved at that moment, read-only: the name, the text with tables, images, files and callouts, Mermaid, the drawings, and the notes of the user. It SHALL be light or dark as the computer of the visitor, and nothing of the app SHALL be around it.
+Everybody who has the link SHALL see the page as it is saved at that moment, read-only: the name, the text with tables, columns, images, files and callouts, Mermaid, the drawings, and the notes of the user. It SHALL be light or dark as the computer of the visitor, and nothing of the app SHALL be around it.
 
 #### Scenario: A change
 
