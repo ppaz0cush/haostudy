@@ -111,9 +111,9 @@ export async function offerUnsavedFromBefore(): Promise<void> {
   if (!file) return;
   toast({
     id: 'from-before',
-    title: 'This browser has changes that the old HaoStudy could not save',
+    title: 'Unsaved changes of the old HaoStudy',
     description:
-      'They are not in Tech or Life, and this version cannot read them. Download them to look at them, and then throw them away.',
+      'They are still in this browser. This version cannot read them, but you can download them, and then throw them away.',
     action: {
       label: 'Download',
       onClick: () => void handOverFromBefore(file),
