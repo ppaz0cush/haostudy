@@ -132,10 +132,11 @@ await page.getByRole('link', { name: 'API server' }).waitFor({ timeout: 120_000 
 
 await page.goto(`${address}/tech/concepts/cpt_how-kubernetes-works`);
 await page.getByRole('textbox').first().waitFor();
-await page.screenshot({ path: '.tmp/light.png' });
-await page.getByRole('button', { name: 'Use dark theme' }).click();
-await page.screenshot({ path: '.tmp/dark.png' });
-await page.getByRole('button', { name: 'Use light theme' }).click();
+const theme = page.getByRole('button', { name: /^Use (dark|light) theme$/ });
+await page.screenshot({ path: '.tmp/one-theme.png' });
+await theme.click();
+await page.screenshot({ path: '.tmp/other-theme.png' });
+await theme.click();
 await browser.close();
 ```
 
