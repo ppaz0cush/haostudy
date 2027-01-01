@@ -17,7 +17,8 @@ import { createContext, use } from 'react';
 import { NotesContext } from './editor-notes';
 import type { DocBlock } from '@/domain';
 import type { MenuItem } from '@/shared/ui/menu-types';
-import { fromEditor } from './editor-schema';
+import { chosenBlocks, dragFromOneColumn } from './chosen-blocks';
+import { fromEditor, type DocumentEditor } from './editor-schema';
 
 /** What else can be done with a block, or with all that are selected. */
 export type BlockActions = (blocks: readonly DocBlock[]) => MenuItem[];
@@ -27,7 +28,20 @@ export const BlockActionsContext = createContext<BlockActions | null>(null);
 /** BlockNote's handle beside a block, with more in its menu. */
 export const BlockHandle = () => <SideMenuController sideMenu={Handle} />;
 
-const Handle = (props: SideMenuProps) => <SideMenu {...props} dragHandleMenu={HandleMenu} />;
+function Handle(props: SideMenuProps) {
+  const editor = useBlockNoteEditor() as unknown as DocumentEditor;
+  const blockId = useExtensionState(SideMenuExtension, {
+    selector: (state) => state?.blockId,
+  });
+  return (
+    <div
+      className="contents"
+      onDragStartCapture={() => blockId && dragFromOneColumn(editor, blockId)}
+    >
+      <SideMenu {...props} dragHandleMenu={HandleMenu} />
+    </div>
+  );
+}
 
 function HandleMenu() {
   const { Generic } = useComponentsContext()!;
@@ -41,7 +55,7 @@ function HandleMenu() {
   const notes = use(NotesContext);
   const hasNote = Boolean(blockId && (editor.getBlock(blockId)?.props as { note?: string })?.note);
   const choose = (): readonly DocBlock[] => {
-    const selected = editor.getSelection()?.blocks;
+    const selected = chosenBlocks(editor as unknown as DocumentEditor);
     if (selected?.some(({ id }) => id === blockId)) return fromEditor(selected);
     const block = blockId && editor.getBlock(blockId);
     return block ? fromEditor([block]) : [];

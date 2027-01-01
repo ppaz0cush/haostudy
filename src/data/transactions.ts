@@ -15,6 +15,7 @@ import {
   type NumberedName,
   type RichDocument,
   type Tx,
+  withFittingColumns,
 } from '@/domain';
 import { pinContents } from './content-cache';
 import { getCachedDocument, loadDocument, saveDocument } from './documents';
@@ -156,14 +157,15 @@ function stageContents(): Contents & { steps: () => ContentStep[] } {
     write(id, edit) {
       const staged = steps.get(id);
       if (staged?.kind === 'new text') {
-        steps.set(id, { ...staged, after: edit(staged.after) });
+        steps.set(id, { ...staged, after: withFittingColumns(edit(staged.after)) });
         return;
       }
       const before = getCachedDocument(id)?.blocks;
       if (!before) throw missing(id);
       const now = staged?.kind === 'text' ? staged.after : before;
-      const after = edit(now);
-      if (after === now) return;
+      const edited = edit(now);
+      if (edited === now) return;
+      const after = withFittingColumns(edited);
       steps.set(id, { kind: 'text', id, before, after, drawn: drawnAt(before, after) });
     },
     addText: ({ id, blocks }) =>

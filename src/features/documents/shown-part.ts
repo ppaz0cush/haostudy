@@ -10,6 +10,7 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Id } from '@/domain';
+import { holdsBlocks } from './block-place';
 import type { DocumentEditor } from './editor-schema';
 import { isOutside } from './outside-text';
 
@@ -113,8 +114,7 @@ function findSection(doc: Node, headingId: Id | null): Range | null {
   if (headingId === null) return found;
   doc.descendants((node, position, parent, index) => {
     if (found) return false;
-    if (node.type.name === 'blockGroup') return true;
-    if (node.type.name !== 'blockContainer') return false;
+    if (node.type.name !== 'blockContainer') return holdsBlocks(node);
     if (node.attrs.id !== headingId || !parent) return true;
     let to = position + node.nodeSize;
     for (let next = index + 1; next < parent.childCount; next++) {
@@ -132,7 +132,7 @@ function partOf(doc: Node, headingId: Id | null, range: Range | null): Part {
   if (!range) return { ...EVERYTHING, headingId };
   const hidden: Decoration[] = [];
   doc.descendants((node, position) => {
-    if (node.type.name !== 'blockContainer') return node.type.name === 'blockGroup';
+    if (node.type.name === 'blockGroup' || !holdsBlocks(node)) return holdsBlocks(node);
     const end = position + node.nodeSize;
     if (end > range.from && position < range.to) return position < range.from;
     hidden.push(Decoration.node(position, end, { class: 'doc-hidden' }));

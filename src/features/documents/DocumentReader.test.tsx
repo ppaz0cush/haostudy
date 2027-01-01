@@ -55,7 +55,7 @@ describe('every kind of block that can be written', () => {
       }),
     );
     if (type === 'divider') screen.getByRole('separator');
-    else expect(container).toHaveTextContent('Own text');
+    else if (!type.startsWith('column')) expect(container).toHaveTextContent('Own text');
     expect(container).toHaveTextContent('Nested text');
     expect(container).not.toHaveTextContent('this version');
   });

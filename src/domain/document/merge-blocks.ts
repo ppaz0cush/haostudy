@@ -1,4 +1,5 @@
 import type { DocBlock } from '../entities/document';
+import { COLUMN, COLUMN_LIST, withFittingColumns } from './columns';
 import { mergeMarks } from './merge-marks';
 import { mergeNotes } from './notes-in-text';
 import { isSameContent } from './same-content';
@@ -33,13 +34,19 @@ export function withUniqueIds(
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
  * that one side deleted remains if the other side changed it. A note is changed on its own, also while
- * somebody else writes in the same block, and so are links, styles and the blocks that are indented below it.
+ * somebody else writes in the same block, and so are links, styles and the blocks that are indented below it or stand in a column.
  */
 export const mergeBlocks = (
   base: readonly DocBlock[],
   mine: readonly DocBlock[],
   theirs: readonly DocBlock[],
-): DocBlock[] => withUniqueIds(combine(base, mine, theirs), [base, mine, theirs].flatMap(allIds));
+): DocBlock[] =>
+  withUniqueIds(
+    withFittingColumns(combine(base, mine, theirs)),
+    [base, mine, theirs].flatMap(allIds),
+  );
+
+const isPlace = ({ type }: DocBlock): boolean => type === COLUMN || type === COLUMN_LIST;
 
 const alone = (block: DocBlock): DocBlock => ({ ...block, children: [] });
 
@@ -72,6 +79,11 @@ function combine(
     if (!original) return [own, other];
     // What is indented below a block is not a part of its words, and both can have changed it in other places.
     const children = combine(original.children, own.children, other.children);
+    if (isPlace(original) && own.type === original.type && other.type === original.type) {
+      // There are no words of which both versions would have to stay.
+      const { props } = isSameContent(own.props, original.props) ? other : own;
+      return [{ ...own, props, children }];
+    }
     const joined = joinAlone(alone(original), alone(own), alone(other));
     return joined ? [{ ...joined, children }] : [{ ...own, children }, alone(other)];
   };

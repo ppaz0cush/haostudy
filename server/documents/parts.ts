@@ -1,20 +1,33 @@
-import { blocksToMarkdown, fitsMarkdown, isSameContent, type DocBlock } from '@/domain';
+import {
+  blocksToMarkdown,
+  COLUMN,
+  COLUMN_LIST,
+  fitsMarkdown,
+  isSameContent,
+  type DocBlock,
+} from '@/domain';
 import { blocksById } from './blocks';
 import type { Part } from './schema';
 
 export const withoutNested = (block: DocBlock): DocBlock => ({ ...block, children: [] });
 
+/** Columns say nothing themselves. They are the place of the blocks below them. */
+export const isPlace = ({ type }: Pick<DocBlock, 'type'>): boolean =>
+  type === COLUMN || type === COLUMN_LIST;
+
 /** All blocks one after the other, so that a program can point at one of them. */
 export const partsOf = (blocks: readonly DocBlock[], depth = 0): Part[] =>
   blocks.flatMap((block) => {
     const own = [withoutNested(block)];
+    const markdown = blocksToMarkdown(own).trimEnd();
     return [
       {
         id: block.id,
         type: block.type,
         depth,
-        markdown: blocksToMarkdown(own).trimEnd(),
-        isComplete: fitsMarkdown(own),
+        // Only the tag with which it begins.
+        markdown: isPlace(block) ? markdown.split('\n')[0]! : markdown,
+        isComplete: isPlace(block) || fitsMarkdown(own),
       },
       ...partsOf(block.children, depth + 1),
     ];

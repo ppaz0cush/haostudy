@@ -1,4 +1,12 @@
-import { updateConcepts, type DocBlock, type DrawingContent, type Id } from '@/domain';
+import {
+  COLUMN,
+  COLUMN_LIST,
+  updateConcepts,
+  withFittingColumns,
+  type DocBlock,
+  type DrawingContent,
+  type Id,
+} from '@/domain';
 import { runIn } from '../testing-computer';
 import { pickConcept } from './records';
 import { without, wordsIn } from './typed-words';
@@ -13,17 +21,40 @@ const paragraph = (text: string): DocBlock => ({
 });
 
 /** One change as a user makes it in the editor. */
-function edit(blocks: DocBlock[], { random, words }: World): DocBlock[] {
+const edit = (blocks: DocBlock[], world: World): DocBlock[] => [
+  ...withFittingColumns(change(blocks, world)),
+];
+
+function change(blocks: DocBlock[], world: World): DocBlock[] {
+  const { random, words } = world;
   const at = random.below(blocks.length);
   const block = blocks[at];
   const add = () =>
     blocks.toSpliced(random.below(blocks.length + 1), 0, paragraph(words.invent('text')));
   if (!block || random.chance(0.35)) return add();
   const others = blocks.toSpliced(at, 1);
-  const kind = random.pick(['append', 'append', 'replace', 'delete', 'move', 'nest'] as const)!;
+  const kind = random.pick([
+    'append',
+    'append',
+    'replace',
+    'delete',
+    'move',
+    'nest',
+    'beside',
+  ] as const)!;
   if (kind === 'delete') return others;
   if (kind === 'move') return others.toSpliced(random.below(others.length + 1), 0, block);
   if (kind === 'nest') return nest(blocks, at);
+  if (block.type === COLUMN_LIST) {
+    const side = random.below(block.children.length);
+    const column = block.children[side]!;
+    const children = change(column.children, world);
+    return blocks.with(at, {
+      ...block,
+      children: block.children.with(side, { ...column, children }),
+    });
+  }
+  if (kind === 'beside') return putBeside(blocks, at);
   if (block.type !== 'paragraph') return add();
   const [before] = block.content as { text: string }[];
   const typed = words.invent('text');
@@ -41,6 +72,19 @@ function nest(blocks: DocBlock[], at: number): DocBlock[] {
   if (!previous) return blocks;
   const parent = { ...previous, children: [...previous.children, block] };
   return blocks.toSpliced(at - 1, 2, parent);
+}
+
+function putBeside(blocks: DocBlock[], at: number): DocBlock[] {
+  const pair = blocks.slice(at, at + 2);
+  if (pair.length < 2) return blocks;
+  const place = (type: string, name: string, children: DocBlock[]): DocBlock => ({
+    id: `${type}-${name}`,
+    type,
+    props: {},
+    children,
+  });
+  const columns = pair.map((block) => place(COLUMN, block.id, [block]));
+  return blocks.toSpliced(at, 2, place(COLUMN_LIST, pair[0]!.id, columns));
 }
 
 type TextOwner = Id;

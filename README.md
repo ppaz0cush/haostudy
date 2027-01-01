@@ -40,3 +40,7 @@ npm run tool       # looking into data, backing it up and comparing it: docs/mai
 ```
 
 AI agents and people start with [AGENTS.md](AGENTS.md). Current state: [docs/STATUS.md](docs/STATUS.md).
+
+## License
+
+[GPL-3.0](LICENSE): everybody may use, change and pass on this program, if others get it with its source and under the same license ([why](docs/decisions/0029-columns.md)).

@@ -129,7 +129,7 @@ api PATCH /render/pages/pag_… -d '{"sha256":"'$sum'"}' -H 'If-Match: "<sha256 
 
 - **Only what is sent changes.** A list, such as `topicIds`, is replaced as a whole. Of `fields`, only those that are named change, and an empty `value` clears one.
 - **Markdown is GitHub's**, with boxes for hints (`> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), parts that can be folded
-  (`<details>` with a `<summary>`, and a blank line before what is inside), and notes: `{==these words==}{>>what they mean<<}`, or `{>>note<<}` at the end of a block for the whole of it.
+  (`<details>` with a `<summary>`, and a blank line before what is inside), columns (`<columns>` with two or more `<column>`, each tag on a line of its own and blank lines around the blocks), and notes: `{==these words==}{>>what they mean<<}`, or `{>>note<<}` at the end of a block for the whole of it.
 - **Markdown cannot express everything** that a page can have, such as colors or the width of an image. Whoever would
   destroy something by that gets the error `loses_formatting` with the blocks it is about. Change other blocks, or send `blocks`
   instead of `markdown`. `discardFormatting` destroys it, so only use it when the user has agreed.

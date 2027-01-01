@@ -3,10 +3,11 @@ import {
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core/extensions';
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
+import { insertColumnList } from '@blocknote/xl-multi-column';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
 import { createDrawing, useEntities, type Contents } from '@/data';
-import { DRAWING_BLOCK, type DocBlock, type Id, type Tx } from '@/domain';
+import { COLUMN_LIST, DRAWING_BLOCK, type DocBlock, type Id, type Tx } from '@/domain';
 import { DRAWING_KINDS, openDrawing, type DrawingKind } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
@@ -118,6 +119,8 @@ function insert(
     void insertPlugged(editor, plugged, { steps, pageOf });
   } else if (template) {
     void insertTemplate(editor, template, { steps, pageOf });
+  } else if (type === COLUMN_LIST) {
+    insertColumnList(editor, Number(props?.number));
   } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)

@@ -138,6 +138,13 @@ const everyBlock: DocBlock[] = [
     code: 'flowchart TD\n    A[“Đồng bộ” <b>] --> B\n\n```\n~~~',
     name: 'Key `rotation` & <i>',
   }),
+  block('columnList', undefined, {}, [
+    block('column', undefined, { width: 1.5 }, [
+      block('heading', [text('Left <column>')], { level: 2 }),
+      block('image', undefined, { url: attachmentUrl('att_image'), name: 'image.png' }),
+    ]),
+    block('column', undefined, { width: 0.5 }, [block('paragraph', [text('On the right')])]),
+  ]),
 ];
 
 const fromTheFuture: DocBlock[] = [

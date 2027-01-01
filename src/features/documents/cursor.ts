@@ -1,4 +1,4 @@
-import { documentToPlainText, type Id } from '@/domain';
+import { COLUMN_LIST, documentToPlainText, type Id } from '@/domain';
 import { fromEditor, type DocumentEditor } from './editor-schema';
 import { contentOf, openFolded } from './show-passage';
 
@@ -24,11 +24,12 @@ export function continueBelow(editor: DocumentEditor, blockId: Id, url?: string)
 }
 
 /**
- * Puts the cursor behind the last letter. False if there is nothing to go on in, as after a table: that needs a new line.
+ * Puts the cursor behind the last letter, of the text or of one of its columns. False if there is nothing to go on in, as after a table or columns: that needs a new line.
  */
-export function continueLastLine(editor: DocumentEditor): boolean {
-  let last = editor.document.at(-1);
-  while (last?.children.length) last = last.children.at(-1);
+export function continueLastLine(editor: DocumentEditor, columnId?: string): boolean {
+  const blocks = columnId ? editor.getBlock(columnId)?.children : editor.document;
+  let last = blocks?.at(-1);
+  while (last?.children.length && last.type !== COLUMN_LIST) last = last.children.at(-1);
   if (!last || last.type === 'codeBlock' || !Array.isArray(last.content)) return false;
   editor.setTextCursorPosition(last, 'end');
   editor.focus();
