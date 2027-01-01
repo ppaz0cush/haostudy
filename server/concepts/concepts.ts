@@ -28,6 +28,7 @@ import { differing, type WorkingCopy } from '../shared/working-copy';
 import { toTableFilter } from '../table-views/filter';
 import { readNames } from '../table-views/table-views';
 import { findPlacesOf } from '../uses/appears';
+import { whyNever } from '../workspaces/spaces';
 import { isDue, listForPractice } from './practice-order';
 import {
   toConcept,
@@ -124,6 +125,8 @@ function contentOf(
   { type, topicIds, title, priority }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'priority'>,
 ) {
   requireReferences(copy, 'topics', 'body.topicIds', topicIds);
+  const never = type?.trim().toLowerCase() === 'question' && whyNever(copy.space, 'practiceResults');
+  if (never) throw new ApiError('bad_request', `body.type: ${never}`);
   const topics = { get: (id: Id) => copy.get('topics', id) };
   return {
     ...(title !== undefined && { title }),
