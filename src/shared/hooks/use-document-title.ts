@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { SPACE } from '../config/space';
 
-const APP = { tech: 'Tech', life: 'Life' }[SPACE];
+const WORKSPACE = { tech: 'Tech', life: 'Life' }[SPACE];
 
-export function useDocumentTitle(title: string | undefined): void {
+/** `at` is for a page that belongs to neither workspace. */
+export function useDocumentTitle(title: string | undefined, at = WORKSPACE): void {
   useEffect(() => {
-    document.title = title ? `${title} · ${APP}` : APP;
-  }, [title]);
+    document.title = title ? `${title} · ${at}` : at;
+  }, [title, at]);
 }

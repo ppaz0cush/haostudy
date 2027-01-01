@@ -3,7 +3,7 @@ import type { Drawing, DrawingContent } from '@/domain';
 import { Button } from '@/shared/ui/Button';
 import { confirm } from '@/shared/ui/overlays';
 
-/** For a drawing that was changed in two places at the same time: the user chooses. Nothing when there is only one version. */
+/** When the same thing was changed in two places at the same time, and the later change is shown. Everything else is from both (`joinDrawings`). */
 export function OtherVersion({
   drawing: { id, conflicts },
   flush,
@@ -25,7 +25,7 @@ export function OtherVersion({
   };
   return (
     <div role="status" className="flex items-center gap-2">
-      <span className="text-fg-muted">This drawing was also changed somewhere else.</span>
+      <span className="text-fg-muted">The same thing was changed in two places.</span>
       <Button
         onClick={() => {
           flush();

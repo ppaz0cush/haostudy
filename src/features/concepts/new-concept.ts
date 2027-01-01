@@ -76,7 +76,7 @@ const entryOfDrawing = (kind: DrawingKind): NewEntry => ({
 
 function createWithDrawing(title: string, kind: DrawingKind, given: NewConceptGiven): [Id, Id] {
   // First, so that the page never leads to nothing.
-  const drawingId = createDrawing(kind.empty);
+  const drawingId = createDrawing(kind.begin(title));
   // With a line to write in below it.
   const line: DocBlock = {
     id: crypto.randomUUID(),
