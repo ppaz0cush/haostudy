@@ -27,29 +27,37 @@ old data into an HTML file, then delete the old DB or anything. UI will still be
 | Readable backup (pages for reading in a backup)                           | Leave alone for now. It only has to compile, and no text may be missing in a backup                        |
 | Table views as cards, a table view as a block on a page                   | Do not build. What is only prepared for them goes                                                          |
 
+## What was decided about the technology
+
+- **Tech is at the root:** it takes the place that Main had: `/api`, the status `current`, what an AI or a program means when it names no workspace. Addresses in the browser always have `/tech` or `/life`. `/`, `/main`, `/wiki` and what is below them lead to Tech, `/draft` to Life, without looking for the record.
+- **Diagrams with layers beside a text** and the notes of their boxes, as the Wiki had them, go, with everything that reads them. `ReadingPage`, its outline and "Only this section" stay.
+- **What only Main did is moved, not deleted:** looking for changes of others (`startup.ts`), the reminder to download a backup, settings in a backup. `SPACE === 'main'` is a question each time. The reminder is his only safety net: Tech and Life have it.
+- **The data version goes on with 22** and is never counted anew. What the browser still has from before is not read as data: unsaved changes of an earlier version are offered once as a download, then they can be thrown away. Stored values of before (`last-backup` and the like) get new keys.
+- **One clean migration with a new name,** and a new `preview_database_id` in `wrangler.jsonc`, so that every development folder starts empty instead of breaking.
+- **At publishing,** only the password, the pages of Render and their rows in `files` are taken over. He signs in and connects his AIs again.
+
 ## Who does what
 
-Everybody removes what is only for the old workspaces in the folders that he owns, and the switches there (`IS_NEW`, `isNewSpace`, `HAS_BOARDS`, `HAS_QUESTIONS`, `IS_WIKI`, words that differ by workspace). `IS_PRACTICED` stays: Life has no
-practice. Tests of what is removed go with it.
+**At the same time, from the beginning:**
 
-**First, all at the same time.** `src/domain`, `src/data`, `src/contract` and `server/migrations` are only added to, never cleaned: everybody still needs them to compile.
+| Package         | Does                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **R** The cut   | Deletes everything old in `src/app`, `src/features`, `src/navigation`, `src/shared`, `src/domain`, `src/data`, `src/contract`, `server` and the old tools for AIs, until only Tech, Life and Render are left and it compiles. Hands that over as early as possible. Then the clean migration and what is left in the core. Owns the files at the root of the repository |
+| **E** AI        | `server/ai` (new tools, `instructions.ts`), `server/{concepts,topics,connections,records}`, services for fields, folders, table views and results, `docs/ai.md`                                                                                                                                                                                                         |
+| **A** Tables    | `features/{tables,fields,topics}`: defaults for new concepts, dates by hand, order of choices, and more                                                                                                                                                                                                                                                                 |
+| **B** Pages     | `features/{concepts,documents,history,reading}`, `server/documents`, `server/history/restoring`: old versions of a page with their drawings, and more                                                                                                                                                                                                                   |
+| **C** Drawings  | `features/{drawings,graph-canvas,practice,notes,exploration}`, `server/drawings`, `server/uses`: reading drawings as an AI, exploration with lines, and more                                                                                                                                                                                                            |
+| **T** Tools     | `tools`, `package.json`, `.github`, `docs/{backup,maintenance,deployment,deployment-setup}.md`: without the app on his own computer, and ready for a new database                                                                                                                                                                                                       |
 
-| Package         | Owns                                                                                                                                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **F** Front end | `src/app`, `src/navigation`, `src/shared`, all of `src/features` that is not named below, `e2e` or the scenarios                                                                                                                            |
-| **A** Tables    | `features/{tables,fields,topics}`, the sidebar's folders; defaults for new concepts, dates by hand, order of choices                                                                                                                        |
-| **B** Pages     | `features/{concepts,documents,history,reading}`; old versions of a page with its drawings (and their step on the server)                                                                                                                    |
-| **C** Drawings  | `features/{drawings,graph-canvas,practice,notes}`, `server/drawings`, `server/uses`; what an AI reads of a graph, a mindmap, a free drawing and their notes                                                                                 |
-| **V** Server    | `server` except `ai`, `migrations` and what C has; `docs/api.md`                                                                                                                                                                            |
-| **E** AI        | `server/ai`, and services that only its new tools need; `docs/ai.md`                                                                                                                                                                        |
-| **T** Tools     | `tools`, `src/mock-data` except `example`, `package.json`, `.github`, `docs/{backup,maintenance,deployment,deployment-setup}.md`                                                                                                             |
+**Until the cut is merged, A, B, C and E only add and repair.** They delete nothing old and leave the switches (`IS_NEW` …) alone; what they take from an old folder, they copy. R changes as little as possible in their folders: only what is needed to compile. After that, each of them merges the
+cut and cleans his own folders.
 
-Where two touch: whoever needs a file of an old folder that the other deletes moves it into his own folder first, commits, and tells the coordinator. F deletes an old feature only when nothing imports it any more. V deletes an old service
-when E has removed the tools that used it: E does that first of all.
+**After the cut:** **F** looks through app, settings, commands and words; **V** through the API for programs and its description.
 
-**Then K, the core:** `src/domain`, `src/data`, `src/contract`, `server/{records,shared,workspaces,history,activity,search}` as far as the old kinds are in them, one clean migration instead of 0001 to 0022, the types `Space` and `EntityKind`.
+**At last G and Z:** documents, specs and skills say what is true now; `npm run check` and the scenarios are green again, because GitHub publishes nothing otherwise: tests of old behavior go, the others are adapted, and no new ones are written. By hand, once, on the final database: backup and restore in both workspaces, trash, two
+tabs, without a connection and then a reload.
 
-**At last G and Z:** documents, specs and skills say what is true now, and `npm run check` and the scenarios are green again, because GitHub publishes nothing otherwise: tests of old behavior go, the others are adapted, and no new ones are written.
+`open.md` is kept by the coordinator: what is open goes into your report.
 
 ## Rules
 
