@@ -1,5 +1,5 @@
 import { drag, expect, test } from '../e2e/fixtures';
-import { drawBoard } from '../e2e/stored';
+import { addStoredBlocks, createElsewhere, drawingWith } from '../e2e/stored';
 import type { Drawn } from '../../server/testing/scene';
 import { moveServerFarAway, report, RUNS, scriptPerStep, timeToFrame } from './measure';
 
@@ -19,34 +19,37 @@ const BOXES = Array.from({ length: 340 }, (_, index): Drawn[] => {
   return [box, { id: `arrow-${index}`, type: 'arrow', ...line, ...ends }];
 }).flat();
 
-test('drawing on a board with a thousand elements', async ({ page, server }) => {
-  await drawBoard(server, { id: 'brd_measured', name: 'Measured' }, BOXES);
+test('drawing where a thousand elements are', async ({ page, server }) => {
+  await createElsewhere(server, 'drawings', drawingWith('drw_measured', BOXES));
+  const props = { drawingId: 'drw_measured' };
+  await addStoredBlocks(server, 'cpt_raft', [
+    { id: 'b_measured', type: 'drawing', props, children: [] },
+  ]);
   await moveServerFarAway(page);
-  await page.goto('/boards/brd_measured');
-  const canvas = page.getByRole('main').locator('canvas.interactive');
-  await expect(canvas).toBeVisible();
-  const mode = (name: string) => page.getByRole('radio', { name, exact: true });
+  await page.goto('/concepts/cpt_raft');
+  const canvas = page.locator('canvas.interactive');
+  const drawing = page.getByRole('button', { name: /^Open drawing/ });
   const tools = '.excalidraw [data-testid="toolbar-rectangle"]';
 
   const switching: number[] = [];
   for (let run = 0; run < RUNS; run++) {
-    switching.push(
-      await timeToFrame(page, 'click', { selector: tools }, () => mode('Edit').click()),
-    );
+    const time = await timeToFrame(page, 'click', { selector: tools }, () => drawing.click());
+    // The first time, the engine is loaded.
+    if (run > 0) switching.push(time);
     if (run === RUNS - 1) break;
-    await mode('View').click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.locator(tools)).toHaveCount(0);
-    // The picture is made, and the drawing given back.
+    // The picture is made.
     await page.waitForTimeout(700);
   }
-  report('Begin to draw on a board with 1000 elements', switching, 100);
+  report('Open a drawing with 1000 elements', switching, 100);
 
   const { x, y, width, height } = (await canvas.boundingBox())!;
   const middle = { x: x + width / 2, y: y + height / 2 };
   await page.keyboard.press('r');
   await drag(page, { x: x + 400, y: y + 80 }, { x: x + 520, y: y + 130 });
   // The box is selected now, and what can be done with it follows it in every frame.
-  await expect(page.getByRole('toolbar', { name: 'Link' })).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Shape' })).toBeVisible();
   await page.waitForTimeout(2000);
   await page.mouse.move(middle.x, middle.y);
   await page.evaluate(() => {

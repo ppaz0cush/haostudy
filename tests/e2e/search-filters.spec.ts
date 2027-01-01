@@ -19,7 +19,9 @@ async function search(page: Page, words = ''): Promise<void> {
 async function choose(page: Page, kind: 'Topic', name: string): Promise<void> {
   await button(page, `Filter by ${kind.toLowerCase()}`).click();
   await page.keyboard.type(name);
-  await picker(page, `${kind}s`).getByRole('option', { name, exact: true }).click();
+  await picker(page, `${kind}s`)
+    .getByRole('option', { name: new RegExp(`^${name}`) })
+    .click();
   await page.keyboard.press('Escape');
   await expect(field(page)).toBeFocused();
 }

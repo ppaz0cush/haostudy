@@ -148,7 +148,7 @@ function rememberCursor(id: Id): () => void {
   const element = document.activeElement;
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  const giveBack = (until: number) => {
+  const focusAgain = (until: number) => {
     const target =
       element?.isConnected && element !== document.body
         ? element
@@ -157,11 +157,11 @@ function rememberCursor(id: Id): () => void {
       target.focus({ preventScroll: true });
       if (range && selection?.rangeCount === 0) selection.addRange(range);
     } else if (Date.now() < until && document.activeElement === document.body) {
-      setTimeout(giveBack, 50, until);
+      setTimeout(focusAgain, 50, until);
     }
   };
   // The page behind cannot take the focus until the canvas is gone.
-  return () => void setTimeout(giveBack, 0, Date.now() + 2000);
+  return () => void setTimeout(focusAgain, 0, Date.now() + 2000);
 }
 
 function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {

@@ -18,11 +18,10 @@ const PARTS = upTo(10).flatMap((a) => [
 ]);
 
 test('a mindmap with three hundred branches', async ({ page, server }) => {
-  const board = { id: 'brd_measured', drawingId: 'drw_measured', name: 'Measured' };
-  await storeMindmap(server, board, [{ id: 'center', text: 'Large' }, ...PARTS]);
-  await page.goto('/boards/brd_measured');
+  const owner = { id: 'cpt_measured', drawingId: 'drw_measured', title: 'Measured' };
+  await storeMindmap(server, owner, [{ id: 'center', text: 'Large' }, ...PARTS]);
+  await page.goto('/concepts/cpt_measured?drawing=drw_measured');
   const map = page.getByRole('application', { name: 'Mindmap' });
-  await expect(page.getByRole('radio', { name: 'Edit', exact: true })).toBeChecked();
   await expect(map.locator('.map-node')).toHaveCount(311);
   const branch = map.locator('.map-node').getByText('Main 4', { exact: true });
 

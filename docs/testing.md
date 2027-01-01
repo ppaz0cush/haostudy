@@ -144,26 +144,24 @@ sentences with the characters that it reacts to, do it twice, go back, reload. "
 ## Performance
 
 `npm run test:perf` takes five minutes and fails when a target is missed. It measures one thing after the other with the production build, so let nothing else run
-meanwhile. "Stress" is what many years could lead to. Median and worst time from the input to the frame that shows the result, on 2026-12-30, **with the app before Tech and Life**. The targets are still right, and the numbers have to be measured again:
+meanwhile. "Example" is the example content, and "Stress" is 31 times as much, 2,232 concepts. Median and worst time from the input to the frame that shows the result, on 2027-01-01:
 
-| Interaction                                      | Target | Demo          | Stress       |
-| ------------------------------------------------ | ------ | ------------- | ------------ |
-| Create a concept in a drawing                    | 50 ms  | 12 / 18 ms    | 12 / 38 ms   |
-| Open a context menu                              | 50 ms  | 10 / 35 ms    | 11 / 48 ms   |
-| Open a cached document                           | 100 ms | 48 / 55 ms    | 55 / 59 ms   |
-| Filter a table                                   | 100 ms | 7 / 11 ms     | 12 / 17 ms   |
-| Go back to a drawing                             | 100 ms | 39 / 43 ms    | 64 / 78 ms   |
-| Find words in all texts¹                         | 300 ms | 87 / 101 ms   | 117 / 120 ms |
-| Begin to draw in Excalidraw with 1,000 shapes²   | 100 ms | 30 / 35 ms    |              |
-| Type a letter in a document of 100 pages         | 50 ms  |               | 18 / 30 ms   |
-| Start for the first time in a browser²           | 4 s    | 2.0 s         |              |
-| Write a letter on a mindmap with 300 branches    | 50 ms  |               | 11 / 14 ms   |
-| Every other start²                               | 1.5 s  | 0.38 / 0.39 s |              |
-| Open a document that is not in this browser yet² | 0.5 s  | 0.22 / 0.59 s |              |
-| Scripts for each step³ of dragging a concept     | 4 ms   | 2.1 ms        | 3.3 ms       |
-| … of dragging a main branch of 300               | 5 ms   |               | 3.1 ms       |
-| … of dragging everything                         | 16 ms  | 5.8 ms        | 14.6 ms      |
-| … of scrolling a table, or 1,000 shapes          | 4 ms   | 1.3 ms        | 1.4 ms       |
+| Interaction                                             | Target | Example       | Stress      |
+| ------------------------------------------------------- | ------ | ------------- | ----------- |
+| Open a context menu                                     | 50 ms  | 9 / 20 ms     | 10 / 22 ms  |
+| Open a cached document                                  | 100 ms | 46 / 53 ms    | 46 / 53 ms  |
+| Filter a table                                          | 100 ms | 12 / 18 ms    | 7 / 13 ms   |
+| Find words in all texts¹                                | 300 ms | 86 / 87 ms    | 87 / 103 ms |
+| Open an Excalidraw drawing with 1,000 shapes            | 100 ms | 41 / 44 ms    |             |
+| Type a letter in a document of 100 pages                | 50 ms  |               | 15 / 19 ms  |
+| Write a letter on a mindmap with 300 branches           | 50 ms  |               | 12 / 13 ms  |
+| Start for the first time in a browser²                  | 4 s    | 2.4 s         |             |
+| Every other start²                                      | 1.5 s  | 0.38 / 0.59 s |             |
+| Open a document that is not in this browser yet²        | 0.5 s  | 0.21 / 0.86 s |             |
+| Scripts for each step³ of dragging a main branch of 300 | 5 ms   |               | 3.9 ms      |
+| … of scrolling a table, or 1,000 shapes                 | 4 ms   | 1.2 / 3.1 ms  | 1.3 ms      |
+
+Nothing measures a knowledge graph yet: making a concept in it, opening it, and dragging one node or all of them.
 
 ¹ The app waits 50 ms before it asks, in case another letter follows.
 ² With 150 ms of delay for every request, as if the server was far away.
@@ -189,13 +187,25 @@ each request that takes back what an AI has done. Cloudflare's free plan allows 
 Closest to the limit is what nobody has needed yet: taking back 2,000 new concepts (20 requests of up to 9 ms here), and combining a note that both have changed when it has more than 100
 paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may get lost. If Cloudflare ever stops that, look at `rescueWords` (`src/domain/undoing/text-rescue.ts`).
 
+**What an AI reads.** Which pages lead to a concept is found among all pages with links or drawings (`server/uses`). Reading one concept with everything read 2,200 rows with the 2,232 concepts of "Stress", so an AI that reads
+all of them one by one needs nearly the 5 million rows of a day. The app itself never asks for it. An index by the concept that is led to would solve it, and would cost written rows.
+
 ## What is behind since Tech and Life
 
-Tech and Life were built on 2027-01-01 without writing or running tests, because the user wanted to see them first. Nothing may be published before these are done, and then this section goes.
+Tech and Life were built on 2027-01-01 without writing or running tests, because the user wanted to see them first. All tests that exist are about Tech and Life now, and pass. Before much is built on them, these are to be done:
 
-- **Everything new has no tests:** folders, table views, filters, fields, topics as a tree, the page of a concept, lines, notes, knowledge graphs, joining drawings, practice, deleting with what is only used there, "How it works", and the tools of AIs for all of that. App and server have the same rules for filters and
-  for where a concept is used, and nothing compares them.
-- **Scenarios and performance tests** that still mention boards, questions or `/main` describe the app before, and have to be adapted or deleted.
-- **Unit tests of the core that did not compile any more were taken out.** They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and in
-  `src/domain/undoing` job-random.
+- **Everything new has hardly any tests:** folders, table views, filters, fields, topics as a tree, the page of a concept, lines, notes, knowledge graphs, joining drawings, practice, deleting with what is only used there, "How it works", and the tools of AIs for all of that. App and server have the same rules for
+  filters and for where a concept is used, and nothing compares them.
+- **Unit tests of the core that did not compile any more were taken out,** 38 files. They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and
+  in `src/domain/undoing` job-random.
+- **Scenarios that were taken out** because what they used is different now. Something like them is worth having again:
+  - copying a part of one drawing into another, also in another workspace (the scenarios "copying", deleted with the commit that wrote this)
+  - a mindmap that is written in one tab and looked at in another (`mindmaps.spec.ts`)
+  - a link in a note that leads to a place without revealing the answer of a question in practice (`links.spec.ts`)
+  - a template with a part that is closed, and the headings of a long page (`notes.spec.ts`)
+  - writing in a note: five tests of `NoteHost.test.tsx`
+  - restoring a backup in an empty app, and a tab that still offers to begin after another has begun (`start.spec.ts`)
+  - an earlier version of a drawing that an AI brings back is refused; only the user does it, in the history of the page (`ai-organizing.spec.ts`)
+  - the performance of a graph: making a concept, opening it, dragging (`tests/perf/interactions.ts`)
+- **No backup of data version 22 is kept as an example yet** (`src/data/earlier-versions`), so three tests of the first conversion are skipped. It has to be added before the version is raised for the first time.
 - **Hardly or never tried by hand:** everything at once in two tabs or on two computers, working without a connection and a reload then, Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.

@@ -77,7 +77,7 @@ export const DATES = {
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
 /** As another computer stores it, or gets it back from the history. Whoever shows it first makes the picture. */
-const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
+export const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
   const content = sceneOf(drawn);
   const at = new Date().toISOString();
   return {

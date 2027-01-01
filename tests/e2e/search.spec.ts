@@ -121,7 +121,8 @@ test.describe('Ctrl+K', () => {
     await visit(page, '/trash');
     await search(page, 'reservation');
     await option(page, /^Tickets.*Reservation service/).click();
-    await expectShown(panelEditor(page).getByRole('button', { name: /^Open drawing: Client/ }));
+    await expect(page).toHaveURL(new RegExp(`/concepts/${id}\\?drawing=drw_seats`));
+    await expect(page.getByRole('dialog', { name: 'Drawing' })).toContainText('Tickets');
   });
 
   test('leaves titles where they are when texts arrive', async ({ page }) => {
