@@ -20,4 +20,4 @@ Two things are plugged in. The comments of their types say what an entry has to 
 - **A way to show a table view** (`layouts.ts`), as a table or as cards: a folder here and a line in `LAYOUTS`. `layoutOf` finds it. It gets the concepts in their order, and shows them with `DataTable` or `CardBoard`
   of `shared/ui/data-table`.
 
-The block `tableView`, which is a table view on a page, belongs in this folder as well. There are no cards and no block yet.
+There are no cards, and no table view is a block on a page: the user has decided to wait with both (2027-01-01). Both have their place here.

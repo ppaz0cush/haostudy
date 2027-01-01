@@ -23,5 +23,5 @@ export interface TableAction {
   spaces?: readonly Space[];
 }
 
-/** For the head of a table view (`TableViewHead.tsx`). `src/app/plugged-in.ts` fills it. */
+/** For the head of a table view (`TableViewActions.tsx`). `src/app/plugged-in.ts` fills it. */
 export const TABLE_ACTIONS = createRegistry<TableAction>();
