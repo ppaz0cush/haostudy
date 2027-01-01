@@ -309,6 +309,9 @@
   .doc .doc-notes p {
     margin-block: 0;
   }
+  .doc-folded > summary > .doc-notes {
+    grid-column: 2;
+  }
   .doc .doc-notes-words {
     font-size: 0.85em;
     color: var(--fg-muted);

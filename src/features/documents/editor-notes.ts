@@ -1,12 +1,19 @@
 import { createExtension } from '@blocknote/core';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Node, ResolvedPos } from '@tiptap/pm/model';
-import { Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { bothNotes, type Id } from '@/domain';
 import { openNote } from '@/features/notes';
 import { findContents } from './block-place';
 import type { DocumentEditor } from './editor-schema';
+import { isOutside } from './outside-text';
 
 /** A note that was opened here, and where it belongs by now. */
 interface OpenedNote {
@@ -54,10 +61,56 @@ export const showNotes = createExtension({
           return { opened, shown: markIn(tr.doc, opened) };
         },
       },
+      appendTransaction: keepNotes,
       props: { decorations: (state) => key.getState(state)?.shown },
     }),
   ],
 });
+
+/**
+ * The editor knows nothing of notes, and would lose some without a word: when two lines are joined, only the first one keeps what it has. When text becomes code, its words
+ * cannot have any. And Enter at the beginning of a block leaves its note to the empty line above.
+ */
+function keepNotes(
+  transactions: readonly Transaction[],
+  { doc: before }: EditorState,
+  { doc, tr }: EditorState,
+): Transaction | null {
+  const isTyped = (one: Transaction) => one.docChanged && !isOutside(one) && !one.getMeta('history$');
+  if (!transactions.every((one) => !one.docChanged || isTyped(one)) || before === doc) return null;
+  const [had, has] = [findContents(before), findContents(doc)];
+  const textOf = (from: Node, position: number | undefined) =>
+    (position !== undefined && from.nodeAt(position)?.textContent) || '';
+  const give = (position: number, note: string) => {
+    const { attrs } = tr.doc.nodeAt(position)!;
+    tr.setNodeMarkup(position, undefined, { ...attrs, note: note || undefined });
+  };
+  for (const [blockId, position] of had) {
+    const old = before.nodeAt(position)!;
+    const note = String(old.attrs.note ?? '');
+    const now = has.get(blockId);
+    if (now !== undefined && doc.nodeAt(now)?.type.spec.code && !old.type.spec.code) {
+      const notes = old.isTextblock ? notesIn(before.resolve(position + 1)) : [];
+      if (notes.length > 0) give(now, notes.map((one) => one.note).reduce(bothNotes, note));
+      continue;
+    }
+    const text = old.isTextblock ? old.textContent : '';
+    if (!note || !text.trim()) continue;
+    if (now === undefined) {
+      const joined = [...has].find(([id, at]) => {
+        const first = had.has(id) ? textOf(before, had.get(id)) : null;
+        return first !== null && textOf(doc, at) === first + text;
+      });
+      if (joined) give(joined[1], bothNotes(String(doc.nodeAt(joined[1])?.attrs.note ?? ''), note));
+    } else if (textOf(doc, now) === '') {
+      const moved = [...has].find(([id, at]) => !had.has(id) && textOf(doc, at) === text);
+      if (!moved) continue;
+      give(now, '');
+      give(moved[1], note);
+    }
+  }
+  return tr.docChanged ? tr : null;
+}
 
 function follow(note: OpenedNote, tr: Transaction): OpenedNote {
   const { words } = note;
@@ -200,6 +253,10 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
         isNew: words !== null && !note,
       });
     });
+    if (words && isWriting) {
+      // The bar for what is selected goes, and the cursor is there again afterwards.
+      editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, words.to)));
+    }
     const isInLink = words && doc.rangeHasMark(words.from, words.to, doc.type.schema.marks.link!);
     close = openNote({
       anchor: () => elementsOf(id, element),
@@ -263,6 +320,11 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
       // Code cannot be a link.
       tr.removeMark(place.from, place.to, tr.doc.type.schema.marks.code);
       tr.addMark(place.from, place.to, linkMark!.create({ href: `/concepts/${conceptId}` }));
+      // Within the link, the editor would offer to change it, in a bar above the text.
+      const $end = tr.doc.resolve(place.to);
+      const isLast = $end.parentOffset === $end.parent.content.size;
+      const beside = isLast ? Math.max($end.start(), place.from - 1) : place.to + 1;
+      tr.setSelection(TextSelection.create(tr.doc, beside));
     });
     options().save();
     editor.focus();

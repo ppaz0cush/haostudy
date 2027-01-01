@@ -129,8 +129,20 @@
   .bn-block-outer {
     line-height: 1.65;
   }
-  .bn-block:has(> .note-dot) {
+  /* A callout and what folds have a frame between the block and its text. */
+  .bn-block-outer:has(.note-dot) {
     position: relative;
+  }
+  /* Beside the first line, which is larger and has some room above it. */
+  .bn-block:has(> [data-content-type='heading']) > .note-dot {
+    --level: 1.12em;
+    top: calc(1.43 * var(--level) - 0.82em);
+  }
+  .bn-block:has(> [data-content-type='heading']:not([data-level])) > .note-dot {
+    --level: 1.6em;
+  }
+  .bn-block:has(> [data-content-type='heading'][data-level='2']) > .note-dot {
+    --level: 1.35em;
   }
   .bn-block-content {
     padding-block: 0.2em;

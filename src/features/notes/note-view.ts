@@ -305,7 +305,18 @@ export function createNoteView(
         content.firstChild?.type === line
           ? writeNote(linesIn(content))
           : content.textBetween(0, content.size),
-      handlePaste: (target, event) => {
+      handlePaste: (target, event, slice) => {
+        const { $from } = target.state.selection;
+        // The first of several lines would leave its sign behind, because it goes on in the line that is there.
+        const isEmpty = target.state.selection.empty && $from.parent.content.size === 0;
+        if (isEmpty && slice.content.firstChild?.type === line) {
+          const { tr } = target.state;
+          const start = $from.before();
+          tr.replaceWith(start, $from.after(), slice.content);
+          const end = tr.doc.resolve(start + slice.content.size - 1);
+          target.dispatch(tr.setSelection(TextSelection.near(end, -1)).scrollIntoView());
+          return true;
+        }
         const address = event.clipboardData?.getData('text/plain').trim() ?? '';
         const { from, to, empty } = target.state.selection;
         if (empty || !isAddress(address)) return false;

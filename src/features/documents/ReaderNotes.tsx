@@ -1,5 +1,11 @@
 import { use, type ReactNode } from 'react';
-import { groupByNote, inlineContent, inlineToText, type DocBlock } from '@/domain';
+import {
+  cellContent,
+  groupByNote,
+  inlineToText,
+  isTable,
+  type DocBlock,
+} from '@/domain';
 import { NoteText, openNote } from '@/features/notes';
 import { ShowsEverything } from './FoldedPart';
 
@@ -36,9 +42,14 @@ export function BlockNotes({ block }: { block: DocBlock }) {
       />
     );
   }
-  const onWords = groupByNote(inlineContent(block)).flatMap(({ note: own, content }) =>
-    own ? [{ words: inlineToText(content), note: own }] : [],
-  );
+  const texts = isTable(block.content)
+    ? block.content.rows.flatMap(({ cells }) => cells.map(cellContent))
+    : [block.content ?? []];
+  const onWords = texts
+    .flatMap(groupByNote)
+    .flatMap(({ note: own, content }) =>
+      own ? [{ words: inlineToText(content), note: own }] : [],
+    );
   const all = [...onWords, ...(note ? [{ words: '', note }] : [])];
   if (all.length === 0) return null;
   return (
