@@ -195,6 +195,20 @@ function Canvas({
     );
     if (elements) api.current?.updateScene({ elements, captureUpdate });
   };
+  /**
+   * What was moved with the arrow keys is no step yet, and Excalidraw leaves such elements out of the next one: neither could be undone. It finds them by a version that is
+   * newer than the one of the last step.
+   */
+  const settle = (ids: readonly string[]) => {
+    const elements = api.current?.getSceneElementsIncludingDeleted().map((element) => {
+      if (!ids.includes(element.id)) return element;
+      const copy = { ...element };
+      (element as { version: number }).version = 0;
+      return copy;
+    });
+    if (elements)
+      api.current?.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  };
   /** One step for undo. */
   const change = (
     ids: readonly string[],
@@ -209,6 +223,7 @@ function Canvas({
         CaptureUpdateAction.NEVER,
       );
     }
+    settle(ids);
     update(ids, edit, CaptureUpdateAction.IMMEDIATELY);
   };
   /** Moves the canvas only as far as needed to show an element, once something beside it has taken its room. */
