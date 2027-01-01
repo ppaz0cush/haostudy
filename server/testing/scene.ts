@@ -3,7 +3,7 @@ import type { DrawingContent } from '@/domain';
 /** Something drawn, in short. Words stand in a box or on an arrow, and are the name of a frame. */
 export interface Drawn {
   id: string;
-  type?: 'rectangle' | 'ellipse' | 'text' | 'frame' | 'arrow';
+  type?: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'frame' | 'arrow';
   words?: string;
   x?: number;
   y?: number;
