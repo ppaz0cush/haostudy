@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { STARTING_RECORDS } from '@/domain';
 import type { StorageChange, UnsavedChange } from './gateway/types';
 import type { CopyStore, WorkspaceCopy } from './server/copy';
 import { outsideOfTime } from './testing-clock';
@@ -19,7 +20,7 @@ import { connect, resetServer, type Network } from './testing-server';
 const openTabs: { close: () => void }[] = [];
 
 /** What a computer remembers of the workspace. */
-const copyOn = (on: number): CopyStore => {
+export const copyOn = (on: number): CopyStore => {
   const computer = computerWith(on);
   return {
     read: async () => JSON.parse(computer.copy ?? 'null') as WorkspaceCopy | null,
@@ -29,7 +30,7 @@ const copyOn = (on: number): CopyStore => {
 };
 
 /**
- * Call before each test. The server has one empty workspace then, and all computers are new. Tabs on the same one share
+ * Call before each test. The server has one workspace without content then, with the types and kinds of line that everybody begins with, and all computers are new. Tabs on the same one share
  * localStorage, files and locks, as they do in a browser.
  */
 export async function resetBrowser(): Promise<void> {
@@ -44,7 +45,16 @@ export async function resetBrowser(): Promise<void> {
   resetComputers();
   await resetServer();
   const { gateway, emptySnapshot } = await openTab();
-  await gateway.replaceAll(emptySnapshot());
+  const { relationshipTypes, fields, choices } = STARTING_RECORDS.tech;
+  await gateway.replaceAll(
+    emptySnapshot({
+      relationshipTypes: [...relationshipTypes],
+      fields: [...fields],
+      choices: [...choices],
+    }),
+  );
+  // What the database has begun with is nothing that a test has put aside.
+  for (const { id } of (await gateway.loadWorkspace())!.kept) await gateway.deleteKept(id);
 }
 
 /** The app with a state of its own. One module after the other, so that they always start in the same order. */
@@ -63,7 +73,7 @@ async function importApp() {
 let latestImport: Promise<unknown> = Promise.resolve();
 
 /** A freshly opened tab: new module state, same browser storage. */
-async function openTab(network?: Network) {
+export async function openTab(network?: Network) {
   // Two tabs that open at the same time would share some of the modules.
   const imported = latestImport.then(importApp, importApp);
   latestImport = imported;
