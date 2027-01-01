@@ -23,7 +23,7 @@ export async function takeBackPages(
   actor: string,
   isLast: boolean,
 ): Promise<{ changed: number; stays: Map<Note, Remainder> }> {
-  const { publicSince, linksOfOthers } = await readOthers(
+  const { publicSince, usedIds, linksOfOthers } = await readOthers(
     db,
     outline,
     new Set(open.map(({ id }) => id)),
@@ -33,7 +33,11 @@ export async function takeBackPages(
   const fields = new Map<Note, string[]>();
   // Of each page, the latest first.
   for (const note of open) {
-    const taken = takeBackNote(note, states.get(note.id) ?? null, publicSince.get(note.id));
+    const taken = takeBackNote(note, states.get(note.id) ?? null, {
+      publicSince: publicSince.get(note.id),
+      // What came back with everything in it can go again: that stays stored, as when an AI deletes the page.
+      isUsed: !outline.isBringingBack && usedIds.has(note.id),
+    });
     states.set(note.id, taken.next);
     fields.set(note, taken.stays);
   }
@@ -82,7 +86,7 @@ export async function takeBackPages(
 /** Since when everybody can open it: from before the job, or before it was undone when this brings it back, or only after that. */
 type PublicSince = 'before' | 'after';
 
-/** Which pages are public, and the links of those that the job has not touched. */
+/** Which pages everybody can open, which ones remember something that he has ticked or written there, and the links of those that the job has not touched. */
 async function readOthers(
   db: D1Database,
   { workspace, jobId, isBringingBack }: Outline,
@@ -91,16 +95,18 @@ async function readOthers(
   const { results } = await db
     .prepare(
       `SELECT p.id, p.link, iif(l.since > ${isBringingBack ? 'coalesce(j.undone_at, j.started_at)' : 'j.started_at'}, 'after', 'before') AS since,
-         l.link IS NOT NULL AS isPublic
+         l.link IS NOT NULL AS isPublic,
+         EXISTS (SELECT 1 FROM render_memory m WHERE m.page_id = p.id AND m.texts <> '{}') AS isUsed
        FROM render_pages p JOIN ai_jobs j ON j.workspace_id = ?1 AND j.id = ?2
          LEFT JOIN public_links l ON l.link = p.link AND l.kind = 'render' AND l.target_id = p.id`,
     )
     .bind(workspace.id, jobId)
-    .all<{ id: Id; link: string; since: PublicSince; isPublic: 0 | 1 }>();
+    .all<{ id: Id; link: string; since: PublicSince; isPublic: 0 | 1; isUsed: 0 | 1 }>();
   return {
     publicSince: new Map(
       results.flatMap(({ id, since, isPublic }) => (isPublic ? [[id, since] as const] : [])),
     ),
+    usedIds: new Set(results.flatMap(({ id, isUsed }) => (isUsed ? id : []))),
     linksOfOthers: results.flatMap(({ id, link }) => (ids.has(id) ? [] : link)),
   };
 }
@@ -109,7 +115,7 @@ async function readOthers(
 function takeBackNote(
   note: Note,
   now: State,
-  publicSince: PublicSince | undefined,
+  { publicSince, isUsed }: { publicSince: PublicSince | undefined; isUsed: boolean },
 ): { next: State; stays: string[] } {
   const [before, after] = [parse(note.before), parse(note.after)];
   // What somebody else has deleted stays deleted, and what is there again is no work of this job.
@@ -119,6 +125,7 @@ function takeBackNote(
     const stays = [
       ...FIELDS.filter((field) => now[field] !== after[field]),
       ...(publicSince ? ['isPublic'] : []),
+      ...(isUsed ? ['remembered'] : []),
     ];
     return { next: stays.length > 0 ? now : null, stays };
   }

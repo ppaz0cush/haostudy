@@ -196,7 +196,7 @@ export const deleteRenderPageTool = defineChange({
   name: 'delete_render_page',
   title: 'Delete a page in Render',
   description:
-    'Deletes a page of HTML in Render. Only when the user has named this very page and clearly wants it gone: Render has no trash, and in the app nothing brings it back. Otherwise offer the archive (save_render_page with `isArchived`). Its link leads nowhere then, also for others, and what he has ticked and filled in on it is gone for good. undo_ai_job brings back the page itself, for him alone.',
+    'Deletes a page of HTML in Render. Only when the user has named this very page and clearly wants it gone: Render has no trash, and in the app nothing brings it back. Otherwise offer the archive (save_render_page with `isArchived`). Its link leads nowhere then, also for others. undo_ai_job brings the page back, for him alone, with what he has ticked and filled in on it.',
   effect: 'deletes',
   isForAll: true,
   input: z.strictObject({ id: which }),

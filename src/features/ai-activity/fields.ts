@@ -77,6 +77,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     sha256: 'HTML',
     archivedAt: 'In the archive',
     isPublic: 'Public',
+    remembered: 'Ticked and written there',
   },
 };
 
@@ -119,6 +120,7 @@ const IN_SENTENCES: Readonly<Record<string, string>> = {
   sha256: 'its HTML',
   archivedAt: 'whether it is in the archive',
   isPublic: 'who can open it',
+  remembered: 'what is ticked and written there',
 };
 /** For example "its title" and "its topics". */
 export const forSentence = (type: ActivityType, fields: readonly string[]): string[] => [

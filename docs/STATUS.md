@@ -1,9 +1,8 @@
 # Status
 
-_Last updated: 2027-01-01. It only has what is true now, because Git has the history. A test limits its length._
+_Last updated: 2027-01-02. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** the app was rebuilt on 2027-01-01 around one idea of the user: everything is a concept ([the model](model.md), [decision 0025](decisions/0025-everything-is-a-concept.md)). Main, Draft and the Wiki are gone. **The website still shows the version from before,
-with his old notes, until he says that the new one is to be published.** What was new last: `git fetch`, then `git log --first-parent -15 origin/main`, where each first line says what has changed for him. Look there first when he says that something is different since yesterday.
+**Phase:** in daily use on the website, in the form of 2027-01-02: everything is a concept ([the model](model.md), [decision 0025](decisions/0025-everything-is-a-concept.md)). Main, Draft and the Wiki are gone, and a program has moved his notes into Tech. What was new last: `git fetch`, then `git log --first-parent -15 origin/main`, where each first line says what has changed for him. Look there first when he says that something is different since yesterday.
 
 ## What there is
 
@@ -17,9 +16,10 @@ draw, and each job can be undone ([ai.md](ai.md)). Programs use everything with 
 
 **Next:**
 
-1. He tries the new app on a local copy and says what he wants to be different. The UI will still change a lot.
-2. When he says "publish": [a new database](deployment.md#a-new-database). Before that, GitHub's checks have to pass.
-3. When he has looked at the new website: the old database, its files and its copies are deleted, when he says so ([step 10](deployment.md#a-new-database)). The program for that, the one that moves his notes, and the export of his old notes (a single HTML file, also on his Windows computer) are in `/root/haostudy-old`.
+1. He uses it and says what he wants to be different. The UI will still change a lot. No new features that he has not asked for.
+2. **The old database still exists** beside the new one (`haostudy-2`), with its files and copies. When he has looked at the new website and says so, it is deleted ([step 10](deployment.md#a-new-database)), and with it the way back. The program for that, the one that has moved his notes, and the export of his old notes (a single HTML file, also on his Windows computer)
+   are in `/root/haostudy-old`.
+3. He connects his AIs again. Nobody has tried the new tools with a real one yet ([ai.md](ai.md)).
 4. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
 5. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
 
@@ -28,6 +28,7 @@ What the reviews of the project have left open is in the [backlog](BACKLOG.md) a
 ## Known limitations
 
 - **The first shapes in a new browser profile** stop for 0.1 to 0.2 s, because Chrome prepares its graphics. When drawing is slow all the time, look at `chrome://gpu` first: without the graphics card, the dark theme alone takes half of every frame.
+- `ws`, a part of the tools for development, has known weaknesses without a safe update (2027-01-02). It never reaches the user.
 - It is made for a desktop window, down to about 1,000 pixels. Phones are not supported.
 - The app does not start without a connection to its server. What is open goes on working, and is saved later.
 - An open page shows a change of an AI or of another computer within 10 seconds, or at once when he comes back to it.

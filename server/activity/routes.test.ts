@@ -34,7 +34,7 @@ async function ai<T = { id: string }>(
   if ('error' in answer) throw new Error(JSON.stringify(answer.error));
   return answer as T;
 }
-/** An AI cannot make lines. Restoring from the trash can bring them back for it, so the list knows them. */
+/** Changes as a job does, with the code of the app, because nothing else of it matters here. */
 const draw = async <T>(action: (copy: WorkingCopy) => T, job = 'Work'): Promise<T> =>
   changeAs({ session: program.session, job }, action);
 const connect = (sourceId: Id, targetId: Id, job?: string) =>
