@@ -8,6 +8,7 @@ export * from './history';
 export * from './mentions';
 export * from './migrations';
 export * from './password';
+export * from './public';
 export * from './render';
 export * from './schemas';
 export * from './search';

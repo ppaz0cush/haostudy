@@ -41,6 +41,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 | Bad news that must be read   | `tell`. A `toast` disappears after a few seconds                                      |
 | How long ago something was   | `RelativeTime`: goes on while a page stays open, the exact time is in its tooltip     |
 | Nothing to show              | `EmptyState` with the next sensible action                                            |
+| Something others can see     | A quiet word at its top, which offers to end it: `SharedButton`                       |
 | Nobody would miss it         | Nothing at all, without a heading: `AppearsIn`                                        |
 | Not in memory, being loaded  | `useLoaded` with `Loading`, which appears only after a moment                         |
 | It could not be loaded       | `LoadProblem`: says why, and offers another attempt                                   |

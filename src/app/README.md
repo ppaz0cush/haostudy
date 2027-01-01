@@ -2,7 +2,8 @@
 
 Puts the features together. Nothing imports from here.
 
-- `../main.tsx` is the beginning. Render has one of its own, `../render.tsx` with `render/RenderRoot.tsx`: it is another page (`render.html`), starts nothing of the workspaces, and is not in the router. For the address `/connect` it shows only the page on which the user lets an AI in (`features/connect`).
+- `../main.tsx` is the beginning. Render has one of its own, `../render.tsx` with `render/RenderRoot.tsx`: it is another page (`render.html`), starts nothing of the workspaces, and is not in the router. `../reader.tsx` with `reader/` is the page that strangers get for a concept that is shared (`reader.html`): it knows only what the server has put
+  into it ([decision 0027](../../docs/decisions/0027-sharing.md)), and is built on its own (`readerPlugin` in `vite.config.ts`). For the address `/connect` it shows only the page on which the user lets an AI in (`features/connect`).
 - `Root.tsx` shows what comes before the app: signing in, choosing a password, the first data, or an error. `startup.ts` finds out
   which, and connects the server.
 - `old-addresses.ts` leads from an address without a workspace, such as `/concepts/<id>`, to the same place in Tech. `/main` and `/wiki` with everything below them lead to the beginning of Tech, and `/draft` to that of

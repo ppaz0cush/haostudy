@@ -1,11 +1,11 @@
 import type { ThemedToken } from '@shikijs/core';
 import { useEffect, useState } from 'react';
-import { useResolvedTheme } from '@/shared/preferences';
 import { CODE_LANGUAGES, highlightCode, resolveLanguage } from './highlight';
+import { useReaderParts } from './reader-parts';
 
 /** Read-only code. Shown immediately as plain text and colored once the language has loaded. */
 export function CodeView({ code, language }: { code: string; language: string }) {
-  const theme = useResolvedTheme();
+  const { theme } = useReaderParts();
   const [lines, setLines] = useState<ThemedToken[][] | null>(null);
   useEffect(() => {
     let current = true;

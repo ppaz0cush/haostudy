@@ -44,6 +44,7 @@ When you ask an AI for one of these, it says why not, and what you can do instea
 - **Set the status.** It can tell you what is missing on a page.
 - **Write into "Missed",** and change what you have practiced in the past. It notes how well you knew something only when you ask for it, and you choose between no, partly and good.
 - **Connect a question with what it is about,** because that is a line: use "Add a line" on one of the two pages.
+- **Sharing:** no AI can show a concept to others, end that, or see which ones are shared.
 - **Everything that needs your password:** letting somebody in or out, deleting for good, replacing all data, and Render. No AI sees your pages there or can make one public.
 
 ## Tech and Life

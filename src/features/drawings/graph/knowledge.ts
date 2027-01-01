@@ -1,4 +1,3 @@
-import { selectAdjacency, useEntities, type EntityState } from '@/data';
 import {
   changeGraph,
   conceptOfNode,
@@ -6,22 +5,23 @@ import {
   writeGraph,
   wordsOnGraph,
   type ColorName,
+  type Concept,
   type Graph,
   type GraphNode,
   type Id,
+  type Relationship,
+  type RelationshipType,
   type ShownLine,
 } from '@/domain';
 import { spread } from '@/shared/lib/spread-arrows';
+import { adjacencyOf } from '../adjacency';
 import type { DrawingDraft } from '../engine';
 
-/** What a graph shows of the knowledge. */
-export type Knowledge = Pick<EntityState, 'concepts' | 'relationships' | 'relationshipTypes'>;
-
-export function useKnowledge(): Knowledge {
-  const concepts = useEntities((state) => state.concepts);
-  const relationships = useEntities((state) => state.relationships);
-  const relationshipTypes = useEntities((state) => state.relationshipTypes);
-  return { concepts, relationships, relationshipTypes };
+/** What a graph shows of the knowledge. The store of the app is one, and what strangers get is another one. */
+export interface Knowledge {
+  concepts: ReadonlyMap<Id, Pick<Concept, 'title'>>;
+  relationships: ReadonlyMap<Id, Relationship>;
+  relationshipTypes: ReadonlyMap<Id, RelationshipType>;
 }
 
 /** What a node is called. The last title that was known stays when its concept is gone. */
@@ -38,7 +38,7 @@ export const existingConcept = (
 };
 
 export const linesNow = (graph: Graph, knowledge: Knowledge): ShownLine[] =>
-  linesOn(graph, selectAdjacency(knowledge));
+  linesOn(graph, adjacencyOf(knowledge.relationships));
 
 /** For what is stored: backups and the search do not look anything up. */
 export function toDraft(graph: Graph, knowledge: Knowledge): DrawingDraft {

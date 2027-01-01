@@ -57,10 +57,10 @@ import {
   lookOf,
   relatedTo,
   targetOf,
-  useKnowledge,
   withPresentTitles,
   type Knowledge,
 } from './knowledge';
+import { useKnowledge } from './use-knowledge';
 import { FIT } from './fit';
 import { freeze, layout, shiftBranch, type PlacedBranch } from './layout';
 import { branchMenu, drawnLineMenu, editLine, type BranchCommands } from './map-menus';

@@ -25,6 +25,10 @@ export const ONLY_THE_USER: readonly Route[] = [
   'DELETE /workspaces/{id}',
   // How the app saves. It could change everything, also what is not allowed.
   'POST /workspaces/{id}/changes',
+  // Only he makes something public, and nobody else reads what is (docs/model.md, “Sharing”).
+  'GET /sharing',
+  'PUT /sharing/{id}',
+  'DELETE /sharing/{id}',
   // He has decided that no AI gets to the pages of Render, which are open to everybody (docs/decisions/0020-render.md).
   'GET /render/pages',
   'POST /render/pages',

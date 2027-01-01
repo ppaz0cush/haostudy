@@ -1,9 +1,9 @@
 import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
-import { PAGE_COLORS, type Colors } from '../colors';
+import type { Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
-import { Signs } from '../nodes/Signs';
+import { SignShapes, type OpenConcept } from '../nodes/SignShapes';
 import { FONT } from '../text-lines';
-import { lookOf, targetOf, useKnowledge, type Knowledge } from './knowledge';
+import { lookOf, targetOf, type Knowledge } from './knowledge';
 import { boundsOf, layout, LINE_HEIGHT, styleOf, UNTITLED, type PlacedBranch } from './layout';
 import { MapLines } from './MapLines';
 
@@ -22,12 +22,8 @@ interface MapPictureProps {
   /** For a picture that is shown without the font of the app: each line gets the width that it was given room for. */
   isForFile?: boolean;
   onNote?: LivePictureProps['onNote'];
+  onOpen?: OpenConcept;
 }
-
-/** On a page, with what its concepts are called now. */
-export const LiveMapPicture = ({ content, onNote }: LivePictureProps) => (
-  <MapPicture content={content} knowledge={useKnowledge()} colors={PAGE_COLORS} onNote={onNote} />
-);
 
 /** What is on a mindmap as an SVG in its natural size. */
 export function MapPicture({
@@ -36,6 +32,7 @@ export function MapPicture({
   colors,
   isForFile = false,
   onNote,
+  onOpen,
 }: MapPictureProps) {
   const stored = readMindmap(content.scene);
   const map = isForFile ? openEverything(stored) : stored;
@@ -67,7 +64,7 @@ export function MapPicture({
       {placed.map(({ branch, x, y, width }) => {
         const target = targetOf(branch, knowledge);
         return (
-          <Signs
+          <SignShapes
             key={branch.id}
             x={x + width + 4}
             y={y}
@@ -75,6 +72,7 @@ export function MapPicture({
             note={branch.note}
             conceptId={target && target.title !== null ? target.id : null}
             colors={colors}
+            onOpen={onOpen}
             {...(onNote && {
               onNote: (anchor, isWriting) => onNote(branch.id, anchor, isWriting),
             })}

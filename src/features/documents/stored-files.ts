@@ -2,6 +2,7 @@ import { resolveAttachmentUrl } from '@/data';
 import { attachmentIdFromUrl, type DocBlock } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
+import { fileName } from './file-name';
 
 /**
  * A stored file must be saved and never opened. Opened, it would belong to the app, and a script in
@@ -9,10 +10,6 @@ import { toast } from '@/shared/ui/toast';
  */
 export const isStoredFile = ({ props }: DocBlock): boolean =>
   attachmentIdFromUrl(String(props.url ?? '')) !== null;
-
-/** The name under which a file is shown and saved. */
-export const fileName = ({ type, props }: DocBlock): string =>
-  String(props.name || props.caption || `The ${type}`);
 
 export async function saveStoredFile(file: DocBlock): Promise<void> {
   const link = document.createElement('a');

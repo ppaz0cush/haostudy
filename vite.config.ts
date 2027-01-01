@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
@@ -6,7 +6,7 @@ import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
+import { build, type Plugin, type PluginOption } from 'vite';
 import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
@@ -65,6 +65,66 @@ function excalidrawFontsPlugin(): Plugin {
 
 const excalidrawFonts = excalidrawFontsPlugin();
 
+const WORKER_CHUNK = {
+  codeSplitting: {
+    groups: [
+      {
+        // Excalidraw prepares fonts in a worker, which cannot load chunks that need the page.
+        name: 'excalidraw-worker',
+        test: /@excalidraw\/excalidraw\/dist\/prod\/chunk-(EIO257PC|ZUYEQ4TG|SRAX5OIU)\.js/,
+      },
+    ],
+  },
+};
+
+/** What turns the code of every page into what a browser understands. */
+const pagePlugins = (): PluginOption[] => [
+  excalidrawFonts,
+  react(),
+  babel({ presets: [reactCompilerPreset()] }),
+  tailwindcss(),
+];
+
+/**
+ * The page that strangers get for a concept that is shared (`reader.html`). Together with the others, it would be cut into dozens of files that they have in common, and each of them is a
+ * request of somebody who visits it once. So it is built after them: a script, its style, and what only some pages need. The files are added to those of the app, and are once
+ * more in the folder `door`, which the public Worker of Render publishes: there, they count as no requests (`server/render/door/wrangler.jsonc`).
+ */
+function readerPlugin(): Plugin {
+  let isBuilding = false;
+  return {
+    name: 'haostudy:reader',
+    apply: 'build',
+    config: () => void (isBuilding = true),
+    async closeBundle() {
+      if (this.environment.name !== 'client' || !isBuilding) return;
+      isBuilding = false;
+      const { outDir } = this.environment.config.build;
+      const door = join(outDir, '../door');
+      const built = await build({
+        configFile: false,
+        root: import.meta.dirname,
+        logLevel: 'error',
+        mode: this.environment.config.mode,
+        plugins: [pagePlugins()],
+        resolve: { alias: ALIAS },
+        publicDir: false,
+        build: {
+          outDir,
+          emptyOutDir: false,
+          chunkSizeWarningLimit: 2000,
+          rolldownOptions: { input: 'reader.html', output: WORKER_CHUNK },
+        },
+      });
+      cpSync('server/render/door/public', door, { recursive: true });
+      mkdirSync(join(door, 'assets'), { recursive: true });
+      for (const { fileName } of (built as { output: { fileName: string }[] }).output) {
+        if (fileName.startsWith('assets/')) cpSync(join(outDir, fileName), join(door, fileName));
+      }
+    },
+  };
+}
+
 const LOCAL: Record<string, string> = {
   ENVIRONMENT: 'local',
   ACCESS_TOKEN_SECONDS: process.env.ACCESS_TOKEN_SECONDS ?? '',
@@ -80,7 +140,7 @@ export default defineConfig(async ({ mode }) => ({
   },
   plugins: [
     yamlPlugin(),
-    excalidrawFonts,
+    readerPlugin(),
     // Runs the server in the runtime of Cloudflare. Tests start one of their own.
     !process.env.VITEST &&
       cloudflare({
@@ -89,12 +149,10 @@ export default defineConfig(async ({ mode }) => ({
         // Only `npm run build` makes something for production.
         config: () => ({ vars: mode === 'production' ? { ENVIRONMENT: 'production' } : LOCAL }),
       }),
-    react(),
-    babel({ presets: [reactCompilerPreset()] }),
-    tailwindcss(),
+    pagePlugins(),
   ],
   resolve: { alias: ALIAS },
-  // The page of the workspaces, and that of Render at /render.
+  // The page of the workspaces, and that of Render at /render. The one for strangers is built on its own (`readerPlugin`).
   environments: {
     client: { build: { rolldownOptions: { input: ['index.html', 'render.html'] } } },
   },
@@ -102,17 +160,7 @@ export default defineConfig(async ({ mode }) => ({
     // Excalidraw's core is loaded together with the canvas only.
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            {
-              // Excalidraw prepares fonts in a worker, which cannot load chunks that need the page.
-              name: 'excalidraw-worker',
-              test: /@excalidraw\/excalidraw\/dist\/prod\/chunk-(EIO257PC|ZUYEQ4TG|SRAX5OIU)\.js/,
-            },
-          ],
-        },
-      },
+      output: WORKER_CHUNK,
     },
   },
   test: {

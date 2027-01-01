@@ -1,4 +1,4 @@
-import { notNow } from '../notice';
+import { notNow } from '../../public/notice';
 
 interface Env {
   /** `Pages` in server/index.ts, and nothing else of HaoStudy: no data, no files, no other address. */

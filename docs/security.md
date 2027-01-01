@@ -22,6 +22,8 @@ never costs money. A repair that costs him a step every day has to prevent somet
 - A page of Render is a neighbor of HaoStudy for the browser, so it can set cookies for both: enough of them push the session out, and he has to sign in again, or are so large that Cloudflare refuses every request of this browser until they are deleted
   ([how](deployment.md#investigating-problems)). Pages also share what they keep in the browser (`localStorage`), so one can read what another one has noted.
 - Links of Render can be guessed, and they contain the name from which the address of HaoStudy follows. A key can read the list and the HTML of all pages where it gets complete backups (`/backup`).
+- **What is public** ([decision 0027](decisions/0027-sharing.md)): whoever has a link can pass it on and keep what he has seen. A picture is sent as it was added, so a photo can say where it was taken, and of one that is cropped in a drawing, the rest can be seen as well; the app says that when he shares such a page. Names on a graph are shown, also of concepts that are private. A page that has pictures of
+  other websites lets these see the visitor, as every website does.
 - A browser that was signed out from another one keeps the images that it has loaded.
 - **Diagrams in Mermaid open at mermaid.live** (agreed with him on 2027-01-01), a website of others. The code stands behind the "#" of the address, which a browser does not send to any server, and the page draws it there by itself. Tried on 2027-01-02: it reported the kind, the
   size and the time of a diagram for its statistics, and nothing of the code. The program of the page could read the code, and the address is in the history of his browser. Nothing of this happens before he clicks, and the app itself asks that website for nothing. Code that an AI has written can contain
@@ -41,7 +43,7 @@ kinds of mistakes came back:
 - **An address beside the app is no stranger for the browser** (tried on 2026-12-30, before Render had one). `workers.dev` addresses with the same name are one "site", so `SameSite` sends the session along. Nothing could be read or changed,
   but the server answered until it looked at where a request comes from. HTML that he adds must never be sent as a page from the address of the app.
 
-**Look again** when something changes about who gets in, what keys and AIs may do, or what is loaded from elsewhere. Best is an agent that has not written it, that tries things instead of only reading, and that knows this page. Numbers go on
+**Look again** when something changes about who gets in, what strangers can see (`server/public`), what keys and AIs may do, or what is loaded from elsewhere. Best is an agent that has not written it, that tries things instead of only reading, and that knows this page. Numbers go on
 with 44.
 
 **Nobody has looked at:** the settings at GitHub and Cloudflare, attacks against the running website, and the library that speaks the protocol of the AIs.

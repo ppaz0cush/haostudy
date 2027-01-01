@@ -1,4 +1,3 @@
-import { selectAdjacency, useEntities, type EntityState } from '@/data';
 import {
   branchesIn,
   conceptBranches,
@@ -6,25 +5,24 @@ import {
   connectionPhrase,
   type Branch,
   type ColorName,
+  type Concept,
   type Id,
   type LineStyle,
   type Mindmap,
+  type Relationship,
+  type RelationshipType,
+  type Topic,
 } from '@/domain';
+import { adjacencyOf } from '../adjacency';
 import { measure } from '../text-lines';
 import type { Look } from './layout';
 
 /** What a mindmap shows of the knowledge. */
-export type Knowledge = Pick<
-  EntityState,
-  'concepts' | 'topics' | 'relationships' | 'relationshipTypes'
->;
-
-export function useKnowledge(): Knowledge {
-  const concepts = useEntities((state) => state.concepts);
-  const topics = useEntities((state) => state.topics);
-  const relationships = useEntities((state) => state.relationships);
-  const relationshipTypes = useEntities((state) => state.relationshipTypes);
-  return { concepts, topics, relationships, relationshipTypes };
+export interface Knowledge {
+  concepts: ReadonlyMap<Id, Pick<Concept, 'title' | 'topicIds'>>;
+  topics: ReadonlyMap<Id, Pick<Topic, 'color'>>;
+  relationships: ReadonlyMap<Id, Relationship>;
+  relationshipTypes: ReadonlyMap<Id, RelationshipType>;
 }
 
 /** What a branch leads to. Its title is null when it does not exist any more. */
@@ -94,7 +92,7 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
     ),
   );
   const between = new Map<string, number>();
-  const adjacency = selectAdjacency(knowledge);
+  const adjacency = adjacencyOf(knowledge.relationships);
   for (const [conceptId, branch] of onMap) {
     for (const { relationship } of adjacency.get(conceptId) ?? []) {
       const other = onMap.get(relationship.targetId);
@@ -153,7 +151,7 @@ export function relatedTo(branch: Branch, map: Mindmap, knowledge: Knowledge): R
   if (!target) return [];
   const onMap = conceptBranches(map);
   const found = new Map<Id, Related>();
-  const connections = selectAdjacency(knowledge).get(target.id) ?? [];
+  const connections = adjacencyOf(knowledge.relationships).get(target.id) ?? [];
   for (const { relationship, otherId: id } of connections) {
     const isOutgoing = relationship.sourceId === target.id;
     const concept = knowledge.concepts.get(id);

@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { NOTHING_HERE } from '../../server/render/notice.ts';
+import { NOTHING_HERE } from '../../server/public/notice.ts';
 import { renderAddress } from './configuration.ts';
 
 /** Cloudflare refuses programs that do not say who they are. */

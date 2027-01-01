@@ -8,7 +8,7 @@ import {
 import { requireBrowser } from '../auth/access';
 import { answers, body, createRouter, described } from '../http/router';
 import { addPage, changePage, listPages, removePage } from './pages';
-import { publicAddress } from './public';
+import { publicAddress } from '../public/address';
 
 const tags = ['Render'];
 const page = described<RenderPage>('The page as it is now');

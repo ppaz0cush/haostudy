@@ -33,6 +33,8 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 **There are two workspaces,** Tech and Life, and all of these rules hold in each of them as if the other one did not exist, except that they share the kinds of line: whatever happens to one happens in both
 ([decision 0026](decisions/0026-shared-kinds.md)). Life has no practice, so no results, no type "question", no concept of it and no kind of line "asks about": the server refuses them (`src/domain/spaces.ts`). [Render](decisions/0020-render.md) is none: its pages are no records.
 
+**Whether others can read a concept** is no property of it ([decision 0027](decisions/0027-sharing.md)). It stands beside the knowledge, in `public_links`, so that no copy, backup or step back can make something public. Deleting the concept ends it.
+
 ## Concepts
 
 **Everything is a concept.** An idea, a question, a wiki and a template are the same record with another type, which can be changed at any time without losing anything. A concept exists once. Names do not have to be unique.
