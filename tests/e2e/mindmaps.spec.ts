@@ -505,6 +505,8 @@ test.describe('a mindmap in a text', () => {
 });
 
 test.describe('a mindmap in several places', () => {
+  // What is still being loaded when the connection goes.
+  test.use({ allowErrors: /ERR_INTERNET_DISCONNECTED/ });
   test('has what both computers have added without a connection', async ({
     page,
     context,
