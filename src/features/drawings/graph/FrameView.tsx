@@ -1,16 +1,26 @@
-import { NodeResizer, ViewportPortal, type NodeProps } from '@xyflow/react';
-import { useContext } from 'react';
-import { MIN_FRAME_SIZE } from '@/domain';
-import { cn } from '@/shared/lib/cn';
+import { NodeResizer, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
+import { createContext, use } from 'react';
+import { MIN_FRAME_SIZE, type Box, type ColorName } from '@/domain';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
-import { CanvasActionsContext } from './canvas-actions';
-import type { FrameNode } from './types';
+
+type FrameData = { title: string; color: ColorName };
+/** What is in it has it as its parent, so the position of that is relative to it: see `positionOf`. */
+export type FrameNode = Node<FrameData, 'frame'>;
+
+interface FrameActions {
+  /** The frame whose title is being written. */
+  renamingId: string | null;
+  onRename: (id: string, title: string) => void;
+  onRenameEnd: () => void;
+  onResized: (id: string, box: Box) => void;
+}
+export const FrameActionsContext = createContext<FrameActions | null>(null);
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
 /**
- * A titled area behind concepts. Only its title and its border can be grabbed: inside, everything works as on the empty canvas.
- * These two are in front of connections, or a line that passes could not be told from the title under it. The background is
+ * A titled area behind nodes. Only its title and its border can be grabbed: inside, everything works as on the empty canvas.
+ * These two are in front of arrows, or a line that passes could not be told from the title under it. The background is
  * behind all of them, so it is not a part of the node.
  */
 export function FrameView({
@@ -22,7 +32,7 @@ export function FrameView({
   width = 0,
   height = 0,
 }: NodeProps<FrameNode>) {
-  const { renamingId, onRename, onRenameEnd, onResizeEnd } = useContext(CanvasActionsContext);
+  const { renamingId, onRename, onRenameEnd, onResized } = use(FrameActionsContext)!;
   const isRenaming = renamingId === id;
   return (
     <div
@@ -30,13 +40,13 @@ export function FrameView({
       aria-label={`Frame ${data.title}`}
       data-tone={data.color}
       data-testid={`frame-${id}`}
-      className={cn('relative size-full', data.dimmed && 'opacity-20')}
+      className="relative size-full"
     >
       <ViewportPortal>
         <div
           data-tone={data.color}
           data-testid={`background-${id}`}
-          className={cn('canvas-frame', data.dimmed && 'opacity-20')}
+          className="canvas-frame"
           style={{ transform: `translate(${x}px, ${y}px)`, width, height }}
         />
       </ViewportPortal>
@@ -70,7 +80,7 @@ export function FrameView({
           minHeight={MIN_FRAME_SIZE.height}
           lineClassName="concept-resize-line"
           handleClassName="concept-resize-handle"
-          onResizeEnd={(_, box) => onResizeEnd(id, box)}
+          onResizeEnd={(_, box) => onResized(id, box)}
         />
       )}
     </div>

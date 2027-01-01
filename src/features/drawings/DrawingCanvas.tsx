@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MAX_RECORD_BYTES } from '@/contract';
 import { readAttachment } from '@/data';
-import { conceptOfLink, type Drawing, type Id } from '@/domain';
+import { conceptOfLink, type Drawing, type DrawingContent, type Id } from '@/domain';
 import { hrefOf, openConcept } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
+import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, noteBusy } from './drawing-session';
-import type { DrawingEngine, MapSupport } from './engine';
+import type { DrawingEngine } from './engine';
 import { OtherVersion } from './OtherVersion';
 import { useSavedDrawing } from './use-saved-drawing';
 
@@ -15,12 +16,11 @@ interface DrawingCanvasProps {
   pageOf: Id | null;
   engine: DrawingEngine;
   actions: ReactNode;
-  mapSupport: MapSupport | undefined;
 }
 
-/** In Tech and Life, a concept opens beside the drawing. Anywhere else, going there would leave the text that the drawing is a part of. */
+/** A concept opens beside the drawing. */
 function follow(link: string, { ctrlKey, metaKey }: { ctrlKey: boolean; metaKey: boolean }): void {
-  const conceptId = IS_NEW ? conceptOfLink(link) : null;
+  const conceptId = conceptOfLink(link);
   if (conceptId && !ctrlKey && !metaKey) openConcept(conceptId);
   else window.open(hrefOf(link), '_blank', 'noopener');
 }
@@ -31,13 +31,18 @@ export function DrawingCanvas({
   pageOf,
   engine: { Editor },
   actions,
-  mapSupport,
 }: DrawingCanvasProps) {
   const theme = useResolvedTheme();
   const { shown, onChange, onWriting, flush } = useSavedDrawing(drawing);
+  const isNearlyFull = useIsNearlyFull(drawing.content);
   return (
     <>
       <DrawingHeader format={drawing.content.format}>
+        {isNearlyFull && (
+          <span role="status" className="text-fg-muted">
+            This drawing is almost as large as one can be. Go on with a new one soon.
+          </span>
+        )}
         <OtherVersion drawing={drawing} flush={flush} />
         {actions}
       </DrawingHeader>
@@ -52,10 +57,22 @@ export function DrawingCanvas({
           onBusy={noteBusy}
           onWriting={onWriting}
           onClose={closeDrawing}
-          mapSupport={mapSupport}
           onLink={follow}
         />
       </div>
     </>
   );
+}
+
+/** There is time left to go on somewhere else before nothing can be saved any more. */
+const NEARLY_FULL = MAX_RECORD_BYTES * 0.8;
+
+/** Counting takes several frames for a large drawing, so it waits until the browser has nothing else to do. */
+function useIsNearlyFull(content: DrawingContent): boolean {
+  const [isNearlyFull, setNearlyFull] = useState(false);
+  useEffect(
+    () => whenIdle(() => setNearlyFull(new Blob([JSON.stringify(content)]).size > NEARLY_FULL)),
+    [content],
+  );
+  return isNearlyFull;
 }

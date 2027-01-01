@@ -1,6 +1,7 @@
 import {
   createId,
   isSame,
+  joinDrawings,
   nowIso,
   type Attachment,
   type Drawing,
@@ -62,7 +63,7 @@ export const createDrawing = (content: DrawingContent): Id => create(content, nu
 
 /**
  * Updates the drawing at once and queues it for saving. `basedOn` is the content that was edited:
- * when the drawing has got another one meanwhile, that is kept as a conflict.
+ * when the drawing has got another one meanwhile, both are joined, or that one is kept as a conflict.
  */
 export function saveDrawing(
   id: Id,
@@ -72,10 +73,12 @@ export function saveDrawing(
   const current = cache.get(id);
   if (!current) throw new Error('The drawing is not loaded');
   if (isSame(current.content, content)) return;
-  const conflicts = isSame(current.content, basedOn)
-    ? current.conflicts
-    : [...current.conflicts, current.content];
-  store({ ...current, content, conflicts, updatedAt: nowIso() }, current, newFiles.map(addFile));
+  const isLatest = isSame(current.content, basedOn);
+  const joined = isLatest ? content : joinDrawings(basedOn, content, current.content);
+  const next = joined
+    ? { content: joined }
+    : { content, conflicts: [...current.conflicts, current.content] };
+  store({ ...current, ...next, updatedAt: nowIso() }, current, newFiles.map(addFile));
 }
 
 /**

@@ -1,9 +1,9 @@
-# The new model
+# The model
 
 The version for the user is the page "How it works" in the settings of Tech and Life. Its sentences are in `src/features/settings/how-it-works/chapters.tsx`. It says only what the app does already, so whoever
 builds something of this page changes that one too.
 
-What the user has decided on 2027-01-01, in his words. This is the requirement: where the design or the code says something else, this page is right. Nobody changes it
+What the user has decided on 2027-01-01, in his words. This is the requirement: where another document or the code says something else, this page is right. Nobody changes it
 without him.
 
 ## Words
@@ -17,7 +17,7 @@ without him.
 | **Topic**      | What a concept is about. Topics are a tree, and a concept can have several                                           |
 | **Field**      | Everything else about a concept, shown as a column: type, status, priority, or his own                               |
 | **Page**       | The inside of a concept: a list of blocks. For a question, it is the answer                                          |
-| **Block**      | One piece of a page: text, picture, code, drawing, table view or question                                            |
+| **Block**      | One piece of a page: text, picture, code, drawing or question                                                        |
 | **Drawing**    | A knowledge graph, mindmap or Excalidraw. It lives on one page. Only the user changes it                             |
 | **Node**       | One item in a drawing. It is text, and can have a note and point to one concept                                      |
 | **Note**       | A small text on anything on a page or in a drawing. It is seen on hover, and never opens a page                      |
@@ -59,7 +59,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 
 - The left side has only folders, as deep as he likes. Nothing there is fixed: everything can be renamed, moved and deleted, also "Everything", which is a table view without a filter.
 - A folder gives no filter to what is in it. Folders and table views hold no concepts: deleting them deletes none.
-- Each table view has its own filter, sorting and columns, and is shown as a table or as cards.
+- Each table view has its own filter, sorting and columns. Showing one as cards, and having one as a block on a page, were planned here. He decided on the same day to leave out both.
 - **Filter:** simple buttons for every day, and "Advanced" with and, or, not, and one group inside. Both know all fields, also his own and hidden ones.
 
   | Holds   | Can be asked                                              |
@@ -70,7 +70,6 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
   | Date    | before, after, in the last … days, is empty, is not empty |
 
 - A new concept gets what the filter asks every concept for, such as its topic and type.
-- A table view can also be a block on a page.
 - Templates appear only in a table view that asks for the type "template".
 - A click on a name opens the page on the right side, and the table stays visible. It can also fill the window.
 
@@ -142,6 +141,8 @@ folder of its own that can be removed without touching the others. This is the r
 
 ## What happens to what is there
 
+On the same day he decided to copy by hand what he wants, so nothing was converted, and old backups are not read any more. What was where now has its place here:
+
 | Before                              | After                                                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Main and Wiki; Draft                | Tech, where a wiki has the type "wiki"; Life                                                                |
@@ -161,4 +162,4 @@ folder of its own that can be removed without touching the others. This is the r
 | Revision, topic pages, Fundamentals | Gone: a table view and its button do this                                                                   |
 | Render, exploring from a concept    | As before                                                                                                   |
 
-Old addresses still lead to the right page. Every backup still opens.
+Old addresses lead to the beginning of Tech or Life.

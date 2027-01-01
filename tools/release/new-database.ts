@@ -1,7 +1,7 @@
-import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { withDatabase } from './database.ts';
 import type { Production } from './production.ts';
+import { requireTables } from './same-tables.ts';
 import { isDatabaseId, loadSettings, readDatabaseId } from './settings.ts';
 import { tell, tellFailure } from './tell.ts';
 import { readMigrationFiles, type MigrationFile } from './try-migrations.ts';
@@ -51,11 +51,7 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
     );
   }
   await to.applyMigrations();
-  if (!isDeepStrictEqual(comparable(await to.readSchema()), comparable(schemaAfter(migrations)))) {
-    throw new Error(
-      'The tables in this database are not those of this version. Probably a migration was changed after it had been applied here. Delete this database, create another one, and begin again.',
-    );
-  }
+  await requireTables(to, migrations);
   say(`Tables: as ${migrations.map(({ name }) => name).join(', ')} makes them.`);
   for (const one of TAKEN) {
     const { table, what } = one;
@@ -76,39 +72,23 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
   }
 }
 
-type Schema = readonly { name: string; sql: string }[];
-
-function schemaAfter(migrations: readonly MigrationFile[]): Schema {
-  const database = new DatabaseSync(':memory:');
-  try {
-    for (const { sql } of migrations) database.exec(sql);
-    return database
-      .prepare(
-        String.raw`SELECT name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\_%' ESCAPE '\'`,
-      )
-      .all() as unknown as Schema;
-  } finally {
-    database.close();
-  }
-}
-
-/** Without comments and blanks, which Cloudflare may leave out. */
-const comparable = (schema: Schema): Record<string, string> =>
-  Object.fromEntries(
-    schema
-      .map(({ name, sql }) => [name, sql.replaceAll(/--.*$/gm, '').replaceAll(/\s+/g, '')] as const)
-      .toSorted(([a], [b]) => (a < b ? -1 : 1)),
-  );
-
 if (process.argv[1] === import.meta.filename) {
   try {
     const id = process.argv[2]?.toLowerCase() ?? '';
     loadSettings();
-    const inUse = readDatabaseId(process.env);
+    const noted = readDatabaseId(process.env);
     if (!isDatabaseId(id)) {
       throw new Error('Name the new database: node tools/release/new-database.ts <its id>');
     }
-    if (id === inUse) throw new Error('This is the database that is in use. Create a new one.');
+    // Not the one that is noted here, which may be the new one already.
+    const inUse = await withDatabase(noted, async (production) => {
+      const version = await production.currentVersion();
+      return version && production.databaseOf(version);
+    });
+    if (!inUse) throw new Error('Cloudflare does not say which database the website uses.');
+    if (id === inUse) {
+      throw new Error('The website uses this database already. Nothing was changed.');
+    }
     await withDatabase(inUse, (from) =>
       withDatabase(id, (to) =>
         prepareDatabase({ from, to, migrations: readMigrationFiles(), tell }),

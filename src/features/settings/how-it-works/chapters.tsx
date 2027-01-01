@@ -492,8 +492,8 @@ export const CHAPTERS: readonly Chapter[] = [
             nothing on hover.
           </li>
           <li>
-            <b>Older versions are kept.</b> An old text comes back with its notes. Each drawing has
-            older versions of its own.
+            <b>Older versions are kept.</b> An old page comes back with its notes and drawings. Each
+            drawing has older versions of its own, too.
           </li>
         </ul>
       </>
@@ -690,9 +690,10 @@ export const CHAPTERS: readonly Chapter[] = [
             ],
             ['make, change and delete concepts, pages and topics', 'make, change or delete lines'],
             [
-              'write notes on words and blocks of a page',
-              'for now: change fields, folders and table views',
+              'make, change and delete your fields, folders and table views',
+              IS_PRACTICED ? 'change the status, or “Missed”' : 'change the status',
             ],
+            ['write notes on words and blocks of a page', ''],
           ]}
         />
         <ul>
@@ -701,8 +702,7 @@ export const CHAPTERS: readonly Chapter[] = [
             <To to={routes.aiActivity()}>AI activity</To>.
           </li>
           <li>
-            <b>It is told to change the status only when you ask for it,</b> because only you know
-            how good a page is.
+            <b>The status is yours,</b> because only you know how good a page is.
           </li>
           <li>
             <b>If you want something from it in a drawing,</b> ask for an image and paste it in

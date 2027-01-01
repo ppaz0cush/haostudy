@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { sha256Of } from '../checksum.ts';
 import { Refusal } from '../command.ts';
 import { dataFolderAt } from '../data/folder.ts';
 import { openLocal } from '../stored/local.ts';
@@ -12,11 +13,11 @@ import type { Manifest } from './manifest.ts';
 export async function openComplete(
   description: string,
   contents: Contents,
-  manifest: Manifest,
+  files: Manifest['files'],
 ): Promise<Source> {
   const sql = await readText(contents, DUMP_PATH);
   if (sql === null) throw new Refusal(`${DUMP_PATH} is missing in ${description}.`);
-  return openSql(description, sql, filesIn(contents, manifest));
+  return openSql(description, sql, filesIn(contents, files));
 }
 
 /** A database that somebody has written as SQL. */
@@ -32,12 +33,25 @@ export function openSql(description: string, sql: string, files: Files): Source 
   return sourceFrom(description, file, files, async () => temporary.remove());
 }
 
+const isFile = (path: string): boolean => /^([a-z]+\/|other-)files\//.test(path);
+
+/** What the manifest says about them, when that is damaged. */
+export async function measureFiles(contents: Contents): Promise<Manifest['files']> {
+  const files: Manifest['files'] = [];
+  for (const [path, read] of contents) {
+    if (!isFile(path)) continue;
+    const content = await read()
+      .then((blob) => blob.bytes())
+      .catch(() => null);
+    if (content) files.push({ path, size: content.byteLength, sha256: sha256Of(content) });
+  }
+  return files;
+}
+
 /** The files in a backup by their checksum. */
-function filesIn(contents: Contents, { files }: Manifest): Files {
+function filesIn(contents: Contents, files: Manifest['files']): Files {
   const stored = new Map(
-    files
-      .filter(({ path }) => /^([a-z]+\/|other-)files\//.test(path))
-      .map((file) => [file.sha256, file] as const),
+    files.filter(({ path }) => isFile(path)).map((file) => [file.sha256, file] as const),
   );
   return {
     async readFile(sha256) {

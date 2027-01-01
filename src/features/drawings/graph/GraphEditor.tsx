@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
+  type ContextType,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -24,17 +25,16 @@ import {
   ArrowSignContext,
   ArrowView,
   type ArrowEdge,
-  CanvasActionsContext,
   centerOf,
   GraphCanvas,
   keepVisible,
   positionOf,
   useCanvasState,
   ZoomControls,
-  FrameView,
 } from '@/features/graph-canvas';
 import { openConcept } from '@/navigation';
 import { useLoaded } from '@/shared/hooks/use-loaded';
+import { useSameActions } from '@/shared/hooks/use-same-actions';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { isEditable, keyOf } from '@/shared/shortcuts';
 import { Loading } from '@/shared/ui/feedback';
@@ -49,6 +49,7 @@ import { Signs } from '../nodes/Signs';
 import { copyTo, readPasted } from './clipboard';
 import { createGraphEditing, shownGraph } from './editing';
 import { FindOnGraph } from './FindOnGraph';
+import { FrameActionsContext, FrameView } from './FrameView';
 import { ArrowBar, NodeBar, SelectionBar } from './GraphBar';
 import { GraphToolbar } from './GraphToolbar';
 import { arrowsOn, existingConcept, toDraft, useKnowledge, wordsOf } from './knowledge';
@@ -452,6 +453,50 @@ function Canvas({
     });
   };
 
+  // Every node and arrow reads these. They must not be drawn again with each letter that is written on one of them.
+  const actions = useSameActions({
+    onResized,
+    onNote: commands.showNote,
+    onOpened: stayVisible,
+    onRefer: () => writingId && refer(writingId, writing?.isNew ?? false),
+    onWritten: (goesOn: boolean) => {
+      const id = editing.store.getState().writing?.id;
+      if (goesOn) flushSync(() => editing.finish());
+      const isStillThere = findNode(editing.store.getState().graph, id ?? '');
+      if (goesOn && isStillThere) commands.addBeside(isStillThere.id);
+      else focus();
+    },
+    onRename: (id: string, title: string) =>
+      editing.commit((copy) => {
+        const frame = findFrame(copy, id);
+        if (frame) frame.title = title;
+      }),
+    onRenameEnd: () => {
+      setRenamingId(null);
+      focus();
+    },
+  });
+  const onThings = useMemo(() => ({ editing, ...actions }), [editing, actions]);
+  const onFrames = useMemo(() => ({ renamingId, ...actions }), [renamingId, actions]);
+  const showSign = useMemo<ContextType<typeof ArrowSignContext>>(
+    () =>
+      ({ id, ...sign }) => (
+        <Signs
+          {...sign}
+          conceptId={null}
+          onNote={(anchor, isWriting) => actions.onNote(id, anchor, isWriting)}
+        />
+      ),
+    [actions],
+  );
+  const edges = useMemo(
+    () =>
+      chosenId
+        ? canvas.edges.map((edge) => (edge.id === chosenId ? { ...edge, selected: true } : edge))
+        : canvas.edges,
+    [canvas.edges, chosenId],
+  );
+
   const bar = ((): { boxes: readonly Box[]; content: ReactNode } | null => {
     if (!isPointing || writing || renamingId || isDragging || isSelecting) return null;
     const drawn = (ids: ReadonlySet<string>) =>
@@ -513,55 +558,15 @@ function Canvas({
         commands.add(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
       }}
     >
-      <CanvasActionsContext
-        value={{
-          renamingId,
-          onRename: (id, title) =>
-            editing.commit((copy) => {
-              const frame = findFrame(copy, id);
-              if (frame) frame.title = title;
-            }),
-          onRenameEnd: () => {
-            setRenamingId(null);
-            focus();
-          },
-          onResizeEnd: onResized,
-          onExpand: () => {},
-        }}
-      >
-        <ThingActionsContext
-          value={{
-            editing,
-            onResized,
-            onNote: commands.showNote,
-            onOpened: stayVisible,
-            onRefer: () => writingId && refer(writingId, writing?.isNew ?? false),
-            onWritten: (goesOn) => {
-              const id = editing.store.getState().writing?.id;
-              if (goesOn) flushSync(() => editing.finish());
-              const isStillThere = findNode(editing.store.getState().graph, id ?? '');
-              if (goesOn && isStillThere) commands.addBeside(isStillThere.id);
-              else focus();
-            },
-          }}
-        >
-          <ArrowSignContext
-            value={({ id, ...sign }) => (
-              <Signs
-                {...sign}
-                conceptId={null}
-                onNote={(anchor, isWriting) => commands.showNote(id, anchor, isWriting)}
-              />
-            )}
-          >
+      <FrameActionsContext value={onFrames}>
+        <ThingActionsContext value={onThings}>
+          <ArrowSignContext value={showSign}>
             <GraphCanvas<GraphCanvasNode, ArrowEdge>
               tool={tool}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               nodes={nodes}
-              edges={canvas.edges.map((edge) =>
-                edge.id === chosenId ? { ...edge, selected: true } : edge,
-              )}
+              edges={edges}
               onNodesChange={canvas.onNodesChange}
               nodesFocusable={false}
               {...(savedView && { defaultViewport: savedView })}
@@ -634,7 +639,7 @@ function Canvas({
             </GraphCanvas>
           </ArrowSignContext>
         </ThingActionsContext>
-      </CanvasActionsContext>
+      </FrameActionsContext>
       <GraphToolbar
         onUndo={() => {
           editing.undo();

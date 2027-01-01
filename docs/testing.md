@@ -1,5 +1,9 @@
 # Testing
 
+**Where the tests are behind (2027-01-01).** Tech and Life were built without tests, because the user wanted to see them first. So nearly everything that is new has none: tables, folders, fields, filters, the page of a concept, practice, knowledge graphs, deleting. Scenarios and performance tests
+that still mention boards, questions or `/main` describe the app before and have to be adapted. Unit tests of the core that did not compile any more were taken out. They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all
+those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and in `src/domain/undoing` job-random (each with the ending of a test). Delete this paragraph when it is not true any more.
+
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
 | `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests except those of the tools         | 40 s  |
@@ -31,20 +35,17 @@ Those in the second column notice most mistakes in a part, within seconds to a m
 | `src/domain`                                                                                                      | `npx vitest run src/domain`                                                                                                                                    | next to the file                                                                                |
 | Entities, `src/contract`, `server/migrations`, `server/records`                                                   | `npx vitest run src/contract server/records tests/build/migrations`, then `--project tools`                                                                    | [database.md](database.md#what-has-to-be-true-after-a-change)                                   |
 | `src/data`                                                                                                        | `npx vitest run src/data`, many [random histories](../src/data/simulation/README.md), `persistence.spec`, `accidents.spec`, `documents-in-several-places.spec` | next to the file, with `openApp` from `testing-tabs.ts`, which opens several tabs and computers |
-| `src/features/welcome`                                                                                            | `start.spec`                                                                                                                                                   | `tests/e2e/start.spec.ts`                                                                       |
 | `server`                                                                                                          | `npx vitest run --project server`; for the API also `programs.spec`                                                                                            | next to the file, with the helpers in `server/testing`                                          |
 | `server/ai`, `server/connect`, `server/activity`                                                                  | `npx vitest run --project server server/ai server/connect server/activity`, `connect.spec`, `ai-activity.spec`, `ai-organizing.spec`                           | next to the file                                                                                |
-| Addresses: `src/domain/spaces.ts`, `src/navigation/address.ts`, `old-addresses.ts`, `server/workspaces/spaces.ts` | `npx vitest run spaces address links server/workspaces`, `draft.spec`, `wiki.spec`, `tech-and-life.spec`, `addresses.spec`                                     | `server/workspaces/spaces.test.ts`, `tests/e2e/draft.spec.ts`, `tests/e2e/addresses.spec.ts`    |
+| Addresses: `src/domain/spaces.ts`, `src/navigation/address.ts`, `old-addresses.ts`, `server/workspaces/spaces.ts` | `npx vitest run spaces address links server/workspaces`, `tech-and-life.spec`, `addresses.spec`                                                                | `server/workspaces/spaces.test.ts`, `tests/e2e/addresses.spec.ts`                               |
 | Render: `server/render`, `src/features/render`, `src/data/render.ts`                                              | `npx vitest run render`, `render.spec`                                                                                                                         | next to the file; what a stranger or a hostile page gets: `tests/e2e/render.spec.ts`            |
-| `src/features/open-tab`, `server/open-tab`                                                                        | `npx vitest run open-tab`, `open-tab.spec`                                                                                                                     | `tests/e2e/open-tab.spec.ts`: in unit tests, one request cannot wake another one                |
 | `src/features/<name>`                                                                                             | `npx vitest run src/features/<name>`, `<name>.spec`, or the one below                                                                                          | `tests/e2e/<name>.spec.ts`                                                                      |
 | `src/shared`, `src/app`, `src/navigation`                                                                         | their unit tests, then all scenarios                                                                                                                           | `tests/e2e/workspace.spec.ts`, or next to the file                                              |
 | `tools`                                                                                                           | `npx vitest run --project tools`                                                                                                                               | `tests/tools`                                                                                   |
 
-`<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name:
-topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `column-widths.spec`, `graph-canvas` is in `boards.spec` and `exploration.spec`, and `welcome` in
-`start.spec`. Mindmaps are in `mindmaps.spec`. Documents are also in `drawings.spec`, `diagrams.spec` and `documents-in-several-places.spec`, `reading` is in `diagrams.spec` and `wiki.spec`, and the account in
-`ai-access.spec`. The groups of unit tests (`unit`, `dom`, `server`,
+`<name>.spec` stands for `npx playwright test --project=e2e <name>.spec`, which takes several names. Features without a file of that name: `tables` is partly in `column-widths.spec`, `graph-canvas` in
+`exploration.spec`, and the account in `ai-access.spec`. Documents are also in `drawings.spec` and `documents-in-several-places.spec`.
+The groups of unit tests (`unit`, `dom`, `server`,
 `tools`) are defined in `vite.config.ts`.
 
 ## When something fails
@@ -69,7 +70,6 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
 - **Whether an AI can do what the user can do:** `server/ai/complete` and `src/app/ai-pages.test.tsx` compare the app with the tools, and say what is
   missing after a new route, operation, field, setting or page ([how](../server/ai/README.md#how-it-stays-complete)).
 - **Components with logic of their own:** `*.test.tsx`, in jsdom. Only where a browser test would be clumsy.
-- **Demo content:** `src/mock-data/content.test.ts` checks completeness, references and copied wording.
 - **Documentation:** `tests/docs/docs.test.ts` fails when a document names a file that no longer exists, or needs the notes of one
   AI tool.
 - **The build:** `tests/build` checks the version that Settings shows, the Git hooks, and that React Compiler optimizes
@@ -78,8 +78,7 @@ topics are in `knowledge.spec` and `questions.spec`, `table-views` too and in `c
   database with data, the steps of `tools/release` and what happens when one fails, and the rules for the workflows of GitHub.
 - **The tools:** `tests/tools`, with real databases in temporary folders. Backup and restore are compared value by value, with everything
   that a document can contain (`awkward-content.ts`). Add new kinds of content there.
-- **What the user does:** `tests/e2e`, the safety net for refactoring. Each spec in `openspec/specs` has a file with its name (`pages` is `subpages.spec.ts`), and some subjects have
-  one of their own.
+- **What the user does:** `tests/e2e`, the safety net for refactoring. Most are named after a feature or a subject.
 
 Unit tests get a clock that only goes forward (`src/shared/testing/steady-clock.ts`), because the one of WSL may jump back. Tests
 of the server run where that does not help: their clock can jump by ten seconds in both directions, so leave a margin. Messages between
@@ -87,17 +86,17 @@ tabs and other things that take time are waited for by their effect, never for a
 
 ## End-to-end tests
 
-- Every worker starts a server of its own (`tests/e2e/server.ts`), and every test gets a fresh browser profile and fresh demo
-  content on it. Beside it runs the public Worker of Render, at `http://render.localhost:<port>`, as on the website: browsers find that name, Node does not. Ids are stable (`cpt_rate-limiting`, `brd_redis-overview`), so tests can open pages directly.
+- Every worker starts a server of its own (`tests/e2e/server.ts`), and every test gets a fresh browser profile and the example
+  content of Tech on it. Beside it runs the public Worker of Render, at `http://render.localhost:<port>`, as on the website: browsers find that name, Node does not. Ids are stable (`cpt_how-kubernetes-works`), so tests can open pages directly.
   `test.use({ startWith: 'nothing' })` starts without a password and without data.
-- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would, with `server.inDraft` in Draft and `server.inWiki` in the Wiki, which are empty at first. `tests/e2e/canvas.ts` draws in Excalidraw
+- `tests/e2e/stored.ts` looks at what the server has stored, and changes it as another computer would. `tests/e2e/canvas.ts` draws in Excalidraw
   and moves what is on its canvas. `tests/e2e/ai.ts` connects an AI.
 - A test fails when the page logs an error to the console or violates the security policy (`public/_headers`). `allowErrors` takes one expression for errors that are expected.
 - `reload(page)` waits until everything is saved. To test what happens in the last moment, use `page.reload()`.
 - Keys go nowhere before the app has started. Use `visit(page, path)` instead of `page.goto` when a test begins with one.
 - Find elements by role and name, never by a placeholder. A name matches as part of a longer one, so add `exact: true` for short words.
-- One file: `npx playwright test --project=e2e boards.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
-  the build from before, when only a test has changed. The filter applies to the whole path, so `boards` alone runs everything in a
+- One file: `npx playwright test --project=e2e drawings.spec`. It builds the app first, which takes six seconds. `E2E_BUILD=keep` uses
+  the build from before, when only a test has changed. The filter applies to the whole path, so `drawings` alone runs everything in a
   folder with that name.
 
 **Ports.** `npm run dev` takes 5181 or the next one that is free, and says which, because the others belong to
@@ -109,10 +108,8 @@ Within one worktree, Vite allows one development server, and two test runs at on
 
 ## Looking at the app
 
-What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_redis`). Good places in the
-demo content, below `/main`: `/concepts/cpt_redis-cluster` (a long text with image, table and code), `/boards/brd_interview-big-picture` (100 nodes),
-`/explore/cpt_rate-limiting`, `/topics/top_redis`, and `/settings/developer`, which simulates failures. Boards with something else on them can be drawn by an AI there, with the tool
-`draw` ([how](../server/ai/README.md#adding-something)). A beginning for a script in `.tmp`, for which `npm run dev` has to run:
+What is visible has to look right in both themes, in a window of 1,000 pixels, and with the side panel open (`?peek=concept:cpt_api-server`). Good places in the
+example content of Tech: `/tech` (a table), `/tech/concepts/cpt_how-kubernetes-works` (a page with a knowledge graph), `/tech/concepts/cpt_java-memory` (a mindmap), `/tech/explore/cpt_api-server`. A beginning for a script in `.tmp`, for which `npm run dev` has to run:
 
 ```js
 // node .tmp/look.mjs $(cat .wrangler/address)
@@ -120,26 +117,26 @@ import { chromium } from '@playwright/test';
 const address = new URL(process.argv[2]).origin;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-// Before signing in, it reports 401 and 404. That is right.
+// Before signing in, it reports 401. That is right.
 page.on('console', (message) => message.type() === 'error' && console.log(message.text()));
 page.on('pageerror', (error) => console.log(error.stack));
 
-// Every run is a new browser. The first one chooses the password and the demo content, and later ones sign in.
-await page.goto(address);
+// Every run is a new browser. The first one chooses the password, and later ones sign in.
+await page.goto(`${address}/tech`);
 await page.getByRole('textbox', { name: /password/i }).fill('only for development');
 await page.keyboard.press('Enter');
-const demo = page.getByRole('button', { name: /demo content/ });
-const knowledge = page.getByRole('link', { name: 'Knowledge', exact: true });
-await demo.or(knowledge).first().waitFor();
-if (await demo.isVisible()) await demo.click();
-await knowledge.waitFor({ timeout: 120_000 });
+await page.getByRole('grid').waitFor();
+const example = page.getByRole('button', { name: 'Add example content' });
+if (await example.isVisible()) await example.click();
+await page.getByRole('link', { name: 'API server' }).waitFor({ timeout: 120_000 });
 
-await page.goto(`${address}/main/boards/brd_redis-overview`);
-await page.locator('.react-flow__node').first().waitFor();
-await page.screenshot({ path: '.tmp/dark.png' });
-await page.getByRole('button', { name: 'Use light theme' }).click();
-await page.screenshot({ path: '.tmp/light.png' });
-await page.getByRole('button', { name: 'Use dark theme' }).click();
+await page.goto(`${address}/tech/concepts/cpt_how-kubernetes-works`);
+await page.getByRole('textbox').first().waitFor();
+const theme = page.getByRole('button', { name: /^Use (dark|light) theme$/ });
+await page.screenshot({ path: '.tmp/one-theme.png' });
+await theme.click();
+await page.screenshot({ path: '.tmp/other-theme.png' });
+await theme.click();
 await browser.close();
 ```
 
@@ -149,18 +146,17 @@ sentences with the characters that it reacts to, do it twice, go back, reload. "
 ## Performance
 
 `npm run test:perf` takes five minutes and fails when a target is missed. It measures one thing after the other with the production build, so let nothing else run
-meanwhile. "Demo" is the complete demo content (539 concepts, 2,379 connections, 1,021 questions, a board with 100 nodes), "stress" what many years could
-lead to (5,000 questions, a board with 300 nodes). Median and worst time from the input to the frame that shows the result, on 2026-12-30:
+meanwhile. "Stress" is what many years could lead to. Median and worst time from the input to the frame that shows the result, on 2026-12-30, **with the app before Tech and Life**. The targets are still right, and the numbers have to be measured again:
 
 | Interaction                                      | Target | Demo          | Stress       |
 | ------------------------------------------------ | ------ | ------------- | ------------ |
-| Create a concept on a board                      | 50 ms  | 12 / 18 ms    | 12 / 38 ms   |
+| Create a concept in a drawing                    | 50 ms  | 12 / 18 ms    | 12 / 38 ms   |
 | Open a context menu                              | 50 ms  | 10 / 35 ms    | 11 / 48 ms   |
 | Open a cached document                           | 100 ms | 48 / 55 ms    | 55 / 59 ms   |
-| Filter all questions                             | 100 ms | 7 / 11 ms     | 12 / 17 ms   |
-| Restore a board                                  | 100 ms | 39 / 43 ms    | 64 / 78 ms   |
+| Filter a table                                   | 100 ms | 7 / 11 ms     | 12 / 17 ms   |
+| Go back to a drawing                             | 100 ms | 39 / 43 ms    | 64 / 78 ms   |
 | Find words in all texts¹                         | 300 ms | 87 / 101 ms   | 117 / 120 ms |
-| Begin to draw on a board with 1,000 shapes²      | 100 ms | 30 / 35 ms    |              |
+| Begin to draw in Excalidraw with 1,000 shapes²   | 100 ms | 30 / 35 ms    |              |
 | Type a letter in a document of 100 pages         | 50 ms  |               | 18 / 30 ms   |
 | Start for the first time in a browser²           | 4 s    | 2.0 s         |              |
 | Write a letter on a mindmap with 300 branches    | 50 ms  |               | 11 / 14 ms   |
@@ -194,4 +190,3 @@ each request that takes back what an AI has done. Cloudflare's free plan allows 
 
 Closest to the limit is what nobody has needed yet: taking back 2,000 new concepts (20 requests of up to 9 ms here), and combining a note that both have changed when it has more than 100
 paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may get lost. If Cloudflare ever stops that, look at `rescueWords` (`src/domain/undoing/text-rescue.ts`).
-Deleting a board with its concepts asks twice what leads to them: 1 ms each for a board with 300, and 15,000 rows with the stress data, fewer than a search reads. When an AI looks at what would go with such a board, that takes 5 ms.

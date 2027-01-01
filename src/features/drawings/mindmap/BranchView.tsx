@@ -9,8 +9,8 @@ import { fontOf, type BranchNode } from './nodes';
 interface BranchActions {
   editing: MapEditing;
   toggleFold: (id: string) => void;
-  /** Something new leads to a concept or question from the beginning. */
-  onRefer: (() => void) | null;
+  /** “@” before anything else is written. */
+  onRefer: () => void;
   onNote: (id: string, anchor: Element, isWriting: boolean) => void;
   onOpened: (id: string) => void;
   /** The keys are for the map again. */
@@ -19,7 +19,7 @@ interface BranchActions {
 export const BranchActionsContext = createContext<BranchActions | null>(null);
 
 export function BranchView({ id, data }: NodeProps<BranchNode>) {
-  const { lines, depth, side, tone, isUntitled, mark, hint, below, isFolded } = data;
+  const { lines, depth, side, tone, isUntitled, hint, below, isFolded } = data;
   const { toggleFold, onNote, onOpened } = use(BranchActionsContext)!;
   return (
     <div
@@ -27,15 +27,14 @@ export function BranchView({ id, data }: NodeProps<BranchNode>) {
       title={hint}
       className={cn(
         'map-node',
-        depth === 0 ? 'map-node-center' : depth === 1 ? 'map-node-main' : mark && 'map-node-linked',
+        depth === 0 ? 'map-node-center' : depth === 1 && 'map-node-main',
         data.isSelected && 'map-node-selected',
         data.isTarget && 'map-node-target',
       )}
       style={fontOf(depth)}
     >
-      {mark && <i data-tone={mark} className="map-mark" />}
       <span className={cn('whitespace-pre', isUntitled && 'opacity-60')}>{lines.join('\n')}</span>
-      {data.isWriting && <Words id={id} isLinked={mark !== null} />}
+      {data.isWriting && <Words id={id} />}
       <CornerSigns
         name={lines.join(' ')}
         note={data.note}
@@ -65,7 +64,7 @@ export function BranchView({ id, data }: NodeProps<BranchNode>) {
 }
 
 /** The words of a branch while they are written. Everything is saved with each letter. */
-function Words({ id, isLinked }: { id: string; isLinked: boolean }) {
+function Words({ id }: { id: string }) {
   const { editing, onRefer, onWritten } = use(BranchActionsContext)!;
   const text = useStore(editing.store, ({ writing }) => (writing?.id === id ? writing.text : ''));
   const field = useRef<HTMLTextAreaElement>(null);
@@ -101,7 +100,7 @@ function Words({ id, isLinked }: { id: string; isLinked: boolean }) {
         if (key === 'Escape') editing.cancel();
         else if (key === 'Tab' && !shiftKey) editing.finish('child');
         else if (key === 'Enter' && !shiftKey) editing.finish();
-        else if (key === '@' && !text && !isLinked && onRefer) onRefer();
+        else if (key === '@' && !text) onRefer();
         else return;
         event.preventDefault();
         event.stopPropagation();

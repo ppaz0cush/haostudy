@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ContextType } from 'react';
 import type { Concept, Id } from '@/domain';
 import { openLinePicker } from '@/features/concepts';
 import { lineMenu, showLineNote, Signs } from '@/features/drawings';
@@ -16,6 +16,7 @@ import {
   type ArrowEdge,
 } from '@/features/graph-canvas';
 import { openConcept } from '@/navigation';
+import { useSameActions } from '@/shared/hooks/use-same-actions';
 import { plural } from '@/shared/lib/format';
 import { usePreferences } from '@/shared/preferences';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
@@ -34,6 +35,14 @@ import { useExplorationUrl } from './use-exploration-url';
 
 const nodeTypes = { concept: ExploredConcept };
 const edgeTypes = { arrow: ArrowView };
+
+const showSign: ContextType<typeof ArrowSignContext> = ({ id, ...sign }) => (
+  <Signs
+    {...sign}
+    conceptId={null}
+    onNote={(anchor, isWriting) => showLineNote(id, anchor, isWriting)}
+  />
+);
 
 /** The concepts and lines around one concept. Everything here is temporary: expanding, hiding and moving never change a drawing. */
 export function Exploration({ center }: { center: Concept }) {
@@ -123,6 +132,7 @@ export function Exploration({ center }: { center: Concept }) {
     fit: () => void flow.fitView(FIT_VIEW),
   };
 
+  const { expand } = useSameActions({ expand: commands.expand });
   const [single] = selectedIds.size === 1 ? selectedIds : [];
   const onSingle = (run: (id: Id) => void) => () => single && run(single);
   const forSingle = { enabled: single !== undefined, outsidePanel: true };
@@ -149,16 +159,8 @@ export function Exploration({ center }: { center: Concept }) {
         findLabels={findLabels}
       />
       <div className="relative min-h-0 flex-1">
-        <ExpandContext value={commands.expand}>
-          <ArrowSignContext
-            value={({ id, ...sign }) => (
-              <Signs
-                {...sign}
-                conceptId={null}
-                onNote={(anchor, isWriting) => showLineNote(id, anchor, isWriting)}
-              />
-            )}
-          >
+        <ExpandContext value={expand}>
+          <ArrowSignContext value={showSign}>
             <GraphCanvas<ExploredNode, ArrowEdge>
               tool={tool}
               nodeTypes={nodeTypes}
