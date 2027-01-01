@@ -1,6 +1,14 @@
-import { branchesIn, conceptOfLink, readMindmap, type Branch, type DrawingContent } from '@/domain';
+import {
+  branchesIn,
+  conceptBranches,
+  conceptOfLink,
+  linesBetween,
+  readMindmap,
+  type Branch,
+  type DrawingContent,
+} from '@/domain';
 import type { DrawnElement } from '../schema';
-import { namesOf, section, tellArrow, tellThing, type TitleOf } from '../telling';
+import { namesOf, section, tellArrow, tellLine, tellThing, type Knowledge } from '../telling';
 
 const conceptOf = ({ link }: Branch) => (link ? conceptOfLink(link) : null);
 
@@ -37,8 +45,12 @@ export function describeBranches({ scene }: DrawingContent): DrawnElement[] {
 }
 
 /** As a list, which an AI understands better than places. */
-export function tellMindmap({ scene }: DrawingContent, titleOf: TitleOf): string[] {
-  const { root, lines } = readMindmap(scene);
+export function tellMindmap(
+  { scene }: DrawingContent,
+  { titleOf, adjacency, kindOf }: Knowledge,
+): string[] {
+  const map = readMindmap(scene);
+  const { root, lines } = map;
   const wordsOf = (branch: Branch): string => {
     const conceptId = conceptOf(branch);
     return (branch.isNamed && conceptId && titleOf(conceptId)) || branch.text;
@@ -60,7 +72,11 @@ export function tellMindmap({ scene }: DrawingContent, titleOf: TitleOf): string
       root.children.filter(({ isLoose }) => isLoose).flatMap((branch) => tell(branch, 0)),
     ),
     ...section(
-      'Lines that are drawn between branches:',
+      `Lines between its concepts. They are the same wherever these two are${map.hidesConnections ? ', and the user does not show them here' : ''}:`,
+      linesBetween(conceptBranches(map), adjacency).map((line) => tellLine(line, nameOf, kindOf)),
+    ),
+    ...section(
+      'Lines that are only drawn between branches:',
       lines.map(({ from, to, text, note }) =>
         tellArrow({ from: nameOf(from), to: nameOf(to), words: text, note }),
       ),

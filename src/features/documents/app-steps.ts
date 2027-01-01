@@ -64,7 +64,7 @@ export function createAppSteps(
       if (!isNext) return false;
       flush();
       toastUndo('redone', redo());
-      done = [...done, { ...last, turn: historyTurns().undo, takeBack: undoHandle() }];
+      done = [...done, { ...last, turn: historyTurns().undo }];
       return true;
     },
   };

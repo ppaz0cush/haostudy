@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { createExtension } from '@blocknote/core';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Node, ResolvedPos } from '@tiptap/pm/model';
@@ -266,8 +267,7 @@ export const noteLabel = (editor: DocumentEditor): string | null => {
 interface Options {
   /** Saves the text at once, also when the editor is gone. */
   save: () => void;
-  /** Undefined where there are no concepts to make. */
-  makeConcept: TextSteps['makeConcept'] | undefined;
+  makeConcept: TextSteps['makeConcept'];
 }
 
 let nextId = 0;
@@ -306,8 +306,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
       onChange: (value) => write(id, value),
       ...(words &&
         !isInLink &&
-        editor.isEditable &&
-        options().makeConcept && { onMakeConcept: (value: string) => becomeConcept(id, value) }),
+        editor.isEditable && { onMakeConcept: (value: string) => becomeConcept(id, value) }),
       onClose: () =>
         change((opened) => {
           const one = opened.get(id);
@@ -365,7 +364,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
     options().save();
     const words = wordsAt(doc, place);
     if (!words) return;
-    options().makeConcept?.(words, value);
+    options().makeConcept(words, value);
     toast({
       title: `Made a concept of “${onOneLine(words.words.text).slice(0, 60)}”`,
       action: { label: 'Undo', onClick: undoHandle() },
@@ -400,7 +399,10 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
   };
 }
 
-export type EditorNotes = ReturnType<typeof createNotes>;
+type EditorNotes = ReturnType<typeof createNotes>;
+
+/** For the buttons around the editor. */
+export const NotesContext = createContext<EditorNotes | null>(null);
 
 function targetOfBlock(editor: DocumentEditor, blockId: Id): Target | null {
   const { doc } = editor.prosemirrorState;

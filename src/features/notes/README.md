@@ -1,6 +1,6 @@
 # notes
 
-Shows and edits every note of Tech and Life, whatever it is on: words, a block, a node of a drawing, an arrow or a line. `openNote` (`open-note.ts`) is all that others need; its comments say what is
+Shows and edits every note, whatever it is on: words, a block, a node of a drawing, an arrow or a line. `openNote` (`open-note.ts`) is all that others need; its comments say what is
 guaranteed. A note is stored by whoever has opened it, in the thing that it belongs to, and never here. What it can have, and how it is stored: `src/domain/notes`.
 
 - **Call `openNote` as soon as the mouse or the focus is there.** How long it takes until the note appears, going from one to the next, and closing are only decided there, so it feels the same everywhere.

@@ -139,7 +139,12 @@ function useNotes({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['
   const { content } = drawing;
   return (drawnId, anchor, isWriting) => {
     const drawn = [...nodesIn(content), ...arrowsIn(content)].find((one) => one.id === drawnId);
-    if (!drawn) return showLineNote(drawnId, anchor, isWriting, addStep);
+    if (!drawn) {
+      return showLineNote(drawnId, anchor, isWriting, {
+        readOnly: isReadOnly ?? false,
+        onChanged: addStep,
+      });
+    }
     showNoteOn(drawn.text, {
       anchor,
       value: drawn.note,

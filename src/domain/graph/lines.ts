@@ -12,9 +12,11 @@ export interface ShownLine {
   to: string;
 }
 
-/** Every line between two concepts of the graph, each of them once. */
-function linesBetween(graph: Pick<Graph, 'nodes'>, adjacency: Adjacency): ShownLine[] {
-  const nodes = conceptNodes(graph);
+/** Every line between the concepts on a drawing, each of them once. `nodes` says where each concept is. */
+export function linesBetween(
+  nodes: ReadonlyMap<Id, { readonly id: string }>,
+  adjacency: Adjacency,
+): ShownLine[] {
   return [...nodes].flatMap(([conceptId, { id: from }]) =>
     (adjacency.get(conceptId) ?? []).flatMap(({ relationship, otherId }) => {
       const to = nodes.get(otherId)?.id;
@@ -27,13 +29,17 @@ function linesBetween(graph: Pick<Graph, 'nodes'>, adjacency: Adjacency): ShownL
 /** What appears by itself. */
 export function linesOn(graph: Graph, adjacency: Adjacency): ShownLine[] {
   const hidden = new Set(graph.hiddenLineIds);
-  return linesBetween(graph, adjacency).filter(({ relationship: { id } }) => !hidden.has(id));
+  return linesBetween(conceptNodes(graph), adjacency).filter(
+    ({ relationship: { id } }) => !hidden.has(id),
+  );
 }
 
 /** What would appear if it was not hidden here. */
 export function hiddenLinesOn(graph: Graph, adjacency: Adjacency): ShownLine[] {
   const hidden = new Set(graph.hiddenLineIds);
-  return linesBetween(graph, adjacency).filter(({ relationship: { id } }) => hidden.has(id));
+  return linesBetween(conceptNodes(graph), adjacency).filter(({ relationship: { id } }) =>
+    hidden.has(id),
+  );
 }
 
 /**

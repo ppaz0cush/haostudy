@@ -12,7 +12,7 @@ interface KindFilterProps {
   findLabels: () => OwnLabel[];
 }
 
-/** Kinds of connection, and the labels that the user has written on single ones. */
+/** Kinds of lines, and the words that the user has written on single ones. */
 export function KindFilter({ centerId, findLabels }: KindFilterProps) {
   const { typeIds, labels, showAllKinds } = useExplorationUrl(centerId);
   const types = useEntities(selectRelationshipTypes);

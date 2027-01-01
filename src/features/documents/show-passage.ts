@@ -32,14 +32,6 @@ export function openFolded(content: HTMLElement): void {
   }
 }
 
-/** Goes to the beginning of a block, wherever it is. */
-export function goToBlock(text: HTMLElement, id: Id): void {
-  const content = contentOf(text, id);
-  if (!content) return;
-  openFolded(content);
-  scrollTo(text, content);
-}
-
 /** Not with a class: the editor would take a change of its elements for something that was written. */
 function mark(content: HTMLElement): void {
   const look = {

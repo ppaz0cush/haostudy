@@ -51,6 +51,7 @@ import { toast } from '@/shared/ui/toast';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { drawLine, lineKindMenu, removeLine, showLineNote } from '../nodes/lines';
 import { showNoteOn } from '../nodes/note';
+import { isTakenBackByCanvas } from '../say-undo';
 import type { GraphEditing } from './editing';
 import { existingConcept, linesNow, wordsOf } from './knowledge';
 import type { GraphCanvasNode } from './nodes';
@@ -137,7 +138,9 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       resizing(node, wordsOf(node, knowledgeNow()), () =>
         pointTo(node, routes.concept(conceptId), title),
       );
-      transact({ label: 'Draw lines' }, (tx) => turnIntoLines(tx, copy));
+      transact({ label: 'Draw lines', isPossible: isTakenBackByCanvas }, (tx) =>
+        turnIntoLines(tx, copy),
+      );
     });
   };
 
@@ -153,7 +156,10 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       );
       if (nodes.length === 0) return;
       transact(
-        { label: nodes.length === 1 ? 'Make a concept' : 'Make concepts' },
+        {
+          label: nodes.length === 1 ? 'Make a concept' : 'Make concepts',
+          isPossible: isTakenBackByCanvas,
+        },
         (tx, contents) => {
           for (const node of nodes) {
             const text = (given?.title ?? node.text).trim();

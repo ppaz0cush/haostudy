@@ -1,7 +1,21 @@
-import { firstLine, onOneLine, type Id } from '@/domain';
+import {
+  firstLine,
+  onOneLine,
+  type Adjacency,
+  type Id,
+  type RelationshipType,
+  type ShownLine,
+} from '@/domain';
 
 /** What somebody has to know who tells a drawing and only has the ids of concepts. */
 export type TitleOf = (conceptId: Id) => string | undefined;
+
+/** How the concepts on a drawing are connected. That is stored in no drawing. */
+export interface Knowledge {
+  titleOf: TitleOf;
+  adjacency: Adjacency;
+  kindOf: (typeId: Id) => Pick<RelationshipType, 'name'> | undefined;
+}
 
 /** One thing on a drawing, whichever kind of drawing it is. */
 interface Told {
@@ -20,28 +34,32 @@ const inOneLine = (text: string): string =>
 const noteBelow = (note = ''): string[] =>
   note.trim() ? [`  Note: ${note.trim().replaceAll('\n', '\n  ')}`] : [];
 
+/** What is said about a concept that something drawn leads to. */
+export function leadsTo(conceptId: Id, titleOf: TitleOf): string {
+  const title = titleOf(conceptId);
+  return title === undefined
+    ? 'points to a concept that does not exist any more'
+    : `points to the concept "${firstLine(title)}" (${conceptId})`;
+}
+
 /** With what it leads to. Its words are often those of the concept, and are not said twice then. */
 export function tellThing({ words, conceptId, note, more = [] }: Told, titleOf: TitleOf): string {
   const own = inOneLine(words) || 'without words';
   const title = conceptId === null ? undefined : titleOf(conceptId);
   const isSame = title !== undefined && inOneLine(title) === own;
-  const leads = !conceptId
-    ? []
-    : title === undefined
-      ? ['points to a concept that does not exist any more']
-      : isSame
-        ? []
-        : [`points to the concept "${firstLine(title)}" (${conceptId})`];
+  const leads = conceptId && !isSame ? [leadsTo(conceptId, titleOf)] : [];
   return [
     `- ${[isSame ? `${own} (${conceptId})` : own, ...more, ...leads].join(', ')}`,
     ...noteBelow(note),
   ].join('\n');
 }
 
+export type ArrowSign = '→' | '←' | '↔' | '—';
+
 interface ToldArrow {
   from: string;
   to: string;
-  sign?: '→' | '←' | '↔' | '—';
+  sign?: ArrowSign;
   words: string;
   note?: string | undefined;
   more?: readonly string[];
@@ -50,6 +68,19 @@ interface ToldArrow {
 export const tellArrow = ({ from, to, sign = '→', words, note, more = [] }: ToldArrow): string => {
   const said = [inOneLine(words), ...more].filter(Boolean).join(', ');
   return [`- ${from} ${sign} ${to}${said && `: ${said}`}`, ...noteBelow(note)].join('\n');
+};
+
+/** A line between two concepts. */
+export const tellLine = (
+  { relationship: { label, typeId, directed, note }, from, to }: ShownLine,
+  nameOf: (id: string) => string,
+  kindOf: Knowledge['kindOf'],
+): string => {
+  const kind = kindOf(typeId)?.name ?? 'related to';
+  return tellArrow({
+    ...{ from: nameOf(from), to: nameOf(to), sign: directed ? '→' : '—' },
+    ...{ words: label || kind, note, more: label ? [`of the kind "${kind}"`] : [] },
+  });
 };
 
 /** What arrows call the things at their ends. Two with the same words are told apart by a number. */

@@ -15,25 +15,16 @@ import {
   type LinkToolbarProps,
 } from '@blocknote/react';
 import { MessageSquareText } from 'lucide-react';
-import { createContext, use } from 'react';
+import { use } from 'react';
 import { hrefOf } from '@/navigation';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockTypeSelect } from './BlockTypeSelect';
-import { noteLabel, type EditorNotes } from './editor-notes';
+import { noteLabel, NotesContext } from './editor-notes';
 import { fromEditor, type DocumentEditor } from './editor-schema';
 import { isStoredFile, saveStoredFile } from './stored-files';
 
 /** BlockNote's toolbar for the selection, with names for blocks as in the "/" menu and another way to download. */
-export function EditorToolbar({ notes }: { notes: EditorNotes | null }) {
-  return (
-    <NotesContext value={notes}>
-      <FormattingToolbarController formattingToolbar={Toolbar} />
-    </NotesContext>
-  );
-}
-
-/** Null where there are no notes. */
-const NotesContext = createContext<EditorNotes | null>(null);
+export const EditorToolbar = () => <FormattingToolbarController formattingToolbar={Toolbar} />;
 
 function Toolbar() {
   const blocks = useSelectedBlocks();
@@ -70,12 +61,12 @@ function NoteButton() {
   );
 }
 
-/** BlockNote's toolbar for a link. It would open what is written in the text, which does not say so when that is in Draft. */
+/** BlockNote's toolbar for a link. It would open what is written in the text, which does not say in which workspace that is. */
 export function LinkBar() {
   return (
     <LinkToolbarController
       linkToolbar={LinkButtons}
-      // In Tech and Life, hovering shows notes and nothing else. The bar is there when the cursor is in the link.
+      // Hovering shows notes and nothing else. The bar is there when the cursor is in the link.
       floatingUIOptions={{ useHoverProps: { enabled: false } }}
     />
   );

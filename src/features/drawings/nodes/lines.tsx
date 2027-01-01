@@ -74,19 +74,20 @@ export function showLineNote(
   id: Id,
   anchor: Element | DOMRect,
   isWriting: boolean,
-  onChanged: () => void = () => {},
+  { readOnly = false, onChanged }: { readOnly?: boolean; onChanged?: () => void } = {},
 ): void {
   const line = useEntities.getState().relationships.get(id);
   if (!line) return;
   showNoteOn(wordsOfLine(id), {
     anchor,
     isWriting,
+    readOnly,
     value: line.note,
     onChange: (note) => {
       transact({ label: 'Change note', mergeKey: `note ${id}` }, (tx) =>
         updateRelationship(tx, id, { note }),
       );
-      onChanged();
+      onChanged?.();
     },
   });
 }

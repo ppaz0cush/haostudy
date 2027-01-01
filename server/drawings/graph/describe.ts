@@ -3,17 +3,23 @@ import {
   hiddenLinesOn,
   linesOn,
   readGraph,
-  type Adjacency,
   type Box,
   type DrawingContent,
   type Graph,
   type GraphNode,
-  type Id,
-  type RelationshipType,
   type ShownLine,
 } from '@/domain';
 import type { DrawnElement } from '../schema';
-import { inReadingOrder, namesOf, section, tellArrow, tellThing, type TitleOf } from '../telling';
+import {
+  inReadingOrder,
+  namesOf,
+  section,
+  tellArrow,
+  tellLine,
+  tellThing,
+  type Knowledge,
+  type TitleOf,
+} from '../telling';
 
 const placeOf = ({ x, y, width, height }: Box) => ({ x, y, width, height });
 
@@ -47,12 +53,6 @@ export function describeGraph({ scene }: DrawingContent): DrawnElement[] {
   ];
 }
 
-interface Knowledge {
-  titleOf: TitleOf;
-  adjacency: Adjacency;
-  kindOf: (typeId: Id) => Pick<RelationshipType, 'name'> | undefined;
-}
-
 /** What is on it, how its concepts are connected, and what is only drawn. */
 export function tellGraph({ scene }: DrawingContent, knowledge: Knowledge): string[] {
   const graph = readGraph(scene);
@@ -65,28 +65,21 @@ export function tellGraph({ scene }: DrawingContent, knowledge: Knowledge): stri
   const nameOf = (id: string) => names.get(id) ?? 'something that is gone';
   const tell = (shown: typeof nodes) =>
     shown.map((node) => tellThing({ ...node, conceptId: conceptOfNode(node) }, titleOf));
-  const tellLine = ({ relationship, from, to }: ShownLine) => {
-    const { label, typeId, directed, note } = relationship;
-    const kind = kindOf(typeId)?.name ?? 'related to';
-    return tellArrow({
-      ...{ from: nameOf(from), to: nameOf(to), sign: directed ? '→' : '—' },
-      ...{ words: label || kind, note, more: label ? [`of the kind "${kind}"`] : [] },
-    });
-  };
+  const tellAll = (lines: readonly ShownLine[]) =>
+    lines.map((line) => tellLine(line, nameOf, kindOf));
   const frameIds = new Set(graph.frames.map(({ id }) => id));
   const free = nodes.filter(({ frameId }) => !frameId || !frameIds.has(frameId));
   return [
     `This is a knowledge graph with ${graph.nodes.length} nodes, told from top to bottom. What has an id after its words is a concept.`,
-    ...inReadingOrder(graph.frames).flatMap(({ id, title }) =>
-      section(
-        `In the frame "${title || 'without a name'}":`,
-        tell(nodes.filter(({ frameId }) => frameId === id)),
-      ),
-    ),
+    ...inReadingOrder(graph.frames).map(({ id, title }) => {
+      const inside = tell(nodes.filter(({ frameId }) => frameId === id));
+      const heading = `In the frame "${title || 'without a name'}":`;
+      return inside.length > 0 ? [heading, ...inside].join('\n') : `${heading} nothing`;
+    }),
     ...section(graph.frames.length > 0 ? 'In no frame:' : 'Nodes:', tell(free)),
     ...section(
       'Lines between its concepts. They are the same wherever these two are:',
-      linesOn(graph, adjacency).map(tellLine),
+      tellAll(linesOn(graph, adjacency)),
     ),
     ...section(
       'Arrows that are only drawn here, because one end is no concept:',
@@ -94,7 +87,7 @@ export function tellGraph({ scene }: DrawingContent, knowledge: Knowledge): stri
     ),
     ...section(
       'Lines between its concepts that the user has hidden here:',
-      hiddenLinesOn(graph, adjacency).map(tellLine),
+      tellAll(hiddenLinesOn(graph, adjacency)),
     ),
   ];
 }
