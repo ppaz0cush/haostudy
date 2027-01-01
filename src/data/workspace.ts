@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
-import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
+import { ensureFallbackRelationshipType, nowIso, type IsoDateTime } from '@/domain';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
 import { startLeads } from './leads';
 import { connectGateway, getGateway, journal, persistence } from './persistence';
 import { recoverUnsavedChanges } from './recovery';
+import { useLastBackup } from './last-backup';
 import { restoreSettings } from './settings';
 import { announceReplacement, checkNow, finishLate, startSync } from './sync';
 import { clearHistory } from './transactions';
@@ -90,6 +91,8 @@ export const replaceWorkspace = (
 export const bringBackWorkspace = (keptId: string): Promise<void> =>
   exchangeWorkspace(async () => {
     await getGateway().bringBack(keptId);
+    // The last backup is of what was there until now.
+    useLastBackup.setState({ changedSince: nowIso() });
     return keptId;
   });
 

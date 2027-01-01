@@ -24,7 +24,7 @@ export interface RestoreResult {
   incomplete: Counts;
   /** What stays in the trash, because the same has been created again since. */
   replaced: Counts;
-  /** Links between a topic, concept or question that is back and another one that is still deleted. */
+  /** Links between a topic or concept that is back and another one that is still deleted. */
   lostLinks: number;
 }
 

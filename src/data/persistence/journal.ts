@@ -8,8 +8,8 @@ import {
   type UnsavedFile,
 } from './unsaved-files';
 
-/** Never "haostudy:unsaved:", which is what versions without a server left in the browser. */
-const PREFIX = 'haostudy:journal:';
+/** Another one than the app before Tech and Life had, whose changes this one cannot read (`from-before.ts`). */
+const PREFIX = 'haostudy:changes:';
 /** A page that is reloaded can take a moment to let go of its journal. */
 const PATIENCE = { attempts: 5, delay: 150 };
 const ownKey = `${PREFIX}${Math.random().toString(36).slice(2)}`;

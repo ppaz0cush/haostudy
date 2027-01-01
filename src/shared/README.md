@@ -1,16 +1,16 @@
 # shared
 
-Building blocks without any knowledge of concepts or folders.
+Building blocks without any knowledge of concepts, tables or drawings.
 
-| Folder           | Contains                                                                                                                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `styles/`        | `tokens.css`: every color, size and font, for both themes. **Restyle the app here**                                                                                                 |
-| `config/`        | `ui-config.ts`: sizes and timings to tune. `build-info.ts`: the version that is running. `space.ts`: the workspace of this page, whether something is practiced in it, and whether it is Render |
-| `preferences/`   | What the user chooses in Settings, and how it is applied                                                                                                                            |
-| `shortcuts/`     | `registry.ts`: every keyboard shortcut; the help page is generated from it                                                                                                          |
-| `ui/`            | The design system. Base UI is wrapped here and nowhere else                                                                                                                         |
-| `ui/data-table`  | Virtualized table; `table-model.ts` holds sorting and heights without React. A page with one uses `useTableKeys`           |
-| `lib/`, `hooks/` | Small helpers: formats, persisted view state, debouncing, `useLoaded` and `useRecheck` for what is not in memory. `registry.ts`: a list that one feature reads and others fill      |
+| Folder           | Contains                                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `styles/`        | `tokens.css`: every color, size and font, for both themes. **Restyle the app here**                                                                                                  |
+| `config/`        | `ui-config.ts`: sizes and timings to tune. `build-info.ts`: the version that is running. `space.ts`: the workspace of this page, whether it is practiced, and whether this is Render |
+| `preferences/`   | What the user chooses in Settings, and how it is applied                                                                                                                             |
+| `shortcuts/`     | `registry.ts`: every keyboard shortcut; the help page is generated from it                                                                                                           |
+| `ui/`            | The design system. Base UI is wrapped here and nowhere else                                                                                                                          |
+| `ui/data-table`  | Virtualized table; `table-model.ts` holds sorting and column rules without React. A page with one uses `useTableKeys`                                                                |
+| `lib/`, `hooks/` | Small helpers: formats, persisted view state, debouncing, `useLoaded` and `useRecheck` for what is not in memory. `registry.ts`: a list that one feature reads and others fill       |
 
 ## Conventions
 

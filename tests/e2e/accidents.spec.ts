@@ -103,7 +103,7 @@ test('says so when a newer version has left something that this one cannot read'
   await page.goto('/boards');
   await expect(page.getByRole('button', { name: 'New board' })).toBeVisible();
   const newer = JSON.stringify({ version: 999, workspaceId: 'x', entries: [], lost: [] });
-  await page.evaluate((text) => localStorage.setItem('haostudy:journal:newer', text), newer);
+  await page.evaluate((text) => localStorage.setItem('haostudy:changes:newer', text), newer);
   await page.reload();
   const message = page.getByRole('dialog', {
     name: '1 unsaved change in this browser could not be read',
@@ -112,7 +112,7 @@ test('says so when a newer version has left something that this one cannot read'
   const download = page.waitForEvent('download');
   await message.getByRole('button', { name: 'Download' }).click();
   expect((await download).suggestedFilename()).toContain('unsaved-changes');
-  expect(await page.evaluate(() => localStorage.getItem('haostudy:journal:newer'))).toBe(newer);
+  expect(await page.evaluate(() => localStorage.getItem('haostudy:changes:newer'))).toBe(newer);
 });
 
 test('a browser that is killed while somebody types keeps what was saved, and goes on', async ({

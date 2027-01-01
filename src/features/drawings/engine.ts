@@ -55,9 +55,6 @@ export interface DrawingHandle {
 
 /** What a mindmap needs of the rest of the app. Whoever shows one brings it along. */
 export interface MapSupport {
-  /** The histories that belong to undo, and what is open: undo never takes back that it was created. */
-  scopes: readonly string[];
-  openId?: Id;
   /** Finds what a branch leads to, or creates a concept for it. */
   pickLink: (
     anchor: PopupAnchor,
