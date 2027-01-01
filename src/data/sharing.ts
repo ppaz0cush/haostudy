@@ -4,6 +4,7 @@ import type { Id } from '@/domain';
 import { connection } from './account';
 import { useEntities } from './entity-store';
 import { persistence } from './persistence';
+import { whenDeleting } from './publish';
 
 /**
  * Which concepts everybody can read who has their link. Only the server knows, and it is no part of the knowledge: it is in no history and no backup, and what is deleted is private when it
@@ -90,13 +91,12 @@ export async function stopSharing(id: Id): Promise<void> {
 
 export const publicLinkOf = (id: Id): string => `${useSharing.getState().address}/${id}`;
 
-/** For `publish`: these are about to disappear here. */
-export function endSharing(ids: readonly Id[]): void {
+whenDeleting((ids) => {
   const { conceptIds } = useSharing.getState();
   const shared = new Set(ids.filter((id) => conceptIds.has(id)));
   for (const id of ids) ended.set(id, shared.has(id));
   if (shared.size > 0) without(shared);
-}
+});
 
 useEntities.subscribe(({ concepts }, { concepts: before }) => {
   if (concepts === before) return;

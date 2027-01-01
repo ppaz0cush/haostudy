@@ -252,15 +252,15 @@ describe('words in which somebody has pasted an address', () => {
   ])('%s', (text, expected) => {
     expect(net.clean(text)).toBe(expected);
     // Wherever it stands, and what is sent can be read again.
-    const among = (words: string) => ({
-      a: [{ words }, words],
-      '"\\': `\\"${words}"\\`,
+    const among = (part: string) => ({
+      a: [{ part }, part],
+      '"\\': `\\"${part}"\\`,
       b: 1,
       c: null,
     });
     expect(JSON.parse(net.toJson(among(text)))).toEqual(
-      JSON.parse(JSON.stringify(among(text)), (_, part: unknown) =>
-        typeof part === 'string' ? net.clean(part) : part,
+      JSON.parse(JSON.stringify(among(text)), (_, value: unknown) =>
+        typeof value === 'string' ? net.clean(value) : value,
       ),
     );
     expect(JSON.parse(net.toJson({ text }))).toEqual({ text: expected });

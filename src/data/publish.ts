@@ -1,7 +1,6 @@
 import { isSame, type EntityChange, type Id } from '@/domain';
 import { applyEntityChanges } from './entity-store';
 import { persistence, type QueuedChange } from './persistence';
-import { endSharing } from './sharing';
 
 /** Records that came back from the trash without some of their links. */
 const incomplete = new Map<Id, { restored: object; original: object }>();
@@ -15,6 +14,10 @@ const originalOf = (id: Id, record: object | undefined): object | undefined => {
   return known && isSame(known.restored, record) ? known.original : undefined;
 };
 
+/** Hears of concepts that are about to disappear here, before they do. Whoever deletes them does not have to think of it. */
+let onDeleting: (conceptIds: readonly Id[]) => void = () => {};
+export const whenDeleting = (listener: typeof onDeleting): void => void (onDeleting = listener);
+
 /**
  * Shows changes at once and queues them for saving. When something is deleted, all of them get the name of that
  * deletion, because what was unlinked or removed along with it is meant to return together. `cause` is the name of one
@@ -22,7 +25,7 @@ const originalOf = (id: Id, record: object | undefined): object | undefined => {
  */
 export function publish(changes: readonly EntityChange[], cause?: string): void {
   if (changes.length === 0) return;
-  endSharing(
+  onDeleting(
     changes.flatMap(({ collection, id, after }) =>
       collection === 'concepts' && !after ? [id] : [],
     ),

@@ -538,10 +538,10 @@ describe('a page for strangers', () => {
     await share('cpt_page');
     const wordsIn = async (path: string) =>
       [...(await (await visit(path)).text()).matchAll(/"((?:[NLW]\d)|\w+ (?:name|inverse))"/g)]
-        .map(([, word]) => word)
-        .toSorted();
+        .map(([, word]) => word!)
+        .toSorted((a, b) => a.localeCompare(b));
     expect(await wordsIn('/cpt_page/drw_map')).toEqual(
-      ['down name', 'up inverse', 'L3', 'noted name', 'N5'].toSorted(),
+      ['down name', 'up inverse', 'L3', 'noted name', 'N5'].toSorted((a, b) => a.localeCompare(b)),
     );
     expect(await wordsIn('/cpt_page/drw_graph')).toEqual(['L3', 'W4']);
   });

@@ -2,7 +2,9 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Concept } from '@/domain';
 import { useEntities } from './entity-store';
-import { endSharing, loadSharing, shareConcept, stopSharing, useSharing } from './sharing';
+import { persistence } from './persistence';
+import { publish } from './publish';
+import { loadSharing, shareConcept, stopSharing, useSharing } from './sharing';
 
 /** What the server says is public, and what it was asked. */
 let shared: string[];
@@ -16,6 +18,8 @@ let hold: Promise<void> | null;
 beforeEach(async () => {
   [shared, asked, isOffline, losesAnswers, hold] = [['cpt_a', 'cpt_b'], [], false, false, null];
   useSharing.setState({ privateAgain: [] });
+  // Saving is none of its business, and would have to have a workspace.
+  vi.spyOn(persistence, 'enqueue').mockImplementation(() => {});
   vi.stubGlobal('fetch', async (path: string, { method }: RequestInit) => {
     if (isOffline) throw new TypeError('Failed to fetch');
     asked.push(`${method} ${path.replace('/api/v1', '')}`);
@@ -38,12 +42,21 @@ afterEach(() => vi.unstubAllGlobals());
 
 const show = (...ids: string[]) =>
   useEntities.setState({ concepts: new Map(ids.map((id) => [id, { id } as Concept])) });
+/** As whoever deletes concepts here. */
+const deleteHere = (...ids: string[]) =>
+  publish(
+    ids.map((id) => ({
+      collection: 'concepts',
+      id,
+      before: { id } as Concept,
+      after: undefined,
+    })),
+  );
 const shown = () => [...useSharing.getState().conceptIds];
 const told = () => useSharing.getState().privateAgain;
 
 it('ends it itself when undo was faster than saving', async () => {
-  endSharing(['cpt_a', 'cpt_x']);
-  show('cpt_b');
+  deleteHere('cpt_a', 'cpt_x');
   expect(shown()).toEqual(['cpt_b']);
   expect(asked).toEqual([]);
   show('cpt_a', 'cpt_b');
@@ -56,8 +69,7 @@ it('ends it itself when undo was faster than saving', async () => {
 it('ends what another tab has shared, and what redo brings back', async () => {
   show('cpt_a', 'cpt_b', 'cpt_c');
   shared.push('cpt_c');
-  endSharing(['cpt_c']);
-  show('cpt_a', 'cpt_b');
+  deleteHere('cpt_c');
   show('cpt_a', 'cpt_b', 'cpt_c');
   await vi.waitFor(() => expect(told()).toEqual(['cpt_c']));
   expect(shared).toEqual(['cpt_a', 'cpt_b']);
@@ -69,8 +81,7 @@ it('ends what another tab has shared, and what redo brings back', async () => {
 
 it('says nothing when what comes back was never shared', async () => {
   show('cpt_a', 'cpt_b', 'cpt_c');
-  endSharing(['cpt_c']);
-  show('cpt_a', 'cpt_b');
+  deleteHere('cpt_c');
   show('cpt_a', 'cpt_b', 'cpt_c');
   await vi.waitFor(() => expect(asked).toEqual(['GET /sharing']));
   await loadSharing();
@@ -79,8 +90,7 @@ it('says nothing when what comes back was never shared', async () => {
 
 it('does it later when there was no connection, never shows it as shared meanwhile, and only then says so', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  endSharing(['cpt_a']);
-  show('cpt_b');
+  deleteHere('cpt_a');
   isOffline = true;
   show('cpt_a', 'cpt_b');
   await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());

@@ -100,7 +100,7 @@ test('a shared concept that is deleted is private, also when it comes back', asy
   // Faster than it can be saved, so the server never hears that it was gone.
   await remove();
   const deleted = message(page, 'Deleted “Raft”');
-  await expect(deleted).toContainText('Nobody can read what was shared any more.');
+  await expect(deleted).toContainText('nobody can read any more what was shared');
   await deleted.getByRole('button', { name: 'Undo' }).click();
   await expect(message(page, '“Raft” is private now')).toContainText('the link is the same');
   await expect.poll(statusNow).toBe(404);
