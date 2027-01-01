@@ -1,11 +1,12 @@
 import type { RecordHistory, TableName } from '@/contract';
-import { isTold, nameInApi } from '../names';
+import { spreadValues } from '@/domain';
+import { isTold } from '../names';
 
 /** The fields of a record. */
 export type Values = Readonly<Record<string, unknown>>;
 
 /** They follow from something else, which has a history of its own. */
-const FOLLOWS = new Set(['id', 'updatedAt', 'reviewCount', 'lastReviewedAt']);
+const FOLLOWS = new Set(['id', 'updatedAt', 'lastResult', 'practicedAt', 'practiceCount']);
 
 const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one ?? null) === JSON.stringify(other ?? null);
@@ -13,16 +14,16 @@ const isSame = (one: unknown, other: unknown): boolean =>
 /** The app leaves out the same (src/features/history/field-history.ts). */
 function isWorthTelling(field: string, before: Values, after: Values | null): boolean {
   if (FOLLOWS.has(field) || isSame(before[field], after?.[field])) return false;
-  if (!after) return true;
-  // Rating a recall changes the confidence as well, and the reviews of the question tell that already.
-  if (field === 'confidence') return before['reviewCount'] === after['reviewCount'];
   // It is saved while the user is typing. Half a sentence is of no use when the whole one is there.
-  if (field === 'note') return !String(after[field] ?? '').includes(String(before[field] ?? ''));
-  return true;
+  return (
+    !after ||
+    field !== 'missed' ||
+    !String(after[field] ?? '').includes(String(before[field] ?? ''))
+  );
 }
 
 const pick = (values: Values, fields: readonly string[]) =>
-  Object.fromEntries(fields.map((field) => [nameInApi(field), values[field] ?? null]));
+  Object.fromEntries(fields.map((field) => [field, values[field] ?? null]));
 
 const KINDS = { update: 'changed', delete: 'deleted', lost: 'overruled' };
 
@@ -35,8 +36,9 @@ export function changesOf(
   states: RecordHistory['states'],
   present: Values | null,
 ) {
-  const values = states.map(({ value }) => value as unknown as Values);
-  let after = present ?? {};
+  // Each field of the user is one of its own, “field:<id>”, as `restore` takes it.
+  const values = states.map(({ value }): Values => spreadValues(value));
+  let after: Values = present ? spreadValues(present) : {};
   return states.flatMap(({ revision, kind, at, actor }, index) => {
     const before = values[index]!;
     // An overruled edit is kept as a whole, so it also has old values that nobody edited then.
@@ -47,7 +49,7 @@ export function changesOf(
           other > index && state.kind !== 'lost' && isSame(values[other]![field], before[field]),
       );
     const newer = kind === 'delete' ? null : after;
-    const fields = Object.keys(before).filter(
+    const fields = Object.keys({ ...before, ...newer }).filter(
       (field) => isTold(table, field) && isWorthTelling(field, before, newer) && !isOld(field),
     );
     if (kind !== 'lost') after = before;

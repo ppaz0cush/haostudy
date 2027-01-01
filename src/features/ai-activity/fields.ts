@@ -29,7 +29,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     parentId: 'Inside',
     order: 'Order',
   } satisfies LabelsOf<Topic>,
-  connection: {
+  line: {
     sourceId: 'From',
     targetId: 'To',
     typeId: 'Kind',
@@ -37,7 +37,7 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     label: 'Label',
     note: 'Note',
   } satisfies LabelsOf<Relationship>,
-  'connection kind': {
+  'kind of line': {
     name: 'Name',
     inverseName: 'From the other side',
     directed: 'Has a direction',

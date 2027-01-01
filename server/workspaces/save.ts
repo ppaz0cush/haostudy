@@ -16,7 +16,6 @@ import { isStorable } from '../records/validate';
 import { toJsonLists, writeRecords } from '../records/write';
 import { readDelta } from './delta';
 import { requireSuitable } from './spaces';
-import { areShared, planAlignment, planForOther, type Part } from './shared-kinds';
 import {
   findWorkspace,
   isCurrent,
@@ -45,14 +44,9 @@ export async function saveChanges(
   request: SaveRequest,
   actor: string,
   { job = null, alongside = [], known }: Together = {},
-  attempt = 1,
 ): Promise<Position> {
   const { since, batch, changes, lost, late } = request;
-  let workspace = known ?? (await findWorkspace(db, workspaceId));
-  // Otherwise this would replace a version of a kind in the other workspace that nobody has seen here.
-  if (workspace && areShared(workspace, changes) && (await alignKinds(db, actor))) {
-    workspace = await findWorkspace(db, workspaceId);
-  }
+  const workspace = known ?? (await findWorkspace(db, workspaceId));
   if (!workspace || !(isCurrent(workspace) || (late && isPutAside(workspace)))) {
     throw new ApiError('workspace_replaced', 'All data was replaced since then');
   }
@@ -63,43 +57,29 @@ export async function saveChanges(
 
   const at = nowIso();
   const versions = await keepVersions(db, workspaceId, changes, { at, actor, job });
-  const other = areShared(workspace, changes) ? await planForOther(db, changes) : null;
   try {
     await db.batch([
       ...store(db, { workspace, changes, lost }, { batch, at, actor }, versions),
-      ...(other ? store(db, other, { batch, at, actor }) : []),
       ...tidyUp(db, workspace),
       ...alongside,
     ]);
   } catch (error) {
     if (!isRefusedByGuard(error)) throw error;
-    // Somebody was faster between looking and writing. When that was in the other workspace, this one says nothing about it.
-    if (attempt >= ATTEMPTS) throw await behind(db, workspace, since);
-    return saveChanges(db, workspaceId, request, actor, { job, alongside }, attempt + 1);
+    // Somebody was faster between looking and writing.
+    throw await behind(db, workspace, since);
   }
   return { ...positionOf(workspace), revision: since.revision + 1, head: batch };
 }
-
-/** Whoever saves tries it again then. */
-const ATTEMPTS = 4;
 
 const behind = async (db: D1Database, workspace: WorkspaceRow, since: Position) =>
   new ApiError('behind', 'Something else was saved in the meantime', {
     json: await readDelta(db, workspace, since),
   });
 
-/** Makes the kinds of connection of both workspaces the same, and says whether that was necessary. */
-export async function alignKinds(db: D1Database, actor: string): Promise<boolean> {
-  const parts = await planAlignment(db);
-  if (parts.length === 0) return false;
-  const about = { batch: crypto.randomUUID(), at: nowIso(), actor };
-  try {
-    await db.batch(parts.flatMap((part) => store(db, part, about)));
-  } catch (error) {
-    // Somebody else has saved something, or has done the same. It is looked at again before the next change of a kind.
-    if (!isRefusedByGuard(error)) throw error;
-  }
-  return true;
+interface Part {
+  workspace: WorkspaceRow;
+  changes: readonly RecordChange[];
+  lost: readonly RecordChange[];
 }
 
 interface About {

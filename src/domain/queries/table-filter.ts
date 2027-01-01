@@ -131,9 +131,15 @@ const join = (combinator: Combinator, parts: readonly Meaning[]): Meaning | null
 
 /**
  * What a filter says today. The app makes a function of it (`filterTable`) and the server SQL (`server/shared/table-filter.ts`), so what it means is written only once. What is half chosen, switched
- * off or was deleted is left out before, together with groups that are empty then, because it would let everything through in an “or”. `today` is the day where the user is.
+ * off or was deleted is left out before, together with groups that are empty then, because it would let everything through in an “or”. `today` is the day where the user is. Who puts several
+ * filters together says for all of them whether one of them asks for templates.
  */
-export function meaningOf(filter: TableFilter, known: KnownToFilter, today: string): Meaning {
+export function meaningOf(
+  filter: TableFilter,
+  known: KnownToFilter,
+  today: string,
+  wantsTemplates: boolean = asksForTemplates(filter),
+): Meaning {
   const typed = (name: string, values: readonly string[]): Meaning[] =>
     values.length > 0 ? [{ ask: 'has', field: ready(name), values }] : [];
   const dated = (name: string, { ...dates }: DateFilter): Meaning[] => {
@@ -173,7 +179,7 @@ export function meaningOf(filter: TableFilter, known: KnownToFilter, today: stri
       ...dated('practiced', filter.practiced),
       ...(filter.rules ?? []).flatMap((one) => rule(known, today, one) ?? []),
       ...[join(filter.advanced.combinator, conditions) ?? []].flat(),
-      ...(asksForTemplates(filter)
+      ...(wantsTemplates
         ? []
         : [{ not: { ask: 'has', field: ready('type'), values: [TEMPLATE_TYPE_ID] } } as const]),
     ],
