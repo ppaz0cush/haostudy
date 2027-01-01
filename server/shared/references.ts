@@ -21,6 +21,11 @@ export const NAMES = {
   documents: 'document',
   drawings: 'drawing',
   attachments: 'file',
+  fields: 'field',
+  choices: 'choice',
+  folders: 'folder',
+  tableViews: 'table view',
+  practiceResults: 'result',
 } as const satisfies Record<TableName, string>;
 
 /** Where to find the ids of what does not exist under the given one. */
@@ -42,6 +47,11 @@ const LISTS: Record<TableName, string> = {
     'A document has the id of its concept, question, attempt or template, or the one that these name',
   drawings: 'GET /drawings lists all',
   attachments: 'GET /files lists all',
+  fields: 'The app shows all of them',
+  choices: 'The app shows all of them',
+  folders: 'The app shows all of them',
+  tableViews: 'The app shows all of them',
+  practiceResults: 'The app shows them at their concept',
 };
 
 export const notFound = (table: TableName, id: Id): ApiError =>

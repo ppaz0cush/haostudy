@@ -1,3 +1,4 @@
+import { QUESTION_TYPE_ID } from './entities/field';
 import type { CollectionName } from './transaction';
 
 /**
@@ -81,9 +82,15 @@ const ONLY_IN_OLD: readonly CollectionName[] = [
   'templates',
 ];
 /** What Tech and Life have, and the others do not. */
-const ONLY_IN_NEW: readonly CollectionName[] = [];
+const ONLY_IN_NEW: readonly CollectionName[] = [
+  'fields',
+  'choices',
+  'folders',
+  'tableViews',
+  'practiceResults',
+];
 /** Those of them that are about practice, which Life does not have. */
-const PRACTICE: readonly CollectionName[] = [];
+const PRACTICE: readonly CollectionName[] = ['practiceResults'];
 
 /** Texts, drawings and files are tables as well, but no collections. */
 const isOneOf = (names: readonly string[], table: string): boolean => names.includes(table);
@@ -93,9 +100,6 @@ export const isOnlyInOld = (table: string): boolean => isOneOf(ONLY_IN_OLD, tabl
 
 /** Whether only Tech and Life can have such a record. */
 export const isOnlyInNew = (table: string): boolean => isOneOf(ONLY_IN_NEW, table);
-
-/** The type of a concept that is a question. Only Tech has it. */
-const QUESTION_TYPE_ID = 'cho_question';
 
 /** Whether a record can never be in Life, because nothing is practiced there: results, the type "question", and concepts of that type. */
 export const isAboutPractice = (table: string, record: object | null): boolean =>

@@ -164,6 +164,9 @@ export const conceptChangeSchema = named(
 );
 export type ConceptChange = z.output<typeof conceptChangeSchema>;
 
+/** Only in Tech and Life. Package E tells programs about it (docs/redesign/design.md). */
+type OnlyInNew = 'typeId' | 'missed' | 'lastResult' | 'practicedAt' | 'practiceCount' | 'values';
+
 export const toConcept = ({ version, value }: Found<'concepts'>): ConceptAnswer =>
   ({
     id: value.id,
@@ -178,4 +181,4 @@ export const toConcept = ({ version, value }: Found<'concepts'>): ConceptAnswer 
     archivedAt: value.archivedAt,
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
-  }) satisfies Complete<'concepts', 'datesSetAt'>;
+  }) satisfies Complete<'concepts', 'datesSetAt' | OnlyInNew>;

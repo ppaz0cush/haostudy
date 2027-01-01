@@ -17,6 +17,7 @@ const NOUNS = {
   concepts: 'concept',
   questions: 'question',
   templates: 'template',
+  practiceResults: 'result',
 };
 
 /** Everything that a concept, question, attempt or template has been, with a way back to it. */
@@ -84,10 +85,13 @@ export function HistoryDialog({ owner }: { owner: TextOwner }) {
   );
 }
 
-/** Undefined when it does not exist any more. An attempt is called like its question. */
+/** Undefined when it does not exist any more. An attempt is called like its question, and a result like its concept. */
 function useTitle({ collection, id }: TextOwner): string | undefined {
   return useEntities((state) => {
     if (collection === 'templates') return state.templates.get(id)?.name;
+    if (collection === 'practiceResults') {
+      return state.concepts.get(state.practiceResults.get(id)?.conceptId ?? '')?.title;
+    }
     if (collection !== 'attempts') return state[collection].get(id)?.title;
     return state.questions.get(state.attempts.get(id)?.questionId ?? '')?.title;
   });
@@ -95,8 +99,8 @@ function useTitle({ collection, id }: TextOwner): string | undefined {
 
 function useDetails({ collection, id }: TextOwner): DetailHistoryProps | null {
   const record = useEntities((state) =>
-    collection === 'attempts' || collection === 'templates' ? undefined : state[collection].get(id),
+    collection === 'concepts' || collection === 'questions' ? state[collection].get(id) : undefined,
   );
-  if (!record || collection === 'attempts' || collection === 'templates') return null;
+  if (!record || (collection !== 'concepts' && collection !== 'questions')) return null;
   return { owner: { collection, id }, record };
 }

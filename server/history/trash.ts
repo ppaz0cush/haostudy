@@ -9,8 +9,8 @@ const PAGE_SIZE = 100;
 /** An entry names this many of the things that were deleted. */
 const ITEMS_SHOWN = 5;
 
-/** What the user deletes on purpose comes first. Views can belong to a subpage, and frames to a board. Places on boards and reviews only ever belong to something. */
-const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'savedViews' THEN 1 WHEN 'boardFrames' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 ELSE 0 END`;
+/** What the user deletes on purpose comes first. Views can belong to a subpage, table views to a folder, choices to a field, and frames to a board. Places on boards and reviews only ever belong to something. */
+const RANK = `CASE d.table_name WHEN 'relationships' THEN 1 WHEN 'attempts' THEN 1 WHEN 'savedViews' THEN 1 WHEN 'boardFrames' THEN 1 WHEN 'boardNodes' THEN 2 WHEN 'questionReviews' THEN 2 WHEN 'practiceResults' THEN 2 WHEN 'choices' THEN 1 WHEN 'tableViews' THEN 1 ELSE 0 END`;
 
 interface EntryRow {
   step: string;
@@ -134,6 +134,7 @@ const NAME = `CASE d.table_name
   WHEN 'relationships' THEN
     ${titleOf('sourceId')} || iif(r.before->>'$.directed', ' → ', ' – ') || ${titleOf('targetId')}
   WHEN 'attempts' THEN ${titleOf('questionId', 'questions')}
+  WHEN 'practiceResults' THEN ${titleOf('conceptId')}
   ELSE coalesce(r.before->>'$.title', r.before->>'$.name', '') END`;
 
 interface EntryRecord {

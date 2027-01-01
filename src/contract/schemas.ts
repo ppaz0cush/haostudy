@@ -5,6 +5,7 @@ import {
   COLORS,
   COMBINATORS,
   DISPLAYS,
+  FIELD_HOLDS,
   CONCEPT_FIELDS,
   CONFIDENCE_LEVELS,
   DIFFICULTIES,
@@ -14,13 +15,18 @@ import {
   NODE_SHAPES,
   PRIORITIES,
   QUESTION_FIELDS,
+  RATINGS,
+  RESULTS,
   STATUSES,
   SUBPAGE_SCOPES,
+  TABLE_OPERATORS,
+  TABLE_PRACTICE_ORDERS,
   type CollectionName,
   type Collections,
   type DocBlock,
   type Drawing,
   type RichDocument,
+  type TableFilter,
 } from '@/domain';
 
 // Zod is faster when it may write code of its own, but the security policy of the page forbids that (public/_headers).
@@ -79,6 +85,47 @@ const dates = z
   ])
   .default(ANY_DATE);
 
+const ruleValue = z.array(z.union([z.string(), z.number()]));
+/** A field that does not exist any more, or that only a later version knows, says nothing, so its name can be anything. */
+const tableRule = z.object({
+  field: z.string(),
+  operator: z.enum(TABLE_OPERATORS),
+  value: ruleValue,
+  muted: z.boolean(),
+});
+/** Also for the block `tableView`, which has it as JSON in its properties. */
+export const tableFilterSchema = z.object({
+  text: z.string(),
+  topicIds: z.array(id),
+  topicMatch: z.enum(LINK_MATCHES),
+  typeIds: z.array(id),
+  statuses: z.array(z.enum(STATUSES)),
+  priorities: z.array(z.enum(PRIORITIES)),
+  results: z.array(z.enum(RESULTS)),
+  updated: dates,
+  created: dates,
+  practiced: dates,
+  advanced: z.object({
+    combinator: z.enum(COMBINATORS),
+    rules: z.array(
+      z.union([
+        z.object({
+          combinator: z.enum(COMBINATORS),
+          negated: z.boolean(),
+          rules: z.array(tableRule),
+        }),
+        tableRule,
+      ]),
+    ),
+  }),
+}) satisfies z.ZodType<TableFilter>;
+export const tableViewLayoutSchema = z.object({
+  display: z.string(),
+  sorting: z.array(z.object({ id: z.string(), desc: z.boolean() })),
+  columnWidths: z.record(z.string(), z.number()),
+  groupBy: z.string().nullable(),
+});
+
 const savedView = {
   id,
   name: z.string(),
@@ -94,6 +141,7 @@ export const COLLECTION_SCHEMAS = {
     name: z.string(),
     description: z.string(),
     color: z.enum(COLORS),
+    parentId: id.nullable(),
     fundamentalConceptIds: ids,
     order: z.number(),
     ...timestamps,
@@ -116,6 +164,12 @@ export const COLLECTION_SCHEMAS = {
     priority: z.enum(PRIORITIES),
     documentId: id.nullable(),
     ...archivable,
+    typeId: id.nullable(),
+    missed: z.string(),
+    lastResult: z.enum(RATINGS).nullable(),
+    practicedAt: date.nullable(),
+    practiceCount: z.int().min(0),
+    values: z.record(id, z.union([ids, z.string(), z.number()])),
     ...editableTimestamps,
   }),
   relationshipTypes: z.object({
@@ -135,6 +189,7 @@ export const COLLECTION_SCHEMAS = {
     typeId: id,
     directed: z.boolean(),
     label: z.string(),
+    note: z.string(),
     ...timestamps,
   }),
   boards: z.object({
@@ -267,6 +322,50 @@ export const COLLECTION_SCHEMAS = {
     documentId: id.nullable(),
     topicIds: ids,
     order: z.number(),
+    ...timestamps,
+  }),
+  fields: z.object({
+    id,
+    name: z.string(),
+    holds: z.enum(FIELD_HOLDS),
+    isMultiple: z.boolean(),
+    order: z.number(),
+    ...timestamps,
+  }),
+  choices: z.object({
+    id,
+    fieldId: id,
+    name: z.string(),
+    color: z.enum(COLORS),
+    order: z.number(),
+    ...timestamps,
+  }),
+  folders: z.object({
+    id,
+    name: z.string(),
+    parentId: id.nullable(),
+    order: z.number(),
+    ...timestamps,
+  }),
+  tableViews: z.object({
+    id,
+    folderId: id,
+    name: z.string(),
+    filter: tableFilterSchema,
+    columns: z.array(z.string()),
+    layout: tableViewLayoutSchema,
+    practiceOrder: z.enum(TABLE_PRACTICE_ORDERS),
+    order: z.number(),
+    ...timestamps,
+  }),
+  practiceResults: z.object({
+    id,
+    conceptId: id,
+    practicedAt: date,
+    rating: z.enum(RATINGS).nullable(),
+    previousRating: z.enum(RATINGS).nullable(),
+    documentId: id.nullable(),
+    seconds: z.int().min(0).nullable(),
     ...timestamps,
   }),
 } satisfies { [K in CollectionName]: z.ZodType<Collections[K]> };
