@@ -1,6 +1,5 @@
 import { Fragment } from 'react';
 import { readNote, type DocText } from '@/domain';
-import { cn } from '@/shared/lib/cn';
 import { TextLink } from '@/shared/ui/TextLink';
 import './notes.css';
 
@@ -8,9 +7,9 @@ import './notes.css';
 export const isLink = (href: string): boolean => /^(https?:|mailto:|\/)/.test(href);
 
 /** A note as it looks, for where it can only be read. */
-export function NoteText({ note, className }: { note: string; className?: string }) {
+export function NoteText({ note }: { note: string }) {
   return (
-    <div className={cn('note-text', className)}>
+    <div className="note-text">
       {readNote(note).map(({ kind, number, content }, index) => (
         <p key={index} data-kind={kind} data-number={number}>
           {content.map((item, at) => {

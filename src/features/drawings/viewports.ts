@@ -2,7 +2,7 @@ import type { Id } from '@/domain';
 import { createPersistedStore, z } from '@/shared/lib/persisted-store';
 import type { DrawingView } from './engine';
 
-/** Each drawing resumes at the position and zoom it was left at on the full screen. */
+/** Each knowledge graph resumes at the position and zoom it was left at on the full screen. */
 export const useViewports = createPersistedStore<{ byDrawing: Record<Id, DrawingView> }>(
   'drawing-viewports',
   {

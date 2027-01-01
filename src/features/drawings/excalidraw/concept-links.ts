@@ -6,10 +6,13 @@ import {
   wordsOfElement,
   type SceneElement,
 } from '@/domain';
+import { SPACE } from '@/shared/config/space';
 import type { PlacedSigns } from '../engine';
 
 /** Where the address of a concept is while the drawing is open. */
 const POINTER = 'concept';
+/** While it is open: the workspace of this concept. What is copied takes it along. */
+const FROM = 'space';
 /** Where the address of a website is stored, for something that also points to a concept: an element has only one link. */
 const WEBSITE = 'website';
 /** While it is open: the user has chosen himself where it leads, or that it leads nowhere. Undo and redo carry it along with that. */
@@ -31,11 +34,11 @@ export function pointElement<T extends Linked>(
   pointer: string | null,
   byUser = false,
 ): T {
-  const { [POINTER]: _old, [CHOSEN]: _before, ...others } = element.customData ?? {};
+  const { [POINTER]: _old, [FROM]: _from, [CHOSEN]: _before, ...others } = element.customData ?? {};
   const link = element.link && conceptOfLink(element.link) ? null : element.link;
   const customData = {
     ...others,
-    ...(pointer && { [POINTER]: pointer }),
+    ...(pointer && { [POINTER]: pointer, [FROM]: SPACE }),
     ...(byUser && { [CHOSEN]: true }),
   };
   return { ...element, link, customData };
@@ -54,9 +57,16 @@ export const asOnCanvas = <T extends Linked>(elements: readonly T[]): T[] =>
     return typeof website === 'string' ? { ...pointed, link: website } : pointed;
   });
 
+/** What was copied from a drawing. Tech and Life have no concept in common, so what is one there is only its words here. */
+export const asPasted = <T extends Linked>(elements: readonly T[]): T[] =>
+  asOnCanvas(elements).map((element) => {
+    const from = element.customData?.[FROM];
+    return !from || from === SPACE ? element : pointElement(element, null);
+  });
+
 export function asStored<T extends Linked>(element: T): T {
   if (!element.customData) return element;
-  const { [POINTER]: pointer, [CHOSEN]: _chosen, ...own } = element.customData;
+  const { [POINTER]: pointer, [FROM]: _from, [CHOSEN]: _chosen, ...own } = element.customData;
   const website = typeof pointer === 'string' && element.link ? { [WEBSITE]: element.link } : {};
   const others = { ...own, ...website };
   const { customData: _all, ...rest } = element;

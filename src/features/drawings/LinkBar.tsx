@@ -10,11 +10,11 @@ const EDGE = { top: 68, bottom: 60, side: 8 };
 /** Stands below what is selected, or above when there is no room, and follows it in every frame. So its content must not change with that. */
 export function LinkBar({
   box,
-  label = 'Link',
+  label,
   children,
 }: {
   box: BarPlace;
-  label?: string;
+  label: string;
   children: ReactNode;
 }) {
   const [room, setRoom] = useState({ width: 0, height: 0, right: 0, bottom: 0 });

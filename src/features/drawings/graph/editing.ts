@@ -189,12 +189,11 @@ export function createGraphEditing(scene: JsonValue, presentTurn: number) {
     commit,
     add,
     finish,
-    /** `text` takes the place of what is there. */
-    write(id: string, text?: string): void {
+    write(id: string): void {
       finish();
       const node = findNode(get().graph, id);
       if (node) {
-        open({ id, text: text ?? around.wordsOf(node), isNew: false, staying: 'middle' });
+        open({ id, text: around.wordsOf(node), isNew: false, staying: 'middle' });
       }
     },
     change(text: string): void {
