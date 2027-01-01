@@ -38,6 +38,8 @@ What is unfinished or untested, by package, for the agent who tests and cleans u
 - **M (How it works):** no tests; the new entries for `settings` in `.dependency-cruiser.cjs` are unchecked. A test should say when a ready-made field, type or block has no meaning there. Names of fields and buttons inside
   the sentences are written by hand. Not clicked through: copying and moving notes, moving and deleting topics. Package E has to change the chapter "ai" and `FIELDS.status.by`: **at present an AI can still set the
   status, which the model forbids.** One 409 in the console while the example content was added in Life, reason unknown. `openspec` says nothing about this page.
+- **D, second part (way back to practice, keys, the word "line"):** the keys of the table in the help come from the code and were not pressed. Not looked at: the dialog for restoring a backup and the AI activity with the
+  new word. Exploring in Tech and Life has no button that leads to it, only an address, and its menus are those of the old workspaces; the user may remove it anyway.
 - **Not built, decided by the user for now:** table views as cards, the block `tableView` on a page.
 - **To remove when he says so, after his check:** everything old (S), and from the list that he got: the old example content, the app on his own computer with "AI sees your screen", exploration, search
   templates, defaults for new records, changing dates by hand.
