@@ -5,23 +5,20 @@ import { findDamage, readManifest } from './backup/manifest.ts';
 import { openComplete, openPresent, openSql, packAgain } from './backup/open-backup.ts';
 import { Refusal, tell } from './command.ts';
 import { findDamageIn } from './data/damage.ts';
-import { dataFolderAt, persistedIn, userData, type DataFolder } from './data/folder.ts';
+import { dataFolderAt } from './data/folder.ts';
 import { hasTable, updateCopy } from './data/migrations.ts';
-import { filesOf, openDatabase, openLocal } from './stored/local.ts';
+import { openLocal } from './stored/local.ts';
 import { isAddress, openRemote } from './stored/remote.ts';
 import type { Source } from './stored/source.ts';
 
 /** For the help of every command that reads. */
-export const PLACES = `A place is one of these. Without it, the data in HAOSTUDY_DATA or ~/.haostudy is meant.
-  <folder>            A data folder, for example .wrangler for the data of development
+export const PLACES = `A place is one of these:
+  https://<address>   The website. It needs a key from its settings, in the variable HAOSTUDY_KEY
   <backup>.zip        A backup, or what Settings has downloaded, also when it was unpacked into a folder
-  <copy>.sqlite       A copy of the database from before an update. Its files are taken from the data folder
-  <export>.sql        The database as SQL. The same applies to its files
-  https://<address>   The published app. It needs a key from its settings, in the variable HAOSTUDY_KEY`;
+  <folder>            The data of an app on this computer, for example .wrangler for that of development
+  <export>.sql        The database alone, such as the copy that every release makes. Its files are not looked at`;
 
 interface Choice {
-  /** Has the files that belong to a database that comes alone. */
-  installation?: DataFolder;
   /** Leaves out the history that a backup has. */
   onlyPresent?: boolean;
   /** Takes what is left of a backup. */
@@ -30,9 +27,7 @@ interface Choice {
   asPresent?: boolean;
 }
 
-async function openPlace(place: string | undefined, choice: Choice): Promise<Source> {
-  const { installation = userData(), onlyPresent } = choice;
-  if (place === undefined) return openLocal(installation);
+async function openPlace(place: string, choice: Choice): Promise<Source> {
   const path = isAddress(place) ? null : resolve(place);
   if (path && !existsSync(path)) throw new Refusal(`${path} does not exist.`);
   const isFolder = path !== null && statSync(path).isDirectory();
@@ -40,29 +35,13 @@ async function openPlace(place: string | undefined, choice: Choice): Promise<Sou
   if (path && (isFolder ? !existsSync(join(path, 'state')) : start.startsWith('PK'))) {
     return openBackup(path, choice);
   }
-  if (onlyPresent) throw new Refusal(`Only a backup can be used without its history: ${place}`);
+  if (choice.onlyPresent) {
+    throw new Refusal(`Only a backup can be used without its history: ${place}`);
+  }
   if (!path) return openRemote(place);
   if (isFolder) return openLocal(dataFolderAt(path));
-  if (start.startsWith('SQLite format 3')) {
-    return requireTables(
-      await openDatabase(path, path, filesOf(folderAround(path) ?? installation)),
-    );
-  }
-  if (start.trimStart().startsWith('{')) return openDownload(path, await openAsBlob(path));
-  if (path.endsWith('.sql')) return requireTables(openExport(path, installation));
+  if (path.endsWith('.sql')) return openExport(path);
   throw new Refusal(`${path} is no data of HaoStudy.\n\n${PLACES}`);
-}
-
-/** The data folder in which the runtime keeps this database, for example one that a restore has moved to “replaced”. */
-function folderAround(file: string): DataFolder | null {
-  const folder = dataFolderAt(join(file, '../../../../..'));
-  return file.startsWith(join(persistedIn(folder.state), 'd1')) ? folder : null;
-}
-
-async function requireTables(source: Source): Promise<Source> {
-  if (hasTable(source.db, 'workspaces')) return source;
-  await source.close();
-  throw new Refusal(`${source.description} contains no data of HaoStudy.`);
 }
 
 async function openBackup(
@@ -96,7 +75,7 @@ async function openDownload(path: string, file: Blob): Promise<Source> {
   return source;
 }
 
-function openExport(path: string, installation: DataFolder): Source {
+async function openExport(path: string): Promise<Source> {
   const sql = readFileSync(path, 'utf8');
   // What the release tools store begins in the same way, but is exact (tools/release/importable.ts).
   if (/^PRAGMA defer_foreign_keys=TRUE;\s*CREATE TABLE (?!restore_parts )/.test(sql)) {
@@ -104,7 +83,14 @@ function openExport(path: string, installation: DataFolder): Source {
       `${path} comes from “wrangler d1 export”, which does not keep every text: the two characters \\n, which are common in code, become a line break. Use a backup if there is one.\n`,
     );
   }
-  return openSql(path, sql, filesOf(installation));
+  const source = openSql(path, sql, {
+    hasFiles: false,
+    readFile: async () => null,
+    listFiles: async () => null,
+  });
+  if (hasTable(source.db, 'workspaces')) return source;
+  await source.close();
+  throw new Refusal(`${path} contains no data of HaoStudy.`);
 }
 
 /** Opens what is stored at a place, and leaves nothing behind. */
@@ -113,6 +99,9 @@ export async function withSource<T>(
   work: (source: Source) => Promise<T>,
   choice: Choice = {},
 ): Promise<T> {
+  if (place === undefined) {
+    throw new Refusal(`Say which data is meant: --from <place>\n\n${PLACES}`);
+  }
   const source = await openPlace(place, choice);
   try {
     if (choice.asPresent && findDamageIn(source.db, 'quick_check').length === 0) {

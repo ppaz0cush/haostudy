@@ -1,12 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createServerGateway } from '@/data/server/gateway';
-import { health } from '../../tools/commands/health.ts';
-import { integrity } from '../../tools/commands/integrity.ts';
-import { stats } from '../../tools/commands/stats.ts';
-import { copyDatabase } from '../../tools/data/copies.ts';
+import { copyDatabase } from '../../tools/data/database.ts';
 import { dataFolderAt, databaseIn, type DataFolder } from '../../tools/data/folder.ts';
 import { keyOfFile } from '../../tools/data/runtime.ts';
 import { withServer } from '../../tools/data/server.ts';
@@ -44,27 +40,6 @@ const kindsOfVersions = (folder: DataFolder) =>
         .map(({ type }) => type),
     ),
   );
-
-it.each([health, stats, integrity])(
-  '$name reads what an earlier version of the app has written, and leaves it as it is',
-  async ({ run }) => {
-    const { path } = temporaryFolder();
-    // Otherwise the files would be looked for in the data of whoever runs the tests.
-    vi.stubEnv('HAOSTUDY_DATA', path);
-    const file = join(path, 'before-an-update.sqlite');
-    const db = new DatabaseSync(file);
-    db.exec(`${readFileSync('server/migrations/0001_initial.sql', 'utf8')};
-      CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT);
-      INSERT INTO d1_migrations (name) VALUES ('0001_initial.sql');
-      INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
-        VALUES ('w', 'current', 0, 'h', 0, 'h', '2026-12-25T10:00:00.000Z')`);
-    db.close();
-    const before = readFileSync(file);
-    const option = (name: string) => (name === 'from' ? file : undefined);
-    expect(await run({ words: [], option, has: () => false })).toMatchObject({ isFine: true });
-    expect(readFileSync(file).equals(before)).toBe(true);
-  },
-);
 
 describe('integrity', () => {
   it('finds no problem in content that is only unusual, and says what is unusual', async () => {
@@ -114,11 +89,11 @@ describe('integrity', () => {
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
     const title = 'Records do not have the form that the app expects';
     expect(problems.map((found) => found.title).toSorted()).toEqual([
-      `${title} in Draft`,
-      `${title} in Life`,
-      `${title} in Tech`,
-      `${title} in data of the Wiki that was put aside (wsp_old_wiki)`,
-      `${title} in the Wiki`,
+      `${title} in draft`,
+      `${title} in life`,
+      `${title} in tech`,
+      `${title} in data of wiki that was put aside (wsp_old_wiki)`,
+      `${title} in wiki`,
     ]);
   });
 
@@ -217,7 +192,7 @@ describe('comparing', () => {
   it('finds the same in a copy', async () => {
     const result = await compareAfter('PRAGMA user_version = 0');
     expect(result).toMatchObject({ isSame: true, newTables: [], newColumns: [] });
-    expect(result.files.checked).toBe(6);
+    expect(result.files?.checked).toBe(6);
   });
 
   it('sees what a migration does to a copy that shares its files', async () => {
@@ -250,10 +225,10 @@ describe('comparing', () => {
       changeByHand(after, `DELETE FROM topics WHERE id = 'top_place' AND ${place}`);
     }
     expect(lostIn(await compareNow('content'))).toEqual([
-      'top_place in Draft',
-      'top_place in the Wiki',
-      'top_place in Tech',
-      'top_place in Life',
+      'top_place in draft',
+      'top_place in wiki',
+      'top_place in tech',
+      'top_place in life',
     ]);
     expect(lostIn(await compareNow('everything'))).toHaveLength(4);
 
@@ -264,7 +239,7 @@ describe('comparing', () => {
     const { tables, isSame } = await compareNow('content');
     expect(isSame).toBe(false);
     expect(tables.flatMap(({ changed }) => changed)).toEqual([
-      { row: 'top_place in the Wiki', columns: ['color'] },
+      { row: 'top_place in wiki', columns: ['color'] },
     ]);
   });
 
