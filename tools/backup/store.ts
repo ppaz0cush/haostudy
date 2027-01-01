@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { sha256OfFile } from '../checksum.ts';
 import { Refusal } from '../command.ts';
 import { removeAtTheEnd } from '../unfinished.ts';
-import { findReplaced } from './tidy.ts';
 
 /** Creates only the last folder of a path: a drive that is not there must not be replaced by a folder of its name. */
 export function requireFolder(folder: string): void {
@@ -28,11 +27,4 @@ export async function storeBackup(source: string, file: string): Promise<void> {
   } finally {
     remove();
   }
-}
-
-/** Deletes the backups that newer ones have replaced, and says which. */
-export function tidy(folder: string): string[] {
-  const replaced = findReplaced(readdirSync(folder));
-  for (const name of replaced) rmSync(join(folder, name));
-  return replaced;
 }

@@ -2,6 +2,7 @@ import type { Id, Priority, Status } from '../entities/common';
 import type { Concept } from '../entities/concept';
 import { TEMPLATE_TYPE_ID, type Choice, type Field } from '../entities/field';
 import { RATINGS, type Rating } from '../entities/practice-result';
+import type { TableView } from '../entities/table-view';
 import type { Topic } from '../entities/topic';
 import { isDay, ownFieldIn, valueOf } from '../field-values';
 import { MOST_DAYS, type Combinator } from './conditions';
@@ -272,6 +273,12 @@ function rule(known: KnownToFilter, today: string, given: TableRule): Meaning[] 
       return typeof first === 'number' && first >= 1 ? [lastDays(field, first, today)] : null;
   }
 }
+
+const ABOUT_USES: readonly string[] = ['usedIn', 'drawing'];
+/** Whether only somebody who knows all texts and drawings can say what is in a table view, and in which order. */
+export const asksAboutUses = ({ filter, layout }: Pick<TableView, 'filter' | 'layout'>): boolean =>
+  rulesOf(filter).some(({ field, muted }) => !muted && ABOUT_USES.includes(field)) ||
+  layout.sorting.some(({ id }) => ABOUT_USES.includes(id));
 
 /** How many conditions there are, and how many of them say something. */
 export function countTableConditions(

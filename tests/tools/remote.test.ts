@@ -1,13 +1,10 @@
 import { readdirSync } from 'node:fs';
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { noteBackup, tellStoppedApp } from '../../tools/backup/last-backup.ts';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Report } from '../../tools/command.ts';
 import { backup } from '../../tools/commands/backup.ts';
-import { health } from '../../tools/commands/health.ts';
 import type { DataFolder } from '../../tools/data/folder.ts';
 import { openRuntime, type Runtime } from '../../tools/data/runtime.ts';
 import { serve } from '../../tools/data/server.ts';
@@ -49,10 +46,10 @@ async function published(data: DataFolder, disturb: Disturb = async () => {}): P
   });
 }
 
-const run = (command: typeof backup, from: string) =>
-  command.run({
+const backUp = (from: string, to = temporaryFolder().path) =>
+  backup.run({
     words: [],
-    option: (name) => (name === 'from' ? from : undefined),
+    option: (name) => ({ from, to })[name],
     has: () => false,
   }) as Promise<Report>;
 
@@ -61,38 +58,18 @@ const isSame = (address: string, folder: DataFolder) =>
     withSource(folder.path, async (here) => (await compare(there, here, 'everything')).isSame),
   );
 
-let home: string;
-
-beforeEach(() => {
-  home = temporaryFolder().path;
-  vi.stubEnv('HAOSTUDY_DATA', home);
-  return () => vi.unstubAllEnvs();
-});
+afterEach(() => vi.unstubAllEnvs());
 
 describe('a backup of the published app', () => {
-  it('contains everything, needs only a key, and the app knows about it', async () => {
+  it('contains everything, and needs only a key', async () => {
     const data = await filledData();
     const address = await published(data);
-    const problems = async () => {
-      const { checks } = (await run(health, address)).data as {
-        checks: { name: string; isFine: boolean }[];
-      };
-      return checks.filter(({ isFine }) => !isFine).map(({ name }) => name);
-    };
-    expect(await problems()).toEqual(['Last backup']);
-
-    const { isFine, data: result } = await run(backup, address);
+    const { path } = temporaryFolder();
+    const { isFine, data: result } = await backUp(address, path);
     expect(isFine).toBe(true);
     const { file, verification } = result as { file: string; verification: { passed: string[] } };
     expect(verification.passed).toHaveLength(5);
-    const folder = join(home, 'servers', address.replace(/.*\/\/(.*):/, '$1-'), 'backups');
-    expect(readdirSync(folder).map((name) => join(folder, name))).toEqual([file]);
-
-    await withSource(address, async ({ db }) => {
-      expect(db.prepare('SELECT name FROM settings').all()).toEqual([{ name: 'last-backup.at' }]);
-      expect(db.prepare('SELECT * FROM sessions').all()).toEqual([]);
-    });
-    expect(await problems()).toEqual([]);
+    expect(readdirSync(path).map((name) => `${path}/${name}`)).toEqual([file]);
   });
 
   it('is from one moment, although somebody saves meanwhile', async () => {
@@ -115,7 +92,7 @@ describe('a backup of the published app', () => {
       if (!pathname.endsWith('/tables/questions')) return;
       await db.prepare('UPDATE workspaces SET revision = revision + 1').run();
     });
-    await expect(run(backup, address)).rejects.toThrow('again and again');
+    await expect(backUp(address)).rejects.toThrow('again and again');
   });
 
   it('asks for less when the server has no time for a page', async () => {
@@ -135,14 +112,14 @@ describe('an address that cannot be read', () => {
   it('is explained: a key is missing or not valid', async () => {
     const address = await published(await filledData());
     vi.stubEnv('HAOSTUDY_KEY', 'hsk_wrong');
-    await expect(run(backup, address)).rejects.toThrow('does not accept this key');
+    await expect(backUp(address)).rejects.toThrow('does not accept this key');
     vi.stubEnv('HAOSTUDY_KEY', '');
-    await expect(run(backup, address)).rejects.toThrow('HAOSTUDY_KEY');
+    await expect(backUp(address)).rejects.toThrow('HAOSTUDY_KEY');
   });
 
   it('never gets the key when others could read it on the way', async () => {
     vi.stubEnv('HAOSTUDY_KEY', 'hsk_secret');
-    await expect(run(backup, 'http://haostudy.example')).rejects.toThrow('Use https');
+    await expect(backUp('http://haostudy.example')).rejects.toThrow('Use https');
   });
 
   // Cloudflare refuses some programs that do not say who they are, with error 1010.
@@ -153,29 +130,13 @@ describe('an address that cannot be read', () => {
       names.push(request.headers['user-agent']);
       response.writeHead(404).end();
     });
-    await expect(run(backup, address)).rejects.toThrow('404');
+    await expect(backUp(address)).rejects.toThrow('404');
     expect(names).toEqual(['HaoStudy tools']);
   });
 
   it('is explained: another program', async () => {
     vi.stubEnv('HAOSTUDY_KEY', 'hsk_secret');
     const address = await listen((_, response) => response.writeHead(404).end('<html>'));
-    await expect(run(backup, address)).rejects.toThrow('404');
-    expect((await run(health, address)).isFine).toBe(false);
+    await expect(backUp(address)).rejects.toThrow('404');
   });
-});
-
-it('tells the app on this computer about its last backup, but never goes back in time', async () => {
-  const data = await filledData();
-  const told = async (at: string) => {
-    noteBackup(data.path, { at, file: 'backup.zip' });
-    await tellStoppedApp(data);
-    return withSource(
-      data.path,
-      async ({ db }) =>
-        JSON.parse(String(db.prepare('SELECT value FROM settings').get()!.value)) as string,
-    );
-  };
-  expect(await told('2026-12-25T10:00:00.000Z')).toBe('2026-12-25T10:00:00.000Z');
-  expect(await told('2026-12-24T10:00:00.000Z')).toBe('2026-12-25T10:00:00.000Z');
 });

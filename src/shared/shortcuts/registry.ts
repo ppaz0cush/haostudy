@@ -2,7 +2,15 @@ export interface Shortcut {
   /** "mod" is Ctrl on Windows and Linux, Cmd on macOS. A space separates keys pressed in turn. */
   keys: string;
   label: string;
-  group: 'General' | 'Go to' | 'Tables' | 'Boards' | 'Knowledge graph' | 'Mindmap' | 'Practice';
+  group:
+    | 'General'
+    | 'Go to'
+    | 'Tables'
+    | 'Boards'
+    | 'Knowledge graph'
+    | 'Mindmap'
+    | 'Exploring'
+    | 'Practice';
   /** Only the main workspace has questions, see `HAS_QUESTIONS`. The group "Practice" is only where something is practiced: in the main one and in Tech. */
   isAboutQuestions?: true;
   /** Only Tech and Life have what it is for. */
@@ -58,6 +66,8 @@ export const SHORTCUTS = {
   tableStatus: { keys: 's', label: 'Set status', group: 'Tables' },
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
+  tableType: { keys: 'y', label: 'Set type', group: 'Tables', isNew: true },
+  tableFields: { keys: 'f', label: 'Change one of my fields', group: 'Tables', isNew: true },
   tableSubpages: { keys: 'a', label: 'Add to pages', group: 'Tables' },
   tableConfidence: {
     keys: 'r',
@@ -107,6 +117,15 @@ export const SHORTCUTS = {
   mapFold: { keys: 'space', label: 'Fold or unfold it', group: 'Mindmap', isNew: true },
   mapPoint: { keys: '@', label: 'Point to a concept', group: 'Mindmap', isNew: true },
   mapNote: { keys: 'alt+n', label: 'Note', group: 'Mindmap', isNew: true },
+
+  explore: { keys: 'e', label: 'Explore from this concept', group: 'Exploring', isNew: true },
+  exploreLine: {
+    keys: 'r',
+    label: 'Draw a line to another concept',
+    group: 'Exploring',
+    isNew: true,
+  },
+  exploreHide: { keys: 'delete', label: 'Hide it here', group: 'Exploring', isNew: true },
 
   reveal: {
     keys: 'space',

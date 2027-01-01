@@ -23,7 +23,7 @@ export function NewButton({ given }: { given: NewConceptGiven }) {
         )
       }
     >
-      New
+      <span className="@max-md:sr-only">New</span>
     </Button>
   );
 }
