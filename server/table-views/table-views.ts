@@ -119,7 +119,7 @@ function toColumns(given: readonly string[], known: KnownToPrograms, before: rea
 }
 
 function toDefaults(
-  { newType, newTopicIds, newPriority, newFields }: TableViewChange,
+  { newType, newTopicIds, newPriority, newStatus, newFields }: TableViewChange,
   known: KnownToPrograms,
   before: ConceptDefaults,
 ): ConceptDefaults {
@@ -138,8 +138,9 @@ function toDefaults(
     : before.values;
   const topicIds = newTopicIds ?? before.topicIds;
   const priority = newPriority ?? before.priority;
+  const status = newStatus ?? before.status;
   return {
-    ...(before.status && { status: before.status }),
+    ...(status && { status }),
     ...(typeId && { typeId }),
     ...(topicIds && topicIds.length > 0 && { topicIds }),
     ...(priority && { priority }),

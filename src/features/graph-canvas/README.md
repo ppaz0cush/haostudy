@@ -13,4 +13,4 @@ The canvas that knowledge graphs and exploring share: how it moves and zooms, an
 - `keepVisible` is for a page that opens beside the canvas and takes some of its room.
 - Below 80 % zoom, words on arrows are only drawn for what is selected (`LABEL_ZOOM`).
 
-`forceLayout` is in `domain/queries`, because the example content uses it as well.
+`forceLayout`, which knowledge graphs and exploring use, is in `domain/queries`.

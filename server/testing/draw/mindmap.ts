@@ -7,6 +7,8 @@ import {
   findBranch,
   lookLike,
   moveBranch,
+  noteOnMap,
+  pointTo,
   readMindmap,
   removeBranch,
   writeMindmap,
@@ -53,14 +55,8 @@ export function drawOnMindmap(scene: JsonValue, { things, remove }: Order, copy:
       delete branch.isNamed;
     }
     const target = targetOf(one, copy);
-    if (target) {
-      branch.link = target.link;
-      if (!branch.text || branch.isNamed) {
-        Object.assign(branch, { text: target.title, isNamed: true });
-      }
-    }
-    if (one.note) branch.note = one.note;
-    else if (one.note === '') delete branch.note;
+    if (target) pointTo(branch, target.link, target.title);
+    if (one.note !== undefined) noteOnMap(map, one.id, one.note);
     if (one.color) colorBranch(map, one.id, one.color);
   }
 

@@ -41,7 +41,7 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 
 **Templates** are only shown to somebody who asks for the type. Starting a page with one copies its text, so neither changes the other later.
 
-**Status** says how good the page is, from new to solid. Only the user sets it, and practicing does not change it. **Priority** is high, medium or low, and new concepts begin with low.
+**Status** says how good the page is, from new to solid. The user decides it, and practicing does not change it. **Priority** is high, medium or low, and new concepts begin with low.
 
 **His own fields** are in the concept (`values`, by the id of the field), and `src/domain/field-values.ts` is the only place that takes them apart. Two tabs, undo and the history treat each field as a property of its own (`field:<id>`). What a
 field holds, and whether it takes several choices, never changes. Deleting a field or choice leaves the values where they are, and nobody shows them, so it is all there when the field comes back. Concepts of a type
@@ -153,5 +153,4 @@ is named: every block that is not as it was before is, too. Only a few words of 
 another paragraph can stay without being named, because they could be his own. When it is certain that another job is the only reason, that one is named and
 can be undone first, and then the rest of this one. Bringing back undoes the undoing, by the same rules.
 
-An AI may undo what another one has done, because the user can ask it to. Two things only he can do himself: undo a job that has recorded **practice**, because
-past practice is his, and bring back what **he** has undone. Who has undone a job or brought it back last is noted with it.
+An AI may undo what another one has done and bring back what was undone, because the user can ask it to. Who has undone a job or brought it back last is noted with it.

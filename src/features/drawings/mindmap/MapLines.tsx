@@ -4,7 +4,8 @@ import { edgeGeometry } from '@/shared/lib/edge-geometry';
 import type { Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
 import { SignShapes } from '../nodes/SignShapes';
-import { connectionsOn, type Drawn, type Knowledge } from './knowledge';
+import type { Knowledge } from '../knowledge';
+import { connectionsOn, type Drawn } from './knowledge';
 import { curveBetween, type PlacedBranch } from './layout';
 
 const DASHES = { solid: undefined, dashed: '6 5', dotted: '1.5 5' } as const;

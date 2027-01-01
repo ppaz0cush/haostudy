@@ -5,42 +5,24 @@ import {
   connectionPhrase,
   type Branch,
   type ColorName,
-  type Concept,
   type Id,
   type LineStyle,
   type Mindmap,
-  type Relationship,
-  type RelationshipType,
-  type Topic,
 } from '@/domain';
-import { adjacencyOf } from '../adjacency';
+import { adjacencyOf, type Knowledge } from '../knowledge';
 import { measure } from '../text-lines';
 import type { Look } from './layout';
-
-/** What a mindmap shows of the knowledge. */
-export interface Knowledge {
-  concepts: ReadonlyMap<Id, Pick<Concept, 'title' | 'topicIds'>>;
-  topics: ReadonlyMap<Id, Pick<Topic, 'color'>>;
-  relationships: ReadonlyMap<Id, Relationship>;
-  relationshipTypes: ReadonlyMap<Id, RelationshipType>;
-}
 
 /** What a branch leads to. Its title is null when it does not exist any more. */
 export interface Target {
   id: Id;
   title: string | null;
-  tone: ColorName;
 }
 
-export function targetOf(
-  { link }: Pick<Branch, 'link'>,
-  { concepts, topics }: Knowledge,
-): Target | null {
+export function targetOf({ link }: Pick<Branch, 'link'>, { concepts }: Knowledge): Target | null {
   const id = link === undefined ? null : conceptOfLink(link);
   if (id === null) return null;
-  const concept = concepts.get(id);
-  const tone = topics.get(concept?.topicIds[0] ?? '')?.color ?? 'gray';
-  return { id, title: concept?.title ?? null, tone };
+  return { id, title: concepts.get(id)?.title ?? null };
 }
 
 /** The title is looked up whenever it is shown. The last one that was known stays when there is none any more. */
@@ -64,8 +46,6 @@ export interface Drawn {
   tone: ColorName;
   style: LineStyle;
   isDirected: boolean;
-  /** Only on this map. */
-  isOwn: boolean;
   bend: number;
 }
 
@@ -119,7 +99,6 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
         tone: type?.color ?? 'gray',
         style: type?.line ?? 'solid',
         isDirected: directed,
-        isOwn: false,
         note: relationship.note,
         bend: BEND + count * APART,
       });
@@ -127,7 +106,7 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
   }
   for (const line of map.lines) {
     const look = { tone: 'gray', style: 'dashed', bend: BEND } as const;
-    drawn.push({ ...line, ...look, isDirected: true, isOwn: true });
+    drawn.push({ ...line, ...look, isDirected: true });
   }
   return { drawn, labels, behindLabels };
 }

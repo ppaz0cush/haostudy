@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what only the user does, as far as he lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and do everything that the user can do there, except draw and [what needs his password](#requirement-what-only-the-user-does), as far as he lets it and only when he asks for it. He sees who has access, and only he decides about it.
 
 ## Requirements
 
@@ -76,12 +76,12 @@ The user SHALL decide for each AI and each key whether it may only read, or read
 
 #### Scenario: Only the user
 
-- **WHEN** an AI or a key wants to change the password, manage access, delete for good, replace all data, or change practice from the past
+- **WHEN** an AI or a key wants to change the password, manage access, make a concept or a page of Render public, delete for good, or replace all data
 - **THEN** the server refuses it, whatever it may do otherwise
 
 ### Requirement: Reading everything
 
-A connected AI SHALL be able to read all records, documents, drawings and files, practice, the history, the trash and the settings, and SHALL find words in all texts.
+A connected AI SHALL be able to read all records, documents, drawings and files, practice, the history, the trash, the settings and the pages of Render, and SHALL find words in all texts.
 
 #### Scenario: An address from the app
 
@@ -115,7 +115,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: Both workspaces
 
-An AI SHALL be able to use Tech and Life with one connection, and SHALL never get them mixed. Every tool is about Tech, unless the AI names Life or gives an address of it. The settings are the same for both.
+An AI SHALL be able to use Tech and Life with one connection, and SHALL never get them mixed. Every tool is about Tech, unless the AI names Life or gives an address of it. The settings and Render belong to neither, and what is changed in them stands in the AI activity of Tech.
 
 #### Scenario: An address of Life
 
@@ -175,7 +175,46 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 - **WHEN** the user practices with an AI
 - **THEN** it finds what is due by the same rule as the app
-- **AND** it records how well he knew it only when he has asked for that, and can change nothing from the past
+- **AND** it records how well he knew it only when he has asked for that
+
+#### Scenario: A wrong result
+
+- **WHEN** the user says that his last result of a concept was another one, or from another day
+- **THEN** the AI corrects it, and the concept counts it at once
+- **AND** it can take back any result, as if it had never been
+
+#### Scenario: Lines
+
+- **WHEN** the user asks an AI to connect concepts
+- **THEN** each line has a kind that he knows, or words of its own, and every graph with both concepts shows it
+- **AND** one that exists is not made twice, and what he has written on it is not replaced
+
+#### Scenario: A kind of line
+
+- **WHEN** an AI adds, changes or deletes a kind of line
+- **THEN** that counts in Tech and in Life, also when the job is undone
+
+#### Scenario: A question on a page
+
+- **WHEN** an AI puts a question on a page
+- **THEN** the page shows it like one of his own, and both are connected by "asks about"
+
+#### Scenario: Status and Missed
+
+- **WHEN** the user asks an AI to set a status, or to write down what he did not remember
+- **THEN** it does, and it has to read what stands in "Missed" before it replaces that
+
+#### Scenario: A page in Render
+
+- **WHEN** an AI adds a page of HTML
+- **THEN** it is private, and the user gets the address at which he can open it
+- **AND** a page with more than 200,000 characters is sent in several calls
+
+#### Scenario: A page that others can open
+
+- **WHEN** an AI changes the HTML of a public page
+- **THEN** it is told that everybody who has the link sees that at once
+- **AND** its link, and who can open it, only the user changes
 
 #### Scenario: Notes
 
@@ -215,7 +254,7 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 ### Requirement: What only the user does
 
-An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make lines between concepts, set the status of a concept, write what he has missed, or [show a concept to others](../sharing/spec.md). This SHALL hold for programs with a key as well.
+An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make anything public, let somebody in, delete for good or replace all data, which need the password of the user. All of this SHALL hold for programs with a key as well.
 
 #### Scenario: Looking at a drawing
 
@@ -224,23 +263,19 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging 
 
 #### Scenario: Asked to draw
 
-- **WHEN** an AI wants to draw, to connect concepts, or to put the block of a question on a page
-- **THEN** nothing is changed, and it is told that only the user does this and how it can help him
-
-#### Scenario: The user wants something drawn
-
-- **WHEN** the user asks an AI for a diagram
-- **THEN** it is told to offer one in Mermaid, and can write it on a page, read it there as a `mermaid` code block, and change it
+- **WHEN** the user asks an AI for a drawing
+- **THEN** it says why it cannot, offers a diagram in Mermaid, and can write that on a page, read it there as a `mermaid` code block, and change it
 
 #### Scenario: A page with a drawing
 
-- **WHEN** an AI rewrites a page or brings back an earlier text of it
-- **THEN** no drawing disappears from it, comes to it or changes
+- **WHEN** an AI rewrites a page that has a drawing
+- **THEN** the drawing stays, unless the AI removes its own block because the user has asked for that
+- **AND** a page gets no drawing that does not exist, or that is on a page already
 
-#### Scenario: The status
+#### Scenario: Not asked
 
-- **WHEN** an AI wants to set the status, also by bringing back an earlier value
-- **THEN** it is refused, and told to say what is missing on the page instead
+- **WHEN** an AI sees something that is missing, such as a line or a better status
+- **THEN** it is told to say so and to wait for the user, instead of changing it
 
 ### Requirement: See what an AI has done
 
@@ -305,7 +340,22 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 
 - **WHEN** an AI undoes a job or brings it back, because the user has asked it to
 - **THEN** the page shows who it was
-- **AND** it can neither undo practice nor bring back what the user has undone himself
+
+#### Scenario: Lines of a concept that is gone
+
+- **WHEN** a job has changed or deleted lines, and the user has deleted one of their concepts since
+- **THEN** undoing it leaves these lines out and says so, and "Undo the rest" puts them back as they were once the concept is there again
+
+#### Scenario: Practice
+
+- **WHEN** a job has recorded, corrected or taken back results, and is undone
+- **THEN** each concept says again what it said before, with what the user has practiced since
+
+#### Scenario: Render
+
+- **WHEN** a job has changed, replaced or deleted pages of Render, and is undone
+- **THEN** they are as before, also their HTML, and what was deleted is there for the user alone
+- **AND** what he has done with a page since stays: a page that the job has made and he has made public is not deleted
 
 #### Scenario: Something that an AI has brought back
 

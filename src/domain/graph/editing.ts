@@ -29,8 +29,12 @@ export function setNodeText(node: GraphNode, text: string): void {
   delete node.isNamed;
 }
 
-/** It shows the name of the concept when nothing else was written on it. */
-export function pointTo(node: GraphNode, link: string, title: string): void {
+/** A node, or a branch of a mindmap. It shows the name of the concept when nothing else was written on it. */
+export function pointTo(
+  node: Partial<Pick<GraphNode, 'link' | 'isNamed'>> & Pick<GraphNode, 'text'>,
+  link: string,
+  title: string,
+): void {
   const isNamed = node.isNamed || !node.text.trim() || node.text.trim() === title.trim();
   node.link = link;
   if (isNamed) Object.assign(node, { text: title, isNamed });

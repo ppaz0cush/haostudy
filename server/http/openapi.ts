@@ -3,7 +3,7 @@ import { API_PATH, currentSchemaVersion } from '@/contract';
 import { sendJson, type AppEnv } from './router';
 
 /** Written for somebody who has nothing but this document. */
-const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also practices for interviews with it. Whatever the user can do in the app is possible here too, except three things: only he draws, because arranging shapes takes more computing than the free plan of this server has, only he makes lines between concepts, and only he sets the status. All of that can be read. A diagram can be written in Mermaid instead, as a block of a text.
+const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also practices for interviews with it. Whatever the user can do in the app is possible here too, except draw, because arranging shapes takes more computing than the free plan of this server has: drawings can be read, and a diagram can be written in Mermaid instead, as a block of a text. Only he himself, signed in with his password, makes something public, deletes for good, replaces all data, and decides who gets in. Do only what he has asked for: without that, make no line between concepts and set no status.
 
 **Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, AI access.
 
@@ -29,10 +29,11 @@ const TAGS = {
   Topics: 'What concepts are about, as a tree',
   Fields: 'What is noted about every concept, with the types of concepts',
   'Folders and table views': 'The left side of the app: lists of concepts with their filters',
-  Lines: 'How concepts relate to each other. They can only be read; the user makes them in the app',
+  Lines: 'How concepts relate to each other, and the kinds of these lines',
   Practice: 'How well the user knew a concept, each time that he has practiced it',
   Documents: 'The texts on the pages of concepts',
-  Drawings: 'What is drawn on these pages. It can only be read; the user draws in the app',
+  Drawings:
+    'What is drawn on these pages. It can only be read, because arranging shapes takes too much computing',
   Files: 'Images and other files that texts show',
   'History and trash': 'Earlier versions, and what was deleted',
   Restoring: 'Bringing back what was deleted, or how something was before',
@@ -42,7 +43,7 @@ const TAGS = {
   Sharing:
     'Which concepts everybody can read who has their link. Only the user can use this, in the app: no key and no AI',
   Render:
-    'Pages of HTML that everybody can open who has their link. Only the user can use this, in the app: no key and no AI',
+    'Whole pages of HTML, which belong to no workspace. Only the user can open them, until he makes one public in the app',
   Account: 'Signing in, and keys for programs',
   Maintenance: 'Whether the server works',
 };

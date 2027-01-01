@@ -27,7 +27,6 @@ interface GraphCanvasProps<N extends Node, E extends Edge> extends ReactFlowProp
 /** The canvas that knowledge graphs and exploring share: look, zoom and pan behavior, background. Whoever uses it says how nodes and arrows look. */
 export function GraphCanvas<N extends Node, E extends Edge>({
   tool = 'hand',
-  className,
   children,
   ...props
 }: GraphCanvasProps<N, E>) {
@@ -59,7 +58,7 @@ export function GraphCanvas<N extends Node, E extends Edge>({
       elevateEdgesOnSelect={false}
       // Frames stay behind concepts, also when they are selected. The rest is in canvas.css.
       zIndexMode="manual"
-      className={cn('graph-canvas', selecting && 'tool-select', isFar && 'is-far', className)}
+      className={cn('graph-canvas', selecting && 'tool-select', isFar && 'is-far')}
       {...same}
     >
       {boardGrid && <Background gap={24} size={1.2} />}

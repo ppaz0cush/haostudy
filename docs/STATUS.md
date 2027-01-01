@@ -10,8 +10,8 @@ with his old notes, until he says that the new one is to be published.** What wa
 Everything in `openspec/specs`. Two workspaces, **Tech** under `/tech` and **Life** under `/life`, separate except for the kinds of line, and alike, except that only Tech is practiced: folders with table views, concepts with a page, topics as a tree, fields of his own, knowledge graphs, mindmaps and free drawings on the page of a concept,
 notes on words and nodes, lines between concepts, search, history and trash, several tabs and computers, backups. In "How it works" in the settings, he looks up what he has forgotten.
 
-**Render** has pages of HTML at an address of their own ([decision 0020](decisions/0020-render.md)). They are private until he makes them public ([0028](decisions/0028-private-pages.md)), and private ones remember what he ticks and writes there ([0029](decisions/0029-private-pages-remember.md)); it is no workspace, and no AI gets in. He can also show the page of a single concept to others ([0027](decisions/0027-sharing.md)). Every AI that speaks the open standard MCP can be connected with the password. It sees everything, changes what he asks for except drawings, lines and the
-status, and each job can be undone ([ai.md](ai.md)). Programs use everything with a key ([api.md](api.md)). `npm start` shows a version of the app on this computer with a folder of data ([maintenance.md](maintenance.md)).
+**Render** has pages of HTML at an address of their own ([decision 0020](decisions/0020-render.md)). They are private until he makes them public ([0028](decisions/0028-private-pages.md)), and private ones remember what he ticks and writes there ([0029](decisions/0029-private-pages-remember.md)); it is no workspace. He can also show the page of a single concept to others ([0027](decisions/0027-sharing.md)). Every AI that speaks the open standard MCP can be connected with the password. It sees everything, can do what he can do except
+draw, and each job can be undone ([ai.md](ai.md)). Programs use everything with a key ([api.md](api.md)). `npm start` shows a version of the app on this computer with a folder of data ([maintenance.md](maintenance.md)).
 
 ## Now
 
@@ -19,7 +19,7 @@ status, and each job can be undone ([ai.md](ai.md)). Programs use everything wit
 
 1. He tries the new app on a local copy and says what he wants to be different. The UI will still change a lot.
 2. When he says "publish": [a new database](deployment.md#a-new-database). Before that, GitHub's checks have to pass.
-3. When he has looked at the new website: the old database, its files and its copies are deleted. The coordinator of 2027-01-01 has prepared it in `/root/haostudy-old`, with the export of his old notes (a single HTML file, also on his Windows computer). He copies by hand what he wants to keep.
+3. When he has looked at the new website: the old database, its files and its copies are deleted, when he says so ([step 10](deployment.md#a-new-database)). The program for that, the one that moves his notes, and the export of his old notes (a single HTML file, also on his Windows computer) are in `/root/haostudy-old`.
 4. Tests for what is new. He has decided to build without them first. [testing.md](testing.md) says where they are behind and which come first.
 5. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
 6. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).

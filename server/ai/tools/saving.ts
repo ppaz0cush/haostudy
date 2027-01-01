@@ -117,6 +117,8 @@ function changeOne<K extends TableName, C extends z.ZodType, T extends { version
   };
 }
 
+/** What he writes down for himself, in as many lines as he likes. An AI has to know what stands there to keep it. */
+const HIS_WORDS: ReadonlySet<string> = new Set(['note', 'missed']);
 /** Lists in which each item says itself what it changes, so nothing is lost that is not in them. */
 const ADDED: ReadonlySet<string> = new Set(['choices']);
 /** A list that is sent as JSON. */
@@ -125,7 +127,9 @@ const IS_LIST: ReadonlySet<string> = new Set(['advanced']);
 /** The user may have added a topic since the AI has read it. A new name or priority replaces nothing that he would miss. */
 function requireNothingReplaced(given: object): void {
   const replaced = Object.entries(given).flatMap(([name, value]) =>
-    (Array.isArray(value) && !ADDED.has(name)) || IS_LIST.has(name) ? [name] : [],
+    (Array.isArray(value) && !ADDED.has(name)) || IS_LIST.has(name) || HIS_WORDS.has(name)
+      ? [name]
+      : [],
   );
   if (replaced.length === 0) return;
   throw new ApiError(

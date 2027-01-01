@@ -36,7 +36,6 @@ import {
 import {
   centerOf,
   FIT_VIEW,
-  fitBoxes,
   layeredLayout,
   revealBoxes,
   type ArrowEdge,
@@ -293,8 +292,6 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     isConcept,
     reveal,
     pointByName,
-    point,
-    setNote,
     showNote,
     paste,
     present,
@@ -484,11 +481,6 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
       paste(part, { x: (x + right) / 2 + 24, y: (y + bottom) / 2 + 24 });
     },
     fit: () => void flow.fitView(FIT_VIEW),
-    fitTo: (ids: readonly string[]) =>
-      fitBoxes(
-        flow,
-        drawnNow().filter(({ id }) => ids.includes(id)),
-      ),
     elementOf,
   };
   return commands;

@@ -8,7 +8,7 @@ A knowledge graph, a mindmap or a drawing in Excalidraw lives on the page of a c
 
 ### Requirement: Three kinds on a page
 
-The app SHALL let the user put knowledge graphs, [mindmaps](../mindmaps/spec.md) and drawings in Excalidraw on every page, and show each as a picture there. A drawing SHALL belong to its page alone: it is copied, deleted, restored, found and saved in backups together with it. Only the user draws.
+The app SHALL let the user put knowledge graphs, [mindmaps](../mindmaps/spec.md) and drawings in Excalidraw on every page, and show each as a picture there. A drawing SHALL belong to its page alone: it is copied, deleted, restored, found and saved in backups together with it. Only the user draws, no AI and no program.
 
 #### Scenario: A new one
 
@@ -131,7 +131,7 @@ The app SHALL let the user draw boxes, arrows, lines and text freely, and place 
 #### Scenario: Copy elements
 
 - **WHEN** elements are copied on one canvas and pasted on another
-- **THEN** they are added there, including arrows, images, notes and what they point to
+- **THEN** they are added there, including arrows, images, notes and what they point to, except in the other workspace, which has none of these concepts
 
 ### Requirement: Copying drawings
 

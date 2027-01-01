@@ -18,34 +18,34 @@ history, the trash and the settings. Ask it in your own words, for example:
 
 It finds only what is saved on the server. What you have written without a connection arrives there when you are online again.
 
-**Change what you ask it to change,** if you have let it _read and write_. For example:
+**Do what you can do in the app, except draw,** if you have let it _read and write_. It does only what you ask for. For example:
 
 - "Make concepts for these ten words, with short pages. I will draw them myself."
+- "Connect them: which one uses which? Show me the lines as sentences first."
 - "Add a paragraph about rebalancing to Consumer group, and explain the word offset in a note."
-- "Make five interview questions about Redis, with answers."
+- "Make five interview questions about Redis, with answers, and put them on its page."
 - "Show me in Mermaid how a key is rotated, and put it on the page of Secret." You see a label there, and a click opens the diagram. It can also change it later.
 - "Make a field Level with easy and hard, and fill it in for my questions about Java."
+- "Set everything about Docker to solid that has a complete page. Tell me first what that would be."
 - "Make a folder for my next interview, with a table view of all questions that I do not know well."
 - "Put Spring below Java."
-- "Ask me my weakest questions, and note how well I have answered."
-- "Bring back the concept that I deleted yesterday." Or: "How was this page last week? I want it back."
+- "Ask me my weakest questions, note how well I have answered, and write what I forgot into Missed."
+- "I pressed Good by mistake for Redis, it was No." Or: "That was yesterday."
+- "Bring back the concept that I deleted yesterday." Or: "How was this page last week? I want it back, with its drawing."
 - "Delete How Kubernetes works, with what is only used there." It tells you first which concepts these are.
+- "Make a roadmap for Kafka as a page in Render that I can tick off." Only you can open it.
 
 No two concepts share a name, and other names such as "K8s" count as well. An AI that wants to make one that exists is told which one it is, and can go on with yours. It can also give a concept other names.
 
 What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
 
-## What only you do
+## What it cannot do
 
-When you ask an AI for one of these, it says why not, and what you can do instead:
+- **Draw,** because arranging shapes takes more computing than the free plan of Cloudflare allows. It sees what you have drawn, without a screenshot: every node with the concept that it leads to, every line and every note. So it can say what is missing, what does not fit and what you could draw next. It can bring back an
+  earlier version of a drawing, and take one off a page when you ask for exactly that. It cannot see what is in an image. When you want something drawn, it offers a diagram in Mermaid.
+- **What needs your password:** making a concept or a page in Render public, letting somebody in or out, deleting for good, and replacing all data. The link of a page in Render that is public already changes nobody but you, because others may have it.
 
-- **Draw,** because arranging shapes takes more computing than the free plan of Cloudflare allows, **and make lines between concepts.** It sees all of it, without a screenshot: every node with the concept that it leads to, every line and every note. So it can be your tutor and say what is missing, what
-  does not fit and what you could draw next. It cannot see what is in an image, and it cannot take a drawing away from a page, or bring back a drawing or a line that you have deleted.
-- **Set the status.** It can tell you what is missing on a page.
-- **Write into "Missed",** and change what you have practiced in the past. It notes how well you knew something only when you ask for it, and you choose between no, partly and good.
-- **Connect a question with what it is about,** because that is a line: use "Add a line" on one of the two pages.
-- **Sharing:** no AI can show a concept to others, end that, or see which ones are shared.
-- **Everything that needs your password:** letting somebody in or out, deleting for good, replacing all data, and Render. No AI sees your pages there or can make one public.
+By itself, it makes no line, sets no status and deletes nothing: it says what it would do, and you decide. It is told so, and no AI follows that perfectly. What it has done is on the page "AI activity".
 
 ## Tech and Life
 
@@ -53,9 +53,11 @@ An AI uses both with the same connection. Without more words, it is about Tech. 
 
 - "Put these five insurances into Life, with what they cost in a year."
 
-What is in one is never found in the other. Only the kinds of line are the same in both, and only you change them. Nothing is practiced in Life.
+What is in one is never found in the other. Only the kinds of line are the same in both, so a change of them counts in both. Nothing is practiced in Life. Render belongs to neither.
 
-**Nothing of it is final.** You can undo everything that an AI has done for you, at once, on the page "AI activity". What it deletes is in the trash. Every page keeps its earlier versions. Before an AI can replace a part of a page or a list, it has to read what is there, and if you have changed something since, it has to read it again.
+**Nothing of it is final.** You can undo everything that an AI has done for you, at once, on the page "AI activity". What it deletes is in the trash. Every page keeps its earlier versions. Before an AI can replace a part of a page, a note or a list, it has to read what is there, and if you have changed something since, it has to read it again.
+
+That goes for Render as well, although it has no trash: HTML that an AI has replaced and a page that it has deleted come back with "Undo all", for you alone. Only what you had ticked and filled in on a page that it has deleted is gone. What it did in Render stands in the "AI activity" of Tech.
 
 ## How it is connected
 

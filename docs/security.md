@@ -15,7 +15,7 @@ never costs money. A repair that costs him a step every day has to prevent somet
 
 **Accepted:**
 
-- What he has undone, an AI can bring back with `restore` (38). It is told not to, and he sees it as a job of its own.
+- What he has undone, an AI can bring back, and it can change what he has practiced. It is told to do that only when he asks, he sees it in "AI activity", and takes it back there (38).
 - One AI or key can use up what is free in a day, and then the app stops until 00:00 UTC. The same goes for a stranger who sends 100,000 requests, also to a link of Render: limits for that need a domain of one's own.
 - A key that may write can change every setting, also the date of the last backup, so that the reminder stays silent.
 - A refresh token that was stolen and used within a day lives on beside the real one, without a warning. Disconnecting the AI ends both.

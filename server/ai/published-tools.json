@@ -252,6 +252,17 @@
     }
   },
   "get_settings": {},
+  "list_render_pages": {
+    "id": {
+      "type": "string"
+    },
+    "from": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
   "save_concepts": {
     "concepts": {
       "type": "object[]",
@@ -275,9 +286,16 @@
     "concepts[].topicIds": {
       "type": "string[]"
     },
+    "concepts[].status": {
+      "type": "string",
+      "values": "new editing learning solid"
+    },
     "concepts[].priority": {
       "type": "string",
       "values": "high medium low"
+    },
+    "concepts[].missed": {
+      "type": "string"
     },
     "concepts[].fields": {
       "type": "object[]"
@@ -334,7 +352,51 @@
     "changes[].blocks": {
       "type": "string"
     },
+    "changes[].question": {
+      "type": "string"
+    },
     "changes[].discardFormatting": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "tech life"
+    }
+  },
+  "save_lines": {
+    "lines": {
+      "type": "object[]",
+      "isRequired": true
+    },
+    "lines[].id": {
+      "type": "string"
+    },
+    "lines[].version": {
+      "type": "string"
+    },
+    "lines[].sourceId": {
+      "type": "string"
+    },
+    "lines[].targetId": {
+      "type": "string"
+    },
+    "lines[].kindId": {
+      "type": "string"
+    },
+    "lines[].directed": {
+      "type": "boolean"
+    },
+    "lines[].label": {
+      "type": "string"
+    },
+    "lines[].note": {
+      "type": "string"
+    },
+    "lines[].reverse": {
       "type": "boolean"
     },
     "job": {
@@ -410,6 +472,42 @@
     },
     "tableViewId": {
       "type": "string"
+    },
+    "order": {
+      "type": "number"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "tech life"
+    }
+  },
+  "save_line_kind": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "inverseName": {
+      "type": "string"
+    },
+    "directed": {
+      "type": "boolean"
+    },
+    "color": {
+      "type": "string",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "line": {
+      "type": "string",
+      "values": "solid dashed dotted"
     },
     "order": {
       "type": "number"
@@ -546,6 +644,10 @@
       "type": "string",
       "values": "high medium low"
     },
+    "newStatus": {
+      "type": "string",
+      "values": "new editing learning solid"
+    },
     "newFields": {
       "type": "object[]"
     },
@@ -571,14 +673,21 @@
       "type": "object[]",
       "isRequired": true
     },
+    "results[].id": {
+      "type": "string"
+    },
+    "results[].version": {
+      "type": "string"
+    },
     "results[].conceptId": {
-      "type": "string",
-      "isRequired": true
+      "type": "string"
     },
     "results[].rating": {
       "type": "string",
-      "isRequired": true,
       "values": "no partly good"
+    },
+    "results[].practicedAt": {
+      "type": "string"
     },
     "job": {
       "type": "string",
@@ -672,7 +781,7 @@
     "records[].type": {
       "type": "string",
       "isRequired": true,
-      "values": "concept topic choice field table view folder"
+      "values": "result line kind of line concept topic choice field table view folder"
     },
     "records[].id": {
       "type": "string",
@@ -685,6 +794,43 @@
     "workspace": {
       "type": "string",
       "values": "tech life"
+    }
+  },
+  "save_render_page": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "html": {
+      "type": "string"
+    },
+    "find": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "link": {
+      "type": "string"
+    },
+    "isArchived": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "delete_render_page": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
     }
   },
   "restore": {

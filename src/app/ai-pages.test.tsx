@@ -2,7 +2,8 @@ import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { SPACES } from '@/domain';
 import { peekHref, routes, type SettingsSection } from '@/navigation';
-import { PATHS } from '../../server/ai/addresses';
+import { toRenderPage } from '@/shared/config/space';
+import { addressOfRenderPage, PATHS, renderPageAt } from '../../server/ai/addresses';
 import { PAGES, readAddress, SETTINGS } from '../../server/ai/pages';
 import { pagesOf } from './router';
 
@@ -87,6 +88,17 @@ If no tool has it, make one first: an AI can do whatever the user can do. server
       routes.settings('relationships'),
       routes.trash,
     ]);
+    expect(addressOfRenderPage(ORIGIN, 'kafka-ack')).toBe(ORIGIN + toRenderPage('kafka-ack'));
+  });
+
+  it('finds a page of Render by whatever he has copied', () => {
+    const copied = [
+      'pag_0a1b2c3d4e5f',
+      'kafka-ack',
+      'https://render.example.workers.dev/kafka-ack.html#part',
+      ORIGIN + toRenderPage('kafka-ack#part'),
+    ];
+    expect(copied.map(renderPageAt)).toEqual([copied[0], 'kafka-ack', 'kafka-ack', 'kafka-ack']);
   });
 });
 

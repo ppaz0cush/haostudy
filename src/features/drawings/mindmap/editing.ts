@@ -13,6 +13,8 @@ import {
   isSame,
   lookLike,
   moveBranch,
+  noteOnMap,
+  pointTo,
   readMindmap,
   removeBranch,
   type Branch,
@@ -226,7 +228,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
       onChange(named);
     } else if (text && text !== before) {
       commit((copy) => setWords(findBranch(copy.root, id)!, text));
-    } else if (!text && branch?.link) {
+    } else if (!text && branch?.link && !branch.isNamed) {
       commit((copy) => {
         findBranch(copy.root, id)!.isNamed = true;
       });
@@ -293,14 +295,6 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     if (!isSame(changeMap(map, edit), map)) commit(edit);
   };
 
-  /** What it is called now is shown when nothing else was written, or the same. */
-  const setLink = (branch: Branch, link: string, title: string) => {
-    const isNamed = branch.isNamed || !branch.text.trim() || branch.text.trim() === title.trim();
-    branch.link = link;
-    if (isNamed) Object.assign(branch, { text: title, isNamed });
-    else delete branch.isNamed;
-  };
-
   return {
     store,
     /** Before anything is done with it, and whenever something of it has changed. */
@@ -330,7 +324,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     link(id: string, link: string, title: string): void {
       commit((copy) => {
         const branch = findBranch(copy.root, id);
-        if (branch) setLink(branch, link, title);
+        if (branch) pointTo(branch, link, title);
       });
     },
     /** Changes the knowledge and the map in one step. What `work` returns says what the map becomes. */
@@ -344,13 +338,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     },
     /** On a branch or a line. An empty one takes it away. */
     setNote(id: string, note: string): void {
-      const edit = (copy: Mindmap) => {
-        for (const one of [...branchesIn(copy.root), ...copy.lines]) {
-          if (one.id !== id) continue;
-          if (note.trim()) one.note = note;
-          else delete one.note;
-        }
-      };
+      const edit = (copy: Mindmap) => noteOnMap(copy, id, note);
       const { map, changedAt } = get();
       // It is called while somebody writes, and all of that is one step.
       const isGoingOn =
@@ -382,7 +370,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     /** A branch that leads to something, below another one or wherever something new was just about to be written. */
     addLinked(where: NonNullable<Writing['added']>, link: string, title: string): void {
       const branch = createBranch();
-      setLink(branch, link, title);
+      pointTo(branch, link, title);
       put(branch, where);
     },
     /** A branch with these words, wherever something new was just about to be written. */

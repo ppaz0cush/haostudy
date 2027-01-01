@@ -3,33 +3,32 @@ import { COLORS, connectionPhrase, LINE_STYLES, type RelationshipType } from '@/
 import { dates, listOf, named, pageOf, pageQuery, versionField } from '../http/schemas';
 import type { Complete, Found, Selection } from '../shared/selection';
 
-/*
- * Lines and their kinds can only be read here, because only the user makes them: docs/decisions/0017-only-the-user-draws.md. The records call them relationships.
- */
+/* The records call lines relationships, and their kinds relationship types. */
+
+const kindContent = {
+  name: z.string().trim().min(1).meta({
+    description: 'How it reads from the source: "Redis **uses** hash slots"',
+  }),
+  inverseName: z.string().trim().min(1).meta({
+    description: 'How it reads from the target: "Hash slots are **used by** Redis"',
+  }),
+  directed: z.boolean().meta({
+    description:
+      'False if it says the same from both sides, like "related to". New lines of this kind take it over',
+  }),
+  color: z.enum(COLORS).meta({ description: 'Of its lines in graphs' }),
+  line: z.enum(LINE_STYLES).meta({ description: 'How it is drawn' }),
+  order: z.number().meta({
+    description: 'The place in the list of kinds, lowest first. Can be a decimal',
+  }),
+};
 
 export const lineKindSchema = named(
   'LineKind',
-  z
-    .object({
-      id: z.string(),
-      version: versionField,
-      name: z.string().meta({
-        description: 'How it reads from the source: "Redis **uses** hash slots"',
-      }),
-      inverseName: z.string().meta({
-        description: 'How it reads from the target: "Hash slots are **used by** Redis"',
-      }),
-      directed: z.boolean().meta({
-        description: 'False if it says the same from both sides, like "related to"',
-      }),
-      color: z.enum(COLORS),
-      line: z.enum(LINE_STYLES).meta({ description: 'How it is drawn' }),
-      order: z.number().meta({ description: 'The place in the list of kinds, lowest first' }),
-      ...dates,
-    })
-    .meta({
-      description: 'What a line says, such as "uses" or "is part of". Only the user makes them',
-    }),
+  z.object({ id: z.string(), version: versionField, ...kindContent, ...dates }).meta({
+    description:
+      'What a line says, such as "uses" or "is part of". Tech and Life have the same kinds, so a change counts in both',
+  }),
   {
     id: 'rlt_uses',
     version: '3-3f9a1c07',
@@ -55,6 +54,28 @@ export const lineKindDetailSchema = lineKindSchema.extend({
 export type LineKindDetail = z.output<typeof lineKindDetailSchema>;
 export const lineKindPageSchema = pageOf(lineKindSchema);
 
+export const newLineKindSchema = named(
+  'NewLineKind',
+  z
+    .strictObject({
+      ...kindContent,
+      inverseName: kindContent.inverseName.meta({
+        description: 'How it reads from the target. The same as the name if you leave it out',
+      }),
+    })
+    .partial()
+    .extend({ name: kindContent.name }),
+  { name: 'replaces', inverseName: 'replaced by' },
+);
+export type NewLineKind = z.output<typeof newLineKindSchema>;
+
+export const lineKindChangeSchema = named(
+  'LineKindChange',
+  z.strictObject(kindContent).partial().meta({ description: 'Only what is sent changes' }),
+  { color: 'green' },
+);
+export type LineKindChange = z.output<typeof lineKindChangeSchema>;
+
 export const toLineKind = ({ version, value }: Found<'relationshipTypes'>): LineKindAnswer => {
   const { id, name, inverseName, directed, color, line, order, createdAt, updatedAt } = value;
   return {
@@ -73,6 +94,20 @@ export const toLineKind = ({ version, value }: Found<'relationshipTypes'>): Line
 
 const end = z.object({ id: z.string(), title: z.string() });
 
+const lineContent = {
+  directed: z.boolean().meta({
+    description: 'Whether it matters which concept is the source. Usually as its kind says',
+  }),
+  label: z.string().trim().meta({
+    description:
+      'Words for this one line instead of the name of its kind, such as "stores its offsets in"; usually empty',
+  }),
+  note: z.string().meta({
+    description:
+      'What the user wants to remember about it, as Markdown in the form of every note. Every graph that shows the line has it; usually empty',
+  }),
+};
+
 export const lineSchema = named(
   'Line',
   z
@@ -83,15 +118,7 @@ export const lineSchema = named(
       source: end,
       target: end,
       kindId: z.string().meta({ description: 'What the line says, see GET /line-kinds' }),
-      directed: z.boolean().meta({
-        description: 'Whether it matters which concept is the source',
-      }),
-      label: z.string().meta({
-        description: 'Words of the user instead of the name of its kind; usually empty',
-      }),
-      note: z.string().meta({
-        description: 'What the user has noted on it, as Markdown; usually empty',
-      }),
+      ...lineContent,
       ...dates,
     })
     .meta({
@@ -114,6 +141,52 @@ export const lineSchema = named(
 );
 export type LineAnswer = z.output<typeof lineSchema>;
 export const linePageSchema = pageOf(lineSchema);
+
+const kindId = z.string().min(1);
+
+export const newLineSchema = named(
+  'NewLine',
+  z
+    .strictObject({
+      sourceId: z.string().meta({
+        description:
+          'The id of the concept with which the sentence begins: "Cache-aside" uses Redis',
+      }),
+      targetId: z.string().meta({
+        description: 'The id of the concept with which it ends: Cache-aside uses "Redis"',
+      }),
+      kindId: kindId.meta({
+        description:
+          'What the line says, by the id or the name of its kind, such as "uses": see GET /line-kinds. "related to" if you leave it out. A question "asks about" a concept',
+      }),
+      ...lineContent,
+    })
+    .partial({ kindId: true, directed: true, label: true, note: true }),
+  { sourceId: 'cpt_cache_aside', targetId: 'cpt_redis', kindId: 'uses' },
+);
+export type NewLine = z.output<typeof newLineSchema>;
+
+export const lineChangeSchema = named(
+  'LineChange',
+  z
+    .strictObject({
+      kindId: kindId.meta({
+        description:
+          'Another kind, by its id or its name. It brings its direction along. Words of its own (`label`) stay, and an empty `label` takes them away',
+      }),
+      ...lineContent,
+      reverse: z.boolean().meta({
+        description: 'true: turns it around, so that the source becomes the target',
+      }),
+    })
+    .partial()
+    .meta({
+      description:
+        'Only what is sent changes. The two concepts stay: for another one, delete the line and make a new one',
+    }),
+  { reverse: true },
+);
+export type LineChange = z.output<typeof lineChangeSchema>;
 
 export const lineQuery = z.strictObject({
   conceptIds: listOf(z.string(), 'Only lines that begin or end at one of these concepts'),

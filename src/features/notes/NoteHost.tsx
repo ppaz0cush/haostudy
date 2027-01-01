@@ -29,7 +29,7 @@ export async function loadNoteView(): Promise<void> {
 export function NoteHost() {
   const open = useOpenNote((state) => state.open);
   if (!open) return null;
-  // Within a dialog, because everything outside of it is out of reach. A drawing in full leaves the rest of the page alone.
+  // Within a dialog, also a drawing on the full screen, because everything outside of it is behind it or out of reach.
   const dialog = open.place.element()?.closest('[role="dialog"]:not([data-overlay="full"])');
   return createPortal(
     <TextLinkContext value={AppLink}>

@@ -21,9 +21,10 @@ const useLastKind = createPersistedStore('last-line', {
 });
 
 /** Draws a line between two concepts, which is everywhere then. The one that says the same already, if there is one. */
-export const drawLine = (sourceId: Id, targetId: Id, typeId = useLastKind.getState().typeId) =>
-  transact({ label: 'Draw line' }, (tx) => createRelationship(tx, { sourceId, targetId, typeId }))
-    ?.id ?? null;
+export const drawLine = (sourceId: Id, targetId: Id): Id | null => {
+  const draft = { sourceId, targetId, ...useLastKind.getState() };
+  return transact({ label: 'Draw line' }, (tx) => createRelationship(tx, draft))?.id ?? null;
+};
 
 /** The kinds to choose from; the current one is checked. */
 export const kindEntries = (current: Id | undefined, onChoose: (typeId: Id) => void): MenuItem[] =>

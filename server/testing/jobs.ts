@@ -8,8 +8,8 @@ import { all } from '../shared/selection';
 import type { WorkingCopy } from '../shared/working-copy';
 
 /**
- * Changes something with the operations of the app: for the user (null), or as an AI for one of his requests. AIs could draw until December 2026, and what they did
- * then can still be undone, so tests make such jobs with this.
+ * Changes something with the operations of the app: for the user (null), or as an AI for one of his requests. So a test can make a job
+ * of several changes in one step.
  */
 export async function changeAs<T>(
   by: { session: Session; job: string } | null,

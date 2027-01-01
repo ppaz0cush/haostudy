@@ -41,27 +41,28 @@ const content = {
     description:
       'The topics it is about, only the nearest ones: "Spring" and not "Java" as well, which is above it. The list is replaced as a whole, so send all of them',
   }),
+  status: z.enum(STATUSES).meta({
+    description:
+      'How good its page is, as the user sees it: new (almost empty), editing (not enough yet), learning (enough to practice), solid (perfect). Set it only when he asks for it; otherwise say what you think of the page. A new concept begins with "new"',
+  }),
   priority,
+  missed: z.string().meta({
+    description:
+      'His own quick note: what he did not remember. Often a weak point. Write into it only when he asks for it, and keep what stands there. Only in Tech',
+  }),
   fields: valuesField,
 };
 
-const ONLY_HE_RATES =
-  'Nobody but the user sets the status. Say what is missing on the page, or that it looks complete, and let him change it in the app, in the table or on the page of the concept';
+const FROM_PRACTICE =
+  'It follows from practice: POST /concepts/{id}/results notes a result, and PATCH /results/{id} corrects the last one';
 
-/** What only the user fills in, and why. */
-export const ONLY_HIS: Readonly<Record<string, string>> = {
-  status: ONLY_HE_RATES,
-  missed:
-    'Only the user writes what he has missed, in the app, when he practices. Tell him what you have noticed',
-};
-
-/** The same, and what follows from something else, for whoever tries. */
+/** What follows from something else, or does not exist, for whoever tries. */
 const REFUSED = explaining({
-  ...ONLY_HIS,
   description:
     'A concept has no description. Begin its page with one or two sentences that say what it is',
-  lastResult: 'It follows from practice: POST /concepts/{id}/results',
-  practicedAt: 'It follows from practice: POST /concepts/{id}/results',
+  lastResult: FROM_PRACTICE,
+  result: FROM_PRACTICE,
+  practicedAt: FROM_PRACTICE,
 });
 
 export const conceptSchema = named(
@@ -75,10 +76,7 @@ export const conceptSchema = named(
       type: z.string().nullable().meta({ description: 'The name of its type. Null: it has none' }),
       typeId: z.string().nullable(),
       topicIds: content.topicIds,
-      status: z.enum(STATUSES).meta({
-        description:
-          'How good its page is, as the user sees it: new (almost empty), editing (not enough yet), learning (enough to practice), solid (perfect). Only he sets it',
-      }),
+      status: content.status,
       priority,
       fields: valuesAnswer,
       documentId: z.string().nullable().meta({
@@ -91,9 +89,7 @@ export const conceptSchema = named(
       }),
       practicedAt: z.iso.datetime().nullable().optional(),
       practiceCount: z.int().optional().meta({ description: 'How often he has practiced it' }),
-      missed: z.string().optional().meta({
-        description: 'His own quick note: what he did not remember. Often a weak point',
-      }),
+      missed: content.missed.optional(),
       ...dates,
     })
     .meta({
@@ -238,7 +234,7 @@ export const conceptChangeSchema = named(
     .partial()
     .meta({
       description:
-        'Only what is sent changes. The text of the page is changed at /documents/{id}. Only the user changes the status and lines',
+        'Only what is sent changes. The text of the page is changed at /documents/{id}, and its lines at /lines',
     }),
   { priority: 'high' },
 );

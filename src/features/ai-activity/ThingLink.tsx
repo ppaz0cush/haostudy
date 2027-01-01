@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { ActivityThing } from '@/contract';
 import { useEntities, type EntityState } from '@/data';
 import { PeekLink, peekTargetOf, routes } from '@/navigation';
+import { RENDER_PATH } from '@/shared/config/space';
 import { titleOf } from './fields';
 
 type Named = NonNullable<ActivityThing['of']>;
@@ -36,6 +37,14 @@ function pageOf({ type, id, exists }: Named, { tableViews }: EntityState): strin
 export function ThingLink({ thing, className }: { thing: ActivityThing; className?: string }) {
   const entities = useEntities();
   const title = titleOf(thing);
+  // Another page of the website, which belongs to no workspace.
+  if (thing.type === 'page of Render' && thing.exists) {
+    return (
+      <a href={RENDER_PATH} className={`hover:underline ${className ?? ''}`}>
+        {title}
+      </a>
+    );
+  }
   const page =
     pageOf(thing, entities) ?? (thing.exists && thing.of ? pageOf(thing.of, entities) : undefined);
   if (!page) return <span className={className}>{title}</span>;

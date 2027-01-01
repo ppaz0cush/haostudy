@@ -60,7 +60,7 @@ export async function readThing(env: Env, id: Id): Promise<Found> {
   if (!table) {
     throw new ApiError(
       'not_found',
-      `Nothing in HaoStudy has the id "${id}". search finds things by their words. If this was deleted, list_trash has it, and get_history what it was`,
+      `Nothing in HaoStudy has the id "${id}". search finds things by their words. If this was deleted, list_trash has it, and get_history what it was. Pages of Render are in list_render_pages`,
     );
   }
   if (table === 'documents') {

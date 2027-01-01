@@ -22,3 +22,17 @@ export const PATHS = {
 /** The address that an answer has for something in the workspace that a tool is about. The user can open it, and an AI can send it back. */
 export const urlOf = ({ origin, space }: { origin: string; space: Space }, path: string): string =>
   origin + pathIn(space, path);
+
+/** What opens a page of Render for the user, also a private one: as `toRenderPage` in the app. */
+const OPEN_IN_RENDER = '/render#open=';
+export const addressOfRenderPage = (origin: string, link: string): string =>
+  origin + OPEN_IN_RENDER + encodeURIComponent(link);
+
+/** The id or the link of a page, of what somebody has copied: one of them, its own address, or the one in the app. */
+export function renderPageAt(given: string): string {
+  const url = given.includes('/') ? URL.parse(given, 'http://localhost') : null;
+  if (!url) return given;
+  const [, inApp] = url.href.split(OPEN_IN_RENDER);
+  const link = decodeURIComponent(inApp ?? url.pathname.slice(1));
+  return link.replace(/#.*$/, '').replace(/\.html?$/, '');
+}

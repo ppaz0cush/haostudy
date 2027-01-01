@@ -20,7 +20,7 @@ context, decision, consequences.
 | [0014](0014-expectations.md)            | Agents get expectations, not instructions                                          |
 | [0015](0015-ai-connection.md)           | AIs connect with the server, by the open standard                                  |
 | [0016](0016-merging-publishes.md)       | Merging publishes, and there is no backup every night                              |
-| [0017](0017-only-the-user-draws.md)     | AIs and programs see what is drawn, and only he draws                              |
+| [0017](0017-only-the-user-draws.md)     | AIs and programs do what he asks for, except draw                                  |
 | [0019](0019-main-has-an-address.md)     | The main workspace is under `/main`, the API is not                                |
 | [0020](0020-render.md)                  | Pages of Render have an address of their own                                       |
 | [0023](0023-mindmaps.md)                | A mindmap is a drawing with a format of its own                                    |
