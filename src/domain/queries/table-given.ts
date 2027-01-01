@@ -12,7 +12,7 @@ export function givenInTable(
   known: KnownToFilter,
 ): ConceptDefaults {
   const asked = givenByFilter(filter, known);
-  const { typeId, topicIds = [], values = {}, ...others } = defaults;
+  const { typeId, topicIds = [], status, priority, values = {} } = defaults;
   const topics = topicIds.filter((id) => known.topics.has(id));
   const own = Object.keys(values).flatMap((id) => {
     const field = known.fields.get(id);
@@ -20,7 +20,9 @@ export function givenInTable(
     return existing === undefined ? [] : [[id, existing] as const];
   });
   return {
-    ...others,
+    // Never an empty one: it would replace what every concept starts with.
+    ...(status && { status }),
+    ...(priority && { priority }),
     ...(typeId && known.choices.has(typeId) && { typeId }),
     ...(topics.length > 0 && { topicIds: topics }),
     ...asked,
