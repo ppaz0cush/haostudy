@@ -1,5 +1,8 @@
 # The new model
 
+The version for the user is the page "How it works" in the settings of Tech and Life. Its sentences are in `src/features/settings/how-it-works/chapters.tsx`. It says only what the app does already, so whoever
+builds something of this page changes that one too.
+
 What the user has decided on 2027-01-01, in his words. This is the requirement: where the design or the code says something else, this page is right. Nobody changes it
 without him.
 

@@ -15,7 +15,7 @@ export const HowItWorks = () => (
         aria-label={title}
         // So that the arrow keys scroll it, and Tab goes on in it, after it was chosen in the list.
         tabIndex={-1}
-        className="mb-11 scroll-mt-10 text-lg outline-none [&_b]:font-semibold [&>p]:mb-3 [&>ul]:mb-3 [&>ul]:list-disc [&>ul]:space-y-1 [&>ul]:pl-5 [&>ul]:marker:text-fg-faint"
+        className="mb-11 scroll-mt-11 text-lg outline-none [&_b]:font-semibold [&>p]:mb-3 [&>ul]:mb-3 [&>ul]:list-disc [&>ul]:space-y-1 [&>ul]:pl-5 [&>ul]:marker:text-fg-faint"
       >
         <h2 className="mb-2 text-xl font-semibold">{title}</h2>
         <Content />
