@@ -31,7 +31,7 @@ export function nameOfDoer(job: Pick<AiJob, 'title' | 'actor'>): string {
 /** What has stayed, for a sentence. */
 function nameOfThing(thing: Pick<ActivityThing, 'type' | 'id' | 'title'>): string {
   const title = `“${shorten(titleOf(thing))}”`;
-  if (thing.type === 'document') return `the text of ${title}`;
+  if (thing.type === 'document') return `the page of ${title}`;
   if (thing.type === 'drawing') return `a drawing in ${title}`;
   if (thing.type === 'setting') return `the setting ${title}`;
   return title;

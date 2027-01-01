@@ -54,7 +54,7 @@ through tools (`ai/`).
   `X-HaoStudy-Job` says which one.
 - **Filters, the order of practice, the search and the graph** exist twice: the app looks at what it has in memory (`src/domain/queries`), and
   the server asks the database, because it cannot load everything for each request. Filters are made of the same `meaningOf`, so only the single questions are written twice. Tests compare both for the search and the graph: `search/rules.test.ts`,
-  `search/narrowing.test.ts` and `graph/graph.test.ts`. None does yet for filters and for the order of practice (`concepts/practice-order.ts`).
+  `search/narrowing.test.ts`, `graph/graph.test.ts`, `uses/links.test.ts`, and for filters and the order of practice `src/data/same-rules.test.ts`.
 
 ## Tech and Life
 
@@ -164,8 +164,7 @@ accents, by the same `normalizeText` that the app uses for titles. SQLite cannot
 - A text that is longer than a portion is divided between two lines, or between two words. Words are found on both sides, only a phrase in quotation
   marks that goes across is not.
 - Which passage a result shows is decided by `findPassage` in the domain, only for what is on the page.
-- **Its filters** are in `search/narrowing.ts`. What they mean for titles is in the domain (`src/domain/queries/search-filter.ts`), and `search/narrowing.test.ts` compares both. A drawing is read before the
-  search, because only `linksInDrawing` knows what a link is. That costs one row for each of its shapes, so nothing else of it leaves the database.
+- **Its filters** are in `search/narrowing.ts`. What they mean for titles is in the domain (`src/domain/queries/search-filter.ts`), and `search/narrowing.test.ts` compares both.
 
 ## Where a concept is used
 

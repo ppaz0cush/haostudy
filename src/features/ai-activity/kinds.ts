@@ -33,7 +33,7 @@ export const KINDS: Record<ActivityType, Kind> = {
   folder: { icon: Folder, nouns: NOUNS.folders },
   'table view': { icon: Table2, nouns: NOUNS.tableViews },
   result: { icon: Gauge, nouns: NOUNS.practiceResults },
-  document: { icon: FileText, nouns: ['text', 'texts'] },
+  document: { icon: FileText, nouns: ['page', 'pages'] },
   drawing: { icon: PenTool, nouns: ['drawing', 'drawings'] },
   file: { icon: Paperclip, nouns: ['file', 'files'] },
   setting: { icon: Settings, nouns: ['setting', 'settings'] },

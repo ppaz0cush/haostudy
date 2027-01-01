@@ -67,7 +67,7 @@ export function HistoryDialog({ conceptId }: { conceptId: Id }) {
       ) : (
         <EmptyState
           title="This concept no longer exists"
-          description="What was deleted can be restored from the trash, with its text."
+          description="What was deleted can be restored from the trash, with its page."
           action={<TrashLink />}
         />
       )}

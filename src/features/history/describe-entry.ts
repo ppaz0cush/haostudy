@@ -52,7 +52,7 @@ export function describeEntry(entry: TrashEntry): string {
 
   const own = partsOf(deleted, TABLES.filter(isOwn));
   const belongings = [
-    ...(texts > 0 ? [texts === 1 ? 'its text' : plural(texts, 'text')] : []),
+    ...(texts > 0 ? [texts === 1 ? 'its page' : plural(texts, 'page')] : []),
     ...partsOf(
       deleted,
       TABLES.filter((table) => !isOwn(table)),
