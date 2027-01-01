@@ -34,7 +34,7 @@ it('reads what a release has stored, without a warning', async () => {
 
 it('warns about the usual export of Wrangler', async () => {
   const file = join(temporaryFolder().path, 'export.sql');
-  const [{ sql: tables }] = readMigrationFiles() as [{ sql: string }];
+  const tables = readMigrationFiles()[0]!.sql;
   const start = 'PRAGMA defer_foreign_keys=TRUE;\n';
   writeFileSync(file, start + tables.slice(tables.indexOf('CREATE TABLE')));
   const heard = listen();
