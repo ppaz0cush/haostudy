@@ -93,6 +93,8 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 - **Arrows in the knowledge graph:** solid is a line between two concepts, dashed is only drawn, because one end is only text. When both ends are concepts, it becomes a line. Lines between concepts
   on a graph appear by themselves. Deleting a line deletes it in every graph, "Hide here" hides it in one.
 - Branches of a mindmap mean "inside", and arrows in Excalidraw are only drawn. They are never lines.
+- **Colors in a mindmap** (decided on 2027-01-02): every single node can have its own, also the one in the middle. A new node takes the color of the node before it: with Tab and Enter the one he is on, with a double-click anywhere the one that he made or selected last. The first one is blue. Coloring a node changes only this one; "Color everything below too" is a
+  second entry. A node keeps its color when it is moved.
 - Frames around nodes stay in the knowledge graph.
 - An overview with details: a part becomes a concept, and its details are drawn on its page. So a graph can be inside of a graph.
 - A concept says where it appears.
