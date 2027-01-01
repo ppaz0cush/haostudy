@@ -38,7 +38,10 @@ export async function programAddsConcept(world: World): Promise<void> {
 export async function programEditsConcept(world: World): Promise<void> {
   const id = await pickId(world);
   const { random, words } = world;
-  const patch = random.pick([{ title: words.invent('title') }, { missed: words.invent('missed') }]);
+  const patch = random.pick([
+    { title: words.invent('title') },
+    { otherNames: [words.invent('other')] },
+  ]);
   if (id) await ask(world, 'PATCH', `/concepts/${id}`, patch);
 }
 

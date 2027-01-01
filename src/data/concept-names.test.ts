@@ -80,7 +80,7 @@ describe('two concepts with the same name', () => {
     expect(names(two)).toEqual(['Kafka', 'Kafka (2)', 'kafka (3)']);
     expect(names(one)).toEqual(names(two));
     expect(two.persistence.pending()).toEqual([]);
-    expect(two.takeNumberedNames()).toEqual([{ id, wanted: 'kafka', title: 'kafka (3)' }]);
+    expect(two.takeNumberedNames()).toMatchObject([{ id, wanted: 'kafka', title: 'kafka (3)' }]);
 
     // It is still a step that can be taken back.
     two.undo();
@@ -118,5 +118,78 @@ describe('two concepts with the same name', () => {
     });
     app.undo();
     expect(names(app)).toEqual(['KAFKA', 'Kafka']);
+  });
+});
+
+describe('other names', () => {
+  const callAlso = (app: App, id: string, otherNames: string[]) =>
+    app.transact({ label: 'Other names' }, (tx) => updateConcepts(tx, [id], { otherNames }));
+  const namesOfAll = ({ useEntities }: App) =>
+    Object.fromEntries(
+      [...useEntities.getState().concepts.values()].map((it) => [it.title, it.otherNames]),
+    );
+
+  it('are taken like names, and a concept has each of its names once', async () => {
+    const app = await openApp();
+    const { id } = app.addConcept('Kubernetes');
+    callAlso(app, id, [' K8s ', '', 'k8S', 'kubernetes', 'Kube\nlet']);
+    const other = app.addConcept('k8s');
+    callAlso(app, other.id, ['KUBERNETES', 'Free']);
+    expect(namesOfAll(app)).toEqual({ Kubernetes: ['K8s', 'Kube let'], 'k8s (2)': ['Free'] });
+
+    rename(app, id, 'K8S');
+    expect(namesOfAll(app)).toMatchObject({ K8S: ['Kube let'] });
+    app.undo();
+    expect(namesOfAll(app)).toMatchObject({ Kubernetes: ['K8s', 'Kube let'] });
+  });
+
+  it('that two computers have added to one concept are all there', async () => {
+    const one = await openApp();
+    const { id } = one.addConcept('Kubernetes');
+    callAlso(one, id, ['Borg', 'Kube']);
+    await one.persistence.flush();
+    const two = await openApp({ on: 2 });
+    two.control.isOffline = true;
+    callAlso(one, id, ['Borg', 'Kube', 'K8s']);
+    callAlso(two, id, ['Kube', 'k8s', 'The cluster']);
+    await one.persistence.flush();
+    two.control.isOffline = false;
+    expect(await two.persistence.flush()).toBe(true);
+    await one.checkNow();
+    expect(namesOfAll(two)).toEqual({ Kubernetes: ['Kube', 'K8s', 'The cluster'] });
+    expect(namesOfAll(one)).toEqual(namesOfAll(two));
+  });
+
+  it('are given up when another concept has got the name before, and the step can still be taken back', async () => {
+    const one = await openApp();
+    const { id } = one.addConcept('Kubernetes');
+    await one.persistence.flush();
+    const two = await openApp({ on: 2 });
+    two.control.isOffline = true;
+    one.addConcept('K8s');
+    callAlso(two, id, ['k8s', 'Kube']);
+    await one.persistence.flush();
+    two.control.isOffline = false;
+    expect(await two.persistence.flush()).toBe(true);
+    await one.checkNow();
+    expect(namesOfAll(two)).toEqual({ Kubernetes: ['Kube'], K8s: [] });
+    expect(namesOfAll(one)).toEqual(namesOfAll(two));
+    expect(two.takeNumberedNames()).toEqual([
+      { id, wanted: 'k8s', title: 'Kubernetes', isOther: true },
+    ]);
+    two.undo();
+    expect(namesOfAll(two)).toEqual({ Kubernetes: [], K8s: [] });
+  });
+
+  it('do not come back from the trash when they are taken by then', async () => {
+    const app = await openApp();
+    const { id } = app.addConcept('Kubernetes');
+    callAlso(app, id, ['K8s', 'Kube']);
+    remove(app, id);
+    app.addConcept('k8s');
+    await app.persistence.flush();
+    const { entries } = await app.readTrash();
+    await app.restoreFromTrash(entries[0]!.step, 'Restore');
+    expect(namesOfAll(app)).toEqual({ k8s: [], Kubernetes: ['Kube'] });
   });
 });

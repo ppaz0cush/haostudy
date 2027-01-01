@@ -165,6 +165,8 @@ export async function readEntryRecords(
        UNION ALL
        SELECT r.table_name, r.record_id, 'update', r.data_version, r.before FROM changes r
        WHERE r.workspace_id = ?1 AND r.kind = 'update' AND r.before IS NOT NULL
+         -- A file never changes. It is only sent again when the answer got lost, and that can be together with a deletion.
+         AND r.table_name <> 'attachments'
          AND r.revision IN (${revisionsOfStep()})
          AND (r.step_id = ?2 OR r.revision IN (${revisionsOfStep("c.kind = 'delete'")}))`,
     )

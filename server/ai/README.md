@@ -55,7 +55,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
     never says the version either, but how to read.
 - **What another website would be asked for becomes a link** ([server/documents/outside.ts](../documents/outside.ts)): images, videos, audio and files with an address outside, unless this text showed the same address before. An AI can be misled by
   what it reads, and an image with the user's notes in its address would tell them to a stranger as soon as he opens the text. Keys at `/api/v1` are the user's own programs, and may link images.
-- **A concept cannot get a name that another one has.** The refusal has the id of that one ([server/shared/names.ts](../shared/names.ts)), so that the AI extends it or asks the user. Two topics may have the same name, and then the answer says so.
+- **A concept cannot get a name that another one has,** neither as its name nor in `otherNames`. The refusal has the id of that one ([server/shared/names.ts](../shared/names.ts)), so that the AI extends it or asks the user. Two topics may have the same name, and then the answer says so.
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
 - **30,000 characters of text for a call,** and 50 concepts. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).

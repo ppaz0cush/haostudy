@@ -302,9 +302,9 @@ export const CHAPTERS: readonly Chapter[] = [
       <>
         <p>
           Only the name of a concept is required, and it can have several lines. Two concepts never
-          have the same name. If you type one that exists, the field says so and opens it for you. A
-          copy, and what comes back from the trash, gets a number: “Kafka (2)”. These fields are
-          always there:
+          share a name, and their other names count as well. If you type one that exists, the field
+          says so and opens it for you. A copy, and what comes back from the trash, gets a number:
+          “Kafka (2)”. These fields are always there:
         </p>
         <ReadyMadeFields meanings={FIELDS} types={TYPES} statuses={STATUSES} />
         <ul>

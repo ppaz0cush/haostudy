@@ -69,8 +69,8 @@ still filling is `importing`. Those of Life have `-life` behind it (`STATUS_IN` 
 
 The compiler and `npm run check` name nearly every place that has to follow. What they do not name is said here.
 
-- **Every backup and every database of an earlier version opens, with the same content.** For that, `src/data/earlier-versions` has a small backup of each version, which nobody changes afterwards. The one of 22 is made as soon as Tech and
-  Life are on the website: until then, their format may still change without a new number. Whoever raises the version makes the next one with the new app, from the newest: use what is new on one record and leave everything else as it is.
+- **Every backup and every database of an earlier version opens, with the same content.** For that, `src/data/earlier-versions` has a small backup of each version, which nobody changes afterwards. Whoever raises the version makes the next
+  one with the new app, from the newest: `restore` it into a folder, start the app with it once, use what is new on one record, leave everything else as it is, and make a `backup` with the tools.
 - **Both ways lead to the same result:** the SQL file for the database, and the entry in `MIGRATIONS` for backups, the history, the trash and what a tab had not
   saved before the update. The entry treats the old record as unknown: a field may be missing.
 - **"Not set" is a value,** not a missing property. That goes for what table views keep as JSON as well: restoring refuses a filter that lacks the empty value of something new, so the migration adds it.
@@ -171,6 +171,7 @@ says how to look at it.
 
 Nothing is lost by going back to an earlier version, and nearly everything is as before when the newer one is back. Whoever adds something that is stored says here what the user would notice in between, and afterwards.
 
-| To a version before | What is different there                                                      | With the newer version again |
-| ------------------- | ---------------------------------------------------------------------------- | ---------------------------- |
-| Tech and Life       | Not possible: they have a database of their own, and the old one was deleted | -                            |
+| To a version before | What is different there                                                                        | With the newer version again                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Tech and Life       | Not possible: they have a database of their own, and the old one was deleted                   | -                                                                                      |
+| Other names (23)    | They are not shown, and nothing is found by them. A new concept can be called like one of them | They are there again. Where a name is taken by then, both keep it until he changes one |

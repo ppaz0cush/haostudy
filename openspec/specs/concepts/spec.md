@@ -34,7 +34,7 @@ The app SHALL create a concept from nothing but a name, and fill in everything e
 
 ### Requirement: A name of its own
 
-No two concepts of a workspace SHALL have the same name, whatever their types. All lines of it count, and accents do. Capitals, spaces at the ends, several spaces in a row and the way in which accents are stored do not. The trash, the other workspace and names without words SHALL NOT count.
+No two concepts of a workspace SHALL have the same name, whatever their types. [Other names](#requirement-other-names) count as well. All lines of it count, and accents do. Capitals, spaces at the ends, several spaces in a row and the way in which accents are stored do not. The trash, the other workspace and names without words SHALL NOT count.
 
 #### Scenario: A name that exists is typed
 
@@ -51,6 +51,7 @@ No two concepts of a workspace SHALL have the same name, whatever their types. A
 
 - **WHEN** a concept is duplicated, comes back from the trash, by undo or with an earlier name, or is made for a text that had lost its concept, and another one has its name
 - **THEN** it gets a number behind the first line of its name, such as "Kafka (2)", and a message says so
+- **AND** if it was one of its other names, it is left out instead
 
 #### Scenario: Two computers use the same name
 
@@ -62,6 +63,37 @@ No two concepts of a workspace SHALL have the same name, whatever their types. A
 
 - **WHEN** a backup has two concepts with the same name
 - **THEN** both are there as they were, until the user renames one of them
+
+### Requirement: Other names
+
+A concept SHALL be able to have other names, such as "K8s" for "Kubernetes", as many as the user likes. It SHALL stay one concept with one page. Every list in which a concept is looked for by name SHALL find it by each of them, and say by which. What is written in texts and drawings SHALL stay as it is.
+
+#### Scenario: Adding and taking away
+
+- **WHEN** the user opens "Other names" on the page of a concept or in a table, types a name and presses Enter
+- **THEN** it is added, and the field is ready for the next one
+- **AND** Backspace in the empty field, or the × of a name, takes one away, and Ctrl+Z brings it back
+
+#### Scenario: Another name that is taken
+
+- **WHEN** he types a name that is another name of a concept, for a new concept, to rename one or as another name
+- **THEN** one sentence says of which one, such as "“K8s” is another name of Kubernetes", and nothing is changed
+
+#### Scenario: Renaming to another name
+
+- **WHEN** he renames "Kubernetes", which is also called "K8s", to "K8s"
+- **THEN** that is its name, and it has one other name less
+
+#### Scenario: Looking for it
+
+- **WHEN** he types "K8s" in the search, after "@", for "Point to a concept", a line or a question on a page
+- **THEN** "Kubernetes · K8s" comes first, and no new concept is offered
+- **AND** after "@", the words in the text are "K8s"
+
+#### Scenario: Two computers
+
+- **WHEN** two computers add other names to the same concept, one of them without a connection
+- **THEN** the concept has all of them
 
 ### Requirement: Types
 

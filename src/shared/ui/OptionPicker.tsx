@@ -1,11 +1,12 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { foundAs, isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
+import { isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
 import { keyOf, SHORTCUTS } from '../shortcuts';
+import { FoundAs } from './FoundAs';
 import { Dot } from './Tag';
 
 export interface Option {
@@ -267,18 +268,4 @@ export function OptionPicker({
       </div>
     </Combobox.Root>
   );
-}
-
-/** “ · K8s” behind “Kubernetes”, when that is why it is in the list. */
-function FoundAs({
-  query,
-  name,
-  otherNames = [],
-}: {
-  query: string;
-  name: string;
-  otherNames?: readonly string[] | undefined;
-}) {
-  const found = foundAs(query, name, otherNames);
-  return found !== undefined && <span className="text-fg-muted"> · {found}</span>;
 }

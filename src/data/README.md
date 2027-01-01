@@ -71,7 +71,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 - Never write a record without its `base`.
 - What was combined may contradict itself, for example a concept in a topic that is gone. `repairReferences` in the domain fixes that. The
   server refuses it otherwise.
-- Two computers can give the same name to different concepts. What is not saved yet gets a number behind it (`numberNames`), and what is stored never does. The server only takes a change from somebody who knows
+- Two computers can give the same name to different concepts. What is not saved yet gives way (`fitNames`), with a number behind the name or without the other name, and what is stored never does. The server only takes a change from somebody who knows
   everything until then, so all computers arrive at the same names. The steps for undo follow (`renameInHistory`), and the user hears about it (`numbered-names.ts`).
 - The results of a concept are counted again whenever one of them is still unsaved after combining, and not only when the
   concept is. Otherwise a result that was taken back while an answer got lost is counted forever.

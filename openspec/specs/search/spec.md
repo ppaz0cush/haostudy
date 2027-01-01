@@ -9,7 +9,7 @@ Ctrl+K finds every concept and every word that the user has written, from every 
 ### Requirement: Search and commands
 
 The app SHALL find concepts and topics from any page and run common commands, opened with Ctrl+K. It SHALL find concepts by
-name, and by what is written on their pages, in their drawings, in notes and in "Missed", as people type words: upper or lower case, with or without
+name, by their [other names](../concepts/spec.md#requirement-other-names), and by what is written on their pages, in their drawings, in notes and in "Missed", as people type words: upper or lower case, with or without
 accents, only the beginning of a word, several words in any order.
 
 #### Scenario: Faster than the list

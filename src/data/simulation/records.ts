@@ -126,6 +126,8 @@ export function editConcept(world: World, tab: OpenTab): void {
     .map(({ id }) => id);
   const patch = random.pick([
     { title: words.invent('title') },
+    // The last one is the name of whoever was first.
+    { otherNames: [...concept.otherNames, words.invent('other'), 'K8s'] },
     { missed: words.invent('missed') },
     { status: 'solid' as const },
     { topicIds },
