@@ -86,7 +86,7 @@ export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
-export { checkNow } from './sync';
+export { checkNow, checkOrFail } from './sync';
 export {
   historyTurns,
   redo,
