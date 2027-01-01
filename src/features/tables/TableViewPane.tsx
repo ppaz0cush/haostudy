@@ -7,10 +7,8 @@ import {
   sortConcepts,
   type Concept,
   type Id,
-  type TableFilter,
-  type TableContext,
 } from '@/domain';
-import type { NewConceptGiven } from '@/features/concepts';
+import { conceptActions } from '@/features/concepts';
 import { useFacts } from '@/features/fields';
 import { setPeekList } from '@/navigation';
 import { plural } from '@/shared/lib/format';
@@ -20,7 +18,7 @@ import { EmptyState } from '@/shared/ui/feedback';
 import { openMenu } from '@/shared/ui/overlays';
 import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { ColumnsButton } from './ColumnsButton';
-import { factEntries, removeConcepts } from './concept-menu';
+import { factEntries } from './concept-menu';
 import { clearFilter, isFiltered, TableFilters } from './filters/TableFilters';
 import { layoutOf } from './layouts';
 import type { OpenTableView } from './open-view';
@@ -29,12 +27,6 @@ import { TableViewActions } from './TableViewActions';
 import { useTableContext } from './use-table-context';
 
 const NONE: ReadonlySet<Id> = new Set();
-
-/** The type is only missing in a concept whose type was deleted, and no filter asks for that. */
-const givenTo = (filter: TableFilter, context: TableContext): NewConceptGiven => {
-  const { typeId, ...given } = givenByFilter(filter, context);
-  return { ...given, ...(typeId && { typeId }) };
-};
 
 interface TableViewPaneProps {
   view: OpenTableView;
@@ -52,7 +44,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
     () => sortConcepts(filterTable(all.values(), filter, context), layout.sorting, context),
     [all, filter, layout.sorting, context],
   );
-  const given = useMemo(() => givenTo(filter, context), [filter, context]);
+  const given = useMemo(() => givenByFilter(filter, context), [filter, context]);
 
   // What is selected in one table view is not selected in the next one.
   const [chosen, setChosen] = useState({ viewId: id, ids: NONE });
@@ -111,7 +103,7 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
               My fields
             </Button>
           )}
-          <Button size="sm" variant="danger" icon={Trash2} onClick={() => removeConcepts(selected)}>
+          <Button size="sm" variant="danger" icon={Trash2} onClick={() => conceptActions.remove(selectedIds)}>
             Delete
           </Button>
         </SelectionBar>

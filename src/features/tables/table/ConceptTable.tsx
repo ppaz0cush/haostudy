@@ -15,7 +15,7 @@ import {
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMoreColumns } from '../ColumnsButton';
 import { setColumns, shownColumns, TITLE } from '../columns';
-import { conceptMenu } from '../concept-menu';
+import { rowMenu } from '../concept-menu';
 import type { LayoutProps } from '../layouts';
 import { NewRow } from './NewRow';
 
@@ -167,7 +167,7 @@ export function ConceptTable({
       selection={selection}
       onSelectionChange={onSelectionChange}
       getMenu={(row, anchor) =>
-        conceptMenu(
+        rowMenu(
           selection.has(row.id) ? concepts.filter(({ id }) => selection.has(id)) : [row],
           { anchor, facts, rename: () => setRenamedId(row.id) },
         )

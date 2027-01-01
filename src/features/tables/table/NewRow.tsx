@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { transact } from '@/data';
-import { createConcept, filterTable, onOneLine, type TableContext } from '@/domain';
+import { createNewConcept, transact } from '@/data';
+import { filterTable, onOneLine, type TableContext } from '@/domain';
 import type { NewConceptGiven } from '@/features/concepts';
 import { openConcept } from '@/navigation';
 import { useUncommittedInput } from '@/shared/hooks/use-uncommitted-input';
@@ -22,7 +22,7 @@ export function NewRow({ view, context, given }: NewRowProps) {
     if (!title) return;
     setDraft('');
     const concept = transact({ label: `Create “${onOneLine(title)}”` }, (tx) =>
-      createConcept(tx, { ...given, title }),
+      createNewConcept(tx, { ...given, title }),
     );
     const isShown = filterTable([concept], view.filter, context).length > 0;
     toast({
