@@ -1,29 +1,28 @@
 # Status
 
-_Last updated: 2026-12-31. It only has what is true now, because Git has the history. A test limits its length._
+_Last updated: 2027-01-01. It only has what is true now, because Git has the history. A test limits its length._
 
-**Phase:** in daily use since 2026-12-26, on the website, which belongs to the user's own Cloudflare account. Everything that comes to `main` is published by itself. What was new last: `git fetch`, then `git log --first-parent -15 origin/main`, where each first line
-says what has changed for him. Look there first when he says that something is different since yesterday.
+**Phase:** the app was rebuilt on 2027-01-01 around one idea of the user: everything is a concept ([the model](model.md), [decision 0025](decisions/0025-everything-is-a-concept.md)). Main, Draft and the Wiki are gone. **The website still shows the version from before,
+with his old notes, until he says that the new one is to be published.** What was new last: `git fetch`, then `git log --first-parent -15 origin/main`, where each first line says what has changed for him. Look there first when he says that something is different since yesterday.
 
 ## What there is
 
-Everything in `openspec/specs` works, on the website and on a local server: concepts, questions and boards in tables or as cards in columns, with filters and saved views, long texts with drawings, templates that are pages themselves, boards as graphs or free drawings, which can be deleted with the concepts that are only on them, exploration,
-practice with a clock, search in everything with filters and templates of them, history and trash, several tabs and computers, backups. A text can be read with its outline, and has **diagrams** beside it: several layers, with a note for each box. **Mindmaps** are boards or parts of a text, arrange themselves or stay as he puts them, and lead to concepts ([decision 0023](decisions/0023-mindmaps.md)).
+Everything in `openspec/specs`. Two workspaces, **Tech** under `/tech` and **Life** under `/life`, completely separate and alike, except that only Tech is practiced: folders with table views, concepts with a page, topics as a tree, fields of his own, knowledge graphs, mindmaps and free drawings on the page of a concept,
+notes on words and nodes, lines between concepts, search, history and trash, several tabs and computers, backups. "How it works" in the settings explains all of it to him.
 
-There are three workspaces: the main one under `/main` ([decision 0019](decisions/0019-main-has-an-address.md)), **Draft** under `/draft` for ideas in life ([decision 0018](decisions/0018-draft.md)), and the **Wiki** under `/wiki` for system design, which only has texts
-with their diagrams ([decision 0022](decisions/0022-wiki-and-diagrams.md)). **Tech** and **Life** are being built beside them, and are to take their place ([the new model](redesign/model.md)). The first two share the kinds of connection ([decision 0021](decisions/0021-shared-kinds.md)). **Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected
-with the password. It sees everything, changes what he asks for except drawings, and each job can be undone ([ai.md](ai.md), [decision 0017](decisions/0017-only-the-user-draws.md)). Programs use everything with a key ([api.md](api.md)).
-
-Agents show him a version on a computer before it is published, and look into the data, back it up and compare it with tools ([maintenance.md](maintenance.md)).
+**Render** has pages of HTML that everybody with the link can open, at an address of their own ([decision 0020](decisions/0020-render.md)); it is no workspace, and no AI gets in. Every AI that speaks the open standard MCP can be connected with the password. It sees everything, changes what he asks for except drawings, lines and the
+status, and each job can be undone ([ai.md](ai.md)). Programs use everything with a key ([api.md](api.md)). `npm start` shows a version of the app on this computer with a folder of data ([maintenance.md](maintenance.md)).
 
 ## Now
 
 **Next:**
 
-1. He works with his real notes, on the website only. Fix what he finds first. Then the [backlog](BACKLOG.md).
-2. When he next uses "Undo all" in a long note, look with `wrangler tail` at how much computing that needs at Cloudflare ([testing.md](testing.md#performance)). Create nothing there only to measure it.
-3. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
-4. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
+1. He tries the new app on a local copy and says what he wants to be different. The UI will still change a lot.
+2. When he says "publish": [a new database](deployment.md#a-new-database). Before that, GitHub's checks have to pass.
+3. When he has looked at the new website: the old database, its files and its copies are deleted. The coordinator of 2027-01-01 has prepared it in `/root/haostudy-old`, with the export of his old notes (a single HTML file, also on his Windows computer). He copies by hand what he wants to keep.
+4. Tests for what is new. He has decided to build without them first. [testing.md](testing.md) says where they are behind and which come first.
+5. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
+6. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
 
 What the reviews of the project have left open is in the [backlog](BACKLOG.md) and, about security, in [security.md](security.md).
 
@@ -39,7 +38,7 @@ What the reviews of the project have left open is in the [backlog](BACKLOG.md) a
 - The free plan stores about 33,000 records a day. Restoring a larger backup goes on the next day, when the same file is chosen again.
 - Undo history ends when the app is closed. Ctrl+Z does not undo restoring an earlier text; the message and the history do.
 - Files that nothing uses any more stay (9 GB for everything), also the HTML of pages that were replaced or deleted.
-- The demo content for topics other than Redis was written by a smaller model and only spot-checked. Do not learn from it without verifying.
+- The example content is invented and need not be correct. He never reads it.
 
 ## Things to know
 
