@@ -76,6 +76,8 @@ behind it gives way first (`PageHeader`).
   can be taken back as one.
 - **Everything is in every workspace,** in Draft and in the Wiki as well, without any work, unless the user asks to hide it in one. What is about questions, practice or revision asks `HAS_QUESTIONS` before it shows itself, and what the Wiki does not
   have, such as boards and connections, asks `IS_WIKI` (`src/shared/config/space.ts`). In words, a concept is a wiki and a topic a tag there: `CONCEPT_WORDS`, `TOPIC_WORDS`.
+- **The page "How it works"** in the settings of Tech and Life says what is true now, in simple words: what is new or works in another way is in
+  `src/features/settings/how-it-works/chapters.tsx` as well.
 - **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
 
 ## Keyboard

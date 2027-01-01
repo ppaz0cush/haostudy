@@ -15,6 +15,7 @@ import { routes } from '@/navigation';
 import { IS_PRACTICED } from '@/shared/config/space';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Kbd } from '@/shared/ui/Kbd';
+import { Dot } from '@/shared/ui/Tag';
 import {
   Blocks,
   ComesAgain,
@@ -59,7 +60,7 @@ const WORDS: readonly Word[] = [
     ? [
         {
           name: 'Practice',
-          example: 'No, Partly, Good',
+          example: 'one by one',
           means:
             'Going through a table view one concept at a time: answer, look at the page, rate yourself.',
           leadsTo: {},
@@ -87,14 +88,14 @@ const WORDS: readonly Word[] = [
   },
   {
     name: 'Line',
-    example: 'Service uses Pod',
+    example: 'uses',
     means:
       'How two concepts relate. You see it as a solid arrow in a knowledge graph. Only you make it.',
     leadsTo: { Concept: 'joins two' },
   },
   {
     name: 'Page',
-    example: 'the inside of Pod',
+    example: 'inside of Pod',
     means: `The inside of a concept: a list of blocks.${IS_PRACTICED ? ' For a question, it is the answer.' : ''}`,
     leadsTo: { Block: 'has many' },
   },
@@ -146,7 +147,7 @@ const STATUSES: Readonly<Record<Status, string>> = {
 const FIELDS: Readonly<Record<string, { says: string; by: string }>> = {
   type: { says: 'What it is. You can add your own, for example “book”.', by: 'you or AI' },
   topics: { says: 'What it is about.', by: 'you or AI' },
-  status: { says: 'How good the page is.', by: 'only you' },
+  status: { says: 'How good the page is.', by: 'you' },
   priority: { says: 'How important it is.', by: 'you or AI' },
   result: { says: 'How well you knew it.', by: 'Practice' },
   practiced: { says: 'When you practiced it last.', by: 'Practice' },
@@ -439,8 +440,8 @@ export const CHAPTERS: readonly Chapter[] = [
             lost.
           </li>
           <li>
-            <b>The filter has simple buttons for every day,</b> and “Advanced” with and, or, not,
-            and groups. Both work with your own fields.
+            <b>The filter has simple buttons for every day.</b> “Advanced” has and, or, not and
+            groups, and also knows your own fields.
           </li>
           <li>
             <b>A new concept gets what the filter asks for,</b> for example the topic Kafka.
@@ -601,8 +602,13 @@ export const CHAPTERS: readonly Chapter[] = [
                 a dotted underline: it <NotedWords>repairs</NotedWords> them
               </span>,
             ],
-            ['A whole block: text, picture, code, drawing', '● at the side'],
-            ['A node, an arrow or a line', '●'],
+            [
+              'A whole block: text, picture, code, drawing',
+              <span key="block" className="inline-flex items-center gap-1.5">
+                <Dot tone="gray" /> at the side
+              </span>,
+            ],
+            ['A node, an arrow or a line', <Dot key="node" tone="gray" />],
           ]}
         />
         <ul>
@@ -649,7 +655,7 @@ export const CHAPTERS: readonly Chapter[] = [
             in the list, too.
           </li>
           <li>
-            <b>To find what you do not use,</b> filter by “Used in is equal to 0”.
+            <b>To find what you do not use,</b> choose “Used in is equal to 0” in “Advanced”.
           </li>
           <li>Text in a drawing needs no cleaning, because it goes with its drawing.</li>
         </ul>
@@ -665,18 +671,28 @@ export const CHAPTERS: readonly Chapter[] = [
           isPlain
           head={['AI can', 'AI can’t']}
           rows={[
-            ['read everything, also drawings', 'change anything in a drawing'],
             [
-              'make, change and delete concepts, pages, topics, fields, folders and table views',
+              'read your concepts, their pages and the words in drawings',
+              'change anything in a drawing',
+            ],
+            [
+              'make, change and delete concepts, pages and topics',
               'make, change or delete lines',
             ],
-            ['write notes on words and blocks of a page', 'change the status'],
+            [
+              'write notes on words and blocks of a page',
+              'for now: change fields, folders and table views',
+            ],
           ]}
         />
         <ul>
           <li>
             <b>You can undo everything that an AI did,</b> in{' '}
             <To to={routes.aiActivity()}>AI activity</To>.
+          </li>
+          <li>
+            <b>It is told to change the status only when you ask for it,</b> because only you know
+            how good a page is.
           </li>
           <li>
             <b>If you want something from it in a drawing,</b> ask for an image and paste it in

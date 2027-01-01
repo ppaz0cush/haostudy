@@ -1,7 +1,10 @@
 # settings
 
-What the user can choose, and what belongs to the whole app: appearance, topics, kinds of connection, templates, data and backups, access, updates.
+What the user can choose, and what belongs to the whole app: how it works, appearance, topics, kinds of connection, templates, data and backups, access, updates.
 
+- `how-it-works` is the page where the user looks when he has forgotten something, only in Tech and Life. **All of its sentences are in `chapters.tsx`**, and nowhere else. What the app knows itself (fields, types, statuses,
+  kinds of drawing, blocks, what a filter can ask, the orders of practice and their days, shortcuts) comes from the lists that the app uses (`from-the-app.tsx`), so only its meaning is written down. What is new there has no meaning until
+  somebody writes one; for a status, for what a field can hold and for an order of practice, the compiler asks for it. `WordsPicture` places the arrows itself: a new word needs a place in `PLACES`.
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
   computers and part of every backup (`src/data/settings.ts`).
 - `TopicSettings` and `ConnectionSettings` manage topics and kinds of connection. Both are workspace data, but the server keeps

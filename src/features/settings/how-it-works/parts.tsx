@@ -31,7 +31,7 @@ export const Table = ({ head, rows, isPlain = false }: TableProps) => (
     </thead>
     <tbody>
       {rows.map((cells, row) => (
-        <tr key={row} className="border-b border-line align-top">
+        <tr key={row} className="border-b border-line align-baseline">
           {cells.map((cell, column) => (
             <td
               key={column}
