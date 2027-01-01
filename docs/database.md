@@ -126,7 +126,7 @@ An unused column costs nothing; a lost one cannot be brought back. There was one
 them, and the user wanted them gone everywhere, so format 14 takes them out of every record, backup and earlier version. Their tables stay, because the version before reads them (`UNUSED_LISTS` in
 `server/records/definitions.ts`). They can go in two releases: one whose code does not mention them any more, and a later one whose migration drops them.
 
-What works differently after going back is said [at the end](#after-going-back). How to do it: [on the website](deployment.md#going-back), [on the own computer](maintenance.md#going-back-when-an-update-was-bad).
+What works differently after going back is said [at the end](#after-going-back). How to do it: [going back](deployment.md#going-back).
 
 ## Rebuilding a table
 
@@ -170,10 +170,7 @@ table has no references to others, because the version of the app before it does
 
 Nothing of the file that failed was applied, and those before it stay.
 
-**On the user's computer,** `npm start` says why, and does not start. When it was the disk or a sudden end, the next start goes on. When it is
-the migration, correct the file, because it was never applied, and try it with a copy first: `npm run tool -- restore <backup> --data <empty folder>`,
-then `npm start -- --data <that folder>`. The user is not affected: a new version is tried with a copy of the data first, and the version
-before keeps running with the data as it was.
+**On a computer,** `npm run dev` and `npm start` say why, and do not start. Correct the file, because it was never applied, and start again.
 
 **On the website,** the release names the file. When it says that only the answer got lost, change no file and start the release again.
 The app keeps running with the version before, because the new one is only deployed after its migrations. [Publishing](deployment.md#when-a-migration-fails)

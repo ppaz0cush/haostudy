@@ -38,9 +38,7 @@ const inList = (names: readonly string[]): string => names.map((name) => `'/${na
 const firstPart = (path: string): string =>
   `substr(${path}, 1, instr(substr(${path}, 2), '/'))`;
 
-/**
- * What `conceptOfLink` says in the domain: the concept that an address means, whatever it was before, and whichever website and workspace are in front. Null for every other address.
- */
+/** What `conceptOfLink` says in the domain: the concept that an address means, whichever website and workspace are in front. Null for every other address. */
 export const conceptAt = (address: string): string => `(
   SELECT iif(id <> '' AND substr(rest, length(id) + 1, 1) IN ('', '?', '#'), id, NULL) FROM (
     SELECT rest, ${idAtStart('rest')} AS id FROM (
@@ -54,7 +52,7 @@ export const conceptAt = (address: string): string => `(
             FROM (SELECT ${address} AS address)
           )
         )
-      ) WHERE kind IN (${inList(['concepts', 'questions', 'boards', 'templates'])})
+      ) WHERE kind = '/concepts'
     )
   )
 )`;

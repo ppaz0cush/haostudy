@@ -11,20 +11,18 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import type { TableLayout } from '@/domain';
 import { UI } from '../../config/ui-config';
 import { lineHeightOf, usePreferences } from '../../preferences';
 import { widthVariables } from './cell-style';
 import { DataTableHeader } from './DataTableHeader';
-import { DataTableGroupRow, DataTableRow } from './DataTableRow';
+import { DataTableRow } from './DataTableRow';
 import {
-  linesOfItems,
-  nearestRow,
+  linesOfRows,
   pageEnd,
   placeOf,
   visibleColumns,
-  type ArrangedRows,
   type DataTableColumn,
+  type TableLayout,
 } from './table-model';
 import { useRowControl, type RowControlProps } from './use-row-control';
 
@@ -38,13 +36,13 @@ export interface DataTableHandle {
 interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
   ref?: Ref<DataTableHandle>;
   label: string;
-  rows: ArrangedRows<T>;
+  /** In their order. */
+  rows: readonly T[];
   columns: readonly DataTableColumn<T>[];
   layout: TableLayout;
   onLayoutChange: (patch: Partial<TableLayout>) => void;
   /** The row shown in the side panel. */
   openId?: string | null;
-  onToggleGroup?: (key: string) => void;
   /** Tables with the same key resume at the same scroll position. */
   scrollKey: string;
   empty: ReactNode;
@@ -57,11 +55,11 @@ interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
 const scrollPositions = new Map<string, number>();
 const SCROLLBAR = 12;
 
-/** Virtualized table with sorting, grouping, resizable columns, selection and keyboard control. */
+/** Virtualized table with sorting, resizable columns, selection and keyboard control. */
 export function DataTable<T extends { id: string }>({
   ref,
   label,
-  rows: { items, orderedIds },
+  rows,
   columns: allColumns,
   layout,
   onLayoutChange,
@@ -69,7 +67,6 @@ export function DataTable<T extends { id: string }>({
   openId = null,
   selection,
   onSelectionChange,
-  onToggleGroup,
   getMenu,
   onRowKey,
   scrollKey,
@@ -82,25 +79,27 @@ export function DataTable<T extends { id: string }>({
   const rowHeight = UI.table.rowHeight[usePreferences((state) => state.density)];
   const idPrefix = useId();
   const scroller = useRef<HTMLDivElement>(null);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const orderedIds = useMemo(() => rows.map(({ id }) => id), [rows]);
   const columns = useMemo(() => visibleColumns(allColumns, layout), [allColumns, layout]);
   const lineHeight = lineHeightOf(usePreferences((state) => state.interfaceScale));
   const heights = useMemo(
-    () => linesOfItems(items, columns).map((lines) => rowHeight + (lines - 1) * lineHeight),
-    [items, columns, rowHeight, lineHeight],
+    () => linesOfRows(rows, columns).map((lines) => rowHeight + (lines - 1) * lineHeight),
+    [rows, columns, rowHeight, lineHeight],
   );
   /** Another function makes the virtualizer compute the place of every row again. So it is a new one exactly when a height has changed. */
   const rowsToPlace = useMemo(
     () => ({
-      keyOf: (index: number) => items[index]?.key ?? index,
+      keyOf: (index: number) => rows[index]?.id ?? index,
       heightOf: (index: number) => heights[index] ?? rowHeight,
     }),
-    [items, heights, rowHeight],
+    [rows, heights, rowHeight],
   );
 
-  const activeIndex = items.findIndex((item) => item.key === activeKey);
+  const activeIndex = orderedIds.indexOf(activeId ?? '');
+  const activeRow = rows[activeIndex];
   const virtualizer = useVirtualizer({
-    count: items.length,
+    count: rows.length,
     getScrollElement: () => scroller.current,
     estimateSize: rowsToPlace.heightOf,
     overscan: UI.table.overscan,
@@ -117,51 +116,46 @@ export function DataTable<T extends { id: string }>({
     scrollPaddingEnd: UI.table.headerHeight + SCROLLBAR,
   });
   /** The rows when the active one was last among them. An edit can move it out of the table. */
-  const itemsWithActive = useRef(items);
+  const rowsWithActive = useRef(rows);
   useEffect(() => {
-    if (activeIndex >= 0) itemsWithActive.current = items;
+    if (activeIndex >= 0) rowsWithActive.current = rows;
   });
 
   // Follow the side panel when it steps to another item.
   const revealOpenRow = useEffectEvent((id: string) => {
-    const index = items.findIndex((item) => item.kind === 'row' && item.row.id === id);
-    const item = items[index];
-    if (!item || (items[activeIndex]?.kind === 'row' && activeRow?.id === id)) return;
-    setActiveKey(item.key);
+    const index = orderedIds.indexOf(id);
+    if (index < 0 || activeId === id) return;
+    setActiveId(id);
     virtualizer.scrollToIndex(index, { align: 'auto' });
   });
   useEffect(() => {
     if (openId) revealOpenRow(openId);
   }, [openId]);
 
-  const activeItem = items[activeIndex];
-  const activeRow = activeItem?.kind === 'row' ? activeItem.row : undefined;
-
-  const moveTo = (index: number, step: 1 | -1, extend: boolean) => {
-    const target = nearestRow(items, index, step);
-    const item = items[target];
-    if (item?.kind !== 'row') return;
-    if (extend) control.extendTo(activeRow, item.row);
-    setActiveKey(item.key);
+  const moveTo = (index: number, extend: boolean) => {
+    const target = Math.max(0, Math.min(rows.length - 1, index));
+    const row = rows[target];
+    if (!row) return;
+    if (extend) control.extendTo(activeRow, row);
+    setActiveId(row.id);
     virtualizer.scrollToIndex(target, { align: 'auto' });
   };
 
   /** Without an active row, the keys go on between the rows where the last one was. */
-  const place = () =>
-    activeItem ? activeIndex : placeOf(activeKey, itemsWithActive.current, items);
-  const placeBelow = () => (activeItem ? activeIndex + 1 : place());
+  const place = () => (activeRow ? activeIndex : placeOf(activeId, rowsWithActive.current, rows));
+  const placeBelow = () => (activeRow ? activeIndex + 1 : place());
 
   const focusRow = (index: number) => {
     scroller.current?.focus({ preventScroll: true });
-    moveTo(index, 1, false);
+    moveTo(index, false);
   };
   useImperativeHandle(ref, () => ({
     focusFirst: () => focusRow(0),
     focusNext: () => focusRow(placeBelow()),
   }));
 
-  const cellOf = (key: string, columnId: string): HTMLElement => {
-    const row = document.getElementById(`${idPrefix}${key}`);
+  const cellOf = (id: string, columnId: string): HTMLElement => {
+    const row = document.getElementById(`${idPrefix}${id}`);
     return (
       row?.querySelector<HTMLElement>(`[data-column="${columnId}"]`) ?? row ?? scroller.current!
     );
@@ -174,31 +168,26 @@ export function DataTable<T extends { id: string }>({
     onOpen,
     getMenu,
     onRowKey,
-    activate: setActiveKey,
+    activate: setActiveId,
     focus: () => scroller.current?.focus({ preventScroll: true }),
-    cellOf: (key, columnId) => cellOf(key, columnId || (columns[0]?.id ?? '')),
+    cellOf: (id, columnId) => cellOf(id, columnId || (columns[0]?.id ?? '')),
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     const room = (scroller.current?.clientHeight ?? 0) - 2 * rowHeight;
-    const moves: Record<string, [index: number, step: 1 | -1]> = {
-      ArrowDown: [placeBelow(), 1],
-      ArrowUp: [place() - 1, -1],
-      PageDown: [pageEnd(heights, place(), 1, room), 1],
-      PageUp: [pageEnd(heights, place(), -1, room), -1],
-      Home: [0, 1],
-      End: [items.length - 1, -1],
+    const moves: Record<string, number> = {
+      ArrowDown: placeBelow(),
+      ArrowUp: place() - 1,
+      PageDown: pageEnd(heights, place(), 1, room),
+      PageUp: pageEnd(heights, place(), -1, room),
+      Home: 0,
+      End: rows.length - 1,
     };
     if (event.key in moves && !event.altKey) {
       event.preventDefault();
-      moveTo(...moves[event.key]!, event.shiftKey);
-    } else {
-      control.onKey(
-        event,
-        activeItem && activeRow ? { key: activeItem.key, row: activeRow } : null,
-      );
-    }
+      moveTo(moves[event.key]!, event.shiftKey);
+    } else control.onKey(event, activeRow);
   };
 
   const selectedVisible = orderedIds.filter((id) => selection.has(id)).length;
@@ -212,7 +201,7 @@ export function DataTable<T extends { id: string }>({
       aria-label={label}
       aria-rowcount={orderedIds.length}
       aria-multiselectable
-      aria-activedescendant={activeItem ? `${idPrefix}${activeItem.key}` : undefined}
+      aria-activedescendant={activeRow ? `${idPrefix}${activeRow.id}` : undefined}
       onKeyDown={onKeyDown}
       onScroll={({ currentTarget: grid }) => {
         scrollPositions.set(scrollKey, grid.scrollTop);
@@ -236,35 +225,22 @@ export function DataTable<T extends { id: string }>({
           onToggleAll={() => onSelectionChange(allSelected ? new Set() : new Set(orderedIds))}
           end={headerEnd}
         />
-        {items.length === 0 ? (
+        {rows.length === 0 ? (
           empty
         ) : (
           <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {
-              const item = items[virtualRow.index];
-              if (!item) return null;
-              if (item.kind === 'group') {
-                return (
-                  <DataTableGroupRow
-                    key={item.key}
-                    item={item}
-                    offset={virtualRow.start}
-                    height={rowHeight}
-                    onToggle={() => onToggleGroup?.(item.group.key)}
-                  />
-                );
-              }
-              const { row, key } = item;
+              const row = rows[virtualRow.index];
+              if (!row) return null;
               return (
                 <DataTableRow
-                  key={key}
-                  id={`${idPrefix}${key}`}
-                  itemKey={key}
+                  key={row.id}
+                  id={`${idPrefix}${row.id}`}
                   row={row}
                   columns={columns}
                   offset={virtualRow.start}
                   height={virtualRow.size}
-                  active={key === activeKey}
+                  active={row.id === activeId}
                   open={row.id === openId}
                   selected={selection.has(row.id)}
                   actions={control.actions}

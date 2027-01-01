@@ -32,6 +32,8 @@ export function toPage<T>(items: T[], total: number, offset: number, isComplete 
 interface List<K extends TableName, T> extends PageRequest {
   table: K;
   conditions?: readonly Condition[];
+  /** What has to stand in front of a statement with these conditions, in the same batch. */
+  before?: readonly D1PreparedStatement[];
   /** Has to be unambiguous. Otherwise a record could be on two pages, or on none. */
   order: string;
   also?: Selection['also'];
@@ -43,11 +45,12 @@ interface List<K extends TableName, T> extends PageRequest {
 /** One page of the records that meet all conditions. */
 export async function listPage<K extends TableName, T>(
   db: D1Database,
-  { table, conditions = [], order, also, isComplete, limit, offset, convert }: List<K, T>,
+  { table, conditions = [], before = [], order, also, isComplete, limit, offset, convert }: List<K, T>,
 ): Promise<Page<T>> {
   const { sql, values } = allOf(conditions);
   const matching = `FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND ${sql}`;
-  const [counted, found] = await db.batch([
+  const results = await db.batch([
+    ...before,
     db.prepare(`SELECT count(*) AS total ${matching}`).bind(...values),
     // Only the records of this page are put together, instead of all before sorting.
     prepareSelection(db, {
@@ -60,6 +63,7 @@ export async function listPage<K extends TableName, T>(
       rest: `ORDER BY ${order}`,
     }),
   ]);
+  const [counted, found] = results.slice(before.length);
   const [{ total } = { total: 0 }] = (counted?.results ?? []) as { total: number }[];
   const items = parseRows<K>(found).map(convert);
   return toPage(items, total, offset, isComplete);

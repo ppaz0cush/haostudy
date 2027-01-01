@@ -113,7 +113,7 @@ function setStacks(scope: string, patch: Partial<Stacks>) {
 export interface TransactOptions {
   /** Names the action in undo messages, for example "Delete concept". */
   label: string;
-  /** The history it belongs to. Each board has its own, so that boards stay independent. */
+  /** The history it belongs to. Most of what is done belongs to the general one. */
   scope?: string;
   /** Consecutive transactions with the same key within a moment become one undo step. */
   mergeKey?: string;
@@ -122,9 +122,8 @@ export interface TransactOptions {
   restoresDates?: ChangeSet['restoresDates'];
 }
 
-/** The general history, for everything that is not done on a board. */
+/** The general history. */
 export const APP_SCOPE = 'app';
-export const boardScope = (boardId: Id): string => `board:${boardId}`;
 
 /** Collects what is to become of texts and drawings. */
 function stageContents(): Contents & { steps: () => ContentStep[] } {
@@ -213,13 +212,13 @@ export function transact<T>(
     changedAt: turn,
     latestId: entry.id,
   });
-  // Every page shows the general history, and there nobody can see what was done on a board since.
+  // Every page shows the general history, and there nobody can see what was done elsewhere since.
   if (scope !== APP_SCOPE) setStacks(APP_SCOPE, { redo: [] });
   return result;
 }
 
 /**
- * Changes a text from outside of its editor, such as a heading in the outline or a layer of a diagram. It is a step of the general history; null is for what the
+ * Changes a text from outside of its editor, such as a heading in the outline. It is a step of the general history; null is for what the
  * user takes back in another way, such as in the editor of a note.
  */
 export function changeText(
@@ -260,7 +259,7 @@ function isDrawnOn(id: Id): boolean {
 /** Whether taking a step back would take away what somebody has written or drawn since. */
 function isInTheWay(content: ContentStep): boolean {
   switch (content.kind) {
-    // As with a board: whoever has drawn in a new layer does not want to lose that with the step before.
+    // Whoever has drawn in a new drawing does not want to lose that with the step before.
     case 'text':
       return removesDrawnSince(content);
     case 'new text': {
@@ -379,7 +378,7 @@ export interface UndoResult {
 
 /**
  * Undoes the newest step of these histories. Returns null when there is nothing to undo, which
- * includes that the creation of `openId`, the board on the screen, comes next.
+ * includes that the creation of `openId`, the concept on the screen, comes next.
  */
 export const undo = (scopes: Scopes = APP_SCOPE, openId?: Id): UndoResult | null =>
   step('undo', scopes, openId);

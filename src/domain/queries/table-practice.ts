@@ -3,14 +3,13 @@ import type { Concept } from '../entities/concept';
 import type { Rating } from '../entities/practice-result';
 import type { TablePracticeOrder } from '../entities/table-view';
 import { dayOf } from './date-filter';
-import { shuffle } from './practice';
 import { forgottenSince, resultOf, type ResultFilterValue } from './table-filter';
 
 /** After how many days a concept comes again when everything is mixed. Tomorrow is the first of them, however late it is. */
 export const COMES_AGAIN_AFTER: Readonly<Record<Rating, number>> = { no: 1, partly: 3, good: 7 };
 
 /** From the weakest to the best. What was never practiced is better than what the user did not know. */
-const STRENGTH: Readonly<Record<ResultFilterValue, number>> = {
+export const STRENGTH: Readonly<Record<ResultFilterValue, number>> = {
   no: 0,
   never: 1,
   partly: 2,
@@ -64,4 +63,13 @@ function weakestFirst(concepts: readonly Concept[], strengthOf: (concept: Concep
         (a.concept.practicedAt ?? '').localeCompare(b.concept.practicedAt ?? ''),
     )
     .map(({ concept }) => concept);
+}
+
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [result[index], result[other]] = [result[other]!, result[index]!];
+  }
+  return result;
 }

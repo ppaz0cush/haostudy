@@ -11,7 +11,7 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { RenderPage } from '@/contract';
 import { createRenderArchive, loadRenderPages } from '@/data/render';
-import { containsWords, queryWords, type TableLayout } from '@/domain';
+import { containsWords, queryWords } from '@/domain';
 import { useRecheck } from '@/shared/hooks/use-recheck';
 import { chooseFiles } from '@/shared/lib/choose-files';
 import { downloadArchive } from '@/shared/lib/download';
@@ -19,7 +19,13 @@ import { plural } from '@/shared/lib/format';
 import { completesSequence, keyOf, SHORTCUTS, useClipboard, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { Segmented } from '@/shared/ui/controls';
-import { arrangeRows, DataTable, useTableKeys, type DataTableHandle } from '@/shared/ui/data-table';
+import {
+  DataTable,
+  sortRows,
+  useTableKeys,
+  type DataTableHandle,
+  type TableLayout,
+} from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import { SearchInput } from '@/shared/ui/Input';
 import { openMenu } from '@/shared/ui/overlays';
@@ -37,12 +43,10 @@ import { Uploads } from './Uploads';
 import { useDroppedFiles } from './use-dropped-files';
 
 const NEWEST_FIRST: TableLayout = {
-  display: 'table',
   sorting: [{ id: 'created', desc: true }],
   hiddenColumns: [],
   columnOrder: [],
   columnWidths: {},
-  groupBy: null,
 };
 const NONE: ReadonlySet<string> = new Set();
 
@@ -240,7 +244,7 @@ export function PageList({ pages, switcher }: PageListProps) {
       <DataTable<RenderPage>
         ref={table}
         label="Pages"
-        rows={arrangeRows(rows, columns, layout)}
+        rows={sortRows(rows, columns, layout.sorting)}
         columns={columns}
         layout={layout}
         onLayoutChange={(patch) => setLayout((current) => ({ ...current, ...patch }))}

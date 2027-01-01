@@ -1,7 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
-import { SPACES, type Space } from '@/domain';
-import { UNUSED_LISTS } from '../../server/records/definitions.ts';
+import type { Space } from '@/domain';
 import { STATUS_IN } from '../../server/workspaces/workspaces.ts';
 import { sha256Of } from '../checksum.ts';
 import type { Source } from './source.ts';
@@ -50,13 +49,11 @@ const BOOKKEEPING = [
 ];
 /** They belong to no workspace, so what the settings download does not have them. */
 const BESIDE_WORKSPACES = ['render_pages'];
-/** An old database can still have something in them that no record knows any more. */
-const UNUSED = Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table));
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
 
-/** Whose present data both have. What the settings of the main workspace download, and `data.json`, has no other. */
-export const spacesIn = (...sources: readonly Pick<Source, 'contains'>[]): readonly Space[] =>
-  sources.some(({ contains }) => contains === 'content') ? ['main'] : SPACES;
+/** Whose present data both have. */
+export const sharedSpaces = (one: Source, other: Source): readonly Space[] =>
+  one.spaces.filter((space) => other.spaces.includes(space));
 
 /**
  * Compares two databases row by row, value by value and position by position. SQLite does it, because it compares numbers
@@ -71,12 +68,12 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
       ![
         MIGRATIONS_TABLE,
         ...NOT_COPIED_TABLES,
-        ...(scope === 'content' ? [...BOOKKEEPING, ...BESIDE_WORKSPACES, ...UNUSED] : []),
+        ...(scope === 'content' ? [...BOOKKEEPING, ...BESIDE_WORKSPACES] : []),
       ].includes(name);
     const old = readTables(before.db).filter(isCompared);
     const present = readTables(after.db).filter(isCompared);
     const newColumns: string[] = [];
-    const spaces = scope === 'content' ? spacesIn(before, after) : null;
+    const spaces = scope === 'content' ? sharedSpaces(before, after) : null;
     const tables = old.map((table): TableComparison => {
       const other = present.find(({ name }) => name === table.name);
       if (!other) return tableIsGone(before.db, table.name);

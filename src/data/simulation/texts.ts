@@ -1,14 +1,6 @@
-import {
-  createBoard,
-  updateAttempt,
-  updateConcepts,
-  updateQuestions,
-  type DocBlock,
-  type DrawingContent,
-  type Id,
-} from '@/domain';
+import { updateConcepts, type DocBlock, type DrawingContent, type Id } from '@/domain';
 import { runIn } from '../testing-computer';
-import { pickAttempt, pickConcept, pickQuestion } from './records';
+import { pickConcept } from './records';
 import { without, wordsIn } from './typed-words';
 import type { OpenTab, World } from './world';
 
@@ -51,27 +43,13 @@ function nest(blocks: DocBlock[], at: number): DocBlock[] {
   return blocks.toSpliced(at - 1, 2, parent);
 }
 
-interface TextOwner {
-  collection: 'concepts' | 'questions' | 'attempts';
-  id: Id;
-}
+type TextOwner = Id;
 
-const textOf = ({ app }: OpenTab, { collection, id }: TextOwner) => {
-  const { attempts, concepts, questions } = app.useEntities.getState();
-  if (collection === 'questions') return questions.get(id)?.answerDocumentId;
-  return (collection === 'attempts' ? attempts : concepts).get(id)?.documentId;
-};
+const textOf = ({ app }: OpenTab, id: TextOwner) =>
+  app.useEntities.getState().concepts.get(id)?.documentId;
 
-const PICK = { concepts: pickConcept, questions: pickQuestion, attempts: pickAttempt };
-
-function pickOwner(world: World, tab: OpenTab): TextOwner | null {
-  const collection = world.random.pick([
-    ...(['concepts', 'concepts', 'concepts', 'concepts'] as const),
-    ...(['questions', 'questions', 'attempts'] as const),
-  ])!;
-  const record = PICK[collection](world, tab);
-  return record ? { collection, id: record.id } : null;
-}
+const pickOwner = (world: World, tab: OpenTab): TextOwner | undefined =>
+  pickConcept(world, tab)?.id;
 
 /** The blocks of a text, or null when it cannot be loaded, so that nobody can write in it. */
 async function openText(world: World, tab: OpenTab, owner: TextOwner): Promise<DocBlock[] | null> {
@@ -90,12 +68,10 @@ function save(tab: OpenTab, owner: TextOwner, blocks: DocBlock[], basedOn: DocBl
     app.saveDocument(existing, blocks, basedOn);
     return existing;
   }
-  const documentId = app.createDocument(owner.id, blocks, basedOn);
-  app.transact({ label: 'Write', undoable: false }, (tx) => {
-    if (owner.collection === 'concepts') updateConcepts(tx, [owner.id], { documentId });
-    else if (owner.collection === 'attempts') updateAttempt(tx, owner.id, { documentId });
-    else updateQuestions(tx, [owner.id], { answerDocumentId: documentId });
-  });
+  const documentId = app.createDocument(owner, blocks, basedOn);
+  app.transact({ label: 'Write', undoable: false }, (tx) =>
+    updateConcepts(tx, [owner], { documentId }),
+  );
   return documentId;
 }
 
@@ -111,7 +87,7 @@ export async function writeText(world: World, tab: OpenTab): Promise<void> {
     tab.handOver = null;
     tab.app.removeWaitingInput(field);
     // What others have added to the text since then is not part of `before`, so it has to stay.
-    world.act(tab, `writes in the text of ${owner.id}`, 'deletes', () => {
+    world.act(tab, `writes in the text of ${owner}`, 'deletes', () => {
       world.noteAuthor(save(tab, owner, after, before), tab.name);
     });
     const written = without(wordsIn(after), wordsIn(before));
@@ -131,7 +107,7 @@ export async function addFile(world: World, tab: OpenTab): Promise<void> {
   const before = owner && (await openText(world, tab, owner));
   if (!before) return;
   const name = world.words.invent('file');
-  world.act(tab, `adds a file to the text of ${owner.id}`, 'deletes', () => {
+  world.act(tab, `adds a file to the text of ${owner}`, 'deletes', () => {
     const url = tab.app.addAttachment(new File([name], name, { type: 'image/png' }));
     const image = { ...paragraph(name), type: 'image', props: { url, name }, content: undefined };
     world.noteAuthor(save(tab, owner, [...before, image], before), tab.name);
@@ -150,19 +126,6 @@ export function addDrawing(world: World, tab: OpenTab): void {
   const content = drawingOf(world.words.invent('drawing'));
   world.act(tab, 'creates a drawing', 'replaces', () => {
     world.drawings.add(tab.app.createDrawing(content));
-  });
-}
-
-/** A board that is a drawing, which other steps draw in, delete and bring back. */
-export function addDrawnBoard(world: World, tab: OpenTab): void {
-  const content = drawingOf(world.words.invent('drawing'));
-  const name = world.words.invent('board');
-  world.act(tab, 'creates a board to draw on', 'replaces', () => {
-    const drawingId = tab.app.createDrawing(content);
-    world.drawings.add(drawingId);
-    tab.app.transact({ label: 'Create board' }, (tx) =>
-      createBoard(tx, { name, drawingIds: [drawingId] }),
-    );
   });
 }
 

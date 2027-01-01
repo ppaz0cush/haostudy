@@ -1,5 +1,7 @@
 import { openAsBlob, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { SPACES, type Space } from '@/domain';
+import { BACKUP_APPS } from '@/data/backup';
 import { openZip } from '@/data/zip';
 import { Refusal } from '../command.ts';
 
@@ -7,8 +9,10 @@ import { Refusal } from '../command.ts';
 export type Contents = ReadonlyMap<string, () => Promise<Blob>>;
 
 export const MANIFEST_PATH = 'manifest.json';
-export const DATA_PATH = 'data.json';
 export const DUMP_PATH = 'database.sql';
+/** In what Settings downloads, and in the folder of each workspace in a complete backup. */
+export const DATA_PATH = 'data.json';
+export const dataPathOf = (space: Space): string => `${space}/${DATA_PATH}`;
 
 /** Fails when an archive is not complete. Whether a file in it is damaged turns out when it is read. */
 export async function openContents(path: string): Promise<Contents> {
@@ -42,7 +46,7 @@ const readFolder = (path: string): Contents =>
 
 /** Whoever packs an unpacked backup again usually puts its folder into the archive. */
 function withoutFolder(contents: Contents): Contents | null {
-  const marker = [MANIFEST_PATH, DATA_PATH, DUMP_PATH]
+  const marker = [MANIFEST_PATH, DUMP_PATH, DATA_PATH]
     .flatMap((name) =>
       [...contents.keys()]
         .filter((path) => `/${path}`.endsWith(`/${name}`))
@@ -55,6 +59,23 @@ function withoutFolder(contents: Contents): Contents | null {
       .filter(([path]) => path.startsWith(marker))
       .map(([path, read]) => [path.slice(marker.length), read]),
   );
+}
+
+/** The workspaces whose present data is in it: both, or the one where somebody has downloaded it in Settings. */
+export async function spacesIn(contents: Contents): Promise<readonly Space[]> {
+  const inFolders = SPACES.filter((space) => contents.has(dataPathOf(space)));
+  if (inFolders.length > 0) return inFolders;
+  const { app } = parseOrEmpty((await readText(contents, DATA_PATH)) ?? '');
+  // Whoever reads it says what is wrong with any other.
+  return [SPACES.find((space) => BACKUP_APPS[space] === app) ?? SPACES[0]];
+}
+
+export function parseOrEmpty(text: string): Readonly<Record<string, unknown>> {
+  try {
+    return (JSON.parse(text) ?? {}) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }
 
 export const readText = async (contents: Contents, path: string): Promise<string | null> => {

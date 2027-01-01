@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { TableName } from '@/contract';
-import { SPACES, spaceAt, type Space } from '@/domain';
+import { FIRST_SPACE, formerSpaceAt, SPACES, splitPath, type Space } from '@/domain';
 import { openJob } from '../activity/jobs';
 import { actorOf } from '../auth/access';
 import type { Session } from '../auth/sessions';
@@ -56,8 +56,8 @@ interface Definition<S extends z.ZodObject, C extends ToolContext, E extends Eff
   output?: z.ZodObject;
   /** Is said together with what is wrong with an input. For what an AI could not guess, such as why it cannot do something here. */
   ifWrong?: string;
-  /** The others have nothing like it, or it is the same in all workspaces. All other tools can be used for each of them. */
-  isOnlyForMain?: true;
+  /** It is about no workspace, such as the settings. All other tools can be used for each of them. */
+  isForAll?: true;
   /** What it is all about, if not every workspace has that. Where there is none, an AI hears why instead of "not found". */
   about?: TableName;
   /** What an AI can do with it instead of using the API. A test names the routes that no tool has. */
@@ -69,27 +69,24 @@ export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
 const workspace = z.enum(SPACES).optional().meta({
   description:
-    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for ideas in life, such as finances. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic. "tech" and "life": Tech and Life, which are to take the place of all others',
+    '"tech" if you leave it out. "life" only when the user speaks of Life, and then with every call: what he keeps for his life, such as finances. Nothing is practiced there, and nothing of one is ever found in the other',
 });
 
 /** What a tool calls the thing that it is about, which can be an address. */
 const ADDRESSES = ['id', 'of'];
-/** The workspace that an address among them leads to. One without a workspace in it says nothing about that. */
+/** The workspace that an address among them names. One without a workspace in it says nothing about that. */
 const spaceOfAddress = (given: Record<string, unknown>): Space | undefined =>
   ADDRESSES.flatMap((name) => {
     const address = given[name];
     if (typeof address !== 'string' || !address.includes('/')) return [];
-    return spaceAt(URL.parse(address.trim(), 'http://localhost')?.pathname ?? '');
-  }).find((space) => space !== 'main');
+    const path = URL.parse(address.trim(), 'http://localhost')?.pathname ?? '';
+    return splitPath(path).space ?? formerSpaceAt(path) ?? [];
+  })[0];
 
 /** Where else something can be, because nobody would guess it. */
 const ELSEWHERE: Readonly<Record<Space, string>> = {
-  main: 'If it is in Draft or in the Wiki, send `workspace`: "draft" or "wiki", and for Tech or Life "tech" or "life"',
-  draft:
-    'This was about Draft. For the main workspace, leave `workspace` out, and for the Wiki send "wiki"',
-  wiki: 'This was about the Wiki. For the main workspace, leave `workspace` out, and for Draft send "draft"',
-  tech: 'This was about Tech. For Life send "life", and for the main workspace, leave `workspace` out',
-  life: 'This was about Life. For Tech send "tech", and for the main workspace, leave `workspace` out',
+  tech: 'This was about Tech. If it is in Life, send `workspace`: "life"',
+  life: 'This was about Life. If it is in Tech, leave `workspace` out',
 };
 const explain = (error: unknown, space: Space): unknown =>
   error instanceof ApiError && error.code === 'not_found'
@@ -101,11 +98,10 @@ export const forEachWorkspace = (tool: Tool): Tool => ({
   ...tool,
   input: tool.input.extend({ workspace }),
   async run(context, { workspace: chosen, ...given }) {
-    const space = spaceOfAddress(given) ?? (chosen as Space | undefined) ?? 'main';
+    const space = spaceOfAddress(given) ?? (chosen as Space | undefined) ?? FIRST_SPACE;
     const why = tool.about && whyNever(space, tool.about);
     if (why) throw new ApiError('bad_request', `Nothing was done. ${why}`);
     try {
-      if (space === 'main') return await tool.run(context, given);
       const answer = await tool.run({ ...context, space, env: inSpace(context.env, space) }, given);
       const { value, content } = answer instanceof Answer ? answer : new Answer(answer);
       return new Answer({ workspace: space, ...value }, ...content);
@@ -118,7 +114,7 @@ export const forEachWorkspace = (tool: Tool): Tool => ({
 /** A tool that only reads. The compiler knows the input inside of the definition, and nobody has to know it outside. */
 export const defineTool = <S extends z.ZodObject>(
   definition: Definition<S, ToolContext, 'reads'>,
-): Tool => (definition.isOnlyForMain ? definition : forEachWorkspace(definition));
+): Tool => (definition.isForAll ? definition : forEachWorkspace(definition));
 
 interface ChangeContext extends ToolContext {
   /** Everything has to be saved with it (`edit`), so that the user can take back the whole job. */
@@ -161,5 +157,5 @@ export const defineChange = <S extends z.ZodObject>({
       return { job: opened.id, ...answer };
     },
   };
-  return rest.isOnlyForMain ? tool : forEachWorkspace(tool);
+  return rest.isForAll ? tool : forEachWorkspace(tool);
 };

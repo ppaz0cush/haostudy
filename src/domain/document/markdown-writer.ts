@@ -1,6 +1,5 @@
 import type { DocBlock, DocTable } from '../entities/document';
 import { CALLOUT_BLOCK, calloutKind } from './callouts';
-import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from './diagrams';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { longerThanIn, writeInline, writeNoteSign } from './inline-markdown';
 import { inlineToText } from './inline-text';
@@ -36,8 +35,7 @@ function writeBlocks(blocks: readonly DocBlock[]): string[] {
 function writeWithChildren(block: DocBlock, number: number): string[] {
   const children = writeBlocks(block.children);
   if (block.type === CALLOUT_BLOCK) return writeCallout(block, children);
-  // A note of a diagram is a title with a text below it as well, and is one of many.
-  if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) return writeFoldable(block, children);
+  if (isFoldable(block)) return writeFoldable(block, children);
   const lines = writeBlock(block);
   // Without an empty line, a paragraph would continue the text above it.
   const isInnerList = isListItem(block) && isListItem(block.children[0]);
@@ -103,10 +101,6 @@ function writeOwn(block: DocBlock): string[] {
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
     case DRAWING_BLOCK:
       return [`![${String(props.caption ?? '')}](${drawingUrl(String(props.drawingId ?? ''))})`];
-    case DIAGRAM_BLOCK: {
-      const name = String(props.name ?? '').trim();
-      return name ? [writeInline([{ type: 'text', text: name, styles: { bold: true } }])] : [];
-    }
     case 'divider':
       return ['---'];
     case 'video':

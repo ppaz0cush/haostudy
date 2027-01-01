@@ -1,5 +1,4 @@
 import { NODE_SHAPES, type NodeShape, type Preferences } from '@/domain';
-import { IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { setPreferences, usePreferences } from '@/shared/preferences';
 import { Segmented, Stepper, Switch } from '@/shared/ui/controls';
@@ -95,57 +94,49 @@ export function AppearanceSettings() {
           ]}
         />
       </SettingGroup>
-      {!IS_WIKI && (
-        <SettingGroup title={IS_NEW ? 'Drawings and exploration' : 'Boards and exploration'}>
-          <ChoiceRow
-            name="boardLabels"
-            label={IS_NEW ? 'Words of lines' : 'Connection labels'}
-            description={
-              IS_NEW
-                ? '“When needed” shows your own words, and the kinds on hover or selection.'
-                : '“When needed” shows custom labels, and the others on hover or selection.'
-            }
-            options={[
-              { value: 'auto', label: 'When needed' },
-              { value: 'always', label: 'Always' },
-            ]}
-          />
-          <SettingRow label="Shape of new concepts">
-            <select
-              aria-label="Shape of new concepts"
-              value={newNodeShape}
-              onChange={(event) =>
-                setPreferences({ newNodeShape: event.target.value as NodeShape })
-              }
-              className="h-7 rounded-md border border-line-strong bg-raised px-1.5"
-            >
-              {NODE_SHAPES.map((shape) => (
-                <option key={shape} value={shape}>
-                  {capitalize(shape)}
-                </option>
-              ))}
-            </select>
-          </SettingRow>
-          <SwitchRow name="boardGrid" label="Show grid" />
-          <SwitchRow name="boardSnap" label="Snap to grid" />
-          <SwitchRow name="boardMinimap" label="Show overview map" />
-          <SettingRow
-            label="Exploration starts with"
-            description="How far from a concept its surroundings are shown at first."
+      <SettingGroup title="Drawings and exploration">
+        <ChoiceRow
+          name="boardLabels"
+          label="Words of lines"
+          description="“When needed” shows your own words, and the kinds on hover or selection."
+          options={[
+            { value: 'auto', label: 'When needed' },
+            { value: 'always', label: 'Always' },
+          ]}
+        />
+        <SettingRow label="Shape of new concepts">
+          <select
+            aria-label="Shape of new concepts"
+            value={newNodeShape}
+            onChange={(event) => setPreferences({ newNodeShape: event.target.value as NodeShape })}
+            className="h-7 rounded-md border border-line-strong bg-raised px-1.5"
           >
-            <Stepper
-              label="Steps"
-              value={explorationDepth}
-              min={1}
-              max={3}
-              format={(steps) => plural(steps, 'step')}
-              onValueChange={(next) =>
-                setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
-              }
-            />
-          </SettingRow>
-        </SettingGroup>
-      )}
+            {NODE_SHAPES.map((shape) => (
+              <option key={shape} value={shape}>
+                {capitalize(shape)}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SwitchRow name="boardGrid" label="Show grid" />
+        <SwitchRow name="boardSnap" label="Snap to grid" />
+        <SwitchRow name="boardMinimap" label="Show overview map" />
+        <SettingRow
+          label="Exploration starts with"
+          description="How far from a concept its surroundings are shown at first."
+        >
+          <Stepper
+            label="Steps"
+            value={explorationDepth}
+            min={1}
+            max={3}
+            format={(steps) => plural(steps, 'step')}
+            onValueChange={(next) =>
+              setPreferences({ explorationDepth: next as Preferences['explorationDepth'] })
+            }
+          />
+        </SettingRow>
+      </SettingGroup>
     </>
   );
 }

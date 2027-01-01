@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
-import { makeImportable, type ImportableBackup, type Size } from './importable.ts';
+import {
+  forWrangler,
+  makeImportable,
+  quote,
+  type ImportableBackup,
+  type Size,
+} from './importable.ts';
 import type { Wrangler } from './wrangler.ts';
 
 const DATABASE = 'haostudy';
@@ -15,6 +21,11 @@ const BACKUPS = 'haostudy-backups';
  */
 const ATTEMPTS = 15;
 const PAUSE = 15_000;
+
+/** The values of a row, each written as SQL, so that nothing is rounded or changed on the way. */
+export type ExactRow = Readonly<Record<string, string>>;
+/** A statement can have 100,000 bytes, and the longest title of a page needs 4,000. */
+const ROWS_AT_ONCE = 20;
 
 export interface StoredBackup {
   path: string;
@@ -67,11 +78,56 @@ export function createProduction(wrangler: Wrangler, pause = PAUSE) {
       }
     },
 
+    /** Which database a version of the app works with. Null when Cloudflare does not say it. */
+    async databaseOf(version: string): Promise<string | null> {
+      const said = await wrangler('versions', 'view', version, '--json');
+      const { resources } = JSON.parse(said) as {
+        resources?: { bindings?: { type: string; id?: string; database_id?: string }[] };
+      };
+      const database = resources?.bindings?.find(({ type }) => type === 'd1');
+      return database?.id ?? database?.database_id ?? null;
+    },
+
     async appliedMigrations(): Promise<string[]> {
       const [tables] = await ask("SELECT name FROM sqlite_master WHERE name = 'd1_migrations'");
       if (!tables?.length) return [];
       const [rows] = await ask<{ name: string }>('SELECT name FROM d1_migrations ORDER BY id');
       return rows!.map(({ name }) => name);
+    },
+
+    /** Everything that the database consists of, except for what Cloudflare and SQLite have in each. */
+    async readSchema(): Promise<{ name: string; sql: string }[]> {
+      const [entries] = await ask<{ name: string; sql: string }>(
+        String.raw`SELECT name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name <> 'd1_migrations'
+          AND name NOT LIKE 'sqlite\_%' ESCAPE '\' AND name NOT LIKE '\_cf\_%' ESCAPE '\'`,
+      );
+      return entries!;
+    },
+
+    async readRows(table: string, condition = 'true'): Promise<ExactRow[]> {
+      const [columns] = await ask<{ name: string }>(
+        `SELECT name FROM pragma_table_info('${table}')`,
+      );
+      if (columns!.length === 0) throw new Error(`There is no table ${table}.`);
+      const values = columns!.map(({ name }) => `quote(${quote(name)}) AS ${quote(name)}`);
+      const [rows] = await ask<ExactRow>(
+        `SELECT ${values.join(', ')} FROM ${table} WHERE ${condition} ORDER BY 1`,
+      );
+      return rows!;
+    },
+
+    /** Leaves a row alone that is there already. */
+    async addRows(table: string, rows: readonly ExactRow[]): Promise<void> {
+      for (let at = 0; at < rows.length; at += ROWS_AT_ONCE) {
+        const some = rows.slice(at, at + ROWS_AT_ONCE);
+        const columns = Object.keys(some[0]!);
+        const values = some.map(
+          (row) => `(${columns.map((name) => forWrangler(row[name]!)).join(', ')})`,
+        );
+        await ask(
+          `INSERT INTO ${table} (${columns.map(quote).join(', ')}) VALUES ${values.join(', ')} ON CONFLICT DO NOTHING`,
+        );
+      }
     },
 
     /** `sql` comes from `createPasswordSql`. */

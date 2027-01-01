@@ -15,7 +15,7 @@ export async function startAi(permission: Permission = 'read') {
   const { session } = await createSession(env.DB, 'key', 'Reader', permission);
   const call = async (name: string, input: object = {}): Promise<Content[]> => {
     const tool = TOOLS.find((one) => one.name === name)!;
-    const context = { env, session, origin: 'http://localhost', space: 'main' } as const;
+    const context = { env, session, origin: 'http://localhost', space: 'tech' } as const;
     const { content, isError } = await callTool(tool, context, input);
     if (isError) throw new Error((content[0] as { text: string }).text);
     return content;
@@ -41,12 +41,12 @@ export async function connectAi(token: string): Promise<Client> {
   return client;
 }
 
-/** What an AI is told before it uses anything, without the tool that is only there for trying out the app. */
+/** What an AI is told before it uses anything. */
 export async function readToolList() {
   const { token } = await createSession(env.DB, 'key', 'Reader', 'read');
   const client = await connectAi(token);
   const { tools } = await client.listTools();
   const instructions = client.getInstructions() ?? '';
   await client.close();
-  return { tools: tools.filter(({ name }) => name !== 'draw'), instructions };
+  return { tools, instructions };
 }

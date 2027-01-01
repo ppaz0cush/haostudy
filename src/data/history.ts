@@ -20,13 +20,9 @@ export type TextOwner = {
   id: Id;
 };
 
-/** The text of a concept, question, attempt or template. The id follows from the owner, even when it does not know its text any more. */
+/** The page of a concept. The id follows from the concept, even when it does not know its page any more. */
 export function textIdOf({ collection, id }: TextOwner): Id {
-  const state = useEntities.getState();
-  const known =
-    collection === 'questions'
-      ? state.questions.get(id)?.answerDocumentId
-      : state[collection].get(id)?.documentId;
+  const known = useEntities.getState()[collection].get(id)?.documentId;
   return known ?? documentIdFor(id);
 }
 

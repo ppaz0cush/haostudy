@@ -79,9 +79,7 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 
 ## Technical debt
 
-- `npm start` takes the part that starts and updates versions from the folder of the project (`tools/versions`), not from the version in use. Half finished changes there can keep
-  the app on the own computer from starting. The website is not affected.
-- Never tried for real: signing in with ChatGPT, Claude and Grok by an agent, because the tests only imitate them (`server/connect/connect.test.ts`; the user himself has connected an AI since 2026-12-28), pasting from the user's own Notion and Google Docs, the start together with Windows, installing the app as a window, and a second folder in OneDrive.
+- Never tried for real: signing in with ChatGPT, Claude and Grok by an agent, because the tests only imitate them (`server/connect/connect.test.ts`; the user himself has connected an AI since 2026-12-28), pasting from the user's own Notion and Google Docs, and installing the app as a window.
 - Changing one thing at a time in the code, to see which mistake no test notices, was done for `src/domain` and `src/data`, for the server only as a
   spot check (26 changes), and not for `tools/backup`.
 - `@cloudflare/vite-plugin` 2 needs another configuration, and that decides the name of the user's database file. Try it with a copy of a data folder
@@ -90,7 +88,6 @@ Real, but not worth an interruption. Fix them when working on the same place. Mo
 - Failures in the tests of the server name a wrong line, because their project has no source maps (`vite.config.ts`).
 - What is not used any more stays, because it costs nothing: `Question.difficulty` (the user was told that the values are kept), and the tables of `UNUSED_LISTS`
   ([how they could go](database.md#what-is-stored-only-grows)).
-- On the user's computer, a daily backup that has problems is kept for good (`tools/backup/tidy.ts`), one for each day until somebody solves the problem.
 - Many tests depend on details of the demo content (`src/mock-data/generate.ts`).
 - `useBoardGraph` rebuilds all nodes when any concept changes. Unnoticeable with 100 nodes; look here first if boards
   with several hundred become slow.

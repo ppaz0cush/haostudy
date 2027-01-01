@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import { ensureFallbackRelationshipType, type IsoDateTime } from '@/domain';
-import { IS_WIKI } from '@/shared/config/space';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
@@ -41,8 +40,7 @@ function showWorkspace(collections: WorkspaceCollections): void {
   clearHistory();
   replaceEntities(collections);
   const tx = createRecordingTx();
-  // The Wiki has no connections, and the server refuses kinds of them there.
-  if (!IS_WIKI) ensureFallbackRelationshipType(tx);
+  ensureFallbackRelationshipType(tx);
   const changes = tx.changes();
   if (changes.length === 0) return;
   replaceEntities({ ...collections, relationshipTypes: tx.list('relationshipTypes') });
@@ -77,25 +75,16 @@ interface RestoreOptions extends ReplaceOptions {
   settings?: Settings;
 }
 
-/** Whether the server has data by now, for example because another tab has stored the first. */
-export const hasWorkspace = async (): Promise<boolean> =>
-  (await getGateway().loadWorkspace()) !== null;
-
-/** Stores the first data on a server that has none. `startWorkspace` opens it afterwards. */
-export async function createWorkspace(
-  snapshot: WorkspaceSnapshot,
-  { settings = {}, ...options }: RestoreOptions = {},
-): Promise<string> {
-  const id = await getGateway().replaceAll(snapshot, options);
-  restoreSettings(settings);
-  return id;
-}
-
 /** Replaces all data and restarts every tab. The current data can be brought back later. */
 export const replaceWorkspace = (
   snapshot: WorkspaceSnapshot,
-  options?: RestoreOptions,
-): Promise<void> => exchangeWorkspace(() => createWorkspace(snapshot, options));
+  { settings = {}, ...options }: RestoreOptions = {},
+): Promise<void> =>
+  exchangeWorkspace(async () => {
+    const id = await getGateway().replaceAll(snapshot, options);
+    restoreSettings(settings);
+    return id;
+  });
 
 /** Goes back to an earlier state of the data; the current one is kept in its place. */
 export const bringBackWorkspace = (keptId: string): Promise<void> =>

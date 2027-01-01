@@ -162,9 +162,7 @@ export const DeletingPicture = ({ title, concepts }: DeletingPictureProps) => {
     >
       <div inert className="max-w-90">
         <p className="mb-1 font-semibold">{title}</p>
-        <ul>
-          {concepts.map(({ name, goes, because, says }) => row(name, goes, because, says))}
-        </ul>
+        <ul>{concepts.map(({ name, goes, because, says }) => row(name, goes, because, says))}</ul>
       </div>
     </Picture>
   );

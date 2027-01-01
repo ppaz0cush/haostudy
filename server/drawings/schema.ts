@@ -2,13 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { dates, named, pageOf, versionField } from '../http/schemas';
 import { COLORS, KINDS, type Color, type Kind } from './excalidraw/elements';
 
-const shownIn = z
-  .object({
-    type: z.enum(['concept', 'question', 'attempt', 'template', 'board']),
-    id: z.string(),
-    title: z.string(),
-  })
-  .nullable();
+const shownIn = z.object({ id: z.string(), title: z.string() }).nullable();
 
 export const drawingSchema = named(
   'Drawing',
@@ -19,7 +13,7 @@ export const drawingSchema = named(
       text: z.string().meta({ description: 'All text in the drawing' }),
       shownIn: shownIn.meta({
         description:
-          'Whose document shows it, or the board that it is. Null: nothing shows it at the moment',
+          'The concept on whose page it is. Null: on none at the moment',
       }),
       picture: z
         .object({ fileId: z.string(), width: z.number(), height: z.number() })
@@ -36,13 +30,13 @@ export const drawingSchema = named(
     })
     .meta({
       description:
-        'A drawing in a document, or one that is a board. It is part of that only. In a document it can be moved together with its block',
+        'A knowledge graph, a mindmap or a free drawing on the page of a concept. It is part of that page only, and only the user changes it',
     }),
   {
     id: 'drw_01',
     version: '412-3f9a1c07',
     text: 'Client\nCache\nDatabase',
-    shownIn: { type: 'concept', id: 'cpt_cache_aside', title: 'Cache-aside' },
+    shownIn: { id: 'cpt_cache_aside', title: 'Cache-aside' },
     picture: { fileId: 'att_01', width: 640, height: 320 },
     otherVersions: 0,
     createdAt: '2026-12-01T09:30:00.000Z',

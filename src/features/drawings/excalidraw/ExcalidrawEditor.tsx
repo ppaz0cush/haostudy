@@ -24,7 +24,6 @@ import {
   conceptOfLink,
   isSame,
   makeConcept,
-  linkedItem,
   noteOfElement,
   withNote,
   wordsOfElement,
@@ -48,7 +47,6 @@ import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { showNoteOn } from '../nodes/note';
-import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
 import { createDescriber, elementAt, nameLinks } from './links';
 import { byId, loadFile, readScene, toDraft } from './scene';
@@ -233,7 +231,7 @@ function Canvas({
     if (!focusId || !isLoaded) return;
     const found = api.current
       ?.getSceneElements()
-      .filter(({ id, link }) => id === focusId || (link && linkedItem(link)?.id === focusId));
+      .filter(({ id, link }) => id === focusId || (link && conceptOfLink(link) === focusId));
     if (!found?.length) return;
     // The address names this very shape, so it is marked. Shapes that lead to something are only shown.
     if (found.some(({ id }) => id === focusId)) {
@@ -463,22 +461,8 @@ function Canvas({
           },
         }}
         onPaste={async ({ elements = [] }) => {
-          if (IS_NEW) {
-            const pasted = asOnCanvas(elements);
-            for (const [at, element] of pasted.entries()) {
-              (elements as ExcalidrawElement[])[at] = element;
-            }
-            return true;
-          }
-          const links = new Set(elements.flatMap(({ link }) => link ?? []));
-          if (links.size === 0) return true;
-          const next = await (onPage?.onPasteLinks ?? keepPastedLinks)([...links]);
-          for (const [at, element] of elements.entries()) {
-            if (!element.link) continue;
-            (elements as ExcalidrawElement[])[at] = {
-              ...element,
-              link: next.get(element.link) ?? null,
-            };
+          for (const [at, element] of asOnCanvas(elements).entries()) {
+            (elements as ExcalidrawElement[])[at] = element;
           }
           return true;
         }}

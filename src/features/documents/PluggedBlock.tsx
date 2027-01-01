@@ -2,7 +2,7 @@ import { createReactBlockSpec } from '@blocknote/react';
 import { use } from 'react';
 import type { DocBlock, Id } from '@/domain';
 import { PluggedPart } from '@/shared/ui/PluggedPart';
-import { TextPlaceContext } from './open-diagram';
+import { TextPlaceContext } from './text-place';
 import { PAGE_BLOCKS, type BlockProps, type PageBlock } from './page-blocks';
 
 /** The blocks that other features bring, as the editor needs them. */

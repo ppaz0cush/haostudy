@@ -1,22 +1,18 @@
 import { connectionPhrase } from '@/domain';
-import { isBetween } from '../connections/connections';
-import { prepareConceptOrQuestion, requireConceptOrQuestion } from '../shared/concept-or-question';
+import { isBetween } from '../lines/lines';
 import { read } from '../shared/read';
+import { notFound } from '../shared/references';
 import { all, allOf, isOneOf, select, withIds } from '../shared/selection';
 import { prepareReach, type Reached } from './reach';
 import type { Graph, GraphRequest } from './schema';
 
 export async function getGraph(db: D1Database, request: GraphRequest): Promise<Graph> {
-  const [starts, reached] = await db.batch([
-    prepareConceptOrQuestion(db, request.of),
-    prepareReach(db, request),
-  ]);
-  const start = requireConceptOrQuestion(starts, request.of);
-  const nearest = (reached?.results ?? []) as unknown as Reached[];
+  const { results: nearest } = await prepareReach(db, request).all<Reached>();
+  if (nearest.length === 0) throw notFound('concepts', request.of);
   const ids = nearest.map(({ id }) => id);
-  const { concepts, connections, kinds } = await read(db, {
+  const { concepts, lines, kinds } = await read(db, {
     concepts: withIds('concepts', ids),
-    connections: select(
+    lines: select(
       'relationships',
       allOf([isBetween(ids), ...(request.kindIds ? [isOneOf('t.type_id', request.kindIds)] : [])]),
     ),
@@ -25,14 +21,14 @@ export async function getGraph(db: D1Database, request: GraphRequest): Promise<G
   const conceptOf = new Map(concepts.map(({ id, value }) => [id, value]));
   const kindOf = new Map(kinds.map(({ id, value }) => [id, value]));
   return {
-    start,
+    start: { id: request.of, title: conceptOf.get(request.of)?.title ?? '' },
     concepts: nearest.flatMap(({ id, steps }) => {
       const concept = conceptOf.get(id);
       if (!concept) return [];
-      const { title, description, status, topicIds } = concept;
-      return [{ id, title, description, status, topicIds: [...topicIds], steps }];
+      const { title, status, topicIds } = concept;
+      return [{ id, title, status, topicIds: [...topicIds], steps }];
     }),
-    connections: connections.map(({ value }) => ({
+    lines: lines.map(({ value }) => ({
       id: value.id,
       sourceId: value.sourceId,
       says: connectionPhrase(value, kindOf.get(value.typeId), true),

@@ -52,7 +52,7 @@ export function BranchBar({
         <>
           <Button size="sm" variant="ghost" className="min-w-0 shrink" onClick={open}>
             <span className="max-w-56 truncate">
-              {target ? (target.title ?? `This ${target.type} no longer exists`) : branch.link}
+              {target ? (target.title ?? 'This concept no longer exists') : branch.link}
             </span>
           </Button>
           <IconButton
@@ -114,11 +114,7 @@ function LinkButtons({
 }) {
   const words = branch.text.trim();
   const existing = useEntities(({ concepts }) =>
-    words
-      ? [...concepts.values()].find(
-          ({ title, archivedAt }) => archivedAt === null && isSameName(title, words),
-        )
-      : undefined,
+    words ? [...concepts.values()].find(({ title }) => isSameName(title, words)) : undefined,
   );
   return (
     <>

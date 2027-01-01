@@ -4,8 +4,6 @@ import { readDocument } from '../../documents/read';
 import type { DocumentAnswer, Format } from '../../documents/schema';
 import type { Env } from '../../env';
 import { ApiError } from '../../http/errors';
-import { read } from '../../shared/read';
-import { withIds } from '../../shared/selection';
 
 /** A list that belongs to something. An answer may only have room for its first items. */
 interface List {
@@ -37,23 +35,8 @@ export function fieldsOf<T extends { version: string }>(record: T) {
   return fields;
 }
 
-/** Topics or subpages with their names, because an id says nothing. In their order: the first topic gives the color. */
-export async function namesOf(db: D1Database, table: 'topics' | 'subpages', ids: readonly Id[]) {
-  if (ids.length === 0) return [];
-  const { found } = await read(db, { found: withIds(table, ids) });
-  return found
-    .map(({ value: { id, name } }) => ({ id, name }))
-    .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-}
-
-const WITH_TEXT: ReadonlySet<TableName> = new Set([
-  'concepts',
-  'questions',
-  'attempts',
-  'templates',
-  'practiceResults',
-]);
-export const hasText = (table: TableName): boolean => WITH_TEXT.has(table);
+/** What has a page with blocks. */
+export const hasText = (table: TableName): boolean => table === 'concepts';
 
 /** Null when nobody has written anything yet. */
 export async function documentOf(
@@ -69,12 +52,9 @@ export async function documentOf(
   }
 }
 
-/** The text of a concept changes on its own, so it has a version of its own. */
+/** The page of a concept changes on its own, so it has a version of its own. */
 export const textVersionOf = (document: { version: string } | null | undefined) =>
   document && { textVersion: document.version };
-
-export const markdownOf = async (db: D1Database, id: Id): Promise<string> =>
-  (await documentOf(db, id, 'markdown'))?.markdown ?? '';
 
 export const paragraphs = (...texts: readonly (string | null | undefined)[]): string =>
   texts.filter((text) => text?.trim()).join('\n\n');

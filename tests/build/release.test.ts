@@ -96,6 +96,8 @@ function fakeCloudflare({
   /** Together with an empty `applied`, the settings name the wrong database. */
   isPublished = true,
   exports = ["VALUES ('as stored')"],
+  /** What the version from before works with. */
+  databaseBefore = DATABASE_ID,
 } = {}) {
   const migrations = [...applied];
   const exported = [...exports];
@@ -112,6 +114,9 @@ function fakeCloudflare({
     if (command.startsWith('deployments status')) {
       if (!isPublished) throw new Error('This Worker does not exist. [code: 10007]');
       return JSON.stringify({ versions: [{ version_id: version, percentage: 100 }] });
+    }
+    if (command.startsWith('versions view')) {
+      return JSON.stringify({ resources: { bindings: [{ type: 'd1', id: databaseBefore }] } });
     }
     if (command.includes('time-travel')) return JSON.stringify({ bookmark: 'bookmark-before' });
     if (command.includes('sqlite_master')) {
@@ -147,6 +152,7 @@ async function run(
     commit: COMMIT,
     migrations: migrations.map((name) => ({ name, sql })),
     startedAt: new Date('2027-01-02T03:04:05Z'),
+    databaseId: DATABASE_ID,
     production: createProduction(cloudflare.wrangler, 0),
     checkServer: async () => {
       cloudflare.asked.push('smoke test');
@@ -163,7 +169,7 @@ async function run(
   );
   const changes = cloudflare.asked
     .map((command) => command.split(' --')[0]!)
-    .filter((command) => !/^(deployments|d1 execute|d1 time-travel)/.test(command));
+    .filter((command) => !/^(deployments|versions|d1 execute|d1 time-travel)/.test(command));
   return { told: told.join('\n'), failure, changes };
 }
 
@@ -248,7 +254,7 @@ describe('a release', () => {
   it('refuses an empty database when the app was published before', async () => {
     const wrongDatabase = fakeCloudflare({ applied: [] });
     const { failure, changes } = await run(wrongDatabase);
-    expect(failure).toContain('HAOSTUDY_DATABASE_ID probably names another one. Nothing was');
+    expect(failure).toContain('this database is empty. Nothing was changed.');
     expect(changes).toEqual([]);
   });
 

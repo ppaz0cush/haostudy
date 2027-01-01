@@ -1,6 +1,6 @@
-import type { Id, IsoDateTime } from '@/domain';
+import type { Id } from '@/domain';
 
-export const FOUND_TYPES = ['concept', 'question', 'topic', 'board'] as const;
+export const FOUND_TYPES = ['concept', 'topic'] as const;
 
 /** What a search can have at most. Every word is looked for in every text, one after the other. */
 export const LONGEST_QUERY = 200;
@@ -11,11 +11,10 @@ export interface FoundItem {
   type: (typeof FOUND_TYPES)[number];
   id: Id;
   title: string;
-  /** The note of a question, and in Tech and Life what was missed. */
-  description: string;
-  archivedAt: IsoDateTime | null;
-  /** Where the words are that the title does not have. The text of a question is its answer. */
-  foundIn: 'title' | 'description' | 'text' | 'drawing';
+  /** What the user has missed when he practiced it. */
+  missed: string;
+  /** Where the words are that the title does not have. */
+  foundIn: 'title' | 'missed' | 'text' | 'drawing';
   /** The part of the text or of its drawings with the most of the words, and the block that it is from. */
   excerpt: string | null;
   blockId: Id | null;

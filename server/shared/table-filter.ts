@@ -1,4 +1,5 @@
 import {
+  asksForTemplates,
   forgottenSince,
   meaningOf,
   rulesOf,
@@ -16,7 +17,6 @@ import { bringUpToDate } from '../uses/table';
 import { dayAt, isWithin } from './dates';
 import { read } from './read';
 import {
-  all,
   allOf,
   CURRENT_WORKSPACE,
   isOneOf,
@@ -31,6 +31,13 @@ interface Options {
   now?: number;
 }
 
+/** What the user has made, which a filter can name. */
+export interface KnownRecords {
+  fields: ReadonlyMap<Id, Field>;
+  choices: ReadonlyMap<Id, Choice>;
+  topics: ReadonlyMap<Id, Topic>;
+}
+
 /** A condition for the row `t` of a concept. */
 export interface TableMatch {
   condition: Condition;
@@ -40,40 +47,34 @@ export interface TableMatch {
   isComplete: boolean;
 }
 
-/** What `filterTable` says in the app. Both are made of `meaningOf`, so only the single questions are written twice. */
+/** What `filterTable` says in the app, for what meets all of these filters. Both are made of `meaningOf`, so only the single questions are written twice. */
 export async function matchesTable(
   db: D1Database,
-  filter: TableFilter,
+  filters: readonly TableFilter[],
+  records: KnownRecords,
   { timeZone, now = Date.now() }: Options,
 ): Promise<TableMatch> {
-  const named = rulesOf(filter).flatMap(({ field, value }) =>
-    field === 'connectedTo' ? value.map(String) : [],
-  );
-  const found = await read(db, {
-    fields: all('fields'),
-    choices: all('choices'),
-    topics: all('topics'),
-    concepts: withIds('concepts', named),
-  });
-  const known = {
-    fields: byId<Field>(found.fields),
-    choices: byId<Choice>(found.choices),
-    topics: byId<Topic>(found.topics),
-    concepts: new Set(found.concepts.map(({ id }) => id)),
-  };
-  const meaning = meaningOf(filter, known, dayAt(now, timeZone));
+  const named = filters
+    .flatMap(rulesOf)
+    .flatMap(({ field, value }) => (field === 'connectedTo' ? value.map(String) : []));
+  const { concepts } =
+    named.length > 0 ? await read(db, { concepts: withIds('concepts', named) }) : { concepts: [] };
+  const known = { ...records, concepts: new Set(concepts.map(({ id }) => id)) };
+  const today = dayAt(now, timeZone);
+  const wantsTemplates = filters.some(asksForTemplates);
+  const meaning = { all: filters.map((it) => meaningOf(it, known, today, wantsTemplates)) };
   const asked = questionsIn(meaning);
   const asksWords = asked.some(({ ask }) => ask === 'contains');
   const asksUses = asked.some(({ field: { name } }) => name === 'usedIn' || name === 'drawing');
   return {
-    condition: toSql(meaning, { timeZone, now, choices: known.choices }),
+    condition: toSql(meaning, { timeZone, now, choices: records.choices }),
     before: asksUses ? bringUpToDate(db) : [],
     isComplete: !asksWords || (await prepareTexts(db)),
   };
 }
 
-const byId = <T>(found: readonly { id: Id; value: T }[]): Map<Id, T> =>
-  new Map(found.map(({ id, value }) => [id, value]));
+/** How well the user knew the concept `t`, or “never” when that is too long ago. Its value is `forgottenSince`. */
+export const RESULT = `iif(t.last_result IS NOT NULL AND t.practiced_at > ?, t.last_result, 'never')`;
 
 const questionsIn = (meaning: Meaning): FilterQuestion[] => {
   if ('not' in meaning) return questionsIn(meaning.not);
@@ -143,8 +144,7 @@ function answer(question: FilterQuestion, context: Context): Condition {
       if (name === 'topics') return refersTo('concepts', 'topicIds', values);
       if (name === 'connectedTo') return isConnectedTo(values);
       if (name === 'result') {
-        const result = `iif(t.last_result IS NOT NULL AND t.practiced_at > ?, t.last_result, 'never')`;
-        const among = isOneOf(result, values);
+        const among = isOneOf(RESULT, values);
         return is(among.sql, forgottenSince(context.now), ...among.values);
       }
       return isOneOf(column!, values);

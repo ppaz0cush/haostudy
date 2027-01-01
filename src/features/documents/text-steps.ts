@@ -30,9 +30,7 @@ export function createTextSteps(
   const run = ({ label, change }: TextStep) => {
     const documentId = given().store();
     // The editor shows it before anybody can go on typing.
-    flushSync(() =>
-      transact({ label }, (tx, contents) => void change(tx, contents, documentId)),
-    );
+    flushSync(() => transact({ label }, (tx, contents) => void change(tx, contents, documentId)));
     appSteps.add();
   };
   return {

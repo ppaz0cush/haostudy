@@ -1,11 +1,8 @@
 import { useEditorState } from '@blocknote/react';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
-import { useNavigate } from 'react-router';
 import { useEntities } from '@/data';
 import type { Id } from '@/domain';
-import { routes } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate, isUntouched } from './insert-template';
@@ -34,7 +31,6 @@ export function StartLine({
   onStart?: ((template: StartingText) => void) | undefined;
   ref: Ref<HTMLDivElement>;
 }) {
-  const navigate = useNavigate();
   const templates = useEntities(selectStartingTexts)
     .filter(({ documentId }) => documentId !== null)
     .map((template) => ({
@@ -64,28 +60,20 @@ export function StartLine({
           </button>
         </Fragment>
       ))}
-      {(!IS_NEW || templates.length > MAX_SHOWN) && (
+      {templates.length > MAX_SHOWN && (
         <button
           type="button"
           aria-label="More templates"
           title="More templates"
           className={BUTTON}
           onClick={(event) =>
-            openMenu(event.currentTarget, [
-              ...templates.slice(MAX_SHOWN).map((template) => ({
+            openMenu(
+              event.currentTarget,
+              templates.slice(MAX_SHOWN).map((template) => ({
                 label: template.name,
                 onSelect: template.onStart,
               })),
-              // In Tech and Life, they are concepts like all others, and not in the settings.
-              ...(IS_NEW
-                ? []
-                : [
-                    {
-                      label: 'Edit templates…',
-                      onSelect: () => void navigate(routes.settings('templates')),
-                    },
-                  ]),
-            ])
+            )
           }
         >
           <Ellipsis size={14} aria-hidden />

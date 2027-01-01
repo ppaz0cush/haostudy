@@ -30,7 +30,10 @@ interface DefaultOptions {
 const NONE: readonly Id[] = [];
 
 const namesOf = (named: ReadonlyMap<Id, { name: string }>, ids: readonly Id[]): string =>
-  ids.flatMap((id) => named.get(id)?.name ?? []).map(onOneLine).join(', ');
+  ids
+    .flatMap((id) => named.get(id)?.name ?? [])
+    .map(onOneLine)
+    .join(', ');
 
 function inWords({ holds }: Field, value: FieldValue | undefined): string {
   if (value === undefined) return '';
@@ -54,11 +57,19 @@ function openFixed<T>(
   openMenu(anchor, [
     ...choiceEntries(choices, current, onSelect),
     { type: 'separator' },
-    { label: 'Nothing special', checked: current === undefined, onSelect: () => onSelect(undefined) },
+    {
+      label: 'Nothing special',
+      checked: current === undefined,
+      onSelect: () => onSelect(undefined),
+    },
   ]);
 }
 
-function DefaultType({ value, onChange, onDone }: Omit<DefaultOptions, 'anchor'> & { onDone: () => void }) {
+function DefaultType({
+  value,
+  onChange,
+  onDone,
+}: Omit<DefaultOptions, 'anchor'> & { onDone: () => void }) {
   const { typeId } = useLive(value);
   return (
     <ChoicePicker
@@ -114,7 +125,8 @@ function defaultOf({ name, own }: ConceptFact, { anchor, value, onChange }: Defa
     case 'topics':
       return {
         words: namesOf(useEntities.getState().topics, now.topicIds ?? []),
-        choose: () => openPopover(anchor, () => <DefaultTopics value={value} onChange={onChange} />),
+        choose: () =>
+          openPopover(anchor, () => <DefaultTopics value={value} onChange={onChange} />),
       };
     case 'status':
       return {

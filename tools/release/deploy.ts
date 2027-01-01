@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { prepareConfiguration, renderAddress, type Configuration } from './configuration.ts';
 import { requireOnMain } from './on-main.ts';
 import { createProduction } from './production.ts';
+import { readMigrationFiles } from './try-migrations.ts';
 import { release } from './release.ts';
 import { loadSettings, readSettings } from './settings.ts';
 import { checkRender, checkServer } from './smoke-test.ts';
@@ -56,11 +57,9 @@ try {
     }
     await release({
       commit,
-      migrations: readdirSync('server/migrations')
-        .filter((name) => name.endsWith('.sql'))
-        .toSorted()
-        .map((name) => ({ name, sql: readFileSync(`server/migrations/${name}`, 'utf8') })),
+      migrations: readMigrationFiles(),
       startedAt: new Date(),
+      databaseId: settings.databaseId,
       production: createProduction(wranglerWith(COMPLETE)),
       checkServer: async () => (await checkServer(settings.address, { commit })).forEach(tell),
       publishRender: async () => {

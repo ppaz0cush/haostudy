@@ -1,8 +1,6 @@
 import { isContentTable, PARENTS_FIRST, type TableName } from '@/contract';
 import {
   DEFINITIONS,
-  stillExists,
-  UNUSED_LISTS,
   type Field,
   type ListField,
   type RecordDefinition,
@@ -38,7 +36,7 @@ function expressionOf(field: Field): string {
 
 const listOf = (field: ListField): string =>
   `json((SELECT json_group_array(l.${field.item} ORDER BY l.position) FROM ${field.table} l
-    WHERE l.workspace_id = t.workspace_id AND l.${field.owner} = t.id AND ${stillExists(field)}))`;
+    WHERE l.workspace_id = t.workspace_id AND l.${field.owner} = t.id))`;
 
 /** What a column gets from the record in the row `r` of `json_each`. */
 const columnsOf = ({ fields }: RecordDefinition): [column: string, source: string][] =>
@@ -117,12 +115,9 @@ function sqlFor(records: TableName): TableSql {
         AND ${field.owner} IN (SELECT ${RECORD_ID} FROM json_each(?2) r)
         AND (${field.owner}, ${field.item}) NOT IN (SELECT ${RECORD_ID}, l.value FROM json_each(?2) r, ${itemsOf(name)})`,
     ),
-    removeLists: [
-      ...listsOf(definition).map(({ field }) => field),
-      ...(UNUSED_LISTS[records] ?? []),
-    ].map(
-      (list) =>
-        `DELETE FROM ${list.table} WHERE workspace_id = ?1 AND ${list.owner} IN (SELECT value FROM json_each(?2))`,
+    removeLists: listsOf(definition).map(
+      ({ field }) =>
+        `DELETE FROM ${field.table} WHERE workspace_id = ?1 AND ${field.owner} IN (SELECT value FROM json_each(?2))`,
     ),
     remove: `DELETE FROM ${table} WHERE workspace_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
   };
