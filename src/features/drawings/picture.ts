@@ -46,19 +46,31 @@ export function updatePicture(id: Id, { isLost = false } = {}): Promise<void> {
   return promise;
 }
 
-const urls = new Map<string, Promise<string>>();
+/** A picture as an address, and which place of the drawing its upper left corner shows. Null when the kind of drawing does not say that, or did not when it was made. */
+export interface ShownPicture {
+  url: string;
+  origin: { x: number; y: number } | null;
+}
+
+const urls = new Map<string, Promise<ShownPicture>>();
+
+const ORIGIN = /^<svg[^>]*\sdata-origin="(-?[\d.]+) (-?[\d.]+)"/;
+function originOf(svg: string): ShownPicture['origin'] {
+  const [, x, y] = ORIGIN.exec(svg) ?? [];
+  return x && y ? { x: Number(x), y: Number(y) } : null;
+}
 
 /** Pictures never change, so each one is prepared once per theme. */
 export function pictureUrl(
   { attachmentId }: DrawingPreview,
   theme: 'light' | 'dark',
-): Promise<string> {
+): Promise<ShownPicture> {
   const key = `${attachmentId} ${theme}`;
   const existing = urls.get(key);
   if (existing) return existing;
   const loading = readAttachment(attachmentId)
     .then((blob) => blob.text())
-    .then((svg) => urlOf(svg, theme));
+    .then(async (svg) => ({ url: await urlOf(svg, theme), origin: originOf(svg) }));
   urls.set(key, loading);
   loading.catch(() => urls.delete(key));
   return loading;

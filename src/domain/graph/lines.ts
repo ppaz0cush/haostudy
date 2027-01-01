@@ -4,7 +4,6 @@ import type { Adjacency } from '../queries/graph';
 import type { Tx } from '../transaction';
 import { setHidden } from './editing';
 import { conceptNodes, conceptOfNode, findNode, type Graph, type GraphArrow } from './graph';
-import { lineNotePatch, noteOfLine } from './line-note';
 
 /** A line on a graph, with the nodes that it connects there. */
 export interface ShownLine {
@@ -71,7 +70,7 @@ function lineFor(
   });
   if (!line) return null;
   // They can be connected in this way already. What he has written here is not lost then.
-  const before = noteOfLine(line);
+  const before = line.note;
   const words = text.trim();
   const label = line.label || words;
   const added = [words === label ? '' : words, note.trim()].filter(
@@ -80,7 +79,7 @@ function lineFor(
   if (label === line.label && added.length === 0) return line;
   updateRelationship(tx, line.id, {
     label,
-    ...lineNotePatch([before, ...added].filter(Boolean).join('\n')),
+    note: [before, ...added].filter(Boolean).join('\n'),
   });
   return tx.get('relationships', line.id) ?? line;
 }

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import type { Id } from '@/domain';
-import { askAgain } from './passage';
+import { askAgain, usePageDrawing } from './passage';
 import { usePeek } from './peek';
 import { routes } from './routes';
 
@@ -10,6 +10,7 @@ interface Router {
   peek: ReturnType<typeof usePeek>['open'];
   /** The page that is shown. */
   pathname: string;
+  drawing: ReturnType<typeof usePageDrawing>;
 }
 let connected: Router | null = null;
 
@@ -18,8 +19,9 @@ export function useConnectedRouter(): void {
   const navigate = useNavigate();
   const { open: peek } = usePeek();
   const { pathname } = useLocation();
+  const drawing = usePageDrawing();
   useEffect(() => {
-    connected = { navigate, peek, pathname };
+    connected = { navigate, peek, pathname, drawing };
   });
   useEffect(() => () => void (connected = null), []);
 }
@@ -47,10 +49,17 @@ export type OpenConceptOptions =
 export function openConcept(id: Id, options: OpenConceptOptions = {}): void {
   const { blockId } = options;
   if (options.show !== 'full') {
-    const isPage = router().pathname === routes.concept(id);
-    if (blockId || !isPage) router().peek({ type: 'concept', id, blockId });
+    const { pathname, drawing, peek } = router();
+    const isPage = pathname === routes.concept(id) && !drawing.drawingId;
+    if (blockId || !isPage) peek({ type: 'concept', id, blockId });
     return;
   }
   if (blockId) askAgain('page');
   goTo(routes.concept(id, blockId, { drawingId: options.drawingId }));
 }
+
+/** Opens a drawing on the full screen, in Tech and Life. `pageOf` is the concept on whose page it is. */
+export const showDrawing = (id: Id, pageOf: Id | null): void => router().drawing.open(id, pageOf);
+
+/** Closes it, and leads back to where it was opened. */
+export const leaveDrawing = (): void => router().drawing.close();

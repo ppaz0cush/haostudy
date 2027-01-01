@@ -16,6 +16,7 @@ import {
   type JsonValue,
   type Mindmap,
 } from '@/domain';
+import { createUndo, NO_STEPS, turnOf, type GeneralHistory, type Steps } from '../steps';
 import { findRoom, freeze, layout, shiftBranch, sortMap, type Look } from './layout';
 
 type Place = 'child' | 'sibling';
@@ -27,31 +28,13 @@ interface Writing {
   added?: { to: string; as: Place } | { at: { x: number; y: number } };
 }
 
-interface Step {
+interface EditingState extends Steps<Mindmap> {
   map: Mindmap;
-  /** Its place among the steps that change the knowledge. */
-  turn: number;
-}
-
-interface EditingState {
-  map: Mindmap;
-  past: readonly Step[];
-  future: readonly Step[];
-  /** The turn of what was changed here last. */
-  changedAt: number;
   writing: Writing | null;
   selectedId: string | null;
   /** The connection or line that is selected. */
   chosenId: string | null;
   connectingFrom: string | null;
-}
-
-/** The history of what is no part of the map, such as a connection between two concepts. */
-interface GeneralHistory {
-  takeTurn: () => number;
-  turns: () => { undo: number; redo: number; changedAt: number };
-  undo: () => void;
-  redo: () => void;
 }
 
 /** What is around the map at the moment. */
@@ -63,7 +46,6 @@ interface Surroundings {
   onWriting: (isWriting: boolean) => void;
 }
 
-const MOST_STEPS = 200;
 const NOTHING = { writing: null, selectedId: null, chosenId: null, connectingFrom: null };
 
 /** What an open text changes, as if it was finished. */
@@ -93,19 +75,21 @@ export type MapEditing = ReturnType<typeof createEditing>;
  * and he cannot see what they were.
  */
 export function createEditing(scene: JsonValue, presentTurn: number) {
-  let openedAt = presentTurn;
   let around: Surroundings;
   const look = (map: Mindmap) => around.look(map);
   const onChange = (map: Mindmap) => around.onChange(map);
   const onWriting = (isWriting: boolean) => around.onWriting(isWriting);
   const store = createStore<EditingState>()(() => ({
     map: readMindmap(scene),
-    past: [],
-    future: [],
-    changedAt: 0,
+    ...NO_STEPS,
     ...NOTHING,
   }));
   const { getState: get, setState: set } = store;
+  const steps = createUndo<Mindmap>(presentTurn, {
+    history: () => around.history,
+    get: () => ({ ...get(), present: get().map }),
+    put: (map, next) => set({ map, ...next }),
+  });
 
   /** Whether something of the open text was reported, which has to be taken back when it is given up. */
   let isReported = false;
@@ -118,16 +102,9 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
   const place = (copy: Mindmap, id: string) => {
     if (copy.isFree) findRoom(copy, id, look(copy));
   };
-  const step = (edit: (copy: Mindmap) => void): Mindmap => {
-    const { map, past } = get();
-    const next = changeMap(map, edit);
-    const turn = around.history.takeTurn();
-    set({
-      map: next,
-      past: [...past, { map, turn }].slice(-MOST_STEPS),
-      future: [],
-      changedAt: turn,
-    });
+  const step = (edit: (copy: Mindmap) => void, along?: number): Mindmap => {
+    const next = changeMap(get().map, edit);
+    steps.step(next, along);
     return next;
   };
   const commit = (edit: (copy: Mindmap) => void) => onChange(step(edit));
@@ -199,7 +176,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   const takeOutNew = () => {
     const { past } = get();
-    const before = past.at(-1)!.map;
+    const before = past.at(-1)!.state;
     set({ map: before, past: past.slice(0, -1), ...beforeAdding });
     takeBackWriting(before);
   };
@@ -259,28 +236,17 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function undo(): void {
     finish();
-    const { past, future, map } = get();
-    const own = past.at(-1);
-    const { undo: general } = around.history.turns();
-    if (general > Math.max(openedAt, own?.turn ?? 0)) return around.history.undo();
-    if (!own) return;
-    set({ past: past.slice(0, -1), future: [...future, { map, turn: around.history.takeTurn() }] });
-    show(own.map);
-    onChange(own.map);
+    showStep(steps.undo());
   }
 
   function redo(): void {
     finish();
-    const { past, future, map, changedAt } = get();
-    const own = future.at(-1);
-    const general = around.history.turns();
-    if (!own || own.turn < Math.max(general.redo, general.changedAt)) {
-      if (general.redo > Math.max(openedAt, changedAt)) around.history.redo();
-      return;
-    }
-    set({ future: future.slice(0, -1), past: [...past, { map, turn: around.history.takeTurn() }] });
-    show(own.map);
-    onChange(own.map);
+    showStep(steps.redo());
+  }
+  function showStep(map: Mindmap | null): void {
+    if (!map) return;
+    show(map);
+    onChange(map);
   }
 
   /** What it is called now is shown when nothing else was written, or the same. */
@@ -311,7 +277,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     /** From another tab or computer. Undo would bring back what was there before, without a word. */
     receive(next: JsonValue): void {
       const isWriting = get().writing !== null;
-      openedAt = around.history.takeTurn();
+      steps.forget();
       set({ past: [], future: [], writing: null });
       show(readMindmap(next));
       if (isWriting) onWriting(false);
@@ -320,6 +286,25 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
       commit((copy) => {
         const branch = findBranch(copy.root, id);
         if (branch) setLink(branch, link, title);
+      });
+    },
+    /** Changes the knowledge and the map in one step. `change` says what the map becomes. */
+    both(change: () => (copy: Mindmap) => void): void {
+      finish();
+      let edit: (copy: Mindmap) => void = () => {};
+      const along = turnOf(around.history, () => {
+        edit = change();
+      });
+      onChange(step(edit, along));
+    },
+    /** On a branch or a line. An empty one takes it away. */
+    setNote(id: string, note: string): void {
+      commit((copy) => {
+        for (const one of [...branchesIn(copy.root), ...copy.lines]) {
+          if (one.id !== id) continue;
+          if (note.trim()) one.note = note;
+          else delete one.note;
+        }
       });
     },
     unlink(id: string): void {

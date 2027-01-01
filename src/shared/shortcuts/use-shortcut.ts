@@ -1,11 +1,20 @@
-import { useEffect, useEffectEvent } from 'react';
+import { createContext, use, useEffect, useEffectEvent } from 'react';
 
 interface Binding {
   keys: string[];
   handler: (event: KeyboardEvent) => void;
   inInputs: boolean;
   outsidePanel: boolean;
+  isFallback: boolean;
+  isInFront: boolean;
 }
+
+/**
+ * True for everything in something that covers the page (`data-in-front`) and has parts with keys of their own, such as a drawing with the page of a concept beside it. As long as
+ * it is there, the page behind it gets no keys, and those for every page go on working.
+ */
+export const InFrontContext = createContext(false);
+const isSomethingInFront = (): boolean => document.querySelector('[data-in-front]') !== null;
 
 /**
  * The binding registered last wins, so an open dialog or panel overrides the page below it.
@@ -100,11 +109,13 @@ function onKeyDown(event: KeyboardEvent): void {
   const inOverlay = isInside('[data-overlay]', event.target);
   const inPanel = isInPanel(event.target);
   if (belongsToControl(key, event.target)) return;
+  const isBehind = isSomethingInFront();
   for (const candidate of [sequence, key]) {
     if (!candidate) continue;
     const binding = bindings.findLast(
-      ({ keys, inInputs, outsidePanel }) =>
+      ({ keys, inInputs, outsidePanel, isFallback, isInFront }) =>
         keys.includes(candidate) &&
+        (!isBehind || isInFront || isFallback) &&
         (inInputs || (!editing && !inOverlay)) &&
         !(outsidePanel && inPanel),
     );
@@ -147,11 +158,14 @@ export function useClipboard(handlers: {
   onCopy: (data: DataTransfer) => boolean;
   onPaste: (data: DataTransfer) => boolean;
 }): void {
+  const isInFront = use(InFrontContext);
   const handle = useEffectEvent((event: ClipboardEvent) => {
     const { target, clipboardData, defaultPrevented } = event;
     const isElsewhere =
       isEditable(target) || isInside('[data-overlay]', target) || isInPanel(target);
-    const isCovered = document.querySelector('[data-overlay="full"]') !== null;
+    const isCovered =
+      document.querySelector('[data-overlay="full"]') !== null ||
+      (!isInFront && isSomethingInFront());
     if (!clipboardData || defaultPrevented || isElsewhere || isCovered) return;
     // Words that the user has marked, for example in a message, are what he wants to copy.
     const isCopy = event.type === 'copy';
@@ -194,6 +208,7 @@ export function useShortcut(
     outsidePanel = false,
   }: ShortcutOptions = {},
 ): void {
+  const isInFront = use(InFrontContext);
   const onTrigger = useEffectEvent(handler);
   const joined = typeof keys === 'string' ? keys : keys.join('|');
   useEffect(() => {
@@ -203,6 +218,8 @@ export function useShortcut(
       handler: (event) => onTrigger(event),
       inInputs,
       outsidePanel,
+      isFallback,
+      isInFront,
     };
     if (bindings.length === 0) listen();
     if (isFallback) bindings.unshift(binding);
@@ -211,5 +228,5 @@ export function useShortcut(
       bindings.splice(bindings.indexOf(binding), 1);
       if (bindings.length === 0) stopListening();
     };
-  }, [joined, enabled, inInputs, isFallback, outsidePanel]);
+  }, [joined, enabled, inInputs, isFallback, outsidePanel, isInFront]);
 }
