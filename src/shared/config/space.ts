@@ -12,6 +12,8 @@ export const HAS_QUESTIONS = SPACE === 'main';
 export const IS_WIKI = SPACE === 'wiki';
 /** Tech and Life: everything is a concept, in folders with table views (docs/redesign/model.md). What only the others have, or only these two, asks this. */
 export const IS_NEW = isNewSpace(SPACE);
+/** Of these two, only Tech has the type "question", the button for practice and its results. */
+export const HAS_PRACTICE = SPACE === 'tech';
 /** In Tech and Life, a drawing lives on the page of a concept. */
 export const HAS_BOARDS = !IS_WIKI && !IS_NEW;
 /** What groups things: the same records are called tags in the Wiki. */
