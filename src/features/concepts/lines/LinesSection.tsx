@@ -1,12 +1,13 @@
 import { Ellipsis, Plus } from 'lucide-react';
 import { selectAdjacency, useEntities } from '@/data';
-import { connectionPhrase, onOneLine, type ColorName, type Concept, type Connection } from '@/domain';
+import { connectionPhrase, type ColorName, type Concept, type Connection } from '@/domain';
 import { lineMenu, showLineNote } from '@/features/drawings';
 import { PeekLink } from '@/navigation';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { FoldingSection } from '@/shared/ui/FoldingSection';
 import { openMenu } from '@/shared/ui/overlays';
 import { Dot } from '@/shared/ui/Tag';
+import { nameOf } from '../concept-actions';
 import { openLinePicker } from './LinePicker';
 
 const NONE: readonly Connection[] = [];
@@ -88,7 +89,7 @@ function LineRow({ connection: { relationship }, other }: Line) {
       }}
     >
       <PeekLink item={{ type: 'concept', id: other.id }} className="min-w-0 truncate">
-        {onOneLine(other.title) || 'Untitled'}
+        {nameOf(other)}
       </PeekLink>
       {label && <span className="min-w-0 truncate text-fg-faint">{label}</span>}
       {note && (

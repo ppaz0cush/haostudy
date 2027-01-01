@@ -13,12 +13,15 @@ const WITHOUT_NAME = new Set(['type', 'topics', 'status', 'priority', 'usedIn'])
 /** When a concept was made and changed stands in tables. */
 const NOT_HERE = new Set(['created', 'updated']);
 
+/** Nearly every concept gets some, so choosing them is always one click. */
+const isAlways = ({ name }: ConceptFact): boolean => name === 'topics' || name === 'type';
+
 /** Everything about a concept that has a value, in one quiet row. What is empty can be added. */
 export function ConceptFields({ concept }: { concept: Concept }) {
   const { id } = concept;
   const facts = useFacts().filter(({ name }) => !NOT_HERE.has(name));
   // What the app fills in comes by itself.
-  const empty = facts.filter((fact) => fact.edit && fact.isEmpty(concept));
+  const empty = facts.filter((fact) => fact.edit && fact.isEmpty(concept) && !isAlways(fact));
   return (
     <div
       role="group"
@@ -26,7 +29,7 @@ export function ConceptFields({ concept }: { concept: Concept }) {
       className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-fg-muted"
     >
       {facts
-        .filter((fact) => !fact.isEmpty(concept))
+        .filter((fact) => isAlways(fact) || !fact.isEmpty(concept))
         .map((fact) => (
           <Fragment key={fact.name}>
             {fact.name === 'usedIn' ? (
@@ -64,7 +67,11 @@ function FactInRow({ fact, concept }: { fact: ConceptFact; concept: Concept }) {
   const value = (
     <>
       {!WITHOUT_NAME.has(name) && <span className="text-fg-faint">{label}</span>}
-      {render(concept)}
+      {name === 'topics' && fact.isEmpty(concept) ? (
+        <span className="text-fg-faint">Add topics</span>
+      ) : (
+        render(concept)
+      )}
     </>
   );
   return edit ? (

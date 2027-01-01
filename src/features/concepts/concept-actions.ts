@@ -5,6 +5,7 @@ import {
   createConcept,
   deleteConcepts,
   documentIdFor,
+  firstLine,
   isEmptyDocument,
   onOneLine,
   TYPE_FIELD_ID,
@@ -19,8 +20,8 @@ import { plural, reasonOf } from '@/shared/lib/format';
 import type { MenuEntry, MenuItem } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
 
-/** The name as it is said in a message. */
-export const nameOf = ({ title }: Pick<Concept, 'title'>): string => onOneLine(title) || 'Untitled';
+/** The name as lists and messages have it. */
+export const nameOf = ({ title }: Pick<Concept, 'title'>): string => firstLine(title) || 'Untitled';
 
 /** What is done with concepts from the interface, with its wording and undo. */
 export const conceptActions = {

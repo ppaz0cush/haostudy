@@ -60,7 +60,8 @@ function QuestionBlock({ props: { href } }: PageBlockProps<QuestionProps>) {
       {question ? (
         <PeekLink
           item={{ type: 'concept', id: question.id }}
-          className="min-w-0 flex-1 whitespace-pre-line text-fg"
+          // Not like a link in the text.
+          className="min-w-0 flex-1 whitespace-pre-line text-fg! no-underline! hover:underline!"
         >
           {question.title}
         </PeekLink>

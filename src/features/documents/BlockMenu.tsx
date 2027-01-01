@@ -171,8 +171,10 @@ async function insertPlugged(
   try {
     const props = begin ? await begin(pageOf) : {};
     // The user may have left the page meanwhile.
-    if (!props || !editor.domElement) return;
-    insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+    if (!editor.domElement) return;
+    if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+    // What has asked for something had the keyboard.
+    editor.focus();
   } catch (error) {
     toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }

@@ -3,7 +3,6 @@ import { createNewConcept, selectRelationshipTypes, transact, useEntities } from
 import {
   createRelationship,
   FALLBACK_RELATIONSHIP_TYPE_ID,
-  onOneLine,
   type Id,
   type Tx,
 } from '@/domain';
@@ -12,6 +11,7 @@ import { Input } from '@/shared/ui/Input';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
+import { nameOf } from '../concept-actions';
 
 /** The kind used last; the next line usually is of the same one. */
 const useLastLine = createPersistedStore('last-line-on-page', {
@@ -77,7 +77,7 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
             const own = topicIds.flatMap((topicId) => topics.get(topicId) ?? []);
             return {
               value: id,
-              label: onOneLine(title),
+              label: nameOf({ title }),
               ...(own[0] && { tone: own[0].color }),
               hint: own.map(({ name }) => name).join(', '),
             };

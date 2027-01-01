@@ -1,11 +1,12 @@
 import { FileText, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { selectAdjacency, useEntities, usesOf, useUses, type Use } from '@/data';
-import { onOneLine, type Concept } from '@/domain';
+import type { Concept } from '@/domain';
 import { PeekLink, routes } from '@/navigation';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { LoadProblem } from '@/shared/ui/feedback';
 import { FoldingSection } from '@/shared/ui/FoldingSection';
+import { nameOf } from './concept-actions';
 
 type Place = Exclude<Use, { kind: 'line' }>;
 
@@ -26,7 +27,7 @@ export default function AppearsIn({ concept: { id } }: { concept: Concept }) {
     // The names come from memory, so what was deleted a moment ago is not shown.
     .flatMap((place) => {
       const page = concepts.get(place.conceptId);
-      return page ? [{ place, name: onOneLine(page.title) || 'Untitled' }] : [];
+      return page ? [{ place, name: nameOf(page) }] : [];
     })
     .toSorted((a, b) => a.name.localeCompare(b.name));
   if (places.length === 0 && !problem) return null;
