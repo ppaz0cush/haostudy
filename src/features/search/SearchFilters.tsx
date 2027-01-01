@@ -48,10 +48,7 @@ function TopicPicker({ filters }: { filters: SearchFilterStore }) {
     <OptionPicker
       label="Topics"
       placeholder="Find a topic…"
-      options={[
-        ...gone.map((id) => ({ value: id, label: DELETED })),
-        ...topicTree(topics),
-      ]}
+      options={[...gone.map((id) => ({ value: id, label: DELETED })), ...topicTree(topics)]}
       value={chosen}
       onChange={(topicIds: Id[]) => filters.setState({ topicIds })}
     />

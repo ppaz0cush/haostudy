@@ -4,12 +4,6 @@ export { askAgain, usePageDrawing, usePagePassage, type PassageTarget } from './
 export { BackButton } from './BackButton';
 export { useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
-export {
-  goTo,
-  leaveDrawing,
-  openConcept,
-  showDrawing,
-  useConnectedRouter,
-} from './open-concept';
+export { goTo, leaveDrawing, openConcept, showDrawing, useConnectedRouter } from './open-concept';
 export { PeekLink } from './PeekLink';
 export { routes, type SettingsSection } from './routes';
