@@ -19,7 +19,7 @@ draw, and each job can be undone ([ai.md](ai.md)). Programs use everything with 
 
 1. He tries the new app on a local copy and says what he wants to be different. The UI will still change a lot.
 2. When he says "publish": [a new database](deployment.md#a-new-database). Before that, GitHub's checks have to pass.
-3. When he has looked at the new website: the old database, its files and its copies are deleted. The coordinator of 2027-01-01 has prepared it in `/root/haostudy-old`, with the export of his old notes (a single HTML file, also on his Windows computer). He copies by hand what he wants to keep.
+3. When he has looked at the new website: the old database, its files and its copies are deleted, when he says so ([step 10](deployment.md#a-new-database)). The program for that, the one that moves his notes, and the export of his old notes (a single HTML file, also on his Windows computer) are in `/root/haostudy-old`.
 4. Tests for what is new. He has decided to build without them first. [testing.md](testing.md) says where they are behind and which come first.
 5. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
 6. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).

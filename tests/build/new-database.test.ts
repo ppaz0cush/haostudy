@@ -97,3 +97,16 @@ it('a page that is private stays private, and no concept is taken along', async 
   before.db.exec("DELETE FROM public_links WHERE link = 'redis'");
   await expect(prepare(before, after)).rejects.toThrow('Which pages of Render are public');
 });
+
+it('it can be run again after his notes were moved into the new database, with their images', async () => {
+  const before = createDatabase(migrations);
+  fill(before.db);
+  const after = createDatabase();
+  await prepare(before, after);
+  after.db.exec("INSERT INTO files (sha256, size, stored_at) VALUES ('not of a page', 3, '')");
+  await prepare(before, after);
+  expect(after.db.prepare('SELECT sha256 FROM files').all()).toHaveLength(3);
+
+  before.db.exec("UPDATE credentials SET verifier = 'of another password'");
+  await expect(prepare(before, after)).rejects.toThrow('credentials is not the same');
+});
