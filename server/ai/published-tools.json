@@ -252,6 +252,17 @@
     }
   },
   "get_settings": {},
+  "list_render_pages": {
+    "id": {
+      "type": "string"
+    },
+    "from": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    }
+  },
   "save_concepts": {
     "concepts": {
       "type": "object[]",
@@ -783,6 +794,43 @@
     "workspace": {
       "type": "string",
       "values": "tech life"
+    }
+  },
+  "save_render_page": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "html": {
+      "type": "string"
+    },
+    "find": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "link": {
+      "type": "string"
+    },
+    "isArchived": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    }
+  },
+  "delete_render_page": {
+    "id": {
+      "type": "string",
+      "isRequired": true
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
     }
   },
   "restore": {

@@ -43,7 +43,7 @@ const TAGS = {
   Sharing:
     'Which concepts everybody can read who has their link. Only the user can use this, in the app: no key and no AI',
   Render:
-    'Pages of HTML that everybody can open who has their link. Only the user can use this, in the app: no key and no AI',
+    'Whole pages of HTML, which belong to no workspace. Only the user can open them, until he makes one public in the app',
   Account: 'Signing in, and keys for programs',
   Maintenance: 'Whether the server works',
 };

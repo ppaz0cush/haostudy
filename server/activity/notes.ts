@@ -1,6 +1,7 @@
 import { currentSchemaVersion, isContentTable, type Settings, type TableName } from '@/contract';
 import { nowIso, type Id } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
+import { PAGE_STATE } from '../render/state';
 import { SQL } from '../records/statements';
 import type { Job } from './jobs';
 
@@ -111,10 +112,34 @@ export const noteValues = (
     .bind(jobId, currentSchemaVersion(), JSON.stringify(Object.fromEntries(values)));
 
 /**
+ * Notes what has become of pages of Render, of which each was as the database has said `before`. They belong to no workspace and have no revision either. Has to run after the change, in
+ * the same step.
+ */
+export const notePages = (
+  db: D1Database,
+  jobId: Id,
+  pages: readonly (readonly [id: Id, before: string | null])[],
+): D1PreparedStatement =>
+  db
+    .prepare(
+      noteFrom(`SELECT w.id AS workspace_id, 'renderPages' AS table_name, r.value->>0 AS record_id,
+          1 + coalesce((SELECT max(p.revision) FROM ai_changes p
+            WHERE p.workspace_id = w.id AND p.table_name = 'renderPages' AND p.record_id = r.value->>0), 0) AS revision,
+          r.value->>1 AS before, (SELECT ${PAGE_STATE} FROM render_pages p WHERE p.id = r.value->>0) AS after
+        FROM workspaces w CROSS JOIN json_each(?3) r
+        WHERE w.status = 'current' AND (SELECT ${PAGE_STATE} FROM render_pages p WHERE p.id = r.value->>0) IS NOT r.value->>1`),
+    )
+    .bind(jobId, currentSchemaVersion(), JSON.stringify(pages));
+
+/**
  * The job lasts longer by it. When all data were replaced in the meantime, there is no such job in the new ones yet. When the user has
  * undone it in the meantime, this fails, and with it the whole change (`DATABASE_ERRORS`).
  */
-const goOn = (db: D1Database, { id, sessionId, title }: Job, actor: string): D1PreparedStatement =>
+export const goOn = (
+  db: D1Database,
+  { id, sessionId, title }: Job,
+  actor: string,
+): D1PreparedStatement =>
   db
     .prepare(
       `INSERT INTO ai_jobs (workspace_id, id, session_id, actor, title, started_at, changed_at)

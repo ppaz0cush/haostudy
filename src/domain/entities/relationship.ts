@@ -18,7 +18,7 @@ export interface RelationshipType extends Timestamps {
 /** The type that always exists and that connections fall back to when their type is deleted. */
 export const FALLBACK_RELATIONSHIP_TYPE_ID = 'rlt_related';
 
-/** A question asks about a concept. Only Tech has this kind, and only the user makes lines of it. */
+/** A question asks about a concept. Only Tech has this kind. */
 export const ASKS_ABOUT_ID = 'rlt_asks-about';
 
 /** Whether Tech and Life both have this kind, and every change of it is one in both (docs/decisions/0026-shared-kinds.md). */

@@ -8,7 +8,9 @@ import { isRefusedByGuard, positionOf } from '../workspaces/workspaces';
 import { findWorkedOn, takeBackContents } from './contents';
 import { noteBatch } from './notes';
 import {
+  isOutside,
   openNotes,
+  OUTSIDE,
   readOutline,
   thingsToTakeBack,
   undoingOf,
@@ -20,10 +22,14 @@ import {
 import { rememberProgress, type Marks } from './progress';
 import { nameOtherJobs } from './reasons';
 import { takeBackRecords } from './records';
+import { takeBackPages } from './pages';
 import { takeBackSettings } from './settings';
 
 /** How much one request takes back, roughly in characters, so that the computing time of the free plan is enough. */
 const PORTION = 150_000;
+/** What belongs to no workspace comes first, each kind in a step of its own. */
+const TAKE_BACK = { settings: takeBackSettings, renderPages: takeBackPages };
+
 /** Each one needs all of the computing time again. */
 const ATTEMPTS = 4;
 
@@ -50,14 +56,17 @@ export const takeBack = (
   untilSaved(async () => {
     const outline = await readOutline(db, jobId, isBringingBack);
     const { open, isRest } = openNotes(outline);
-    const [settings, others] = [true, false].map((isSetting) =>
-      open.filter(({ table }) => (table === 'settings') === isSetting),
-    ) as [Note[], Note[]];
-    const chosen =
-      settings.length > 0
-        ? await takeBackSettings(db, outline, settings, actor, others.length === 0)
-        : { changed: 0, stays: new Map<Note, Remainder>() };
-    if (others.length === 0) return { ...chosen, left: 0, numbered: [] };
+    const others = open.filter(({ table }) => !isOutside(table));
+    const outside = { changed: 0, stays: new Map<Note, Remainder>() };
+    const tables = OUTSIDE.filter((name) => open.some(({ table }) => table === name));
+    for (const name of tables) {
+      const notes = open.filter(({ table }) => table === name);
+      const isLast = others.length === 0 && name === tables.at(-1);
+      const { changed, stays } = await TAKE_BACK[name](db, outline, notes, actor, isLast);
+      outside.changed += changed;
+      for (const [note, stay] of stays) outside.stays.set(note, stay);
+    }
+    if (others.length === 0) return { ...outside, left: 0, numbered: [] };
     const { left, changed, stays, numbered } = await takeBackPortion(
       db,
       outline,
@@ -68,8 +77,8 @@ export const takeBack = (
     );
     return {
       left,
-      changed: chosen.changed + changed,
-      stays: new Map([...chosen.stays, ...stays]),
+      changed: outside.changed + changed,
+      stays: new Map([...outside.stays, ...stays]),
       numbered,
     };
   }, ATTEMPTS);

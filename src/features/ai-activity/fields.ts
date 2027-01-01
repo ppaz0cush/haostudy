@@ -71,6 +71,13 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
   result: { conceptId: 'Concept', rating: 'Result' } satisfies LabelsOf<PracticeResult>,
   /** It is one value, which needs no label. */
   setting: { value: '' },
+  'page of Render': {
+    title: 'Title',
+    link: 'Link',
+    sha256: 'HTML',
+    archivedAt: 'In the archive',
+    isPublic: 'Public',
+  },
 };
 
 /** As in Settings. */
@@ -109,6 +116,9 @@ const IN_SENTENCES: Readonly<Record<string, string>> = {
   directed: 'its direction',
   inverseName: 'its name from the other side',
   practicedAt: 'when it was practiced',
+  sha256: 'its HTML',
+  archivedAt: 'whether it is in the archive',
+  isPublic: 'who can open it',
 };
 /** For example "its title" and "its topics". */
 export const forSentence = (type: ActivityType, fields: readonly string[]): string[] => [
@@ -121,7 +131,7 @@ export const areTexts = (fields: readonly string[]): boolean =>
   fields.length > 0 && fields.every((name) => name === 'documentId');
 
 /** Their values are too much to be read here. */
-const WITHOUT_VALUE = new Set(['order', 'layout', 'filter', 'defaults']);
+const WITHOUT_VALUE = new Set(['order', 'layout', 'filter', 'defaults', 'sha256', 'archivedAt']);
 /** One of a few words, which are written in small letters. Everything else is shown as it was written. */
 const CHOSEN = new Set(['status', 'priority', 'rating', 'color', 'line', 'directed']);
 

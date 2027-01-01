@@ -10,6 +10,7 @@ const RANKS: Record<Ref['table'], number> = {
   fields: 1,
   folders: 1,
   tableViews: 1,
+  renderPages: 1,
   settings: 2,
   documents: 3,
   drawings: 3,

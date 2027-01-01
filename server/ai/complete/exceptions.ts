@@ -30,12 +30,8 @@ export const ONLY_THE_USER: readonly Route[] = [
   'GET /sharing',
   'PUT /sharing/{id}',
   'DELETE /sharing/{id}',
-  // He has decided that no AI gets to the pages of Render, which are open to everybody (docs/decisions/0020-render.md).
-  'GET /render/pages',
-  'POST /render/pages',
-  'PATCH /render/pages/{id}',
+  // Its answer opens a private page of Render once, in his browser. An AI gives him the address that does this for him.
   'POST /render/open',
-  'DELETE /render/pages/{id}',
 ];
 
 /** How the app itself signs in, keeps up with the server and makes backups. Tools have what the user sees of it. */
@@ -90,6 +86,12 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'POST /documents/{id}/restore drawnAt': 'restore takes it as `version`',
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
+  'POST /render/pages id': 'save_render_page makes it, the same one for the same page',
+  'POST /render/pages sha256': 'save_render_page takes the HTML itself',
+  'POST /render/pages createdAt': 'For a page that the user had elsewhere before',
+  'PATCH /render/pages/{id} sha256': 'save_render_page takes the HTML itself',
+  'PATCH /render/pages/{id} isPublic':
+    'Only the user makes a page public (docs/model.md, “Sharing”)',
 };
 
 const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
@@ -104,6 +106,8 @@ const NOT_BACK = 'restore says it about what could not come back';
 
 /** What a route answers under a name that no tool has. */
 export const NO_OUTPUT: Readonly<Record<string, string>> = {
+  pages: 'list_render_pages calls them `items`, as every list',
+  done: 'delete_render_page says what was deleted',
   isIncomplete: 'search and list_records say it, but only while many new texts are being prepared',
   document: AS_TEXT,
   owner: AS_TEXT,
@@ -134,6 +138,7 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   drawing: COUNTED,
   file: COUNTED,
   setting: COUNTED,
+  'page of Render': COUNTED,
   no: WHEN_ANY,
   partly: WHEN_ANY,
   good: WHEN_ANY,

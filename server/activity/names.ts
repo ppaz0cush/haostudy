@@ -9,16 +9,19 @@ import { linkFieldsOf, type CollectionName, type Id } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
 import { NAMES } from '../shared/references';
 import { inShort } from './in-short';
+import { isOutside, type NotedTable } from './outline';
 import { findOwners } from './owners';
 
 export interface Ref {
-  table: TableName | 'settings';
+  table: NotedTable;
   id: Id;
 }
 export const keyOf = ({ table, id }: Ref): string => `${table} ${id}`;
+/** What belongs to no workspace, as programs call it. */
+const NAMES_OUTSIDE = { settings: 'setting', renderPages: 'page of Render' } as const;
 export const typeOf = (table: Ref['table']): ActivityType =>
-  table === 'settings' ? 'setting' : NAMES[table];
-const isContent = ({ table }: Ref): boolean => table !== 'settings' && isContentTable(table);
+  isOutside(table) ? NAMES_OUTSIDE[table] : NAMES[table];
+export const isContent = ({ table }: Ref): boolean => !isOutside(table) && isContentTable(table);
 
 /** What has no name of its own is called after something else. */
 const NAMED_AFTER: { readonly [K in Ref['table']]?: readonly string[] } = {
@@ -53,13 +56,18 @@ const NAMINGS = `
       (table) =>
         `WHEN '${table}' THEN (SELECT ${namingOf(table)} FROM ${DEFINITIONS[table].table} t
            WHERE t.workspace_id = ?1 AND t.id = r.value->>1)`,
-    ).join(' ')} END AS naming
+    ).join(' ')}
+      WHEN 'renderPages' THEN (SELECT json_object('title', p.title) FROM render_pages p WHERE p.id = r.value->>1) END AS naming
     FROM json_each(?2) r)
   SELECT l."table", l.id, l.naming IS NOT NULL AS isLiving, coalesce(l.naming, (
     SELECT json_object(${FIELDS.map((field) => `'${field}', c.before->>'$.${field}'`).join(', ')})
     FROM changes c INDEXED BY changes_deletions
     WHERE c.workspace_id = ?1 AND c.table_name = l."table" AND c.record_id = l.id AND c.kind = 'delete'
-      AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1)) AS naming
+      AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
+    iif(l."table" = 'renderPages', (
+      SELECT json_object('title', coalesce(n.before, n.after)->>'$.title') FROM ai_changes n
+      WHERE n.workspace_id = ?1 AND n.table_name = 'renderPages' AND n.record_id = l.id ORDER BY n.first_revision DESC LIMIT 1), NULL)
+  ) AS naming
   FROM living l`;
 
 interface Known {
@@ -118,7 +126,7 @@ export async function nameThings(
       return owner ? titleOf(owner) : ref.table === 'documents' ? 'a text' : 'a drawing';
     }
     const { naming } = known.get(keyOf(ref)) ?? {};
-    if (!naming) return `a deleted ${NAMES[ref.table]}`;
+    if (!naming) return `a deleted ${typeOf(ref.table)}`;
     const parts = namedAfter(ref).map(titleOf);
     if (parts.length > 0) return parts.join(naming.directed ? ' → ' : ' – ');
     return inShort(String(naming.title ?? naming.name ?? ''), LENGTH) || 'Untitled';

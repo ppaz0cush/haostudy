@@ -209,6 +209,5 @@ Tech and Life were built on 2027-01-01 without writing or running tests, because
   - a template with a part that is closed, and the headings of a long page (`notes.spec.ts`)
   - writing in a note: five tests of `NoteHost.test.tsx`
   - restoring a backup in an empty app, and a tab that still offers to begin after another has begun (`start.spec.ts`)
-  - an earlier version of a drawing that an AI brings back is refused; only the user does it, in the history of the page (`ai-organizing.spec.ts`)
   - the performance of a graph: making a concept, opening it, dragging (`tests/perf/interactions.ts`)
 - **Hardly or never tried by hand:** everything at once in two tabs or on two computers, working without a connection and a reload then, Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.

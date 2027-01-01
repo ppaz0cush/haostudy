@@ -12,6 +12,7 @@ import { getOverviewTool } from './overview';
 import { previewDeletionTool } from './preview-deletion';
 import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
+import { deleteRenderPageTool, listRenderPagesTool, saveRenderPageTool } from './render-pages';
 import { restoreTool } from './restore';
 import { saveConceptsTool } from './save-concepts';
 import { saveFieldTool } from './save-field';
@@ -38,6 +39,7 @@ export const TOOLS: readonly Tool[] = [
   listTrashTool,
   previewDeletionTool,
   getSettingsTool,
+  listRenderPagesTool,
 
   saveConceptsTool,
   editTextTool,
@@ -51,6 +53,8 @@ export const TOOLS: readonly Tool[] = [
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  saveRenderPageTool,
+  deleteRenderPageTool,
   restoreTool,
   listAiActivityTool,
   undoAiJobTool,

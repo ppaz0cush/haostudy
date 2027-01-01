@@ -86,6 +86,8 @@ const EXAMPLES: Readonly<Record<string, readonly object[]>> = {
   list_trash: [{}],
   preview_deletion: [{ conceptIds: ['cpt_1'] }],
   get_settings: [{}],
+  save_render_page: [{ job: 'Test', title: 'Kafka', html: '<!doctype html>' }],
+  list_render_pages: [{}],
   edit_text: [
     { job: 'Test', id: 'cpt_1', changes: [{ action: 'add_at_end', markdown: 'Another one' }] },
   ],

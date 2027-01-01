@@ -29,7 +29,6 @@ interface Document {
 const FOR_THE_APP = [
   'Synchronization',
   'Settings',
-  'Render',
   'Sharing',
   'Account',
   'Maintenance',

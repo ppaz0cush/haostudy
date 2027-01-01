@@ -6,27 +6,27 @@ The backend: one Cloudflare Worker with a database (D1) and a store for files (R
 request ─► app.ts: headers, errors ─► auth: who is it? ─► routes.ts of a module ─► its services ─► records/ ─► D1
 ```
 
-| Folder                                                                                   | Responsibility                                                                                                       |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `migrations/`                                                                            | The database, as plain SQL. [What has to be true after a change](../docs/database.md)                                |
-| `records/`                                                                               | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it               |
-| `workspaces/`                                                                            | Saving, catching up, loading, importing, switching to other data. `spaces.ts`: [Tech and Life](#tech-and-life)       |
-| `history/`                                                                               | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them             |
-| `activity/`                                                                              | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                           |
-| `files/`                                                                                 | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money                |
-| `auth/`                                                                                  | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                           |
-| `connect/`                                                                               | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                                   |
-| `settings/`                                                                              | What the user has chosen, and how much space is used                                                                 |
-| `maintenance/`                                                                           | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)                     |
-| `concepts/`, `topics/`, `fields/`, `folders/`, `table-views/`, `practice/`, `documents/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                        |
-| `lines/`, `drawings/`                                                                    | What they can only read                                                                                              |
-| `public/`                                                                                | What everybody can open without a password, and nothing else, see [below](#what-is-public)                           |
-| `render/`                                                                                | Pages of HTML, see [below](#render), and the door to what is public                                                  |
-| `overview/`, `search/`, `graph/`, `mentions/`, `uses/`                                   | Finding one's way. The app uses `search/`, `mentions/` and `uses/` as well, for what is inside of texts and drawings |
-| `ai/`                                                                                    | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                            |
-| `shared/`                                                                                | What these areas have in common: selecting, reading and changing records                                             |
-| `http/`                                                                                  | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe           |
-| `testing/`                                                                               | Helpers for tests, which run inside of the Workers runtime                                                           |
+| Folder                                                                                             | Responsibility                                                                                                       |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `migrations/`                                                                                      | The database, as plain SQL. [What has to be true after a change](../docs/database.md)                                |
+| `records/`                                                                                         | How records map to tables. `definitions.ts` is the only place that knows both; all SQL is made from it               |
+| `workspaces/`                                                                                      | Saving, catching up, loading, importing, switching to other data. `spaces.ts`: [Tech and Life](#tech-and-life)       |
+| `history/`                                                                                         | Earlier versions of texts, drawings and fields, the trash, how long they are kept, and `restoring/` them             |
+| `activity/`                                                                                        | What each AI has changed, undoing all of it, and bringing it back. Has a README of its own                           |
+| `files/`                                                                                           | Images and other files. Space is reserved before a file arrives, because beyond 10 GB they cost money                |
+| `auth/`                                                                                            | Password, sessions, keys for programs, limit of attempts. `access.ts` says who may do what                           |
+| `connect/`                                                                                         | Lets an AI in: signing in by the open standard (OAuth 2.1), and what protects that                                   |
+| `settings/`                                                                                        | What the user has chosen, and how much space is used                                                                 |
+| `maintenance/`                                                                                     | Health, and everything that is stored, for a backup over the internet (`tools/stored/remote.ts`)                     |
+| `concepts/`, `lines/`, `topics/`, `fields/`, `folders/`, `table-views/`, `practice/`, `documents/` | What programs and AI agents can read and change. `schema.ts` says what it looks like for them                        |
+| `drawings/`                                                                                        | What they can only read                                                                                              |
+| `public/`                                                                                          | What everybody can open without a password, and nothing else, see [below](#what-is-public)                           |
+| `render/`                                                                                          | Pages of HTML, see [below](#render), and the door to what is public                                                  |
+| `overview/`, `search/`, `graph/`, `mentions/`, `uses/`                                             | Finding one's way. The app uses `search/`, `mentions/` and `uses/` as well, for what is inside of texts and drawings |
+| `ai/`                                                                                              | The tools of all AIs that are connected. They use the services above. [How](ai/README.md)                            |
+| `shared/`                                                                                          | What these areas have in common: selecting, reading and changing records                                             |
+| `http/`                                                                                            | Errors, routes, headers and the OpenAPI document, the same everywhere. Refuses addresses that are not safe           |
+| `testing/`                                                                                         | Helpers for tests, which run inside of the Workers runtime                                                           |
 
 ## The API for programs
 
@@ -114,7 +114,6 @@ How something is stored comes first: [docs/database.md](../docs/database.md#what
 create and to change follows from `content`. Nothing reports these:
 
 - a filter: `table-views/filter.ts` and `shared/table-filter.ts`, and in the app `src/domain/queries/table-filter.ts`
-- one that only the user fills in: `ONLY_HIS` in `concepts/schema.ts`
 - one that nobody may set, because it never changes or follows from something else: `FIXED` in `history/restoring/values.ts`, or an earlier value could be put back
 - words that the search should find: `SOURCES` in `search/waiting.ts`, and `FORM` in `search/texts.ts` has to be raised. There is one text for each table, besides the title. A second one also has to be joined in `TEXT` and `SIZE` there, and `toResult` in `search/search.ts` has to say
   where the words were found
