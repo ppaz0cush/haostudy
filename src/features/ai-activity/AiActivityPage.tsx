@@ -105,9 +105,7 @@ function FilterNote({ filter: { actor, record } }: { filter: JobFilter }) {
   const title = useEntities(
     (state) =>
       record &&
-      (state.concepts.get(record)?.title ??
-        state.questions.get(record)?.title ??
-        state.boards.get(record)?.name),
+      state.concepts.get(record)?.title,
   );
   return (
     <p className="wrap-anywhere text-fg-muted">
