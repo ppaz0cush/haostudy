@@ -75,6 +75,7 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
   concepts: {
     id: 'cpt_1',
     title: 'Cache-aside',
+    otherNames: ['Lazy loading'],
     topicIds,
     status: 'learning',
     priority: 'high',

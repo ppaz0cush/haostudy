@@ -38,11 +38,15 @@ const EVERYTHING = `i.text || coalesce(char(10) || d.text, '') || CASE WHEN ${DR
     AND w.record_id IN (SELECT value FROM json_each(${DRAWING_IDS}))
 ), '') END`;
 
+/** Each name on a line of its own, also the first and the last one (`search/waiting.ts`). */
+const NAMES = 'char(10) || title || char(10)';
+
 interface Row {
   tableName: string;
   id: string;
   title: string | null;
   missed: string | null;
+  otherNames: string | null;
   /** JSON, as are the texts of the drawings by their ids. */
   blocks: string | null;
   drawn: string | null;
@@ -103,7 +107,8 @@ function askFor(
        ),
        matching AS (
          SELECT table_name, record_id, title, document_id, drawing_ids,
-           CASE WHEN title = ${phrase} THEN 0 WHEN instr(title, ${phrase}) = 1 THEN 1
+           CASE WHEN instr(${NAMES}, char(10) || ${phrase} || char(10)) > 0 THEN 0
+             WHEN instr(${NAMES}, char(10) || ${phrase}) > 0 THEN 1
              WHEN instr(title, ${phrase}) > 0 THEN 2 WHEN ${inTitle} THEN 3
              WHEN instr(everything, ' ' || ${phrase}) > 0 THEN 4
              WHEN ${all((word) => `instr(everything, ' ' || ${word}) > 0`)} THEN 5 ELSE 6 END AS rank,
@@ -117,7 +122,7 @@ function askFor(
          LIMIT ?${words.length + 2} OFFSET ?${words.length + 3}
        )
        SELECT p.table_name AS tableName, p.record_id AS id, p.total,
-         coalesce(c.title, t.name) AS title, c.missed,
+         coalesce(c.title, t.name) AS title, c.missed, c.other_names AS otherNames,
          d.blocks, (
            SELECT json_group_object(w.id, json_object('text', w.plain_text, 'format', coalesce(w.content ->> '$.format', ''))) FROM drawings w
            WHERE w.workspace_id = ${CURRENT_WORKSPACE} AND w.id IN (SELECT value FROM json_each(p.drawing_ids))
@@ -134,8 +139,9 @@ function askFor(
 /** What a title says already does not need a passage, so the other words decide which one is shown. */
 function toResult(row: Row & { title: string }, words: readonly string[]): FoundItem {
   const { tableName, id, title, missed } = row;
-  const foldedTitle = normalizeText(title);
-  const others = words.filter((word) => !foldedTitle.includes(word));
+  const otherNames = JSON.parse(row.otherNames ?? '[]') as string[];
+  const names = normalizeText([title, ...otherNames].join('\n'));
+  const others = words.filter((word) => !names.includes(word));
   const wanted = others.length > 0 ? others : words;
   const drawings = JSON.parse(row.drawn ?? '{}') as Record<
     string,
@@ -152,6 +158,7 @@ function toResult(row: Row & { title: string }, words: readonly string[]): Found
     type: TYPES[tableName]!,
     id,
     title,
+    otherNames,
     missed: missed ?? '',
     foundIn:
       others.length === 0

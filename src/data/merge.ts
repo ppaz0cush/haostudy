@@ -5,6 +5,7 @@ import {
   type WorkspaceSnapshot,
 } from '@/contract';
 import {
+  applyListChange,
   documentToPlainText,
   gatherRecord,
   isSame,
@@ -36,7 +37,7 @@ export const recognizeOwn = (
 /**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block, drawings thing by thing, or they keep both versions. Returns null when
+ * change wins. Other names are merged one by one, documents block by block, drawings thing by thing, or they keep both versions. Returns null when
  * the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
@@ -68,13 +69,20 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   for (const key of new Set([...Object.keys(mine), ...ownNamesIn(before)])) {
     const changedHere = !isSame(mine[key], before[key]);
     const changedThere = !isSame(theirs[key], before[key]);
-    if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
+    if (key === OTHER_NAMES && changedHere && changedThere) {
+      const [old, here, there] = [before, mine, theirs].map(otherNamesIn);
+      merged[key] = applyListChange(old!, here!, there!);
+    } else if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
   }
   if (table === 'concepts') {
     Object.assign(merged, mergeResults(base as Concept, value, stored as Concept));
   }
   return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
 }
+
+/** Each of them stands for itself: one that was added here stays beside one that was added elsewhere. */
+const OTHER_NAMES = 'otherNames' satisfies keyof Concept;
+const otherNamesIn = (fields: Fields) => (fields[OTHER_NAMES] ?? []) as Concept['otherNames'];
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
 const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'order', 'previousRating', ...SUMMARY]);
@@ -91,9 +99,14 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
     Fields,
     Fields,
   ];
+  const isLost = (key: string) => {
+    if (key !== OTHER_NAMES)
+      return !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]);
+    const [old, here, left] = [before, mine, result].map(otherNamesIn);
+    return here!.some((name) => !old!.includes(name) && !left!.includes(name));
+  };
   return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
-    (key) =>
-      !BOOKKEEPING.has(key) && !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]),
+    (key) => !BOOKKEEPING.has(key) && isLost(key),
   );
 }
 

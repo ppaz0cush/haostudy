@@ -23,6 +23,7 @@ type NotListed =
 /** The fields that a user can lose something in, in the order in which they are listed. */
 export const FIELD_LABELS = {
   title: 'Name',
+  otherNames: 'Other names',
   typeId: 'Type',
   status: 'Status',
   priority: 'Priority',
@@ -61,6 +62,8 @@ export function describeValue(field: FieldName, details: Details, names: Names):
       return capitalize(details[field] ?? '');
     case 'topicIds':
       return listOf(details.topicIds, (id) => names.topics.get(id)?.name ?? 'a deleted topic');
+    case 'otherNames':
+      return (details.otherNames ?? []).join(', ');
     case 'createdAt':
       return details.createdAt ? formatDateTime(details.createdAt) : '';
     default:

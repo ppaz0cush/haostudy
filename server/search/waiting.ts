@@ -88,7 +88,7 @@ const ITS_RECORDS = `WITH listed AS (
   ), measured AS (
     SELECT r.*, sum(max(${SIZE} - start, 0) + ${SIZE_OF_FIELDS}) OVER (ORDER BY position) AS total FROM listed r ${JOINS}
   )
-  SELECT "table", r.id, start, iif(start = 0, coalesce(c.title, t.name, ''), '') AS title,
+  SELECT "table", r.id, start, iif(start = 0, coalesce(c.title, t.name, ''), '') AS title, iif(start = 0, c.other_names, NULL) AS otherNames,
     c.document_id AS documentId, ${DRAWING_IDS} AS drawingIds,
     iif(start = 0, c.missed, NULL) AS missed, iif(start = 0, c.field_values, NULL) AS fieldValues,
     substr(${TEXT}, start + 1, ${PORTION.size}) AS text, length(${TEXT}) - start > ${PORTION.size} AS isCut
@@ -102,6 +102,7 @@ interface Source {
   documentId: string | null;
   drawingIds: string | null;
   /** Only of a concept, when it is begun. */
+  otherNames: string | null;
   missed: string | null;
   fieldValues: string | null;
   /** From the start, and not more than one portion. Null if the record was deleted since. */
@@ -152,15 +153,17 @@ function foldFields({ missed, fieldValues }: Source): string | null {
 }
 
 const toRow = (source: Source) => {
-  const { table, id, title, text, documentId, drawingIds } = source;
+  const { table, id, title, otherNames, text, documentId, drawingIds } = source;
+  // A concept is found by each of its names, which are a line of their own.
+  const names = [title, ...(JSON.parse(otherNames ?? '[]') as string[])].map(onOneLine).join('\n');
   return {
     table,
     id,
-    title: withSingleSpaces(onOneLine(title)),
+    title: withSingleSpaces(names),
     documentId,
     drawingIds,
     fields: foldFields(source),
-    text: foldForSearch(title ? `${onOneLine(title)}\n${text}` : text!),
+    text: foldForSearch(names ? `${names}\n${text}` : text!),
   };
 };
 

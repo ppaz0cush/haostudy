@@ -1,5 +1,5 @@
 import { isContentTable, migrateRecord, TABLE_NAMES, type TableName } from '@/contract';
-import type { CollectionName, Id, JobNote } from '@/domain';
+import { isSame, namesOf, type CollectionName, type Id, type JobNote } from '@/domain';
 import { withNames } from '../shared/names';
 import { selectAll, selectNeighbours, selectTrees, type State } from '../shared/neighbours';
 import {
@@ -167,7 +167,9 @@ function selectOthers(
   );
   // Somebody else can have taken the name that a concept gets back.
   const names = notes.flatMap(({ collection, before, after }) =>
-    collection === 'concepts' && before && before.title !== after?.title ? before.title : [],
+    collection === 'concepts' && before && !(after && isSame(namesOf(before), namesOf(after)))
+      ? namesOf(before)
+      : [],
   );
   return [
     ...selectNeighbours(states),

@@ -103,6 +103,7 @@ export const COLLECTION_SCHEMAS = {
     status: z.enum(STATUSES),
     priority: z.enum(PRIORITIES),
     documentId: id.nullable(),
+    otherNames: z.array(z.string()),
     missed: z.string(),
     lastResult: z.enum(RATINGS).nullable(),
     practicedAt: date.nullable(),

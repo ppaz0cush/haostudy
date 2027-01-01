@@ -62,8 +62,8 @@ export const restoreValues = (
         withIds(table, [id]),
         ...selectNeighbours([...states.map(({ state }) => state), ...present]),
         ...selectTrees([table]),
-        ...(table === 'concepts' && fields.includes('title')
-          ? [withNames(states.map(({ earlier }) => String(earlier.title)))]
+        ...(table === 'concepts'
+          ? [withNames(states.flatMap(({ earlier }) => namesIn(earlier, fields)))]
           : []),
       ],
       change: (copy) => {
@@ -78,15 +78,23 @@ export const restoreValues = (
         requireExpected(editor, copy.found(table, id).version);
         requireVersion(copy.found(table, id).version, seen);
         // A program can be asked for another name.
-        if (table === 'concepts' && fields.includes('title')) {
+        if (table === 'concepts') {
           const own = copy.get('concepts', id);
-          requireFreeName(copy, String(earlier.title), { own, place: 'fields' });
+          for (const name of namesIn(earlier, fields)) {
+            requireFreeName(copy, name, { own, place: 'fields' });
+          }
         }
         const missing = putBack(copy, { table, id }, earlier, [...new Set(fields)]);
         return { type: NAMES[table], id, version: copy.found(table, id).version, missing };
       },
     };
   });
+
+/** What a concept would be called again with these fields. */
+const namesIn = (earlier: Values, fields: readonly string[]): string[] => [
+  ...(fields.includes('title') ? [String(earlier.title)] : []),
+  ...(fields.includes('otherNames') ? (earlier.otherNames as string[]) : []),
+];
 
 interface StateBefore {
   table: CollectionName;

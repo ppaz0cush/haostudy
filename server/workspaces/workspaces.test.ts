@@ -52,6 +52,7 @@ const concept = (id: string, patch: Partial<WireRecords['concepts']> = {}): Reco
   value: {
     id,
     title: id,
+    otherNames: [],
     topicIds: [],
     status: 'new',
     priority: 'medium',

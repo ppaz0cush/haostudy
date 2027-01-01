@@ -6,6 +6,8 @@ import type { Rating } from './practice-result';
 export interface Concept extends EditableTimestamps {
   id: Id;
   title: string;
+  /** What it is called as well, such as “K8s”. Each is one line, and no other concept is called like that. */
+  otherNames: readonly string[];
   /** A choice of the field `TYPE_FIELD_ID`. Null when its type was deleted. */
   typeId: Id | null;
   /** Only the nearest ones: a concept about Redis is about everything above Redis as well. */

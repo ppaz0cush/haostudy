@@ -1,5 +1,5 @@
 import { migrateRecord, TABLE_NAMES } from '@/contract';
-import type { Id, TrashedEntity } from '@/domain';
+import { namesOf, type Id, type TrashedEntity } from '@/domain';
 import {
   readStates,
   selectAll,
@@ -49,7 +49,7 @@ export async function selectForReturn(
     // Others can have their names by now.
     withNames(
       records.flatMap((it) =>
-        it.collection === 'concepts' && it.kind === 'delete' ? it.value.title : [],
+        it.collection === 'concepts' && it.kind === 'delete' ? namesOf(it.value) : [],
       ),
       { numbered: true },
     ),

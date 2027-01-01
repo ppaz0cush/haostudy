@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { conceptCalled, nameKey, takeNameApart, type Concept } from '@/domain';
+import { conceptCalled, isSameName, nameKey, takeNameApart, type Concept } from '@/domain';
 import { ApiError } from '../http/errors';
 import { CURRENT_WORKSPACE, isOneOf, select, type Selection } from './selection';
 import type { WorkingCopy } from './working-copy';
@@ -30,15 +30,20 @@ function clueOf(name: string, more = 0): Clue {
 /** With "(99999)" behind the first line. */
 const NUMBER = '(99999)'.length;
 
-/** Exactly as in the index `concepts_by_letters`, which would not be used otherwise. */
-const LETTERS = `length(${[32, 9, 10, 13, 160, 12288].reduce((sql, sign) => `replace(${sql}, char(${sign}), '')`, 'i.title')})`;
+/** How many letters a name has. Exactly as in the index `concepts_by_letters`, which would not be used otherwise. */
+const lettersIn = (name: string) =>
+  `length(${[32, 9, 10, 13, 160, 12288].reduce((sql, sign) => `replace(${sql}, char(${sign}), '')`, name)})`;
+
+/** Whether it could be the one that the clue `n` is about. */
+const fits = (name: string) =>
+  `${lettersIn(name)} BETWEEN n.value->>0 AND n.value->>1 AND ${name} LIKE n.value->>2`;
 
 interface Wanted {
   /** Also what is called like this with a number, for finding one that is free (`freeName`). */
   numbered?: boolean;
 }
 
-/** Every concept that is called like one of these. Others can be among them. */
+/** Every concept that is called like one of these, by its name or another one. Others can be among them. */
 export function withNames(
   names: readonly string[],
   { numbered = false }: Wanted = {},
@@ -48,16 +53,19 @@ export function withNames(
     const { first, rest } = takeNameApart(name);
     return [clueOf(name, NUMBER), clueOf(`${first}${rest}`, NUMBER)];
   });
+  const asked = JSON.stringify(clues);
   const found = {
     select: `SELECT i.id FROM json_each(?) n CROSS JOIN concepts i INDEXED BY concepts_by_letters
-      WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND ${LETTERS} BETWEEN n.value->>0 AND n.value->>1 AND i.title LIKE n.value->>2`,
-    values: [JSON.stringify(clues)],
+      WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND ${fits('i.title')}
+      UNION ALL SELECT i.id FROM concepts i INDEXED BY concepts_with_other_names, json_each(i.other_names) o, json_each(?) n
+      WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND i.other_names <> '[]' AND ${fits('o.value')}`,
+    values: [asked, asked],
   };
   return { ...select('concepts', isOneOf('t.id', found)), ...(!numbered && { names }) };
 }
 
 /**
- * No two concepts have the same name, and a program can choose another one. `own` is the one that is to get it. Whoever asks has loaded `withNames`.
+ * No two concepts share a name, and a program can choose another one. `own` is the one that is to get it. Whoever asks has loaded `withNames`.
  */
 export function requireFreeName(
   copy: WorkingCopy,
@@ -66,20 +74,46 @@ export function requireFreeName(
 ): void {
   const other = conceptCalled(copy.list('concepts'), name, own);
   if (!other) return;
+  const isItsName = isSameName(other.title, name);
+  const taken = isItsName
+    ? `"${other.title}" exists already`
+    : `"${name}" is another name of "${other.title}"`;
   throw new ApiError(
     'inconsistent',
     copy.before.get('concepts', other.id)
-      ? `${place}: "${other.title}" exists already, "${other.id}". No two concepts have the same name, so change that one, or choose another name`
-      : `${place}: "${other.title}" is there twice in what you send. No two concepts have the same name`,
+      ? `${place}: ${taken}, "${other.id}". No two concepts share a name, so change that one, or choose another name`
+      : `${place}: "${name}" is there twice in what you send. No two concepts share a name`,
   );
+}
+
+/** The same for everything that a concept is to be called. */
+export function requireFreeNames(
+  copy: WorkingCopy,
+  {
+    title,
+    otherNames = [],
+  }: { title?: string | undefined; otherNames?: readonly string[] | undefined },
+  own?: Concept,
+): void {
+  if (title !== undefined) requireFreeName(copy, title, { own });
+  for (const name of otherNames) requireFreeName(copy, name, { own, place: 'body.otherNames' });
 }
 
 /** What programs hear about those that got a number, because something came back and there was nobody to ask. */
 export const renamedSchema = z
-  .array(z.object({ id: z.string(), wanted: z.string(), title: z.string() }))
+  .array(
+    z.object({
+      id: z.string(),
+      wanted: z.string(),
+      title: z.string(),
+      isOther: z.boolean().meta({
+        description: 'true: `wanted` was one of its other names, and it does not have it any more',
+      }),
+    }),
+  )
   .meta({
     description:
-      'Concepts whose name another one has by now. No two have the same one, so these have a number behind it: `title` is how they are called now, and `wanted` how they were',
+      'Concepts of which another one has a name by now. No two share one, so these have a number behind it: `title` is how they are called now, and `wanted` how they were',
   });
 
 /** Those of these names that more than one topic has once everything is saved. Nothing forbids that. */

@@ -90,6 +90,7 @@ export function generateExample(
     return {
       id,
       title: content.name.trim(),
+      otherNames: content['other-names'] ?? [],
       topicIds: content.topics.map((topic) => `top_${topic}`),
       status: content.status,
       priority: content.priority,

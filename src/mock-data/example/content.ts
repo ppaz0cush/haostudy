@@ -14,6 +14,7 @@ export interface ExampleFile {
 
 interface ExampleConcept {
   name: string;
+  'other-names'?: string[];
   /** Key of a type. An idea without it. */
   type?: string;
   topics: string[];

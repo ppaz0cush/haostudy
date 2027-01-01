@@ -11,9 +11,11 @@ export interface FoundItem {
   type: (typeof FOUND_TYPES)[number];
   id: Id;
   title: string;
+  /** Of a concept. It is found by each of them as well as by its name. */
+  otherNames: string[];
   /** What the user has missed when he practiced it. */
   missed: string;
-  /** Where the words are that the title does not have. */
+  /** Where the words are that its names do not have. */
   foundIn: 'title' | 'missed' | 'text' | 'drawing';
   /** The part of the text or of its drawings with the most of the words, and the block that it is from. */
   excerpt: string | null;

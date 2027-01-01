@@ -78,18 +78,37 @@ function isWithinOneEdit(a: string, b: string): boolean {
   return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1);
 }
 
+/** What fits to the query, the best first. Of something with several names, the one that fits best counts. */
 export function rankByText<T>(
   items: Iterable<T>,
   query: string,
-  getText: (item: T) => string,
+  getText: (item: T) => string | readonly string[],
   limit = Number.POSITIVE_INFINITY,
 ): T[] {
   const scored: { item: T; score: number; text: string }[] = [];
   for (const item of items) {
-    const text = getText(item);
-    const score = matchScore(query, text);
-    if (score > 0) scored.push({ item, score, text });
+    const found = bestOf(query, [getText(item)].flat());
+    if (found) scored.push({ item, ...found });
   }
   scored.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text));
   return scored.slice(0, limit).map(({ item }) => item);
+}
+
+function bestOf(query: string, texts: readonly string[]): { text: string; score: number } | null {
+  let best: { text: string; score: number } | null = null;
+  for (const text of texts) {
+    const score = matchScore(query, text);
+    if (score > (best?.score ?? 0)) best = { text, score };
+  }
+  return best;
+}
+
+/** The one of these other names by which somebody has found it who looks for this. Undefined when it is the name itself, or none. */
+export function foundAs(
+  query: string,
+  name: string,
+  otherNames: readonly string[],
+): string | undefined {
+  const best = bestOf(query, [name, ...otherNames])?.text;
+  return best === name ? undefined : best;
 }

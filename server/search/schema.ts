@@ -24,7 +24,7 @@ export const searchQuery = z.strictObject({
   ),
   titles: z.enum(['yes', 'no', 'only']).default('yes').meta({
     description:
-      '"only" finds what has all of the words in its title. "no" leaves that out, for somebody who knows the titles already',
+      '"only" finds what has all of the words in its title and its other names. "no" leaves that out, for somebody who knows the titles already',
   }),
   partial: z.enum(['yes', 'no']).optional().meta({
     description: '"no" finds nothing while `isIncomplete`, which is faster if you ask again anyway',
@@ -42,12 +42,15 @@ const foundSchema = named(
     type: z.enum(FOUND_TYPES),
     id: z.string(),
     title: z.string().meta({ description: 'The name of the concept or topic' }),
+    otherNames: z.array(z.string()).meta({
+      description: 'What the concept is called as well. It is found by each of them',
+    }),
     missed: z.string().meta({
       description: 'What the user did not remember when he practiced it. Empty for most',
     }),
     foundIn: z.enum(['title', 'missed', 'text', 'drawing']).meta({
       description:
-        'Where the words are: in the title if it has all of them, otherwise where most of the others are',
+        'Where the words are: in the title if that or another name has all of them, otherwise where most of the others are',
     }),
     excerpt: z.string().nullable().meta({
       description:
@@ -68,6 +71,7 @@ const foundSchema = named(
     type: 'concept',
     id: 'cpt_cache_aside',
     title: 'Cache-aside',
+    otherNames: [],
     missed: '',
     foundIn: 'text',
     excerpt: '…so that the invalidation of the cache happens after the transaction…',

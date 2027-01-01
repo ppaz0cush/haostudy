@@ -43,6 +43,7 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
   const nameOfConcept = createNames();
   for (const concept of concepts) {
     const facts: [name: string, text: string | undefined | null][] = [
+      ['Other names', concept.otherNames.join(', ')],
       ['Type', choices.get(concept.typeId ?? '')?.name],
       ['Topics', concept.topicIds.map((id) => pathOf(id, topics)).join(', ')],
       ['Status', concept.status],

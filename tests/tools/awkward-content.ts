@@ -199,6 +199,7 @@ export function awkwardContent(): WorkspaceSnapshot {
   const concept = (id: string, title: string, documentId: string | null) => ({
     id,
     title,
+    otherNames: [],
     typeId: null,
     topicIds: ['top_2', 'top_1'],
     status: 'learning' as const,
@@ -257,6 +258,7 @@ export function awkwardContent(): WorkspaceSnapshot {
       concepts: [
         {
           ...concept('cpt_1', 'Everything', 'doc_everything'),
+          otherNames: ['Tất cả 🙂', '<b>"all"</b>, [\'x\']'],
           values: {
             fld_choices: ['cho_b', 'cho_a'],
             fld_text: AWKWARD_TEXT[3]!,
