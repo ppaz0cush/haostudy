@@ -91,6 +91,8 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     put: (map, next) => set({ map, ...next }),
   });
 
+  /** The note that was written last, and the step that this was. */
+  let noted: { id: string; changedAt: number } | null = null;
   /** Whether something of the open text was reported, which has to be taken back when it is given up. */
   let isReported = false;
   /** What could be redone before something new was added, for when nothing is written on it. */
@@ -244,6 +246,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     showStep(steps.redo());
   }
   function showStep(map: Mindmap | null): void {
+    noted = null;
     if (!map) return;
     show(map);
     onChange(map);
@@ -278,6 +281,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     receive(next: JsonValue): void {
       const isWriting = get().writing !== null;
       steps.forget();
+      noted = null;
       set({ past: [], future: [], writing: null });
       show(readMindmap(next));
       if (isWriting) onWriting(false);
@@ -299,13 +303,25 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     },
     /** On a branch or a line. An empty one takes it away. */
     setNote(id: string, note: string): void {
-      commit((copy) => {
+      const edit = (copy: Mindmap) => {
         for (const one of [...branchesIn(copy.root), ...copy.lines]) {
           if (one.id !== id) continue;
           if (note.trim()) one.note = note;
           else delete one.note;
         }
-      });
+      };
+      const { map, changedAt } = get();
+      // It is called while somebody writes, and all of that is one step.
+      const isGoingOn =
+        noted?.id === id &&
+        noted.changedAt === changedAt &&
+        around.history.turns().changedAt < changedAt;
+      if (isGoingOn) {
+        const next = changeMap(map, edit);
+        steps.extend(next);
+        onChange(next);
+      } else commit(edit);
+      noted = { id, changedAt: get().changedAt };
     },
     unlink(id: string): void {
       commit((copy) => {

@@ -36,8 +36,20 @@ export function GraphToolbar({
   return (
     <>
       <div className="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg bg-raised p-1 shadow-popup">
-        <IconButton size="sm" icon={Undo2} label="Undo" shortcut={SHORTCUTS.undo.keys} onClick={onUndo} />
-        <IconButton size="sm" icon={Redo2} label="Redo" shortcut={SHORTCUTS.redo.keys} onClick={onRedo} />
+        <IconButton
+          size="sm"
+          icon={Undo2}
+          label="Undo"
+          shortcut={SHORTCUTS.undo.keys}
+          onClick={onUndo}
+        />
+        <IconButton
+          size="sm"
+          icon={Redo2}
+          label="Redo"
+          shortcut={SHORTCUTS.redo.keys}
+          onClick={onRedo}
+        />
         <span className="mx-1 h-4 w-px bg-line" />
         <IconButton
           size="sm"
@@ -56,7 +68,13 @@ export function GraphToolbar({
           onClick={() => setPreferences({ boardTool: 'select' })}
         />
         <span className="mx-1 h-4 w-px bg-line" />
-        <IconButton size="sm" icon={Search} label="Find on this graph" shortcut="mod+f" onClick={onFind} />
+        <IconButton
+          size="sm"
+          icon={Search}
+          label="Find on this graph"
+          shortcut="mod+f"
+          onClick={onFind}
+        />
         <IconButton size="sm" icon={Frame} label="Add frame" shortcut="f" onClick={onAddFrame} />
         <IconButton
           size="sm"

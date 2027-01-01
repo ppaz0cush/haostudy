@@ -26,13 +26,13 @@ interface OpenedNote {
   others: string;
   /** It was written here, and nothing else has happened in the text since. So what is written next is the same step for Ctrl+Z. */
   isOneStep: boolean;
-  /** The words have no note yet, so nothing else shows which ones are meant. */
+  /** There was no note yet, so nothing else shows what is meant. */
   isNew: boolean;
 }
 
 interface NotesState {
   opened: ReadonlyMap<number, OpenedNote>;
-  /** ● beside every block with a note, and the words for which one is being written. */
+  /** ● beside every block with a note or for which one is being written, and the words for which one is. */
   shown: DecorationSet;
 }
 
@@ -127,14 +127,16 @@ function follow(note: OpenedNote, tr: Transaction): OpenedNote {
 
 function markIn(doc: Node, opened: ReadonlyMap<number, OpenedNote>): DecorationSet {
   const marks: Decoration[] = [];
-  for (const [id, { isNew, words }] of opened) {
+  const begun = new Set<Id>();
+  for (const [id, { blockId, isNew, words }] of opened) {
+    if (isNew && !words) begun.add(blockId);
     if (!isNew || !words || words.from >= words.to) continue;
     marks.push(
       Decoration.inline(words.from, words.to, { class: 'note-open', 'data-note-open': String(id) }),
     );
   }
   for (const [blockId, position] of findContents(doc)) {
-    if (!doc.nodeAt(position)?.attrs.note) continue;
+    if (!doc.nodeAt(position)?.attrs.note && !begun.has(blockId)) continue;
     marks.push(
       Decoration.widget(position, () => createDot(blockId), {
         side: -1,
@@ -269,7 +271,7 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
         last: note,
         others: '',
         isOneStep: false,
-        isNew: words !== null && !note,
+        isNew: !note,
       });
     });
     if (words && isWriting) {
@@ -282,9 +284,11 @@ export function createNotes(editor: DocumentEditor, options: () => Options) {
       value: note,
       label: words ? `Note on “${text.slice(0, 60)}”` : 'Note on this block',
       isWriting,
+      readOnly: !editor.isEditable,
       onChange: (value) => write(id, value),
       ...(words &&
         !isInLink &&
+        editor.isEditable &&
         options().makeConcept && { onMakeConcept: (value: string) => becomeConcept(id, value) }),
       onClose: () =>
         change((opened) => {

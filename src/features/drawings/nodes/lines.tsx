@@ -26,10 +26,7 @@ export const drawLine = (sourceId: Id, targetId: Id, typeId = useLastKind.getSta
     ?.id ?? null;
 
 /** The kinds to choose from; the current one is checked. */
-export const kindEntries = (
-  current: Id | undefined,
-  onChoose: (typeId: Id) => void,
-): MenuItem[] =>
+export const kindEntries = (current: Id | undefined, onChoose: (typeId: Id) => void): MenuItem[] =>
   selectRelationshipTypes(useEntities.getState()).map(({ id, name, color }) => ({
     label: name,
     tone: color,
@@ -81,7 +78,9 @@ export function showLineNote(id: Id, anchor: Element | DOMRect, isWriting: boole
     isWriting,
     value: line.note,
     onChange: (note) =>
-      transact({ label: 'Change note' }, (tx) => updateRelationship(tx, id, { note })),
+      transact({ label: 'Change note', mergeKey: `note ${id}` }, (tx) =>
+        updateRelationship(tx, id, { note }),
+      ),
   });
 }
 
@@ -95,11 +94,14 @@ export function removeLine(id: Id): void {
 }
 
 /** Everything that can be done with a line between two concepts. `extra` is what only one graph can do. */
-export function lineMenu(id: Id, anchor: PopupAnchor, extra: readonly MenuEntry[] = []): MenuEntry[] {
+export function lineMenu(
+  id: Id,
+  anchor: PopupAnchor,
+  extra: readonly MenuEntry[] = [],
+): MenuEntry[] {
   const line = useEntities.getState().relationships.get(id);
   if (!line) return [];
-  const at =
-    anchor instanceof Element ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0);
+  const at = anchor instanceof Element ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0);
   return [
     { type: 'submenu', label: 'Kind', icon: Shapes, items: lineKindMenu(id, anchor) },
     { label: 'Words of your own…', icon: Pencil, onSelect: () => editLineWords(id, anchor) },
