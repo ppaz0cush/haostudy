@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, reload, sidebar, test, visit, waitUntilSaved, workspaceLink } from './fixtures';
 import { createElsewhere, newConcept, readStored } from './stored';
 
-/** The frame of the new workspaces (docs/redesign). What is in it has scenarios of its own. */
+/** The frame of the new workspaces (docs/model.md). What is in it has scenarios of its own. */
 
 const main = (page: Page) => page.getByRole('main');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });

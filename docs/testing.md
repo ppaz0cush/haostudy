@@ -1,8 +1,6 @@
 # Testing
 
-**Where the tests are behind (2027-01-01).** Tech and Life were built without tests, because the user wanted to see them first. So nearly everything that is new has none: tables, folders, fields, filters, the page of a concept, practice, knowledge graphs, deleting. Scenarios and performance tests
-that still mention boards, questions or `/main` describe the app before and have to be adapted. Unit tests of the core that did not compile any more were taken out. They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all
-those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and in `src/domain/undoing` job-random (each with the ending of a test). Delete this paragraph when it is not true any more.
+**Where the tests are behind: [at the end](#what-is-behind-since-tech-and-life).** Read that first.
 
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
@@ -190,3 +188,14 @@ each request that takes back what an AI has done. Cloudflare's free plan allows 
 
 Closest to the limit is what nobody has needed yet: taking back 2,000 new concepts (20 requests of up to 9 ms here), and combining a note that both have changed when it has more than 100
 paragraphs (11 ms here for 100, 21 for 200), because none of his sentences may get lost. If Cloudflare ever stops that, look at `rescueWords` (`src/domain/undoing/text-rescue.ts`).
+
+## What is behind since Tech and Life
+
+Tech and Life were built on 2027-01-01 without writing or running tests, because the user wanted to see them first. Nothing may be published before these are done, and then this section goes.
+
+- **Everything new has no tests:** folders, table views, filters, fields, topics as a tree, the page of a concept, lines, notes, knowledge graphs, joining drawings, practice, deleting with what is only used there, "How it works", and the tools of AIs for all of that. App and server have the same rules for filters and
+  for where a concept is used, and nothing compares them.
+- **Scenarios and performance tests** that still mention boards, questions or `/main` describe the app before, and have to be adapted or deleted.
+- **Unit tests of the core that did not compile any more were taken out.** They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and in
+  `src/domain/undoing` job-random.
+- **Hardly or never tried by hand:** everything at once in two tabs or on two computers, working without a connection and a reload then, Firefox, only the keyboard, typing Vietnamese with an input method, very long names and pages, 10,000 concepts with 20 fields, practice with thousands, and a real AI that is connected.
