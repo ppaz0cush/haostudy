@@ -1,6 +1,6 @@
 import { use, type ReactNode } from 'react';
 import { cellContent, groupByNote, inlineToText, isTable, type DocBlock } from '@/domain';
-import { NoteText, openNote } from '@/features/notes';
+import { NoteText, openNote } from '@/features/notes/reader';
 import { ShowsEverything } from './FoldedPart';
 
 /** Shows a note where a text can only be read. The same elements as in the editor, so that it looks the same and copying takes the note along. */

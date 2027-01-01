@@ -156,6 +156,7 @@ const WAYS: readonly (readonly [what: string, way: ReactNode])[] = [
       Select words → <Key of="addNote" />. For a block: ⠿ → Add note.
     </>,
   ],
+  ['Show a page to somebody else', 'Menu → Share. It always shows what is saved.'],
   ['Copy a link to a block', '⠿ beside it → Copy link'],
   ['Add Mermaid', 'Paste its code. Right-click it → Change code.'],
   [
@@ -308,7 +309,10 @@ export const CHAPTERS: readonly Chapter[] = [
           <b>Deleting a topic, a folder or a table view</b> deletes no concept.
         </li>
         <li>
-          <b>Only you, no AI:</b> draw, make lines, set the status
+          <b>A page in Render is private</b> until you make it public, also in the archive.
+        </li>
+        <li>
+          <b>Only you, no AI:</b> share, draw, make lines, set the status
           {IS_PRACTICED && ', write “Missed”'} and delete for good.
         </li>
       </ul>

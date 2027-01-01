@@ -86,6 +86,14 @@ export { searchesTexts, searchTexts, type FoundItem, type FoundPage } from './se
 export { browserCopy } from './server/copy';
 export { createServerGateway } from './server/gateway';
 export { startSettings } from './settings';
+export {
+  loadSharing,
+  publicLinkOf,
+  shareConcept,
+  stopSharing,
+  useIsShared,
+  useSharing,
+} from './sharing';
 export { readStorageUse, type StorageUse } from './storage-use';
 export { checkNow, checkOrFail } from './sync';
 export {

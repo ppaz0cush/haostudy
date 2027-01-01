@@ -118,9 +118,12 @@ export function describeOutcome(
   }
   return {
     title: `${isUndo ? 'Undone' : 'Brought back'}: ${name}`,
-    description: sayDone(before, direction),
+    description: `${sayDone(before, direction)}${isUndo && before.deleted.concept ? PRIVATE_NOW : ''}`,
   };
 }
+/** Deleting has ended that, and nothing brings it back but he himself. */
+const PRIVATE_NOW =
+  ' Only you can read a concept that is back, also if it was shared before it was deleted.';
 
 /** What has become of created, changed and deleted things, for one and for more. */
 const RESULTS = {

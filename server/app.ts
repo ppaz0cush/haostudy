@@ -35,6 +35,7 @@ import { healthRoutes } from './maintenance/health';
 import { mentionRoutes } from './mentions/routes';
 import { overviewRoutes } from './overview/routes';
 import { practiceRoutes } from './practice/routes';
+import { sharingRoutes } from './public/routes';
 import { renderRoutes } from './render/routes';
 import { searchRoutes } from './search/routes';
 import { settingsRoutes } from './settings/routes';
@@ -139,6 +140,7 @@ export function createApp() {
   api.route('/', documentRoutes);
   api.route('/', drawingRoutes);
   api.route('/', settingsRoutes);
+  api.route('/', sharingRoutes);
   api.route('/', renderRoutes);
   api.route('/', activityRoutes);
   api.route('/', backupRoutes);

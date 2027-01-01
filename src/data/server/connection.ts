@@ -46,7 +46,11 @@ interface Options {
 
 export interface Connection {
   get: <T>(path: string, timeout?: number) => Promise<T>;
-  send: <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) => Promise<T>;
+  send: <T>(
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ) => Promise<T>;
   getFile: (path: string) => Promise<Blob>;
   putFile: (path: string, content: Blob) => Promise<void>;
 }

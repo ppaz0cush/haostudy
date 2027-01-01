@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isPageLink, type IsoDateTime } from '@/domain';
 
-/** A page of HTML in Render. Everybody can open it who has its link, without a password. */
+/** A page of HTML in Render. Only the user can open it, until he makes it public. */
 export interface RenderPage {
   id: string;
   /** What stands in its address, see `isPageLink`. */
@@ -10,14 +10,16 @@ export interface RenderPage {
   /** Names its HTML in the storage for files. */
   sha256: string;
   size: number;
-  /** Only tidies the list. Everybody can open it as before. */
+  /** Whether everybody can open it who has its link, without a password. */
+  isPublic: boolean;
+  /** Only tidies the list. Whoever could open it still can. */
   isArchived: boolean;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }
 
 export interface RenderPages {
-  /** Where everybody finds them: a page is at `<address>/<link>`. */
+  /** Where they are: a page is at `<address>/<link>`. A private one is only there for whoever comes with a ticket (`POST /render/open`). */
   address: string;
   /** The newest first. */
   pages: RenderPage[];
@@ -31,6 +33,7 @@ const fields = {
   isArchived: z.boolean(),
 };
 
+/** It is private. Nothing becomes public in the same step in which it is added. */
 export const newRenderPageSchema = z.strictObject({
   ...fields,
   /** Whoever creates it chooses the id, so that a request that is sent twice makes one page. */
@@ -41,5 +44,10 @@ export const newRenderPageSchema = z.strictObject({
 });
 export type NewRenderPage = z.input<typeof newRenderPageSchema>;
 
-export const renderPageChangeSchema = z.strictObject(fields).partial();
+export const renderPageChangeSchema = z
+  .strictObject({ ...fields, isPublic: z.boolean() })
+  .partial();
 export type RenderPageChange = z.input<typeof renderPageChangeSchema>;
+
+/** The link of a page, also when it is private. */
+export const openRenderPageSchema = z.strictObject({ link: fields.link });

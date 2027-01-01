@@ -8,7 +8,8 @@ of another, export that component from its `index.ts` and add the dependency the
 
 ## Inside a feature
 
-- `index.ts` is what other features may use; `pages.ts` is what the router loads. Everything else is private.
+- `index.ts` is what other features may use; `pages.ts` is what the router loads. Everything else is private. `reader.ts` is for showing something on the page for strangers: nothing behind it may reach the store, the router or an editor, and `npm run boundaries` looks
+  after that. What a text or a drawing needs of its surroundings comes from a context or a property (`ReaderPartsContext`, `TextLinkContext`, `onOpen`), which the app fills in another way than that page.
 - `*-actions.ts` holds changes made from the interface, with their wording and undo, and the menus that
   offer them. What can be done at two places is an action. A component that is the only place for a change may
   call `transact` itself, as `settings/ConnectionSettings.tsx` does, but always with an operation of the domain.

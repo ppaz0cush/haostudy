@@ -20,6 +20,7 @@ import type { MenuEntry, MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
 import { nameOf } from './concept-name';
 import { removeConcepts } from './deleting/remove-concepts';
+import { sharingEntry } from './sharing';
 
 /** What is done with concepts from the interface, with its wording and undo. */
 export const conceptActions = {
@@ -89,6 +90,7 @@ export const conceptMenu = (
         ]),
     openInNewTab(path),
     copyLink(path),
+    sharingEntry(concept),
     { type: 'separator' },
     {
       type: 'submenu',

@@ -5,7 +5,7 @@ import { PICTURE_COLORS } from '../colors';
 import type { DrawingEngine } from '../engine';
 import { loadFont } from '../text-lines';
 import { GraphEditor } from './GraphEditor';
-import { GraphSvg } from './GraphPicture';
+import { GraphSvg } from './GraphSvg';
 
 /** For backups, programs and old versions. In the app, a graph is always drawn anew. */
 const renderPicture: DrawingEngine['renderPicture'] = async (content) => {

@@ -9,6 +9,8 @@ const PRIVATE = [
   'failed_sign_ins',
   'remembered_answers',
   'uploads',
+  'public_links',
+  'render_passes',
 ] as const;
 export const PRIVATE_TABLES: readonly string[] = PRIVATE;
 

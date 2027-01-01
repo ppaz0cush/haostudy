@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import { drawsConcepts, findOnlyUsedHere, transact, undoHandle, useEntities } from '@/data';
+import {
+  drawsConcepts,
+  findOnlyUsedHere,
+  transact,
+  undoHandle,
+  useEntities,
+  useSharing,
+} from '@/data';
 import { deleteConcepts, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
@@ -34,12 +41,14 @@ export function removeConcepts(conceptIds: readonly Id[], onDeleted?: () => void
 /** One step, so that one undo brings everything back. */
 export function remove({ conceptIds, onDeleted }: Request, along: readonly Id[], note = ''): void {
   const what = describeConcepts(conceptIds);
+  const { conceptIds: shared } = useSharing.getState();
+  const wasShared = [...conceptIds, ...along].some((id) => shared.has(id));
   transact({ label: `Delete ${what}` }, (tx) => deleteConcepts(tx, [...conceptIds, ...along]));
   const isOne = conceptIds.length === 1;
   const others = along.length > 0 ? `, and ${plural(along.length, 'other concept')}` : '';
   toast({
     title: `Deleted ${what}`,
-    description: `${isOne ? 'It is' : 'They are'} in the trash, with ${isOne ? 'its page' : 'their pages'}${others}.${note}`,
+    description: `${isOne ? 'It is' : 'They are'} in the trash, with ${isOne ? 'its page' : 'their pages'}${others}.${wasShared ? ' As soon as that is saved, nobody can read any more what was shared.' : ''}${note}`,
     action: { label: 'Undo', onClick: undoHandle() },
   });
   onDeleted?.();

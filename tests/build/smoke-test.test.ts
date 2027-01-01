@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nothingHere } from '../../server/render/notice.ts';
+import { nothingHere } from '../../server/public/notice.ts';
 import { checkRender, checkServer } from '../../tools/release/smoke-test.ts';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';

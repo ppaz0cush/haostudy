@@ -3,6 +3,8 @@
 **Context.** The user had a site of its own for HTML that AIs make for him, such as visualizations of Kafka (`itv-visualizer`). He wants it in HaoStudy as another tab, completely separate (2026-12-30). Everybody who has a link should be
 able to open the page in the whole window, without a password and for good: he does not want to renew a domain. He does not need earlier versions, undo or a trash there, and no AI should get in.
 
+_Since 2027-01-02, a page is private until he makes it public: [0028](0028-private-pages.md)._
+
 **Decision.**
 
 - _An address of its own for the pages,_ `render.<name>.workers.dev`. It is free, and lasts as long as the account at Cloudflare and its name. A page can run any script. At the address of the app, it could do everything that the user can.

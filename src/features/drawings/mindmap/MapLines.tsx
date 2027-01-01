@@ -3,7 +3,7 @@ import type { ColorName, Mindmap } from '@/domain';
 import { edgeGeometry } from '@/shared/lib/edge-geometry';
 import type { Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
-import { Signs } from '../nodes/Signs';
+import { SignShapes } from '../nodes/SignShapes';
 import { connectionsOn, type Drawn, type Knowledge } from './knowledge';
 import { curveBetween, type PlacedBranch } from './layout';
 
@@ -68,7 +68,7 @@ export function MapLines({
         if (!start || !end || !note) return null;
         const { label } = edgeGeometry(asBox(start), asBox(end), bend, false);
         return (
-          <Signs
+          <SignShapes
             key={id}
             x={label.x + 8}
             y={label.y + (text ? 15 : 0)}
