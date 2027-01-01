@@ -134,6 +134,10 @@ const everyBlock: DocBlock[] = [
   block('drawing', undefined, { drawingId: 'drw_unfinished', caption: '' }),
   block('drawing', undefined, { drawingId: 'drw_map', caption: 'Mindmap 🌿' }),
   block('question', undefined, { href: '/concepts/cpt_question' }),
+  block('mermaid', undefined, {
+    code: 'flowchart TD\n    A[“Đồng bộ” <b>] --> B\n\n```\n~~~',
+    name: 'Key `rotation` & <i>',
+  }),
 ];
 
 const fromTheFuture: DocBlock[] = [

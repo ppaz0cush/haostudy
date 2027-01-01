@@ -27,6 +27,7 @@ import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
+import { openSelectedBlock } from './PluggedBlock';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 import type { StartingText } from './starting-texts';
@@ -277,7 +278,7 @@ export function BlockEditor({
             // While Chinese is typed, for example, Enter chooses the characters.
             if (event.nativeEvent.isComposing) return;
             prepareEnter(editor);
-            if (!openSelectedDrawing(editor, ownerId)) return;
+            if (!openSelectedDrawing(editor, ownerId) && !openSelectedBlock(editor)) return;
           }
           event.preventDefault();
           event.stopPropagation();

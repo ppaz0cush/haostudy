@@ -7,6 +7,7 @@ export * from './graph';
 export * from './field-values';
 export * from './ids';
 export * from './lines';
+export * from './mermaid';
 export * from './mindmap';
 export * from './notes';
 export * from './operations';

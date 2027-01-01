@@ -218,7 +218,15 @@ function BlockContent({ block }: { block: DocBlock }) {
     }
     default:
       if (PAGE_BLOCKS.find(type)) {
-        return <PluggedBlock id={type} blockId={block.id} props={props} onChange={null} />;
+        return (
+          <PluggedBlock
+            id={type}
+            blockId={block.id}
+            props={props}
+            onChange={null}
+            onRemove={null}
+          />
+        );
       }
       return (
         <div role="note" className="doc-unknown">

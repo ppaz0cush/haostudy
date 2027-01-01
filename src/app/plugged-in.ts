@@ -7,6 +7,7 @@ import {
   questionBlock,
 } from '@/features/concepts';
 import { PAGE_BLOCKS } from '@/features/documents';
+import { mermaidBlock } from '@/features/mermaid';
 import { practiceAction, practiceHistory } from '@/features/practice';
 import { TABLE_ACTIONS } from '@/features/tables';
 
@@ -20,6 +21,6 @@ import { TABLE_ACTIONS } from '@/features/tables';
 export function plugIn(): void {
   NEW_ENTRIES.plug(ownEntries);
   TABLE_ACTIONS.plug([practiceAction]);
-  PAGE_BLOCKS.plug([questionBlock]);
+  PAGE_BLOCKS.plug([mermaidBlock, questionBlock]);
   CONCEPT_SECTIONS.plug([linesSection, appearsInSection, practiceHistory]);
 }

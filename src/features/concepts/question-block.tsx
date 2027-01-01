@@ -12,9 +12,8 @@ import {
   type Id,
   type Tx,
 } from '@/domain';
-import { definePageBlock, type PageBlockProps } from '@/features/documents';
+import { cursorAnchor, definePageBlock, type PageBlockProps } from '@/features/documents';
 import { PeekLink, routes } from '@/navigation';
-import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { askForConcept } from './ask-for-name';
 
 interface QuestionProps {
@@ -63,8 +62,9 @@ export const questionBlock = definePageBlock<QuestionProps>({
     };
   },
   Content: QuestionBlock,
-  inWords: ({ href }) =>
-    useEntities.getState().concepts.get(conceptOfLink(href) ?? '')?.title ?? 'Question',
+  inWords: ({ href }) => (
+    <p>{useEntities.getState().concepts.get(conceptOfLink(href) ?? '')?.title ?? 'Question'}</p>
+  ),
 });
 
 function createQuestionAbout(tx: Tx, pageOf: Id, title: string): Id {
@@ -77,13 +77,6 @@ function createQuestionAbout(tx: Tx, pageOf: Id, title: string): Id {
 function askAbout(tx: Tx, pageOf: Id, id: Id): Id {
   createRelationship(tx, { sourceId: id, targetId: pageOf, typeId: ASKS_ABOUT_ID });
   return id;
-}
-
-/** Where he writes at the moment. */
-function cursorAnchor(): PopupAnchor {
-  const node = document.getSelection()?.focusNode;
-  const element = node instanceof Element ? node : node?.parentElement;
-  return element ?? { x: window.innerWidth / 2 - 160, y: window.innerHeight * 0.2 };
 }
 
 function QuestionBlock({ props: { href } }: PageBlockProps<QuestionProps>) {

@@ -1,13 +1,14 @@
 import { CALLOUT_BLOCK, CALLOUT_KINDS, calloutOfSign, DEFAULT_CALLOUT } from './callouts';
 import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
 import { parseInline, takeNotes, writeNoteSign } from './inline-markdown';
+import { MERMAID_BLOCK } from '../mermaid/kinds';
 import { BLOCK_KINDS } from './vocabulary';
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 
 /**
  * Parses the Markdown subset the app supports: headings, paragraphs, nested bullet / numbered /
  * check lists, quotes, callouts, folded parts, fenced code, tables, images, dividers, inline
- * formatting, and notes: `{==words==}{>>note<<}`, or `{>>note<<}` at the end of a block for all of it.
+ * formatting, diagrams of Mermaid, and notes: `{==words==}{>>note<<}`, or `{>>note<<}` at the end of a block for all of it.
  * `isForeign` leaves the signs of notes as they are, for what comes from elsewhere.
  */
 export function markdownToBlocks(
@@ -113,13 +114,18 @@ function parseBlocks(lines: readonly string[], context: Context): DocBlock[] {
 
     const fence = FENCE.exec(trimmed);
     if (fence) {
-      const [, marker = '', language = ''] = fence;
+      const [, marker = '', language = '', name = ''] = fence;
       const code: string[] = [];
       while (++index < lines.length && !endsFence(lines[index] ?? '', marker)) {
         const raw = lines[index] ?? '';
         code.push(raw.startsWith(space) ? raw.slice(space.length) : raw.trimStart());
       }
-      add(block('codeBlock', [text(code.join('\n'))], { language: language || 'text' }), indent);
+      add(
+        language.toLowerCase() === MERMAID_BLOCK
+          ? block(MERMAID_BLOCK, undefined, { code: code.join('\n'), name })
+          : block('codeBlock', [text(code.join('\n'))], { language: language || 'text' }),
+        indent,
+      );
       continue;
     }
 
@@ -246,7 +252,7 @@ function parseBlocks(lines: readonly string[], context: Context): DocBlock[] {
 }
 
 /** Backticks after the first ones mean code within a line. */
-const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)(?:\s+(.*))?/;
 const endsFence = (line: string, marker: string): boolean =>
   line.trim().startsWith(marker) && line.trim().replaceAll(marker[0]!, '') === '';
 

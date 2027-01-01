@@ -19,6 +19,7 @@ const FEATURE_DEPENDENCIES = {
   fields: [],
   'graph-canvas': [],
   history: ['documents', 'drawings'],
+  mermaid: ['documents'],
   notes: [],
   practice: ['concepts', 'documents', 'fields', 'tables'],
   reading: ['documents'],

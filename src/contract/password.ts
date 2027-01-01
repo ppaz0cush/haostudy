@@ -1,3 +1,5 @@
+import { fromBase64Url, toBase64Url } from '../domain/base64.ts';
+
 /**
  * The slow part of signing in, which makes guessing passwords expensive. It runs where the password is typed,
  * because a request to the server may only use 10 ms of CPU and this takes many times as long. The server
@@ -13,16 +15,8 @@ export interface PasswordParameters {
 /** What OWASP recommends for PBKDF2-SHA-256. The server does not accept less. */
 export const MIN_ITERATIONS = 600_000;
 
-export const toBase64Url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
-
-export const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (character) =>
-    character.charCodeAt(0),
-  );
+// Tools read this file without the rest of the app, so it names the other one by its path.
+export { fromBase64Url, toBase64Url };
 
 /** For a new password. */
 export const createPasswordParameters = (): PasswordParameters => ({

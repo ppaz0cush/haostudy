@@ -1,4 +1,4 @@
-import { CALLOUT_BLOCK, calloutOfSign, createId, DEFAULT_CALLOUT } from '@/domain';
+import { CALLOUT_BLOCK, calloutOfSign, createId, DEFAULT_CALLOUT, MERMAID_BLOCK } from '@/domain';
 import type { DocBlock, DocInline, DocText } from '@/domain';
 
 /** Notion's own format. Only here, a folded part is something else than a point of a list. */
@@ -91,6 +91,9 @@ function readBlock(id: string, records: Records): DocBlock[] {
     }
     case 'code': {
       const language = plain(properties.language).toLowerCase() || 'text';
+      if (language === MERMAID_BLOCK) {
+        return block(MERMAID_BLOCK, { props: { code: plain(title), name: '' } });
+      }
       return block('codeBlock', { content: [text(plain(title))], props: { language } });
     }
     case 'equation':
