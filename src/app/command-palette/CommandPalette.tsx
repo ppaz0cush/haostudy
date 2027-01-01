@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,8 +22,10 @@ import {
   isSameSearch,
   isSearchFiltered,
   narrowsSearch,
+  withAllBelow,
   type SearchFilter,
 } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
@@ -30,8 +33,24 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { Loading } from '@/shared/ui/feedback';
 import { FilterRow } from './FilterRow';
 import { ResultRow, type Result } from './ResultRow';
-import { useTextResults, useTitleResults } from './results';
+import * as ofOld from './results';
+import * as ofNew from './results-in-new';
 import { useTextSearch, type TextSearch } from './text-search';
+
+/** In Tech and Life, everything is a concept. */
+const { useTextResults, useTitleResults } = IS_NEW ? ofNew : ofOld;
+
+/** With a topic, everything below it is meant as well. The same object until something changes, because the texts are asked for again when it does. */
+function useWholeTopics(filter: SearchFilter): SearchFilter {
+  const topics = useEntities((state) => state.topics);
+  return useMemo(
+    () =>
+      filter.topicIds.length > 0
+        ? { ...filter, topicIds: [...withAllBelow(topics.values(), filter.topicIds)] }
+        : filter,
+    [topics, filter],
+  );
+}
 
 /** Finds everything by name, then by what is written in it, and runs commands. Filters leave out what somebody does not look for. */
 export default function CommandPalette({ onClose }: { onClose: () => void }) {
@@ -39,9 +58,12 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   // Closing the search forgets them.
   const [filters] = useState(() =>
-    createStore<SearchFilter>(() => readSearchDefault()?.filters ?? EMPTY_SEARCH_FILTER),
+    // Tech and Life have no saved filters.
+    createStore<SearchFilter>(
+      () => (IS_NEW ? null : readSearchDefault()?.filters) ?? EMPTY_SEARCH_FILTER,
+    ),
   );
-  const filter = useStore(filters);
+  const filter = useWholeTopics(useStore(filters));
   const preset = useSearchDefault();
   const listId = useId();
   const list = useRef<HTMLDivElement>(null);
