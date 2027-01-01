@@ -108,7 +108,7 @@ function setHistory(patch: Partial<History>) {
 }
 
 /**
- * Another computer has taken a name, so a concept that was called like that here got a number, or lost one of its other names. The steps know it like this from now on. Otherwise it would look as
+ * Another concept has taken a name, so the one that was called like that here got a number, or lost one of its other names. The steps know it like this from now on. Otherwise it would look as
  * if somebody had worked on it since, and they could not be taken back.
  */
 export function renameInHistory(numbered: readonly NumberedName[]): void {
@@ -363,7 +363,7 @@ function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean 
   const { contents } = entry;
   const refused = { opposite: entry, done: false };
   if (entry.isPossible?.() === false || contents.some(isInTheWay) || isLedTo(entry)) return refused;
-  const changes = revert(entry);
+  const { changes, numbered } = revert(entry);
   if (entry.changes.length > 0 && changes.length === 0) return refused;
   const opposite = {
     ...entry,
@@ -374,6 +374,7 @@ function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean 
   };
   const isDifferent = contents.map(takeBackContent).some(Boolean);
   publish(changes);
+  renameInHistory(numbered);
   return { opposite, done: changes.length > 0 || isDifferent };
 }
 
@@ -456,7 +457,7 @@ export function undoHandle(): UndoHandle {
     const { done } = takeBack(entry);
     if (done) {
       const { undo: others } = useHistoryStore.getState();
-      setHistory({ undo: others.filter((candidate) => candidate !== entry) });
+      setHistory({ undo: others.filter((candidate) => candidate.id !== entry.id) });
     }
     return { label: entry.label, done };
   };

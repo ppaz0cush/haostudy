@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useEntities } from '@/data';
 import { conceptCalled, firstLine, isSameName, type Concept } from '@/domain';
 import { openConcept } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
+import { changeConcepts } from './concept-changes';
 
 interface NameTakenProps {
   /** The one that is called like that already. */
@@ -49,5 +50,24 @@ export function useNameProblem(own: Concept, className?: string): (name: string)
   return (name) => {
     const other = called(name, own);
     return other && <NameTaken concept={other} name={name} className={className} />;
+  };
+}
+
+/**
+ * Renames a concept while he may still be typing. Who renames “Kubernetes” to “K8s” gives up that other name, but it could have been only the beginning of “K8s in production”: then the other name
+ * is there again. `done` is for when he has left the field.
+ */
+export function useRename({ id }: Concept): { rename: (title: string) => void; done: () => void } {
+  const givenUp = useRef<readonly string[]>([]);
+  return {
+    rename(title) {
+      const { otherNames = [] } = useEntities.getState().concepts.get(id) ?? {};
+      const names = [...otherNames, ...givenUp.current];
+      givenUp.current = names.filter((name) => isSameName(name, title));
+      changeConcepts([id], 'Rename concept', { title, otherNames: names });
+    },
+    done() {
+      givenUp.current = [];
+    },
   };
 }

@@ -19,7 +19,7 @@ export function fitRestored(
   tx: Tx,
   now: Lookup,
   restored: readonly RecordRef[],
-  { keepsNames = false }: { keepsNames?: boolean } = {},
+  { keepsNames = false, passing }: { keepsNames?: boolean; passing?: ReadonlySet<Id> } = {},
 ): void {
   const idsOf = (collection: CollectionName) =>
     restored.filter((record) => record.collection === collection).map(({ id }) => id);
@@ -32,7 +32,7 @@ export function fitRestored(
   // Another concept can have been given the name in the meantime.
   if (!keepsNames) {
     const before = new Map(idsOf('concepts').map((id) => [id, now.get('concepts', id)]));
-    fitNames(tx, before, { together: true });
+    fitNames(tx, before, { together: true, ...(passing && { passing }) });
   }
   recountResults(tx, now, idsOf('concepts'));
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);

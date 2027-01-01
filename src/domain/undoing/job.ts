@@ -110,7 +110,8 @@ export function takeBackJob(
 
   completeLists(tx, now, [...changes, ...incomplete]);
   // Of two that say the same, the one returns that was there last.
-  fitRestored(tx, now, changes.toReversed());
+  // What it has made in the place of something goes later, and that has its name back before.
+  fitRestored(tx, now, changes.toReversed(), { passing: undecided });
   for (const note of changes) {
     const isThere = tx.get(note.collection, note.id) !== undefined;
     // It has not returned, because there is another one in its place.

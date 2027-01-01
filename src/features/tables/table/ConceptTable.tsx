@@ -3,11 +3,11 @@ import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import type { Concept, Id, TableContext } from '@/domain';
 import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import {
-  changeConcepts,
   defaultEntry,
   fieldMenu,
   useFacts,
   useNameProblem,
+  useRename,
   type ConceptFact,
 } from '@/features/fields';
 import { openConcept, PeekLink, usePeek } from '@/navigation';
@@ -79,6 +79,7 @@ const titleColumn = (
 });
 
 function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }) {
+  const { rename } = useRename(concept);
   // The next row is right below it.
   const problemOf = useNameProblem(
     concept,
@@ -91,7 +92,7 @@ function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }
       required
       autoFocus
       problemOf={problemOf}
-      onCommit={(title) => changeConcepts([concept.id], 'Rename concept', { title })}
+      onCommit={rename}
       onDone={onDone}
     />
   );

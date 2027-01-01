@@ -87,7 +87,9 @@ export function rankByText<T>(
 ): T[] {
   const scored: { item: T; score: number; text: string }[] = [];
   for (const item of items) {
-    const found = bestOf(query, [getText(item)].flat());
+    const texts = [getText(item)].flat();
+    // The words can also be in several of its names.
+    const found = bestOf(query, texts.length > 1 ? [...texts, texts.join(' ')] : texts);
     if (found) scored.push({ item, ...found });
   }
   scored.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text));

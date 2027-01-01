@@ -60,7 +60,14 @@ export function updateConcepts(tx: Tx, ids: readonly Id[], patch: ConceptPatch):
 export function fitNames(
   tx: Tx,
   changed: ReadonlyMap<Id, Concept | undefined>,
-  { together = false }: { together?: boolean } = {},
+  {
+    together = false,
+    passing = new Set(),
+  }: {
+    together?: boolean;
+    /** They are about to go, so their names are free. */
+    passing?: ReadonlySet<Id>;
+  } = {},
 ): void {
   if (changed.size === 0) return;
   const hadBefore = (id: Id): readonly string[] => {
@@ -69,6 +76,7 @@ export function fitNames(
   };
   const taken = new Set(
     tx.list('concepts').flatMap((concept) => {
+      if (passing.has(concept.id)) return [];
       const own = keysOf(concept);
       return changed.has(concept.id)
         ? own.filter((key) => hadBefore(concept.id).includes(key))

@@ -244,6 +244,20 @@ describe('undoing on the server', () => {
   }
 
   it.each([undefined, 1])(
+    'gives a name back that something new has got in the same job (%s at once)',
+    async (limit) => {
+      await ai('DELETE', '/concepts/cpt_a');
+      await ai('POST', '/concepts', { title: 'Kafka', document: { markdown: 'Better' } });
+      expect(await undo('Work', limit)).toEqual([]);
+      expect(await column('concepts', 'id')).toContain('cpt_a');
+      expect(await titles()).toEqual(['Kafka', 'Redis']);
+      expect(await bringBack('Work', limit)).toEqual([]);
+      expect(await column('concepts', 'id')).not.toContain('cpt_a');
+      expect(await titles()).toEqual(['Kafka', 'Redis']);
+    },
+  );
+
+  it.each([undefined, 1])(
     'puts what belongs together into the trash as one entry (%s at once)',
     async (limit) => {
       await createGraph();

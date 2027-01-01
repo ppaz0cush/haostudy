@@ -65,6 +65,21 @@ describe('two concepts with the same name', () => {
     expect(app.takeNumberedNames().map(({ title }) => title)).toEqual(['Kafka (2)', 'kafka (2)']);
   });
 
+  it('leave the steps before as they can be taken back', async () => {
+    const app = await openApp();
+    const { id } = app.addConcept('Kafka');
+    remove(app, id);
+    await app.persistence.flush();
+    const other = await openApp({ on: 2 });
+    other.addConcept('Kafka');
+    await other.persistence.flush();
+    await app.checkNow();
+    app.undo();
+    expect(names(app)).toEqual(['Kafka', 'Kafka (2)']);
+    expect(app.undo()).toMatchObject({ done: true });
+    expect(names(app)).toEqual(['Kafka']);
+  });
+
   it('that two computers have made end in the same way on both, and nothing waits for ever', async () => {
     const one = await openApp();
     await one.persistence.flush();
@@ -126,7 +141,10 @@ describe('other names', () => {
     app.transact({ label: 'Other names' }, (tx) => updateConcepts(tx, [id], { otherNames }));
   const namesOfAll = ({ useEntities }: App) =>
     Object.fromEntries(
-      [...useEntities.getState().concepts.values()].map((it) => [it.title, it.otherNames]),
+      [...useEntities.getState().concepts.values()].map((concept) => [
+        concept.title,
+        concept.otherNames,
+      ]),
     );
 
   it('are taken like names, and a concept has each of its names once', async () => {
@@ -141,6 +159,24 @@ describe('other names', () => {
     expect(namesOfAll(app)).toMatchObject({ K8S: ['Kube let'] });
     app.undo();
     expect(namesOfAll(app)).toMatchObject({ Kubernetes: ['K8s', 'Kube let'] });
+  });
+
+  it('are there again when the other computer has found another name for the concept', async () => {
+    const one = await openApp();
+    const { id } = one.addConcept('Kubernetes');
+    callAlso(one, id, ['K8s']);
+    await one.persistence.flush();
+    const two = await openApp({ on: 2 });
+    two.control.isOffline = true;
+    rename(two, id, 'K8s');
+    rename(one, id, 'Kube');
+    await one.persistence.flush();
+    two.control.isOffline = false;
+    await two.persistence.flush();
+    await one.checkNow();
+    const [[title, others] = []] = Object.entries(namesOfAll(one));
+    expect([title, ...(others ?? [])]).toContain('K8s');
+    expect(namesOfAll(one)).toEqual(namesOfAll(two));
   });
 
   it('that two computers have added to one concept are all there', async () => {

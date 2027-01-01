@@ -9,6 +9,7 @@ import {
   documentToPlainText,
   gatherRecord,
   isSame,
+  isSameName,
   joinDrawings,
   mergeBlocks,
   ownNamesIn,
@@ -69,13 +70,12 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   for (const key of new Set([...Object.keys(mine), ...ownNamesIn(before)])) {
     const changedHere = !isSame(mine[key], before[key]);
     const changedThere = !isSame(theirs[key], before[key]);
-    if (key === OTHER_NAMES && changedHere && changedThere) {
-      const [old, here, there] = [before, mine, theirs].map(otherNamesIn);
-      merged[key] = applyListChange(old!, here!, there!);
-    } else if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
+    if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
   }
   if (table === 'concepts') {
-    Object.assign(merged, mergeResults(base as Concept, value, stored as Concept));
+    const sides = [base as Concept, value, stored as Concept] as const;
+    Object.assign(merged, mergeResults(...sides));
+    merged[OTHER_NAMES] = mergeOtherNames(...sides, merged['title'] as string);
   }
   return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
 }
@@ -83,6 +83,16 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
 /** Each of them stands for itself: one that was added here stays beside one that was added elsewhere. */
 const OTHER_NAMES = 'otherNames' satisfies keyof Concept;
 const otherNamesIn = (fields: Fields) => (fields[OTHER_NAMES] ?? []) as Concept['otherNames'];
+
+function mergeOtherNames(before: Concept, mine: Concept, theirs: Concept, title: string): string[] {
+  const [old, here, there] = [before.otherNames, mine.otherNames, theirs.otherNames];
+  const names = isSame(there, old) ? [...here] : applyListChange(old, here, there);
+  // Who renames “Kubernetes” to “K8s” gives up that other name. It is one again if the other side has found another name.
+  const overruled = [mine.title, theirs.title].filter((one) => one !== title);
+  const isLost = (name: string) =>
+    overruled.some((one) => isSameName(one, name)) && !names.some((one) => isSameName(one, name));
+  return [...names, ...old.filter(isLost)];
+}
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
 const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'order', 'previousRating', ...SUMMARY]);

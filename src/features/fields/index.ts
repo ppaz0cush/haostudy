@@ -6,7 +6,7 @@ export { useFacts, type ConceptFact } from './facts';
 export { fieldActions } from './field-actions';
 export { fieldMenu, openNewField } from './field-editors';
 export { FIELD_KINDS, fieldKindOf } from './field-kinds';
-export { NameButton, NameTaken, useConceptCalled, useNameProblem } from './name-taken';
+export { NameButton, NameTaken, useConceptCalled, useNameProblem, useRename } from './name-taken';
 export { PRIORITY_CHOICES, RESULT_CHOICES, STATUS_CHOICES } from './labels';
 export { topicActions } from './topic-actions';
 export { TopicPicker, treeOf as topicTree } from './TopicPicker';

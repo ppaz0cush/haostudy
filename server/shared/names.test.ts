@@ -28,6 +28,8 @@ it.each([
   [halfComposed, 'THUẾ'],
   ['Consumer\u00A0group', 'consumer group'],
   ['分布式', '分布式'],
+  ['Consumer\u202Fgroup', 'consumer group'],
+  ['İstanbul', 'i\u0307stanbul'],
   ['100% _done_ 🎉', '100% _DONE_ 🎉'],
   [
     `${'A very long name that goes on and on, '.repeat(6)}end`,

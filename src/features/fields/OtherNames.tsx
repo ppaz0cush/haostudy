@@ -83,7 +83,8 @@ function OtherNames({ conceptId }: { conceptId: Id }) {
             setTyped('');
           } else if (typed === '' && event.key === 'Backspace' && last !== undefined) {
             event.preventDefault();
-            takeAway(last);
+            // Who holds the key wants to empty the field.
+            if (!event.repeat) takeAway(last);
           } else if (
             typed === '' &&
             steps > 0 &&

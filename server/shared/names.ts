@@ -19,12 +19,15 @@ function clueOf(name: string, more = 0): Clue {
   const letters = (text: string) => Array.from(text.replace(/\s/gu, ''));
   const shortest = letters(key).filter((letter) => !/\p{M}/u.test(letter)).length;
   let like = '%';
-  for (const [part] of key.matchAll(/[!-~]+/g)) {
+  // “İ” is an “i” with a dot above it then, and the database does not take it for one.
+  for (const [part] of key.matchAll(/[!-~]+(?!\p{M})/gu)) {
     const room = LONGEST_PATTERN - like.length - 1;
     if (room <= 0) break;
     like += `${part.slice(0, room)}%`;
   }
-  return [shortest, letters(key.normalize('NFD')).length + more, like];
+  // There are spaces that it takes for letters.
+  const spaces = key.match(/\s/gu)?.length ?? 0;
+  return [shortest, letters(key.normalize('NFD')).length + spaces + more, like];
 }
 
 /** With "(99999)" behind the first line. */

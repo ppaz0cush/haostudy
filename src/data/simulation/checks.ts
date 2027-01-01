@@ -4,6 +4,7 @@ import {
   circleWith,
   COLLECTION_NAMES,
   isSame,
+  keysOf,
   type DocBlock,
   type Folder,
   type Id,
@@ -90,6 +91,9 @@ function checkRules(stored: WorkspaceCollections): string[] {
   const { relationships, concepts, tableViews, folders, topics } = stored;
   const problems: string[] = [];
   const existing = new Set(concepts.map(({ id }) => id));
+  for (const [key, same] of Map.groupBy(concepts.flatMap(keysOf), String)) {
+    if (key && same.length > 1) problems.push(`${same.length} concepts are called ${key}`);
+  }
   for (const { id, sourceId, targetId } of relationships) {
     if (!existing.has(sourceId) || !existing.has(targetId)) problems.push(`${id} leads nowhere`);
   }
