@@ -1,4 +1,4 @@
-import { CalendarClock, CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
+import { CalendarClock, Compass, CopyPlus, History, Maximize2, Shapes, Trash2 } from 'lucide-react';
 import { copyText, transact, useEntities } from '@/data';
 import {
   choicesOf,
@@ -14,7 +14,7 @@ import {
 } from '@/domain';
 import { openDatesEditor } from '@/features/fields';
 import { openHistory } from '@/features/history';
-import { copyLink, openConcept, openInNewTab, routes } from '@/navigation';
+import { copyLink, goTo, openConcept, openInNewTab, routes } from '@/navigation';
 import { reasonOf } from '@/shared/lib/format';
 import type { MenuEntry, MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
 import { toast } from '@/shared/ui/toast';
@@ -104,6 +104,7 @@ export const conceptMenu = (
             }),
         ),
     },
+    { label: 'Explore', icon: Compass, onSelect: () => goTo(routes.explore(id)) },
     {
       label: 'Version history…',
       icon: History,

@@ -63,11 +63,12 @@ export { useSimulation, withSimulation } from './gateway/simulated';
 export type { ComputerStatus, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 export { OutdatedAppError, SignedOutError, type DataGateway, type FileInfo } from './gateway/types';
 export {
+  readDrawingsThen,
   readHistory,
   readVersion,
   readVersions,
   restoreDrawingVersion,
-  restoreText,
+  restorePage,
   textIdOf,
   type TextOwner,
 } from './history';
@@ -78,6 +79,7 @@ export {
   type AccessEntry,
   type ContentTable,
   type ContentVersion,
+  type DrawingThen,
   type KeptWorkspace,
   type OwnerlessContent,
   type Settings,

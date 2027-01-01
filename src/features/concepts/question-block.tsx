@@ -1,11 +1,15 @@
 import { MessageCircleQuestion } from 'lucide-react';
-import { createNewConcept, transact, useConcept, useEntities } from '@/data';
+import { copyText, createNewConcept, useConcept, useEntities } from '@/data';
 import {
   ASKS_ABOUT_ID,
   conceptOfLink,
   createRelationship,
+  documentIdFor,
+  isEmptyDocument,
   QUESTION_TYPE_ID,
+  updateConcepts,
   type Id,
+  type Tx,
 } from '@/domain';
 import { definePageBlock, type PageBlockProps } from '@/features/documents';
 import { PeekLink, routes } from '@/navigation';
@@ -27,22 +31,42 @@ export const questionBlock = definePageBlock<QuestionProps>({
   spaces: ['tech'],
   props: { href: '' },
   async begin(pageOf) {
-    if (!pageOf) return null;
     const title = await askForName(cursorAnchor(), 'Question');
-    return title ? { href: routes.concept(createQuestionAbout(pageOf, title)) } : null;
+    return title
+      ? {
+          label: 'Create question',
+          make: (tx) => ({ href: routes.concept(createQuestionAbout(tx, pageOf, title)) }),
+        }
+      : null;
+  },
+  async renew({ href }, pageOf) {
+    const question = useEntities.getState().concepts.get(conceptOfLink(href) ?? '');
+    if (!question) return null;
+    const answer = question.documentId ? await copyText(question.documentId) : [];
+    return {
+      label: 'Create question',
+      make: (tx, contents) => {
+        const id = createQuestionAbout(tx, pageOf, question.title);
+        if (!isEmptyDocument(answer)) {
+          const documentId = documentIdFor(id);
+          updateConcepts(tx, [id], { documentId });
+          contents.addText({ id: documentId, blocks: answer });
+        }
+        return { href: routes.concept(id) };
+      },
+    };
   },
   Content: QuestionBlock,
   inWords: ({ href }) =>
     useEntities.getState().concepts.get(conceptOfLink(href) ?? '')?.title ?? 'Question',
 });
 
-const createQuestionAbout = (pageOf: Id, title: string): Id =>
-  transact({ label: 'Create question' }, (tx) => {
-    const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
-    const { id } = createNewConcept(tx, { title, topicIds, typeId: QUESTION_TYPE_ID });
-    createRelationship(tx, { sourceId: id, targetId: pageOf, typeId: ASKS_ABOUT_ID });
-    return id;
-  });
+function createQuestionAbout(tx: Tx, pageOf: Id, title: string): Id {
+  const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
+  const { id } = createNewConcept(tx, { title, topicIds, typeId: QUESTION_TYPE_ID });
+  createRelationship(tx, { sourceId: id, targetId: pageOf, typeId: ASKS_ABOUT_ID });
+  return id;
+}
 
 /** Where he writes at the moment. */
 function cursorAnchor(): PopupAnchor {

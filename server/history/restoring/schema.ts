@@ -72,6 +72,23 @@ export const restoredVersionSchema = named(
 );
 export type RestoredVersion = z.output<typeof restoredVersionSchema>;
 
+export const restoredPageSchema = named(
+  'RestoredPage',
+  restoredVersionSchema.extend({
+    before: z.int().nullable().meta({
+      description:
+        'The revision of what was there until now. Going back to that one takes this back. Null when there was no text, or the same one',
+    }),
+  }),
+  {
+    id: 'doc_cpt_cache_aside',
+    version: '413-3f9a1c07',
+    owner: { type: 'concept', id: 'cpt_cache_aside', title: 'Cache-aside' },
+    before: 412,
+  },
+);
+export type RestoredPage = z.output<typeof restoredPageSchema>;
+
 export const earlierValuesSchema = named(
   'EarlierValues',
   z.strictObject({

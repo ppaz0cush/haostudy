@@ -2,11 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
 import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import type { BlockActions } from './BlockHandle';
-import { makeConceptOf } from './concept-of-words';
 import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
@@ -121,6 +119,16 @@ function OpenDocument({
     [ownerId, documentId, onOpenDiagram, onEdited],
   );
   useShownPassage(text, passage, stored, place);
+  const store = (blocks: DocBlock[], basedOn: readonly DocBlock[]): Id => {
+    if (documentId) {
+      saveDocument(documentId, blocks, basedOn);
+      onEdited?.();
+      return documentId;
+    }
+    const created = createDocument(ownerId, blocks, basedOn);
+    onCreate(created);
+    return created;
+  };
 
   if (entry.status === 'loading' && !isOpen) return <Loading label="Loading document…" />;
   if (entry.status === 'missing' && documentId && !isOpen && !startsAgain) {
@@ -168,15 +176,10 @@ function OpenDocument({
             onlySection={onlySection}
             isReadOnly={isReadOnly}
             blockActions={blockActions}
-            makeConcept={IS_NEW && documentId ? (words, note) => makeConceptOf({ ownerId, documentId }, words, note) : undefined}
+            onStore={store}
             takeTyped={takeTyped}
             onChange={(blocks, basedOn) => {
-              if (documentId) {
-                saveDocument(documentId, blocks, basedOn);
-                onEdited?.();
-              } else if (!isEmptyDocument(blocks)) {
-                onCreate(createDocument(ownerId, blocks, basedOn));
-              }
+              if (documentId || !isEmptyDocument(blocks)) store(blocks, basedOn);
             }}
           />
         ) : stored && (hasFailed || !onlySection) ? (

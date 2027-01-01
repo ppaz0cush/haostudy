@@ -1,6 +1,7 @@
 import type {
   ContentTable,
   ContentVersions,
+  DrawingThen,
   EarlierState,
   OwnerlessList,
   PurgeRequest,
@@ -30,6 +31,13 @@ export interface HistoryGateway {
     id: Id,
     revision: number,
   ): Promise<StoredRecords[K]>;
+  /** How the drawings of a page were when it had this earlier text. */
+  readDrawingsThen(documentId: Id, revision: number): Promise<DrawingThen[]>;
+  /**
+   * The server puts an earlier text back, with its drawings as they were. `before` is the version that was there until now, and going back to that one takes all of it back. Null when
+   * there was no text, or the same one.
+   */
+  restorePage(documentId: Id, revision: number): Promise<{ before: number | null }>;
   /** Pass `next` of the page before as `before` to go on. */
   readHistory<K extends CollectionName>(
     collection: K,

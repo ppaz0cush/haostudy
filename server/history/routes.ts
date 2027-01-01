@@ -3,6 +3,7 @@ import {
   CONTENT_TABLES,
   purgeRequestSchema,
   type ContentVersions,
+  type DrawingThen,
   type OwnerlessList,
   type PastRecord,
   type RecordHistory,
@@ -13,6 +14,7 @@ import { COLLECTION_NAMES } from '@/domain';
 import { actorOf, requireBrowser } from '../auth/access';
 import { answers, body, createRouter, described, sendJson } from '../http/router';
 import { requireWorkspace } from '../workspaces/workspaces';
+import { findDrawingsThen } from './drawings-then';
 import { readOwnerless } from './ownerless';
 import { deleteForGood } from './purge';
 import { readHistory, readVersion, readVersions } from './records';
@@ -57,6 +59,24 @@ export const historyRoutes = createRouter()
     async (c) => {
       const { id: workspaceId, table, recordId: record, revision: wanted } = c.req.valid('param');
       return sendJson(c, await readVersion(c.env.DB, workspaceId, table, record, wanted));
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/workspaces/{id}/records/documents/{recordId}/versions/{revision}/drawings',
+      tags,
+      summary: 'How the drawings of a page were when it had this earlier text',
+      request: { params: z.object({ id, recordId, revision }) },
+      responses: answers(
+        described<{ drawings: DrawingThen[] }>('Which version of each drawing that was'),
+        'One for each drawing in that text',
+      ),
+    }),
+    async (c) => {
+      const { id: workspaceId, recordId: record, revision: wanted } = c.req.valid('param');
+      const drawings = await findDrawingsThen(c.env.DB, workspaceId, record, wanted);
+      return c.json({ drawings }, 200);
     },
   )
   .openapi(
