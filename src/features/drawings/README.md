@@ -10,7 +10,7 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
 | `use-addressed-drawing.ts`                 | `?drawing=` in the address says what is on the full screen                                                   |
 | `DrawingCanvas.tsx`, `collect-files.ts`    | What is on the full screen, and new images                                                                   |
 | `use-saved-drawing.ts`, `OtherVersion.tsx` | Saving, changes from elsewhere, and choosing a version                                                       |
-| `picture.ts`                               | Makes outdated pictures again, and adapts them to the dark theme                                             |
+| `picture.ts`, `picture-address.ts`         | Makes outdated pictures again, and adapts them to the dark theme                                             |
 | `engine.ts`, `engines.ts`                  | What the app needs from a kind of drawing, and the list of all kinds                                         |
 | `graph/`                                   | Knowledge graphs, [below](#knowledge-graphs)                                                                 |
 | `mindmap/`                                 | Mindmaps, [below](#mindmaps)                                                                                 |
@@ -38,7 +38,7 @@ Knowledge graphs, mindmaps and Excalidraw: the picture on a page, and the canvas
   words over everything when it is closed. Until then, what is saved says what it is based on.
 - **Almost nothing may happen in every frame.** Excalidraw reports a change for each one while the canvas only moves. The user's screen shows 200 a second,
   which leaves 5 ms, and Excalidraw needs most of them. So what is selected is only looked up again when it has changed (`createDescriber`), only
-  changed shapes are copied for saving (`copies.ts`), the view is stored when it rests, and long work waits until the browser has time
+  changed shapes are copied for saving (`copies.ts`), the view of a knowledge graph is stored when it rests (`viewports.ts`), and long work waits until the browser has time
   (`src/shared/lib/when-idle.ts`). `tests/perf/drawing.spec.ts` measures it.
 - The canvas appears only with everything that belongs to it, and closes only when a pasted image has arrived (`onBusy`). In both cases,
   something that the user has just drawn or pasted was lost before.
@@ -74,7 +74,7 @@ What is on one, and everything that changes it, is in `src/domain/graph`. It use
 | `GraphEditor.tsx`                                                 | Keys, gestures, selection, copy and paste                                  |
 | `nodes.ts`, `ThingView.tsx`, `FrameView.tsx`                      | What the canvas draws. Arrows are in `graph-canvas`                        |
 | `sizes.ts`                                                        | How large a node is for its words. One that he has resized keeps that size |
-| `GraphPicture.tsx`                                                | The picture on a page and in files                                         |
+| `GraphSvg.tsx`, `GraphPicture.tsx`                                | The picture, and how it lives on a page                                    |
 | `menus.ts`, `GraphBar.tsx`, `GraphToolbar.tsx`, `FindOnGraph.tsx` | Menus and buttons                                                          |
 
 - **A line between two concepts is solid and in no graph:** it is a `Relationship`, and `linesOn` finds it. An arrow with an end that is only text is dashed and stored. As soon as both ends are concepts, it
@@ -95,7 +95,7 @@ A mindmap is a drawing with the format `mindmap` ([why](../../../docs/decisions/
 | `MindmapEditor.tsx`                                                      | The canvas (React Flow): keys, dragging, copying, choosing                 |
 | `BranchView.tsx`, `nodes.ts`                                             | A branch on it. One that has not changed is not drawn again                |
 | `BranchBar.tsx`, `map-menus.tsx`, `related-picker.tsx`, `MapToolbar.tsx` | Buttons and menus                                                          |
-| `MapLines.tsx`, `MapPicture.tsx`, `colors.ts`                            | The lines, and the picture for texts and files                             |
+| `MapLines.tsx`, `MapPicture.tsx`, `LiveMapPicture.tsx`                   | The lines, the picture, and how it lives on a page                         |
 
 - **Opening one never changes it.** Titles that are newer and branches that had to be rescued are shown, and stored with the next real change.
 - **`tonesOn` says which color a branch has, and never its `tone` alone:** on maps from before January 2027, only main branches say theirs, and everything below has the same. Coloring or moving one first
@@ -108,9 +108,9 @@ Tests: `layout.test.ts`, `editing.test.ts`, `src/domain/mindmap/mindmap.test.ts`
 
 ## Replacing Excalidraw
 
-1. Add a folder that exports a `DrawingEngine`, a line in `engines.ts`, and the owner of the library in
+1. Add a folder that exports a `DrawingKind` with a format of its own, a line in `engines.ts`, and the owner of the library in
    `.dependency-cruiser.cjs`.
-2. Let `EMPTY_DRAWING` use the new format. Existing drawings still open in the old engine.
+2. Offer only the new one in the menus, and keep the old one in the list: what was drawn with it still opens there. `EMPTY_DRAWING` has to stay as it is, because its format stands for Excalidraw everywhere.
 3. Let the server read the new format, too (`server/drawings`).
 4. To get rid of the old one, convert its scenes in a migration, or keep showing the SVGs only.
 

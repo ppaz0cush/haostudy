@@ -131,7 +131,7 @@ The app SHALL let the user draw boxes, arrows, lines and text freely, and place 
 #### Scenario: Copy elements
 
 - **WHEN** elements are copied on one canvas and pasted on another
-- **THEN** they are added there, including arrows, images, notes and what they point to
+- **THEN** they are added there, including arrows, images, notes and what they point to, except in the other workspace, which has none of these concepts
 
 ### Requirement: Copying drawings
 

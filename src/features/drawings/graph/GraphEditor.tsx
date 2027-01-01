@@ -41,6 +41,7 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import type { DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
+import { KEYS_OF_APP } from '../keys-of-app';
 import { useFont } from '../use-font';
 import { takeBackOnCanvas } from '../say-undo';
 import { rememberView, useViewports } from '../viewports';
@@ -52,7 +53,7 @@ import { FrameActionsContext, FrameView } from './FrameView';
 import { ArrowBar, NodeBar, SelectionBar } from './GraphBar';
 import { GraphToolbar } from './GraphToolbar';
 import { arrowsOn, existingConcept, toDraft, wordsOf } from './knowledge';
-import { useKnowledge } from './use-knowledge';
+import { useKnowledge } from '../use-knowledge';
 import {
   arrangeEntry,
   arrowMenu,
@@ -69,16 +70,6 @@ import { useGraphCommands } from './use-graph-commands';
 const nodeTypes = { thing: ThingView, frame: FrameView };
 const edgeTypes = { arrow: ArrowView };
 
-/** These do the same as everywhere else in the app. All others belong to the canvas while it has the focus. */
-const KEYS_OF_APP: ReadonlySet<string> = new Set([
-  'mod+k',
-  'mod+s',
-  'mod+shift+e',
-  'alt+arrowup',
-  'alt+arrowdown',
-  'alt+arrowleft',
-  'alt+arrowright',
-]);
 const NUDGES: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],

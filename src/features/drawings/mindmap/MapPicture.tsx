@@ -1,10 +1,18 @@
-import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
+import {
+  around,
+  branchesIn,
+  changeMap,
+  readMindmap,
+  type DrawingContent,
+  type Mindmap,
+} from '@/domain';
 import type { Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
 import { SignShapes, type OpenConcept } from '../nodes/SignShapes';
 import { FONT } from '../text-lines';
-import { lookOf, targetOf, type Knowledge } from './knowledge';
-import { boundsOf, layout, LINE_HEIGHT, styleOf, UNTITLED, type PlacedBranch } from './layout';
+import type { Knowledge } from '../knowledge';
+import { lookOf, targetOf } from './knowledge';
+import { layout, LINE_HEIGHT, styleOf, UNTITLED, type PlacedBranch } from './layout';
 import { MapLines } from './MapLines';
 
 const PADDING = 16;
@@ -38,7 +46,7 @@ export function MapPicture({
   const map = isForFile ? openEverything(stored) : stored;
   const look = lookOf(map, knowledge);
   const placed = layout(map, look);
-  const bounds = boundsOf(placed);
+  const bounds = around(placed);
   const [fullWidth, fullHeight] = [bounds.width + 2 * PADDING, bounds.height + 2 * PADDING].map(
     Math.ceil,
   );

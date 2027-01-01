@@ -5,24 +5,14 @@ import {
   writeGraph,
   wordsOnGraph,
   type ColorName,
-  type Concept,
   type Graph,
   type GraphNode,
   type Id,
-  type Relationship,
-  type RelationshipType,
   type ShownLine,
 } from '@/domain';
 import { spread } from '@/shared/lib/spread-arrows';
-import { adjacencyOf } from '../adjacency';
+import { adjacencyOf, type Knowledge } from '../knowledge';
 import type { DrawingDraft } from '../engine';
-
-/** What a graph shows of the knowledge. The store of the app is one, and what strangers get is another one. */
-export interface Knowledge {
-  concepts: ReadonlyMap<Id, Pick<Concept, 'title'>>;
-  relationships: ReadonlyMap<Id, Relationship>;
-  relationshipTypes: ReadonlyMap<Id, RelationshipType>;
-}
 
 /** What a node is called. The last title that was known stays when its concept is gone. */
 export const wordsOf = (node: GraphNode, { concepts }: Pick<Knowledge, 'concepts'>): string =>

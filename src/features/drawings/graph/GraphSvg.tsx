@@ -4,8 +4,9 @@ import type { Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
 import { SignShapes, type OpenConcept } from '../nodes/SignShapes';
 import { FONT, measure } from '../text-lines';
-import { arrowsOn, existingConcept, wordsOf, type Knowledge } from './knowledge';
-import { readGraph } from '@/domain';
+import type { Knowledge } from '../knowledge';
+import { arrowsOn, existingConcept, wordsOf } from './knowledge';
+import { around, readGraph } from '@/domain';
 import { asDrawn, TEXT } from './sizes';
 
 const PADDING = 20;
@@ -15,13 +16,6 @@ const LABEL = { size: 11, line: 13 };
 const POLYGONS: Partial<Record<NodeShape, readonly (readonly [number, number])[]>> = {
   diamond: [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], // prettier-ignore
   hexagon: [[0.12, 0], [0.88, 0], [1, 0.5], [0.88, 1], [0.12, 1], [0, 0.5]], // prettier-ignore
-};
-
-const around = (boxes: readonly Box[]): Box => {
-  const [x, y] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  return { x, y, width: right - x, height: bottom - y };
 };
 
 /** What is on a graph as an SVG in its natural size. Without `onNote`, it is for a file, which is shown without the app and its font. */

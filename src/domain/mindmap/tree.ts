@@ -195,6 +195,15 @@ function takeOut({ root }: Mindmap, id: string): string {
   return (parent.children[index] ?? parent.children[index - 1] ?? parent).id;
 }
 
+/** On a branch or a line. An empty one takes it away. */
+export function noteOnMap({ root, lines }: Mindmap, id: string, note: string): void {
+  for (const one of [...branchesIn(root), ...lines]) {
+    if (one.id !== id) continue;
+    if (note.trim()) one.note = note;
+    else delete one.note;
+  }
+}
+
 /** Puts it below another branch, unless that is somewhere below it itself. It looks as before. */
 export function moveBranch(map: Mindmap, id: string, toId: string, side?: Side): void {
   const { root } = map;
