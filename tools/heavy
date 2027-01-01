@@ -1,0 +1,4 @@
+#!/bin/sh
+# One big command at a time for all worktrees on this computer. Several at once have brought it down.
+export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-4}" E2E_WORKERS="${E2E_WORKERS:-2}"
+exec flock /tmp/haostudy-heavy.lock "$@"

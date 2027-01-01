@@ -1,0 +1,161 @@
+# The new model
+
+What the user has decided on 2027-01-01, in his words. This is the requirement: where the design or the code says something else, this page is right. Nobody changes it
+without him.
+
+## Words
+
+| Word           | What it is                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Workspace**  | Tech or Life. They are completely separate                                                                           |
+| **Folder**     | One item on the left side. It has table views, and can have other folders in it                                      |
+| **Table view** | A list of concepts with its own filter, sorting and columns. A tab in a folder                                       |
+| **Concept**    | One thing to learn or practice. It has a name, a page, topics and fields. It is the root, and the only main table    |
+| **Topic**      | What a concept is about. Topics are a tree, and a concept can have several                                           |
+| **Field**      | Everything else about a concept, shown as a column: type, status, priority, or his own                               |
+| **Page**       | The inside of a concept: a list of blocks. For a question, it is the answer                                          |
+| **Block**      | One piece of a page: text, picture, code, drawing, table view or question                                            |
+| **Drawing**    | A knowledge graph, mindmap or Excalidraw. It lives on one page. Only the user changes it                             |
+| **Node**       | One item in a drawing. It is text, and can have a note and point to one concept                                      |
+| **Note**       | A small text on anything on a page or in a drawing. It is seen on hover, and never opens a page                      |
+| **Line**       | How two concepts relate. A solid arrow in the knowledge graph. Only the user makes it                                |
+| **Practice**   | Going through a table view one concept at a time: answer without looking, open the page, rate yourself. Only in Tech |
+
+These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`, `draft` and `wiki` (as a place) are not shown any more.
+
+## Workspaces
+
+- Tech is what Main and the Wiki were, Life is what Draft was. They load, find, count, link and connect nothing of each other. Each has its own folders, topics and fields.
+- Life has no practice: no type "question", no button, and none of the fields Last result, Practiced and Missed.
+
+## Concepts and fields
+
+- Only the name is required. It can have several lines: lists and drawings show the first one, practice shows all.
+- Two concepts may have the same name. The app says nothing about it, and shows both when one is chosen.
+
+| Field       | Values                                                                                                         | Filled in by |
+| ----------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
+| Type        | idea, wiki, question, template, or his own. One. It can be changed at any time, and the page stays             | user, AI     |
+| Topics      | several, from the tree                                                                                         | user, AI     |
+| Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect | only user    |
+| Priority    | high, medium, low                                                                                              | user, AI     |
+| Last result | how well he knew it: No, Partly, Good                                                                          | practice     |
+| Practiced   | when he practiced it last                                                                                      | practice     |
+| Missed      | a quick note: what he did not remember                                                                         | user         |
+| Used in     | in how many drawings, links and lines it appears                                                               | the app      |
+| His own     | choices (one or several), text, number, date                                                                   | user, AI     |
+
+- **His own fields:** "+" after the last column, a name, what it holds. At once it can be a column, a filter, a sorting, and what practice goes by. It belongs to the workspace, its value to the
+  concept. Only the table view where it was made shows it, the others can. The page of a concept shows every field that has a value.
+- He can rename and delete his own fields and choices. A deleted field comes back with its values. The ready-made ones can be hidden, not deleted. The same is true for the types "question" and
+  "template". No formulas, no fields that point to concepts.
+- **Topics** have a name and a color, no page. Filtering by one finds everything below it as well. A concept gets only the nearest topic. A concept with two topics exists once, and no table shows it
+  twice. Moving a topic moves what is below it. Deleting one deletes no concept: its concepts get the topic above it, and the topics below it move one step up. A concept that is made in a drawing gets the topics of its page.
+
+## Folders and table views
+
+- The left side has only folders, as deep as he likes. Nothing there is fixed: everything can be renamed, moved and deleted, also "Everything", which is a table view without a filter.
+- A folder gives no filter to what is in it. Folders and table views hold no concepts: deleting them deletes none.
+- Each table view has its own filter, sorting and columns, and is shown as a table or as cards.
+- **Filter:** simple buttons for every day, and "Advanced" with and, or, not, and one group inside. Both know all fields, also his own and hidden ones.
+
+  | Holds   | Can be asked                                              |
+  | ------- | --------------------------------------------------------- |
+  | Choices | is, is not, is empty, is not empty                        |
+  | Text    | contains, does not contain, is empty, is not empty        |
+  | Number  | equal, more than, less than, is empty, is not empty       |
+  | Date    | before, after, in the last … days, is empty, is not empty |
+
+- A new concept gets what the filter asks every concept for, such as its topic and type.
+- A table view can also be a block on a page.
+- Templates appear only in a table view that asks for the type "template".
+- A click on a name opens the page on the right side, and the table stays visible. It can also fill the window.
+
+## Pages
+
+- Blocks are added with "/". A question block makes a new concept of the type question, and connects it with this page by the line "asks about".
+- A link is a normal link: it is no line, and shows nothing on hover.
+- An old version brings back the text, the drawings and the notes of this page. Other pages and the lines stay as they are.
+
+## Drawings
+
+- Three kinds: knowledge graph, mindmap, Excalidraw. Each lives on one page. Its nodes only point to concepts, so a concept can be in many drawings.
+- **"+ New", Knowledge graph, a name, Enter** makes the concept, puts an empty graph on its page, and opens it on the full screen. Closing that leads to the page. "/" on a page does the same there.
+- **A node is the same in all three.** It is text until he chooses "Make it a concept"; its note then becomes the first text of the page. ↗ means that it is a concept, ● that it has a note. They are
+  signs, no colors or borders, because those are his in Excalidraw.
+- A click selects a node, a click on ↗ opens its page on the right, and the drawing stays visible. Changing the text of a node changes only this node, not the name of the concept.
+- **Arrows in the knowledge graph:** solid is a line between two concepts, dashed is only drawn, because one end is only text. When both ends are concepts, it becomes a line. Lines between concepts
+  on a graph appear by themselves. Deleting a line deletes it in every graph, "Hide here" hides it in one.
+- Branches of a mindmap mean "inside", and arrows in Excalidraw are only drawn. They are never lines.
+- Frames around nodes stay in the knowledge graph.
+- An overview with details: a part becomes a concept, and its details are drawn on its page. So a graph can be inside of a graph.
+- A concept says where it appears.
+
+## Lines
+
+A kind from a list, such as "uses", or his own words, as today. A line can have a note, which every graph shows.
+
+## Notes
+
+- **On words** (also a part of a word): a dotted underline. **On a whole block:** ● at the side, and only hovering over that opens it. **On a node, a drawn arrow or a line:** ●.
+- It has several lines, bullet points, numbers, bold, italic, code and links. No pictures, tables, drawings, "/" or another note. It is stored as Markdown in a text field.
+- While writing he sees real bullets. It stays open while the mouse is in it. A click into it edits it.
+- A word has one note. Who selects words of which one has a note gets that one, and nothing is overwritten.
+- It belongs to exactly one place, and is stored in it. Copying, moving, undo and old versions take it along. Deleting the note leaves the words.
+- "Make it a concept" is there for words as well: they become a link.
+- A concept has no note, because it has a page. Hover shows notes and nothing else: neither links nor concepts show anything.
+- The search finds notes and leads to their place. No list shows them.
+
+## Practice
+
+- A button on every table view in Tech. It shows the same concepts one at a time. It works for every type, so also for system design.
+- The name (all lines), then "Show answer", then the page. Below it "Missed" and the priority, which can be changed, and No, Partly, Good. Before the answer, nothing else is shown, because it would help.
+- **Random:** mixes everything, and leaves out what was just practiced: No comes again tomorrow, Partly in 3 days, Good in a week. **Weak first:** the weakest topics, and in them the weakest
+  concepts. Nothing is left out. The button says how many there are. A table view remembers its order.
+- After 3 months, a result counts as "not practiced".
+- He can stop at any time, and everything is saved at once. "Back" corrects the last rating. At the end, what was not Good can be repeated.
+- Space shows the answer, 1, 2 and 3 rate.
+- Every result stays in the history of the concept, with its date.
+- No plan, no "today", no reminders, no goals, no clock, no written answer.
+
+## Deleting and cleaning up
+
+- Everything that is deleted goes to the trash, and comes back with one click, with its page, drawings and lines.
+- Deleting a concept whose page has drawings asks what goes along. What is only used there is chosen, what is used elsewhere is not, with the reason. It looks deeper: a concept on it that has a graph
+  of its own. It says "has text" where something would be lost. One step, one undo.
+- There is no archive.
+- A table view with "used in 0 places" finds what is not used. Texts in drawings are in no list and need no cleaning.
+
+## AI
+
+- It reads everything, also drawings. It makes, changes and deletes concepts, pages, topics, fields, folders and table views, and writes notes on words and blocks.
+- It never changes a drawing, never makes, changes or deletes a line, and never changes the status. It says why, and what the user can do instead.
+- Everything that it did can be undone.
+
+## Adding things later
+
+There is one root, and everything new plugs in: a fact is a field, a kind of thing is a type (both without code), and a block, a kind of drawing, a way to show a table view, or an action on one is a
+folder of its own that can be removed without touching the others. This is the reason for the whole redesign.
+
+## What happens to what is there
+
+| Before                              | After                                                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Main and Wiki; Draft                | Tech, where a wiki has the type "wiki"; Life                                                                |
+| Concept                             | Concept, type "idea"                                                                                        |
+| Question                            | Concept, type "question". The answer is the page, the note is "Missed", its concepts are lines "asks about" |
+| Board                               | A new concept with the drawing on its page, also when one with the same name exists                         |
+| Template                            | Concept, type "template"                                                                                    |
+| Connection                          | Line                                                                                                        |
+| Pages in the sidebar, saved views   | Folders, table views                                                                                        |
+| What was put on a page by hand      | A field of his own, "Page", so that nothing is lost                                                         |
+| Diagram with layers                 | One drawing for each layer, below each other                                                                |
+| Note of a box                       | A note. A concept when it has more than a note can have                                                     |
+| Description                         | The first text of the page                                                                                  |
+| Ratings 1 to 5                      | 1 and 2 are No, 3 is Partly, 4 and 5 are Good                                                               |
+| Archived                            | Like everything else                                                                                        |
+| Answers that were written           | They stay with the result that they belong to                                                               |
+| Revision, topic pages, Fundamentals | Gone: a table view and its button do this                                                                   |
+| Render, exploring from a concept    | As before                                                                                                   |
+
+Old addresses still lead to the right page. Every backup still opens.
