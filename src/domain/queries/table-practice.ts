@@ -10,7 +10,7 @@ import { forgottenSince, resultOf, type ResultFilterValue } from './table-filter
 export const COMES_AGAIN_AFTER: Readonly<Record<Rating, number>> = { no: 1, partly: 3, good: 7 };
 
 /** From the weakest to the best. What was never practiced is better than what the user did not know. */
-const STRENGTH: Readonly<Record<ResultFilterValue, number>> = {
+export const STRENGTH: Readonly<Record<ResultFilterValue, number>> = {
   no: 0,
   never: 1,
   partly: 2,

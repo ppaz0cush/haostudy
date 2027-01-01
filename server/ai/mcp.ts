@@ -11,7 +11,7 @@ import { describeIssues } from '../http/issues';
 import { MAX_ANSWER } from './size';
 import { Answer, type Content, type Tool, type ToolContext } from './tool';
 import { TOOLS } from './tools';
-import { GONE, ONLY_THE_USER_DRAWS } from './tools/gone';
+import { GONE } from './tools/gone';
 import { OPEN_TAB_TOOLS } from './tools/open-tab';
 import { createTranslator } from './words';
 
@@ -117,7 +117,8 @@ const handler = createMcpHandler(
     server.setRequestHandler('tools/list', () => ({ tools: list }));
     server.setRequestHandler('tools/call', ({ params }) => {
       const tool = byName.get(params.name);
-      if (GONE.has(params.name)) return problem(`Nothing was done. ${ONLY_THE_USER_DRAWS}`);
+      const instead = GONE[params.name];
+      if (instead) return problem(`Nothing was done. ${instead}`);
       if (!tool) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
       }

@@ -50,17 +50,19 @@ function isTimeZone(name: string): boolean {
   }
 }
 
+export const timeZoneField = z
+  .string()
+  .refine(isTimeZone, 'has to be the name of a time zone, such as Asia/Tokyo')
+  .default('UTC')
+  .meta({
+    description:
+      'Where the user is, such as Asia/Tokyo: every filter with days takes them as they begin and end there. Without it, those of UTC',
+  });
+
 export const datesFilter = {
   updated: dateField('edited last'),
   created: dateField('created'),
-  timeZone: z
-    .string()
-    .refine(isTimeZone, 'has to be the name of a time zone, such as Asia/Tokyo')
-    .default('UTC')
-    .meta({
-      description:
-        'Where the user is, such as Asia/Tokyo: `updated` and `created` take the days as they begin and end there. Without it, those of UTC',
-    }),
+  timeZone: timeZoneField,
 };
 
 const DAY = 86_400_000;

@@ -11,6 +11,7 @@ import {
   type ConditionField,
   type Rule,
 } from '@/domain';
+import { jsonText } from './json-text';
 import { CURRENT_WORKSPACE, matchesLinks, isOneOf, type Condition } from './selection';
 
 function problemIn({ field, operator, value }: Rule<ConditionField>): string | undefined {
@@ -36,15 +37,6 @@ export const conditionsFor = <F extends ConditionField>(fields: readonly F[]) =>
         : rules.flatMap((rule) => problemIn(rule) ?? []);
     if (problem) context.addIssue({ code: 'custom', message: problem });
   });
-
-export const jsonText = z.string().transform((text, context): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    context.addIssue({ code: 'custom', message: 'has to be JSON' });
-    return z.NEVER;
-  }
-});
 
 /** The advanced filter as a parameter of an address. */
 export const advancedFilter = <F extends ConditionField>(fields: readonly F[]) =>
