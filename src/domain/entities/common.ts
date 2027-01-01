@@ -20,10 +20,6 @@ export interface EditableTimestamps extends Timestamps {
 /** What an ordinary edit cannot change. */
 export type ManagedFields = 'id' | keyof EditableTimestamps;
 
-export interface Archivable {
-  archivedAt: IsoDateTime | null;
-}
-
 /** Palette names. The design system maps each name to theme-aware colors. */
 export const COLORS = [
   'gray',

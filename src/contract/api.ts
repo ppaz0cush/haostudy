@@ -174,8 +174,7 @@ export interface FoundRecord {
 
 export interface WorkspaceSize {
   concepts: number;
-  questions: number;
-  boards: number;
+  folders: number;
 }
 
 /** An earlier state of all data. */
@@ -199,7 +198,7 @@ export const importRequestSchema = z.object({
   table: z.enum(TABLE_NAMES),
   part: z.enum(['records', 'lists']).meta({
     description:
-      'First the records of all tables, then their lists of ids once more: topics and concepts refer to each other',
+      'First the records of all tables, then their lists of ids once more',
   }),
   records: z.array(z.record(z.string(), z.unknown())).max(5000),
 });

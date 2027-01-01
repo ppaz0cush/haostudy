@@ -1,40 +1,22 @@
 import type {
-  Attempt,
-  Board,
-  BoardFrame,
-  BoardNode,
   Choice,
   Concept,
   Field,
   Folder,
   Id,
   PracticeResult,
-  Question,
-  QuestionReview,
   Relationship,
   RelationshipType,
-  SavedView,
-  Subpage,
   TableView,
-  Template,
   Topic,
 } from './entities';
 
 /** Every metadata collection. Documents, drawings and attachments are loaded on demand instead. */
 export interface Collections {
   topics: Topic;
-  subpages: Subpage;
   concepts: Concept;
   relationshipTypes: RelationshipType;
   relationships: Relationship;
-  boards: Board;
-  boardFrames: BoardFrame;
-  boardNodes: BoardNode;
-  questions: Question;
-  questionReviews: QuestionReview;
-  attempts: Attempt;
-  savedViews: SavedView;
-  templates: Template;
   fields: Field;
   choices: Choice;
   folders: Folder;
@@ -46,18 +28,9 @@ export type CollectionName = keyof Collections;
 
 export const COLLECTION_NAMES = [
   'topics',
-  'subpages',
   'concepts',
   'relationshipTypes',
   'relationships',
-  'boards',
-  'boardFrames',
-  'boardNodes',
-  'questions',
-  'questionReviews',
-  'attempts',
-  'savedViews',
-  'templates',
   'fields',
   'choices',
   'folders',

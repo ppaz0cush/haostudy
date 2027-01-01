@@ -16,15 +16,7 @@ export function moveBy(ids: readonly Id[], id: Id, by: number): Id[] {
 export function reorder(
   tx: Tx,
   collection:
-    | 'topics'
-    | 'subpages'
-    | 'relationshipTypes'
-    | 'savedViews'
-    | 'templates'
-    | 'fields'
-    | 'choices'
-    | 'folders'
-    | 'tableViews',
+'topics' | 'relationshipTypes' | 'fields' | 'choices' | 'folders' | 'tableViews',
   ids: readonly Id[],
 ): void {
   ids.forEach((id, order) => {

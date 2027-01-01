@@ -3,11 +3,11 @@ import { createId, nowIso } from '../ids';
 import { indexBy } from '../queries/indexes';
 import type { Tx } from '../transaction';
 
-/** Those that count as practice, the first one first. An answer that was never rated does not. */
+/** The first one first. */
 const inOrder = (results: readonly PracticeResult[] | undefined): PracticeResult[] =>
-  (results ?? [])
-    .filter(({ rating }) => rating !== null)
-    .toSorted((a, b) => (`${a.practicedAt} ${a.id}` < `${b.practicedAt} ${b.id}` ? -1 : 1));
+  (results ?? []).toSorted((a, b) =>
+    `${a.practicedAt} ${a.id}` < `${b.practicedAt} ${b.id}` ? -1 : 1,
+  );
 
 const resultsOf = (tx: Tx, conceptId: Id): PracticeResult[] =>
   inOrder(tx.list('practiceResults').filter((result) => result.conceptId === conceptId));
@@ -43,8 +43,6 @@ export function recordResult(tx: Tx, conceptId: Id, rating: Rating): Id | null {
     practicedAt: last && last >= now ? new Date(Date.parse(last) + 1).toISOString() : now,
     rating,
     previousRating: concept.lastResult,
-    documentId: null,
-    seconds: null,
     createdAt: now,
     updatedAt: now,
   };
