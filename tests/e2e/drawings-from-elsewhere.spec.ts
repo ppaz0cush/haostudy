@@ -154,7 +154,7 @@ test('an AI sees what he has drawn by hand, and cannot change it', async ({ page
   expect(text).toContain('1 stroke is drawn by hand');
   // ChatGPT still knows this tool from before.
   const change = ai('save_drawing', { job: 'Vẽ', id, elements: [{ id: 'new', kind: 'box' }] });
-  await expect(change).rejects.toThrow(/Only the user draws/);
+  await expect(change).rejects.toThrow(/Nobody but the user can draw/);
   expect(await readElements(server, id)).toEqual(before);
   // Only the copy of the app for development has it, and never what is built.
   await expect(ai('draw', { job: 'Draw', shapes: [] })).rejects.toThrow('Unknown tool: draw');
