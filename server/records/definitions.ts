@@ -78,6 +78,7 @@ export const DEFINITIONS: Readonly<Record<TableName, RecordDefinition>> = {
   concepts: define<'concepts'>('concepts', {
     id,
     title: value('title'),
+    otherNames: json('other_names'),
     topicIds: ids('concept_topics', 'concept_id', 'topic_id'),
     status: value('status'),
     priority: value('priority'),

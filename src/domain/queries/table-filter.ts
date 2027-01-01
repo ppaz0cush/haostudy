@@ -8,6 +8,7 @@ import { MOST_DAYS, type Combinator } from './conditions';
 import { ANY_DATE, dayOf, matchesDate, type DateFilter } from './date-filter';
 import type { LinkMatch } from './link-match';
 import { tableFieldCalled, type TableField, type TableOperator } from './table-fields';
+import { namesOf } from './concept-names';
 import { containsWords, queryWords } from './text';
 import { withAllBelow } from './tree';
 
@@ -390,7 +391,9 @@ function listsOf({ name, own }: TableField, context: TableContext) {
 
 function textsOf({ name, own }: TableField, { choices }: TableContext) {
   if (own) return (concept: Concept) => String(valueOf(concept, own, choices) ?? '');
-  return name === 'missed' ? ({ missed }: Concept) => missed : ({ title }: Concept) => title;
+  return name === 'missed'
+    ? ({ missed }: Concept) => missed
+    : (concept: Concept) => namesOf(concept).join('\n');
 }
 
 function numbersOf({ own }: TableField, { choices, countOf }: TableContext) {

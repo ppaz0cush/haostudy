@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import {
@@ -26,6 +26,7 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
 const CHECKSUMS = {
   '0001_tech_and_life.sql': 'ce73bdeefbb9ece33857ecc97c6f8a4e591c92fd1eb903a42f67ac1f4cf4d144',
   '0002_letters_of_names.sql': 'd8e309f3a7704505132ebebfdc1a6d396157e99d697c93df1340e3089e6c75b7',
+  '0003_other_names.sql': '743ef3aedaf119a4f2ce1d37464af834b2325d3343164668040ab878176ea49f',
 };
 
 interface Column {
@@ -131,15 +132,15 @@ const hasTriggersForCloudflare = (sql: string) =>
     .slice(1)
     .every((trigger) => /\bBEGIN\b/i.exec(trigger)?.[0] === 'BEGIN');
 
-/** Small backups of earlier versions that have the same data twice: `data.json` for the app, and the whole database. */
+/** Small backups of earlier versions that have the same data twice: `data.json` of Tech for the app, and the whole database. */
 const EXAMPLES = 'src/data/earlier-versions';
 const examples = await Promise.all(
-  (existsSync(EXAMPLES) ? readdirSync(EXAMPLES) : [])
+  readdirSync(EXAMPLES)
     .filter((file) => file.endsWith('.zip'))
     .map(async (file) => {
       const entries = await openZip(new Blob([readFileSync(`${EXAMPLES}/${file}`)]));
       const read = async (path: string) => (await entries.get(path)?.())?.text();
-      return { file, data: await read('data.json'), sql: await read('database.sql') };
+      return { file, data: await read('tech/data.json'), sql: await read('database.sql') };
     }),
 );
 
@@ -226,8 +227,7 @@ describe('migrations', () => {
       compareBothUpgrades(example, all);
     });
 
-    // The one of 22 is made when Tech and Life are published: docs/database.md.
-    it.skipIf(examples.length === 0)('are tried with a database of every version', () => {
+    it('are tried with a database of every version', () => {
       const count = currentSchemaVersion() - FIRST_SCHEMA_VERSION + 1;
       const versions = Array.from({ length: count }, (_, index) => FIRST_SCHEMA_VERSION + index);
       const found = complete.map(({ data }) => (JSON.parse(data) as Records).schemaVersion);
@@ -248,7 +248,7 @@ describe('migrations', () => {
       }
     });
 
-    it.skipIf(examples.length === 0)('may add a property, and not change or rename one', () => {
+    it('may add a property, and not change or rename one', () => {
       const change = (concepts: (record: object) => object): Migration[] => [
         { version: currentSchemaVersion() + 1, description: 'A change', tables: { concepts } },
       ];
@@ -272,16 +272,16 @@ describe('migrations', () => {
       ).toThrow(refused);
     });
 
-    it.skipIf(examples.length === 0)('cannot change something in one place only', () => {
-      const sql = "UPDATE concepts SET status = 'open' WHERE status = 'new';";
+    it('cannot change something in one place only', () => {
+      const sql = "UPDATE concepts SET status = 'open' WHERE status = 'learning';";
       const withDatabase = [...all, { file: 'next.sql', sql }];
       const inFormat: Migration[] = [
         {
           version: currentSchemaVersion() + 1,
-          description: 'New concepts are called open',
+          description: 'Concepts to learn are called open',
           tables: {
             concepts: (concept: { status?: string }) =>
-              concept.status === 'new' ? { ...concept, status: 'open' } : concept,
+              concept.status === 'learning' ? { ...concept, status: 'open' } : concept,
           },
         },
       ];

@@ -9,6 +9,7 @@ import {
   Tags,
   Target,
   Waypoints,
+  WholeWord,
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
@@ -45,6 +46,7 @@ import {
 import { openDatesEditor, openPracticedEditor } from './DatesEditor';
 import { fieldKindOf } from './field-kinds';
 import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';
+import { openOtherNames } from './OtherNames';
 import { openTextEditor } from './TextEditor';
 import { TopicPicker } from './TopicPicker';
 import { WrittenText } from './WrittenText';
@@ -138,6 +140,16 @@ const currentResult = (concept: Concept) => resultOf(concept, forgottenSince(Dat
 type ReadyMade = Omit<ConceptFact, 'name' | 'own'>;
 
 const READY_MADE: Readonly<Record<string, ReadyMade>> = {
+  otherNames: {
+    label: 'Other names',
+    icon: WholeWord,
+    width: 160,
+    isEmpty: ({ otherNames }) => otherNames.length === 0,
+    render: ({ otherNames }) =>
+      otherNames.length > 0 && <WrittenText text={otherNames.join(', ')} />,
+    text: ({ otherNames }) => otherNames.join(', '),
+    edit: (anchor, [id]) => id && openOtherNames(anchor, id),
+  },
   type: {
     label: 'Type',
     icon: Shapes,

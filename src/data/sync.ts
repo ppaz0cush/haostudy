@@ -1,9 +1,9 @@
 import {
   COLLECTION_NAMES,
+  fitNames,
   idsIn,
   isSame,
-  isSameName,
-  numberNames,
+  namesOf,
   repairReferences,
   summarizeResults,
   textFieldsOf,
@@ -273,7 +273,7 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   );
   const tx = createRecordingTx();
   repairReferences(tx, refs);
-  numberNames(tx, findNamedHere(refs));
+  fitNames(tx, findNamedHere(refs));
   summarizeResults(tx, [...findPracticed(refs)]);
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   for (const [cause, group] of Map.groupBy(changes, ({ before }) => findCause(before))) {
@@ -284,16 +284,20 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
 }
 
 /**
- * Concepts that have got their name here, and nobody else knows it yet. Another computer may have given the same one in the meantime. What is stored never gives way: whoever saves knows everything
- * that is, so all computers arrive at the same names.
+ * Concepts that have got a name here, as they are stored: nobody else knows it yet, and another computer may have given the same one in the meantime. What is stored never gives way: whoever saves
+ * knows everything that is, so all computers arrive at the same names.
  */
-const findNamedHere = (refs: readonly { collection: CollectionName; id: Id }[]): Id[] =>
-  refs.flatMap(({ collection, id }) => {
-    const unsaved = collection === 'concepts' ? persistence.get('concepts', id) : undefined;
-    if (!unsaved?.value) return [];
-    const [before, now] = [unsaved.base, unsaved.value] as [Concept | undefined, Concept];
-    return before && isSameName(before.title, now.title) ? [] : [id];
-  });
+const findNamedHere = (
+  refs: readonly { collection: CollectionName; id: Id }[],
+): Map<Id, Concept | undefined> =>
+  new Map(
+    refs.flatMap(({ collection, id }) => {
+      const unsaved = collection === 'concepts' ? persistence.get('concepts', id) : undefined;
+      if (!unsaved?.value) return [];
+      const [stored, now] = [unsaved.base, unsaved.value] as [Concept | undefined, Concept];
+      return stored && isSame(namesOf(stored), namesOf(now)) ? [] : [[id, stored] as const];
+    }),
+  );
 
 /** The deletion that waits here and takes away what the record needs. Both have to return from the trash together. */
 const findCause = (record: object | undefined): string | undefined =>

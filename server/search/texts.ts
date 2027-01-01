@@ -5,7 +5,7 @@ import { FIRST_PORTION, note, preparePortion, TABLES, WAITING } from './waiting'
  * Raise it when the texts are made or folded in another way, also when `normalizeText` changes: all of them are made again
  * then. A test notices the second case.
  */
-const FORM = 5;
+const FORM = 6;
 
 /**
  * Whether the log reaches back to where the texts are, for the workspace `w` with the progress `p`. The form is negative while

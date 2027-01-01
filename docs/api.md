@@ -12,8 +12,8 @@ This is what one person knows, in that person's words, collected over years. You
   use a development server with the example content ([its address and key](../server/ai/README.md#adding-something)).
 - **Everything else is as it was.** Nothing is corrected, rephrased, shortened, translated, merged, deleted or rearranged on the way, not even an obvious mistake
   or a duplicate: name it instead.
-- **Nothing exists twice.** What you wanted to write was not there yet, or you have extended it. No two concepts have the same name, in capitals or not, so a second one is refused with the id of the
-  first. Extend that one, or ask the user for another name. What comes back from the trash or by undoing gets a number behind its name instead (`renamed` in the answer).
+- **Nothing exists twice.** What you wanted to write was not there yet, or you have extended it. No two concepts share a name, in capitals or not, and the other names of a concept (`otherNames`) count as well. So a second one is refused with the id of the
+  first. Extend that one, or ask the user for another name. What comes back from the trash or by undoing gets a number behind its name instead, or loses the other name (`renamed` in the answer).
 - **It reads as if the user had written it:** his language, length and structure, and the headings of his templates, without empty ones. A page begins with one or two sentences that say what it is about.
 - **It belongs somewhere:** to the nearest of his topics, and with links in the text (`/concepts/<id>`, or the address from the app).
 - **The user knows** what is new, what is different, and [how to take it back](#taking-back). Before something is deleted, he has heard what goes with it.

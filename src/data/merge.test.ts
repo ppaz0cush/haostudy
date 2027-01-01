@@ -5,7 +5,13 @@ import { losesEdit, recognizeOwn, resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';
-const base = { id: '1', title: 'Redis', description: 'old', updatedAt: '2026-01-01T00:00:00.000Z' };
+const base = {
+  id: '1',
+  title: 'Redis',
+  otherNames: [],
+  description: 'old',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
 const local = (patch: object, at = EARLY, from: object | null = base) =>
   ({
     table: 'concepts',

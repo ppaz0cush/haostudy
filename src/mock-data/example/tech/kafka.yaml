@@ -51,6 +51,7 @@ concepts:
       - After the work: a message can be done twice.
   kafka-replication:
     name: In-sync replicas
+    other-names: [ISR]
     topics: [brokers]
     status: editing
     priority: medium

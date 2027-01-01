@@ -9,7 +9,6 @@ The page of a concept, the same in the side panel, and everything that is done w
 | The row of fields. The fields themselves are in `features/fields` | `ConceptFields.tsx`                                            |
 | Changes with their wording and undo, and the menu of a concept    | `concept-actions.ts`                                           |
 | “+ New”: a name, Enter, and its page or its drawing opens         | `new-concept.ts`, `ask-for-name.tsx`                           |
-| What a field says about a name that another concept has           | `name-taken.tsx`                                               |
 | Lines in both directions, and adding one                          | `lines`                                                        |
 | The drawings and pages that lead to a concept                     | `AppearsIn.tsx`, which asks `usesOf` in `src/data`             |
 | Deleting, with the question what goes along                       | `deleting`                                                     |

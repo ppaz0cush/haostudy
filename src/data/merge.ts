@@ -5,9 +5,11 @@ import {
   type WorkspaceSnapshot,
 } from '@/contract';
 import {
+  applyListChange,
   documentToPlainText,
   gatherRecord,
   isSame,
+  isSameName,
   joinDrawings,
   mergeBlocks,
   ownNamesIn,
@@ -36,7 +38,7 @@ export const recognizeOwn = (
 /**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block, drawings thing by thing, or they keep both versions. Returns null when
+ * change wins. Other names are merged one by one, documents block by block, drawings thing by thing, or they keep both versions. Returns null when
  * the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
@@ -71,9 +73,25 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
     if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
   }
   if (table === 'concepts') {
-    Object.assign(merged, mergeResults(base as Concept, value, stored as Concept));
+    const sides = [base as Concept, value, stored as Concept] as const;
+    Object.assign(merged, mergeResults(...sides));
+    merged[OTHER_NAMES] = mergeOtherNames(...sides, merged['title'] as string);
   }
   return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
+}
+
+/** Each of them stands for itself: one that was added here stays beside one that was added elsewhere. */
+const OTHER_NAMES = 'otherNames' satisfies keyof Concept;
+const otherNamesIn = (fields: Fields) => (fields[OTHER_NAMES] ?? []) as Concept['otherNames'];
+
+function mergeOtherNames(before: Concept, mine: Concept, theirs: Concept, title: string): string[] {
+  const [old, here, there] = [before.otherNames, mine.otherNames, theirs.otherNames];
+  const names = isSame(there, old) ? [...here] : applyListChange(old, here, there);
+  // Who renames “Kubernetes” to “K8s” gives up that other name. It is one again if the other side has found another name.
+  const overruled = [mine.title, theirs.title].filter((one) => one !== title);
+  const isLost = (name: string) =>
+    overruled.some((one) => isSameName(one, name)) && !names.some((one) => isSameName(one, name));
+  return [...names, ...old.filter(isLost)];
 }
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
@@ -91,9 +109,14 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
     Fields,
     Fields,
   ];
+  const isLost = (key: string) => {
+    if (key !== OTHER_NAMES)
+      return !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]);
+    const [old, here, left] = [before, mine, result].map(otherNamesIn);
+    return here!.some((name) => !old!.includes(name) && !left!.includes(name));
+  };
   return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
-    (key) =>
-      !BOOKKEEPING.has(key) && !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]),
+    (key) => !BOOKKEEPING.has(key) && isLost(key),
   );
 }
 

@@ -28,6 +28,8 @@ it.each([
   [halfComposed, 'THUẾ'],
   ['Consumer\u00A0group', 'consumer group'],
   ['分布式', '分布式'],
+  ['Consumer\u202Fgroup', 'consumer group'],
+  ['İstanbul', 'i\u0307stanbul'],
   ['100% _done_ 🎉', '100% _DONE_ 🎉'],
   [
     `${'A very long name that goes on and on, '.repeat(6)}end`,
@@ -44,6 +46,35 @@ it.each([
   expect((await program.ask<Answer>('PATCH', '/concepts/cpt_there', { title: sent })).error).toBe(
     undefined,
   );
+});
+
+it('another name of a concept is taken as well, and the concept is found by it', async () => {
+  await program.store([
+    concept('cpt_kubernetes', { title: 'Kubernetes', otherNames: ['K8s', 'Điều phối'] }),
+    concept('cpt_pods', { title: 'Notes', topicIds: [] }),
+  ]);
+  const taken = async (method: string, path: string, content: object) =>
+    (await program.ask(method, path, content)).error?.message;
+  expect((await make('k8S')).error?.message).toBe(
+    'body.title: "k8S" is another name of "Kubernetes", "cpt_kubernetes". No two concepts share a name, so change that one, or choose another name',
+  );
+  expect(await taken('PATCH', '/concepts/cpt_pods', { title: 'ĐIỀU PHỐI' })).toContain('another');
+  for (const name of ['kubernetes', 'k8s']) {
+    const change = { otherNames: ['Free', name] };
+    expect(await taken('PATCH', '/concepts/cpt_pods', change)).toMatch(/^body.otherNames: .*cpt_k/);
+  }
+  const change = { title: 'k8s', otherNames: ['K8S', 'Điều phối', 'Kubernetes'] };
+  expect(await program.ask('PATCH', '/concepts/cpt_kubernetes', change)).toMatchObject({
+    title: 'k8s',
+    otherNames: ['Điều phối', 'Kubernetes'],
+  });
+
+  await make('Kubernetes operator');
+  const { items } = await program.ask<{ items: object[] }>('GET', '/search?query=kubernetes');
+  expect(items).toMatchObject([
+    { id: 'cpt_kubernetes', otherNames: ['Điều phối', 'Kubernetes'], foundIn: 'title' },
+    { title: 'Kubernetes operator' },
+  ]);
 });
 
 it('accents, one more word and the trash make no difference to anybody', async () => {

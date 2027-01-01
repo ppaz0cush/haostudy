@@ -9,6 +9,7 @@ import {
   type ChangeSet,
   type DocBlock,
   type DrawingContent,
+  type Concept,
   type EntityChange,
   type Id,
   type NumberedName,
@@ -107,31 +108,31 @@ function setHistory(patch: Partial<History>) {
 }
 
 /**
- * Another computer has taken a name, so a concept that was made or renamed here got a number. The steps know it by that name from now on. Otherwise it would look as if somebody had worked on it
- * since, and they could not be taken back.
+ * Another concept has taken a name, so the one that was called like that here got a number, or lost one of its other names. The steps know it like this from now on. Otherwise it would look as
+ * if somebody had worked on it since, and they could not be taken back.
  */
 export function renameInHistory(numbered: readonly NumberedName[]): void {
-  const names = new Map(numbered.map((name) => [name.id, name]));
-  const renamed = <T extends EntityChange['before']>(record: T): T => {
-    const name = record && names.get(record.id);
-    return name && 'title' in record && record.title === name.wanted
-      ? { ...record, title: name.title }
-      : record;
-  };
+  const names = Map.groupBy(numbered, ({ id }) => id);
+  const renamed = (concept: Concept | undefined) =>
+    concept && (names.get(concept.id) ?? []).reduce(withoutName, concept);
   const inEntry = (entry: HistoryEntry): HistoryEntry => ({
     ...entry,
-    changes: entry.changes.map(
-      (change) =>
-        ({
-          ...change,
-          before: renamed(change.before),
-          after: renamed(change.after),
-        }) as EntityChange,
+    changes: entry.changes.map((change) =>
+      change.collection === 'concepts'
+        ? { ...change, before: renamed(change.before), after: renamed(change.after) }
+        : change,
     ),
   });
   const { undo, redo } = useHistoryStore.getState();
   if (names.size > 0) setHistory({ undo: undo.map(inEntry), redo: redo.map(inEntry) });
 }
+
+const withoutName = (concept: Concept, { wanted, title, isOther }: NumberedName): Concept =>
+  isOther
+    ? { ...concept, otherNames: concept.otherNames.filter((name) => name !== wanted) }
+    : concept.title === wanted
+      ? { ...concept, title }
+      : concept;
 
 export interface TransactOptions {
   /** Names the action in undo messages, for example "Delete concept". */
@@ -362,7 +363,7 @@ function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean 
   const { contents } = entry;
   const refused = { opposite: entry, done: false };
   if (entry.isPossible?.() === false || contents.some(isInTheWay) || isLedTo(entry)) return refused;
-  const changes = revert(entry);
+  const { changes, numbered } = revert(entry);
   if (entry.changes.length > 0 && changes.length === 0) return refused;
   const opposite = {
     ...entry,
@@ -373,6 +374,7 @@ function takeBack(entry: HistoryEntry): { opposite: HistoryEntry; done: boolean 
   };
   const isDifferent = contents.map(takeBackContent).some(Boolean);
   publish(changes);
+  renameInHistory(numbered);
   return { opposite, done: changes.length > 0 || isDifferent };
 }
 
@@ -455,7 +457,7 @@ export function undoHandle(): UndoHandle {
     const { done } = takeBack(entry);
     if (done) {
       const { undo: others } = useHistoryStore.getState();
-      setHistory({ undo: others.filter((candidate) => candidate !== entry) });
+      setHistory({ undo: others.filter((candidate) => candidate.id !== entry.id) });
     }
     return { label: entry.label, done };
   };

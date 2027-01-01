@@ -23,7 +23,7 @@ export const searchTool = defineTool({
   name: 'search',
   title: 'Search',
   description:
-    'Finds concepts and topics by their names, the full text of pages with their notes, the words in drawings, and what the user has missed. Best matches first. Read one of them with fetch and its id. For concepts with a certain type, status or field, or all of a topic, use list_records.',
+    'Finds concepts and topics by their names, also the other names of a concept, the full text of pages with their notes, the words in drawings, and what the user has missed. Best matches first. Read one of them with fetch and its id. For concepts with a certain type, status or field, or all of a topic, use list_records.',
   effect: 'reads',
   input: z.strictObject({
     query,

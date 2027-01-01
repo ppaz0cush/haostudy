@@ -25,7 +25,13 @@ export interface Migration {
  * Append-only, beginning with version 23. Each entry upgrades what a browser has not saved yet, the history and backup files, so data written by any earlier version stays
  * readable (docs/database.md).
  */
-const MIGRATIONS: readonly Migration[] = [];
+const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 23,
+    description: 'Concepts can have other names',
+    tables: { concepts: (concept) => ({ otherNames: [], ...concept }) },
+  },
+];
 
 /** The data of Tech and Life begin with it. What was stored before belongs to other workspaces, and nothing reads it. */
 export const FIRST_SCHEMA_VERSION = 22;

@@ -18,7 +18,7 @@ import { ENDS, toLine } from '../lines/schema';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
 import { changeDates, ORDERS } from '../shared/fields';
-import { requireFreeName, withNames } from '../shared/names';
+import { requireFreeNames, withNames } from '../shared/names';
 import { listPage, type Page } from '../shared/pages';
 import { read, readRecord } from '../shared/read';
 import { notFound, requireReferences } from '../shared/references';
@@ -121,8 +121,9 @@ function contentOf(
     type,
     topicIds,
     title,
+    otherNames,
     priority,
-  }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'priority'>,
+  }: Pick<ConceptChange, 'type' | 'topicIds' | 'title' | 'otherNames' | 'priority'>,
 ) {
   requireReferences(copy, 'topics', 'body.topicIds', topicIds);
   const never =
@@ -131,6 +132,7 @@ function contentOf(
   const topics = { get: (id: Id) => copy.get('topics', id) };
   return {
     ...(title !== undefined && { title }),
+    ...(otherNames && { otherNames }),
     ...(priority && { priority }),
     ...(type !== undefined && {
       typeId: findChoice(namesIn(copy), TYPE_FIELD_ID, type, 'body.type').id,
@@ -143,12 +145,17 @@ function contentOf(
 const answerFrom = (copy: WorkingCopy, id: Id): ConceptAnswer =>
   toConcept(copy.found('concepts', id), { ...namesIn(copy), isPracticed: copy.space !== 'life' });
 
+const namesSent = ({ title, otherNames = [] }: Pick<ConceptChange, 'title' | 'otherNames'>) => [
+  ...(title === undefined ? [] : [title]),
+  ...otherNames,
+];
+
 export function newConcept({ document, fields, ...draft }: NewConcept): Step<ConceptAnswer> {
   const text = firstText(document);
   return {
-    load: [withNames([draft.title]), ...NAMED, ...text.load],
+    load: [withNames(namesSent(draft)), ...NAMED, ...text.load],
     change: (copy) => {
-      requireFreeName(copy, draft.title);
+      requireFreeNames(copy, draft);
       const { id } = createConcept(copy, { ...contentOf(copy, draft), title: draft.title });
       writeValues(copy, id, fields);
       text.write(copy, 'concepts', id);
@@ -166,9 +173,9 @@ export const conceptChange = (
 ): RecordStep<'concepts', ConceptAnswer> => ({
   table: 'concepts',
   id,
-  load: [...NAMED, ...(content.title === undefined ? [] : [withNames([content.title])])],
+  load: [...NAMED, ...(namesSent(content).length > 0 ? [withNames(namesSent(content))] : [])],
   change: (copy, concept) => {
-    if (content.title !== undefined) requireFreeName(copy, content.title, { own: concept });
+    requireFreeNames(copy, content, concept);
     const patch = differing(concept, contentOf(copy, content));
     if (patch) updateConcepts(copy, [id], patch);
     writeValues(copy, id, fields);

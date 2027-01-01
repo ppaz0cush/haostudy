@@ -104,7 +104,7 @@ it('refuses a name that another concept has, also twice in one call, and only te
     `concepts.1.title: "Ổ khoá" exists already, "${lock}"`,
   );
   expect(await refused({ title: 'Cache 🎉' }, { title: 'cache 🎉' })).toContain(
-    'concepts.1.title: "Cache 🎉" is there twice',
+    'concepts.1.title: "cache 🎉" is there twice',
   );
   const { concepts } = await ai.use<{ concepts: Saved[] }>('save_concepts', {
     concepts: [{ title: 'Ổ khoa' }, { title: 'Cache 🎉' }],

@@ -1,22 +1,27 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useEntities } from '@/data';
-import { conceptCalled, type Concept } from '@/domain';
+import { conceptCalled, firstLine, isSameName, type Concept } from '@/domain';
 import { openConcept } from '@/navigation';
 import { cn } from '@/shared/lib/cn';
-import { nameOf } from './concept-name';
+import { changeConcepts } from './concept-changes';
 
 interface NameTakenProps {
   /** The one that is called like that already. */
   concept: Concept;
+  /** What was typed. */
+  name: string;
   /** More that can be done with it right here. */
   children?: ReactNode;
   className?: string;
 }
 
 /** One sentence at the field in which the name was typed. */
-export const NameTaken = ({ concept, children, className }: NameTakenProps) => (
+export const NameTaken = ({ concept, name, children, className }: NameTakenProps) => (
   <p role="status" className={cn('text-xs font-normal text-fg-muted', className)}>
-    “{nameOf(concept)}” exists already. {children}
+    {isSameName(concept.title, name)
+      ? `“${firstLine(concept.title)}” exists already.`
+      : `“${firstLine(name)}” is another name of ${firstLine(concept.title) || 'Untitled'}.`}{' '}
+    {children}
     <NameButton onClick={() => openConcept(concept.id)}>Open it</NameButton>
   </p>
 );
@@ -44,6 +49,25 @@ export function useNameProblem(own: Concept, className?: string): (name: string)
   const called = useConceptCalled();
   return (name) => {
     const other = called(name, own);
-    return other && <NameTaken concept={other} className={className} />;
+    return other && <NameTaken concept={other} name={name} className={className} />;
+  };
+}
+
+/**
+ * Renames a concept while he may still be typing. Who renames “Kubernetes” to “K8s” gives up that other name, but it could have been only the beginning of “K8s in production”: then the other name
+ * is there again. `done` is for when he has left the field.
+ */
+export function useRename({ id }: Concept): { rename: (title: string) => void; done: () => void } {
+  const givenUp = useRef<readonly string[]>([]);
+  return {
+    rename(title) {
+      const { otherNames = [] } = useEntities.getState().concepts.get(id) ?? {};
+      const names = [...otherNames, ...givenUp.current];
+      givenUp.current = names.filter((name) => isSameName(name, title));
+      changeConcepts([id], 'Rename concept', { title, otherNames: names });
+    },
+    done() {
+      givenUp.current = [];
+    },
   };
 }

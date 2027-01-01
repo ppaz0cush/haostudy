@@ -266,6 +266,9 @@
     "concepts[].title": {
       "type": "string"
     },
+    "concepts[].otherNames": {
+      "type": "string[]"
+    },
     "concepts[].type": {
       "type": "string"
     },

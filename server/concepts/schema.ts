@@ -29,6 +29,10 @@ const content = {
     description:
       'The name, as one says it: "Consumer group". For a question, the question itself. It can have several lines: lists show the first one',
   }),
+  otherNames: z.array(z.string().trim().min(1)).meta({
+    description:
+      'What it is called as well, such as "K8s" for "Kubernetes". It is found by each of them, and no other concept is called like that. Each is one line. The list is replaced as a whole',
+  }),
   type: z.string().meta({
     description:
       'What it is, by name or id: idea, question, wiki, template, or a type of the user. Exactly one, and it can be changed at any time. GET /fields lists them as the choices of "fld_type"',
@@ -67,6 +71,7 @@ export const conceptSchema = named(
       id: z.string(),
       version: versionField,
       title: content.title,
+      otherNames: z.array(z.string()).meta({ description: content.otherNames.description! }),
       type: z.string().nullable().meta({ description: 'The name of its type. Null: it has none' }),
       typeId: z.string().nullable(),
       topicIds: content.topicIds,
@@ -99,6 +104,7 @@ export const conceptSchema = named(
     id: 'cpt_cache_aside',
     version: '412-3f9a1c07',
     title: 'Cache-aside',
+    otherNames: ['Lazy loading'],
     type: 'idea',
     typeId: 'cho_idea',
     topicIds: ['top_caching'],
@@ -249,6 +255,7 @@ export const toConcept = (
     id: value.id,
     version,
     title: value.title,
+    otherNames: [...value.otherNames],
     type: itsType ? nameOfChoice(known, itsType) : null,
     typeId: itsType?.id ?? null,
     topicIds: [...value.topicIds],

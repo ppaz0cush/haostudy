@@ -71,6 +71,7 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
   concepts: {
     id: 'cpt_1',
     title: NASTY,
+    otherNames: [NASTY, 'K8s'],
     topicIds: ['top_2', 'top_1'],
     status: 'learning',
     priority: 'high',

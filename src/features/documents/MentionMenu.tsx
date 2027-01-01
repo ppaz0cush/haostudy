@@ -90,15 +90,15 @@ function makeConceptOf(editor: DocumentEditor, title: string, steps: TextSteps):
 
 type Linkable = Extract<MentionOption, { type: 'concept' }>;
 
+/** With the name by which he has found it, because that is what he was about to write. */
 function insertLink(editor: DocumentEditor, option: Linkable): void {
+  const text = onOneLine(option.otherName ?? option.title);
   editor.insertInlineContent(
     [
       {
         type: 'link',
         href: peekHref(option),
-        content: [
-          { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
-        ],
+        content: [{ type: 'text', text, styles: editor.getActiveStyles() }],
       },
     ],
     { updateSelection: true },
@@ -149,6 +149,7 @@ function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuPro
                 <Lightbulb size={14} aria-hidden className="shrink-0 text-fg-faint" />
                 <span title={option.title} className="flex-1 truncate">
                   {option.title}
+                  {option.otherName && <span className="text-fg-muted"> · {option.otherName}</span>}
                 </span>
                 {option.hint && (
                   <span className="max-w-28 shrink-0 truncate text-xs text-fg-faint">

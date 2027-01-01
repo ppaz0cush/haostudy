@@ -1,12 +1,13 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import type { Concept, Id, TableContext } from '@/domain';
-import { nameOf, useNameProblem, type NewConceptGiven } from '@/features/concepts';
+import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import {
-  changeConcepts,
   defaultEntry,
   fieldMenu,
   useFacts,
+  useNameProblem,
+  useRename,
   type ConceptFact,
 } from '@/features/fields';
 import { openConcept, PeekLink, usePeek } from '@/navigation';
@@ -19,6 +20,7 @@ import {
   type DataTableColumn,
   type DataTableHandle,
 } from '@/shared/ui/data-table';
+import { FoundAs } from '@/shared/ui/FoundAs';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMenu } from '@/shared/ui/overlays';
 import { openMoreColumns } from '../ColumnsButton';
@@ -40,7 +42,12 @@ const KEYS: Readonly<Record<string, string>> = {
   [SHORTCUTS.tableType.keys]: 'type',
 };
 
-const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColumn<Concept> => ({
+const titleColumn = (
+  renamedId: Id | null,
+  onRenamed: () => void,
+  /** What he filters by. */
+  words: string,
+): DataTableColumn<Concept> => ({
   id: TITLE,
   header: 'Name',
   width: 300,
@@ -50,7 +57,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
   compare: SORTED_ALREADY,
   // Lists show the first line, and the tooltip all of them.
   render: (concept) => {
-    const { id, title, documentId } = concept;
+    const { id, title, otherNames, documentId } = concept;
     return id === renamedId ? (
       <NameField concept={concept} onDone={onRenamed} />
     ) : (
@@ -61,6 +68,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
           className={cn(CELL_TEXT, 'font-medium')}
         >
           {nameOf({ title })}
+          <FoundAs query={words} name={title} otherNames={otherNames} />
         </PeekLink>
         {documentId && (
           <FileText size={12} aria-label="Has a page" className="shrink-0 text-fg-faint" />
@@ -71,6 +79,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }) {
+  const { rename } = useRename(concept);
   // The next row is right below it.
   const problemOf = useNameProblem(
     concept,
@@ -83,7 +92,7 @@ function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }
       required
       autoFocus
       problemOf={problemOf}
-      onCommit={(title) => changeConcepts([concept.id], 'Rename concept', { title })}
+      onCommit={rename}
       onDone={onDone}
     />
   );
@@ -145,15 +154,16 @@ export function ConceptTable({
   const [renamedId, setRenamedId] = useState<Id | null>(null);
 
   const names = shownColumns(view);
+  const { text } = view.filter;
   const columns = useMemo(
     () =>
       names.flatMap((name) => {
-        if (name === TITLE) return [titleColumn(renamedId, () => setRenamedId(null))];
+        if (name === TITLE) return [titleColumn(renamedId, () => setRenamedId(null), text)];
         // One that was deleted stays in the table view, and comes back with its field.
         const fact = facts.find((candidate) => candidate.name === name);
         return fact ? [columnOf(fact, view)] : [];
       }),
-    [names, facts, renamedId, view],
+    [names, facts, renamedId, text, view],
   );
   // Those that cannot be shown at the moment keep their place at the end.
   const others = names.filter((name) => !columns.some(({ id }) => id === name));

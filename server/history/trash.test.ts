@@ -157,6 +157,15 @@ describe('the trash', () => {
     });
   });
 
+  it('has no file that was only sent again with a deletion, because its answer was lost', async () => {
+    await db.prepare("INSERT INTO files VALUES ('f', 1, '')").run();
+    const file = { name: 'a.png', mimeType: 'image/png', size: 1, sha256: 'f', createdAt: '2026' };
+    const sent = { table: 'attachments' as const, id: 'att_1', value: { id: 'att_1', ...file } };
+    await user.save([topic('top_1'), sent]);
+    await user.save([removal('topics', 'top_1', 'step-1'), sent]);
+    expect((await entry('step-1')).map(({ table }) => table)).toEqual(['topics']);
+  });
+
   it('can be read in pages', async () => {
     const ids = Array.from({ length: 130 }, (_, index) => `cpt_${index}`);
     await user.save(ids.map((id) => concept(id)));

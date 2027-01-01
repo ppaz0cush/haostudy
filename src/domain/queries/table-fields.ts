@@ -61,6 +61,7 @@ const readyMade = (
 /** In the order in which they are offered. */
 const READY_MADE: readonly TableField[] = [
   readyMade('title', 'text', []),
+  readyMade('otherNames', 'text', []),
   readyMade('type', 'choices', ASKED.choices),
   readyMade('topics', 'choices', ASKED.choices),
   readyMade('status', 'choices', ALWAYS.choices),

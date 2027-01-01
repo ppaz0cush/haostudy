@@ -131,7 +131,11 @@ export function ValueList({ field: { name, own }, value, onChange }: ValuesProps
       <OptionPicker
         label="Concepts"
         placeholder="Find a concept…"
-        options={[...concepts.values()].map(({ id, title }) => ({ value: id, label: title }))}
+        options={[...concepts.values()].map(({ id, title, otherNames }) => ({
+          value: id,
+          label: title,
+          otherNames,
+        }))}
         value={value}
         onChange={onChange}
       />

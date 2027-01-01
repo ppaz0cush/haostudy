@@ -1,12 +1,13 @@
 import type { EntityState } from '@/data';
-import { isSameName, rankByText, type Id } from '@/domain';
+import { conceptCalled, foundAs, rankConcepts, type Id } from '@/domain';
 
 /**
  * What the list behind “@” offers: a concept, or a new one with this title. “none” is not shown. It comes
  * first when nothing fits, so that Enter ends the line of somebody who writes “as @levelsio says”, and creates nothing.
  */
 export type MentionOption =
-  | { type: 'concept'; id: Id; title: string; hint?: string }
+  /** `otherName` is the one by which it was found. */
+  | { type: 'concept'; id: Id; title: string; otherName?: string; hint?: string }
   | { type: 'new'; title: string }
   | { type: 'none' };
 
@@ -37,17 +38,17 @@ export function mentionOptions(
 
   const title = query.trim();
   const found = title
-    ? rankByText(others, title, (concept) => concept.title, MAX_OPTIONS)
+    ? rankConcepts(others, title, MAX_OPTIONS)
     : others.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_OPTIONS);
   const options = found.map((concept): MentionOption => ({
     type: 'concept',
     id: concept.id,
     title: concept.title,
+    otherName: foundAs(title, concept.title, concept.otherNames),
     hint: topics.get(concept.topicIds[0] ?? '')?.name,
   }));
 
-  const isNew = ![...concepts.values()].some((concept) => isSameName(concept.title, title));
-  if (!title || !isNew || isSentence(title)) return options;
+  if (!title || conceptCalled(concepts.values(), title) || isSentence(title)) return options;
   return [
     ...(options.length === 0 ? [{ type: 'none' as const }] : options),
     { type: 'new', title },

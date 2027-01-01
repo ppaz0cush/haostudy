@@ -32,7 +32,8 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
   has to load it: a table that was not loaded fails, but a record that is missing looks as if it was deleted.
 - **What nobody has touched since is not read.** Its revision is the one in the note. So a graph of a hundred records costs little.
 - **A job can take several requests** (`PORTION`), because the free plan allows 10 ms of computing. After each of them everything fits together, and a request that
-  was stopped has done nothing. What the job has created goes at the end, and what others in the job need last (`src/domain/undoing/portions.ts`). Each
+  was stopped has done nothing. What the job has created goes at the end, and what others in the job need last (`src/domain/undoing/portions.ts`). So something old has its name back
+  before what has taken its place is gone, and that does not count (`passing`). If it stays after all, because the user needs it by then, two are called the same until he renames one. Each
   request decides for what it takes back, with what is there then; what only a later one can know waits for that. All that they delete is one entry of the
   trash. To change the size, measure: `npx playwright test --project=perf server.spec`.
 - **When somebody saves in between,** it starts again with what is there then. Two requests at the same moment therefore undo everything once.

@@ -64,6 +64,9 @@ export function PracticeConcept({ running, conceptId, rating }: PracticeConceptP
                 )}
               </div>
               {/* Before, nothing else may be here, because it would help. */}
+              {isShown && concept.otherNames.length > 0 && (
+                <p className="mt-1 text-fg-muted">Also called {concept.otherNames.join(', ')}</p>
+              )}
               {isShown && <Answer concept={concept} />}
             </>
           ) : (

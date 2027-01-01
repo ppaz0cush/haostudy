@@ -145,6 +145,10 @@ const STATUSES: Readonly<Record<Status, string>> = {
 
 /** By `TableField.name`. */
 const FIELDS: Readonly<Record<string, { says: string; by: string }>> = {
+  otherNames: {
+    says: 'What it is called as well: “K8s” for “Kubernetes”. You find it by each of them.',
+    by: 'you or AI',
+  },
   type: { says: 'What it is. You can add your own, for example “book”.', by: 'you or AI' },
   topics: { says: 'What it is about.', by: 'you or AI' },
   status: { says: 'How good the page is.', by: 'you' },
@@ -298,9 +302,9 @@ export const CHAPTERS: readonly Chapter[] = [
       <>
         <p>
           Only the name of a concept is required, and it can have several lines. Two concepts never
-          have the same name. If you type one that exists, the field says so and opens it for you. A
-          copy, and what comes back from the trash, gets a number: “Kafka (2)”. These fields are
-          always there:
+          share a name, and their other names count as well. If you type one that exists, the field
+          says so and opens it for you. A copy, and what comes back from the trash, gets a number:
+          “Kafka (2)”. These fields are always there:
         </p>
         <ReadyMadeFields meanings={FIELDS} types={TYPES} statuses={STATUSES} />
         <ul>

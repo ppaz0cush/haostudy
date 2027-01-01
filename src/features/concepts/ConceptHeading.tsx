@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import type { Concept } from '@/domain';
+import { useNameProblem, useRename } from '@/features/fields';
 import { cn } from '@/shared/lib/cn';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { ConceptFields } from './ConceptFields';
-import { conceptActions } from './concept-actions';
-import { useNameProblem } from './name-taken';
 
 /** The name and everything that is known about a concept, the same on its page and in the side panel. */
 export function ConceptHeading({
@@ -18,6 +17,7 @@ export function ConceptHeading({
   actions?: ReactNode;
 }) {
   const problemOf = useNameProblem(concept, 'mt-1');
+  const { rename, done } = useRename(concept);
   return (
     <header>
       <div className="flex items-start gap-2">
@@ -28,7 +28,8 @@ export function ConceptHeading({
             wrap
             required
             problemOf={problemOf}
-            onCommit={(title) => conceptActions.update([concept.id], { title }, 'Rename concept')}
+            onCommit={rename}
+            onDone={done}
             className={cn('max-h-none font-semibold', isLarge ? 'text-2xl' : 'text-xl')}
           />
         </div>

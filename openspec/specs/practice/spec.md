@@ -18,7 +18,7 @@ Every table view in Tech SHALL have a button that practices exactly the concepts
 #### Scenario: Show the answer
 
 - **WHEN** the user presses Space or "Show answer"
-- **THEN** the page appears, with "Missed" and the priority below it, which he can change, and No, Partly and Good
+- **THEN** the page appears, with its other names above it, and with "Missed" and the priority below it, which he can change, and No, Partly and Good
 
 #### Scenario: Rate
 

@@ -16,6 +16,7 @@ export const concept = (
   value: {
     id,
     title: id,
+    otherNames: [],
     typeId: null,
     topicIds: [],
     status: 'new',

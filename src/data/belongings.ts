@@ -109,7 +109,7 @@ export function keepBelongings(overruled: readonly UnsavedChange[]): void {
     return { collection, id, before, after } as EntityChange;
   });
   // Nobody else has seen the deletion. What has taken the name of one of them here gives way afterwards (`fitTogether`).
-  publish(revert({ changes, keepsNames: true }));
+  publish(revert({ changes, keepsNames: true }).changes);
   for (const { table, id } of belongings) {
     const change = persistence.get(table, id);
     if (change && isSame(change.value, change.base)) persistence.drop(table, id);
