@@ -17,7 +17,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceInfo,
 } from '@/contract';
-import { COLLECTION_NAMES, type Attachment, type Id, type Leading } from '@/domain';
+import { COLLECTION_NAMES, type Attachment, type Id } from '@/domain';
 import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
