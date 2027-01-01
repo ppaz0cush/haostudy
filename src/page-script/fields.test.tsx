@@ -28,10 +28,16 @@ const remembered = (...filled: Filled[]): Texts =>
   );
 
 /** `run` is the script of the page, which gets its `localStorage`. */
-function open(body: string, texts: Texts = {}, run: (storage: Storage) => void = () => {}) {
+function open(
+  body: string,
+  texts: Texts = {},
+  run: (storage: Storage) => void = () => {},
+  isLooping = false,
+) {
   document.body.innerHTML = body;
   const memory = createMemory(texts, () => {});
-  const fields = createFields(memory, { html: NEW, isLooping: false, onFill: () => {} });
+  const onCounted = vi.fn();
+  const fields = createFields(memory, { html: NEW, isLooping, onFill: () => {}, onCounted });
   const local = createLocalStorage(memory, fields.noteWrite);
   run(local.storage);
   fields.start(local);
@@ -39,6 +45,10 @@ function open(body: string, texts: Texts = {}, run: (storage: Storage) => void =
   return {
     memory,
     storage: local.storage,
+    onCounted,
+    /** What is there the next time. */
+    texts: (): Texts =>
+      Object.fromEntries(['l:', 'f:'].flatMap((way) => memory.names(way)).map((name) => [name, memory.get(name)!])), // prettier-ignore
     /** As if he had done it. */
     act: (target: Element, change: () => void) => {
       fields.noteAction(target);
@@ -114,6 +124,27 @@ describe('in a page that was made again', () => {
       ),
     );
     expect(ticked()).toEqual([]);
+  });
+
+  it('with one more in front, all that come after have another number, and are still the same', () => {
+    const steps = (...words: string[]) => words.map((one) => box('', one)).join('');
+    const first = open(steps('1. Kafka', '2) Redis', 'Day 3: Docker', 'Day 4: Review', 'Day 5: Review', '3 mock interviews')); // prettier-ignore
+    for (const one of document.querySelectorAll('input')) first.act(one, () => one.click());
+    const old = Object.fromEntries(Object.entries(first.texts()).map(([name, text]) => [name, text.replace('"new"', '"old"')])); // prettier-ignore
+    open(steps('1. Java', '2. Kafka', '3) Redis', 'Day 4: Docker', 'Day 9: Review', '5 mock interviews'), old); // prettier-ignore
+    const labels = Array.from(document.querySelectorAll('input:checked'), (one) => one.parentElement!.textContent.trim()); // prettier-ignore
+    expect(labels).toEqual(['2. Kafka', '3) Redis', 'Day 4: Docker']);
+  });
+
+  it('“Solved” on another card is not guessed, also when it is the only one by now', () => {
+    const card = (title: string) => `<div><b>${title}</b><p><label><input type="checkbox"> Solved</label></p></div>`; // prettier-ignore
+    const first = open(card('Two Sum') + card('3Sum'));
+    first.click('input');
+    const old = Object.fromEntries(Object.entries(first.texts()).map(([name, text]) => [name, text.replace('"new"', '"old"')])); // prettier-ignore
+    open(card('Valid Anagram'), old);
+    expect(document.querySelectorAll('input:checked')).toHaveLength(0);
+    open(card('Two Sum'), old);
+    expect(document.querySelectorAll('input:checked')).toHaveLength(1);
   });
 
   it('“Solved” on many cards is found by the words of its card', () => {
@@ -285,14 +316,14 @@ describe('in the same page', () => {
   it('never passwords, files, sums, and what he was looking for', () => {
     const page = `<input type="password" id="p" aria-label="Password"><input type="file" id="f">
       <input id="s" placeholder="Search topics…"><input type="hidden" id="h" value="1"><input id="r" readonly>
-      <input id="t" aria-label="Goal"><div>Find Minimum in Rotated Sorted Array <textarea id="n"></textarea></div>`;
+      <input id="t" aria-label="Goal"><input id="l" placeholder="Tìm hiểu được gì hôm nay?"><div>Find Minimum in Rotated Sorted Array <textarea id="n"></textarea></div>`;
     const { act, filled } = open(page);
     for (const field of document.querySelectorAll<HTMLInputElement>(
       'input:not([type=file]),textarea',
     )) {
       act(field, () => (field.value = 'words'));
     }
-    expect(filled()).toEqual({ t: 'words', n: 'words' });
+    expect(filled()).toEqual({ t: 'words', l: 'words', n: 'words' });
   });
 
   it('a choice by its words, and as soon as it is there', async () => {
@@ -323,6 +354,122 @@ describe('in the same page', () => {
     expect(document.querySelector('div')!.innerHTML).toBe('Đã học <b>Go</b> 🎯');
     expect(Array.from(document.querySelectorAll('input'), ({ checked }) => checked)).toEqual([false, true]); // prettier-ignore
     expect(Array.from(document.querySelectorAll('span'), ({ textContent }) => textContent)).toEqual(['Learn Go', 'Learn gRPC and Protobuf']); // prettier-ignore
+  });
+});
+
+describe('a page for each day', () => {
+  /** It keeps the days of each habit, and is opened on one day after the other. */
+  const habits = (texts: Texts, day: string) =>
+    open(box('', 'Exercise') + box('', 'LeetCode'), texts, (storage) => {
+      const all = JSON.parse(storage.getItem('habits') ?? '[{"name":"Exercise","dates":[]},{"name":"LeetCode","dates":[]}]') as { name: string; dates: string[] }[]; // prettier-ignore
+      for (const [index, one] of document.querySelectorAll('input').entries()) {
+        const habit = all[index]!;
+        one.checked = habit.dates.includes(day);
+        one.addEventListener('change', () => {
+          habit.dates = one.checked ? [...habit.dates, day] : habit.dates.filter((other) => other !== day); // prettier-ignore
+          storage.setItem('habits', JSON.stringify(all));
+        });
+      }
+    });
+
+  it('begins empty each morning, and keeps the days before', () => {
+    const first = habits({}, '2027-01-04');
+    first.click('input');
+    expect(document.querySelectorAll('input:checked')).toHaveLength(1);
+    const second = habits(first.texts(), '2027-01-05');
+    expect(document.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(second.storage.getItem('habits')).toBe(first.storage.getItem('habits'));
+    habits(second.texts(), '2027-01-04');
+    expect(document.querySelectorAll('input:checked')).toHaveLength(1);
+  });
+
+  it('also when it only keeps the numbers of what is done', () => {
+    const daily = (texts: Texts, day: string) =>
+      open(box('', 'Run') + box('', 'Read') + box('', 'Write'), texts, (storage) => {
+        const boxes = Array.from(document.querySelectorAll('input'));
+        const done = (storage.getItem(`done-${day}`) ?? '').split(',').filter(Boolean);
+        for (const [index, one] of boxes.entries()) {
+          one.checked = done.includes(String(index));
+          one.addEventListener('change', () => storage.setItem(`done-${day}`, boxes.flatMap(({ checked }, at) => (checked ? [at] : [])).join())); // prettier-ignore
+        }
+      });
+    for (const order of [
+      [0, 2],
+      [1, 2],
+    ]) {
+      const first = daily({}, '2027-01-04');
+      for (const index of order) {
+        const one = document.querySelectorAll('input')[index]!;
+        first.act(one, () => one.click());
+      }
+      daily(first.texts(), '2027-01-05');
+      expect(document.querySelectorAll('input:checked')).toHaveLength(0);
+      daily(first.texts(), '2027-01-04');
+      expect(document.querySelectorAll('input:checked')).toHaveLength(2);
+    }
+  });
+
+  it('shows today, and not the day that he has looked at yesterday', () => {
+    const log = (texts: Texts, today: string) =>
+      open('<input type="date" id="day"><input type="date" id="exam">', texts, () => {
+        document.querySelector('input')!.value = today;
+      });
+    const shown = () => Array.from(document.querySelectorAll('input'), ({ value }) => value);
+    const page = log({}, '2027-01-04');
+    for (const [index, day] of ['2027-01-03', '2027-03-01'].entries()) {
+      const field = document.querySelectorAll('input')[index]!;
+      page.act(field, () => (field.value = day));
+    }
+    log(page.texts(), '2027-01-04');
+    expect(shown()).toEqual(['2027-01-03', '2027-03-01']);
+    const next = log(page.texts(), '2027-01-05');
+    expect(shown()).toEqual(['2027-01-05', '2027-03-01']);
+    const field = document.querySelector('input')!;
+    next.act(field, () => (field.value = '2027-01-01'));
+    log(next.texts(), '2027-01-05');
+    expect(shown()).toEqual(['2027-01-01', '2027-03-01']);
+  });
+});
+
+describe('the heading above it', () => {
+  const list = (heading: string) =>
+    `${heading}${box('', 'Offsets')}${box('', 'Groups')}<h2>Phase 2</h2>${box('', 'Groups')}`;
+  it.each([
+    ['<h2>Phase 1 <span id="n">0</span> done</h2>'],
+    ['<h2>0</h2><p>Completed</p>'],
+    ['<h2><b>2</b> tasks left</h2>'],
+    ['<h2>Week 1 <span class="badge">0</span></h2>'],
+    ['<h2>Đã học <b>0</b> bài</h2>'],
+  ])('can count what is done: %s', (heading) => {
+    const draw = () => {
+      const number = document.querySelector('span,b') ?? document.querySelector('h2')!;
+      document.body.addEventListener('change', () => {
+        number.textContent = String(document.querySelectorAll('input:checked').length);
+      });
+    };
+    let texts: Texts = {};
+    for (let count = 1; count <= 3; count++) {
+      const page = open(list(heading), texts, draw);
+      const next = document.querySelector<HTMLInputElement>('input:not(:checked)')!;
+      page.act(next, () => next.click());
+      expect(document.querySelectorAll('input:checked')).toHaveLength(count);
+      texts = page.texts();
+    }
+  });
+
+  it('is another one with another week, also when the page uses the same fields for it', () => {
+    const page = open(`<h2>Week 1</h2>${box('', 'Review')}<button>Next</button>`);
+    page.click('input');
+    page.act(document.querySelector('button')!, () => {
+      document.querySelector('h2')!.textContent = 'Week 2';
+      document.querySelector('input')!.checked = false;
+    });
+    expect(document.querySelector('input')!.checked).toBe(false);
+    page.act(document.querySelector('button')!, () => {
+      document.querySelector('h2')!.textContent = 'Week 1';
+    });
+    expect(page.memory.names('f:').map((name) => name.split('\n')[3])).toEqual(['week 1']);
+    expect(page.filled()).toEqual({ review: true });
   });
 });
 
@@ -442,23 +589,86 @@ describe('filling in', () => {
     expect(ticked()).toEqual(['all', 'a']);
   });
 
-  it('points are not counted once more each time', () => {
-    const points = (texts: Texts, act = false) => {
-      const page = open(box('a', 'Partitions') + box('b', 'Offsets'), texts, (storage) => {
-        for (const one of document.querySelectorAll('input')) {
-          one.addEventListener('click', () => {
-            storage.setItem('points', String(Number(storage.getItem('points') ?? 0) + 20));
-          });
-        }
+  describe('a page that keeps only numbers, and draws everything anew with each click', () => {
+    const TOPICS = ['Streams', 'Generics', 'Records'];
+    /** `count` says what the page keeps after a click, from what it has kept and how many are ticked. */
+    const openPage = (texts: Texts, count: (kept: number, done: number) => number) =>
+      open('', texts, (storage) => {
+        const done = new Set<string>();
+        let kept = Number(storage.getItem('kept') ?? 0);
+        const draw = () => {
+          document.body.innerHTML = `<p>${Math.round((100 * done.size) / 3)}%</p>${TOPICS.map((topic) => box(topic, topic, done.has(topic) ? 'checked' : '')).join('')}`;
+          for (const one of document.querySelectorAll('input')) {
+            one.addEventListener('change', () => {
+              if (one.checked) done.add(one.id);
+              else done.delete(one.id);
+              kept = count(kept, done.size);
+              storage.setItem('kept', String(kept));
+              draw();
+            });
+          }
+        };
+        draw();
       });
-      if (act) page.click('#a');
-      return page;
-    };
-    const { memory } = points({}, true);
-    const texts = Object.fromEntries(['l:', 'f:'].flatMap((way) => memory.names(way)).map((name) => [name, memory.get(name)!])); // prettier-ignore
-    const again = points(texts);
+
+    it.each([
+      ['how many are done', (_: number, done: number) => done, ['1', '2', '3']],
+      ['how many are left', (_: number, done: number) => 3 - done, ['2', '1', '0']],
+      ['how far he is', (_: number, done: number) => Math.round((100 * done) / 3), ['33', '67', '100']],
+    ])('%s: it counts them again', (_name, count, kept) => {
+      let texts: Texts = {};
+      for (const [index, topic] of TOPICS.entries()) {
+        const page = openPage(texts, count);
+        page.click(`#${topic}`);
+        expect(ticked()).toEqual(TOPICS.slice(0, index + 1));
+        expect(page.storage.getItem('kept')).toBe(kept[index]);
+        expect(page.onCounted).not.toHaveBeenCalled();
+        texts = page.texts();
+      }
+      openPage(texts, count);
+      expect(ticked()).toEqual(TOPICS);
+      expect(document.querySelector('p')!.textContent).toBe('100%');
+    }); // prettier-ignore
+
+    it('points: they are not counted twice, and no tick is lost by that', () => {
+      const count = (kept: number) => kept + 20;
+      const first = openPage({}, count);
+      first.click('#Streams');
+      first.click('#Generics');
+      expect(first.storage.getItem('kept')).toBe('40');
+      // The page has only now shown that it counts them again. It begins anew then.
+      const second = openPage(first.texts(), count);
+      expect(second.onCounted).toHaveBeenCalledTimes(1);
+      const third = openPage(second.texts(), count);
+      expect(third.onCounted).not.toHaveBeenCalled();
+      expect(third.storage.getItem('kept')).toBe('40');
+      expect(ticked()).toEqual(['Streams', 'Generics']);
+      third.click('#Records');
+      expect(third.storage.getItem('kept')).toBe('60');
+      expect(ticked()).toEqual(TOPICS);
+      third.click('#Streams');
+      expect(ticked()).toEqual(['Generics', 'Records']);
+      openPage(third.texts(), count);
+      expect(ticked()).toEqual(['Generics', 'Records']);
+    });
+  });
+
+  it('a page that loads itself again and again is filled in without a word, and what he does there counts', () => {
+    const heard: string[] = [];
+    const page = open(
+      `${box('a', 'Partitions')}${box('b', 'Offsets')}<input id="n" aria-label="Goal">`,
+      remembered([['checkbox', 'a', 'partitions'], true], [['text', 'n', 'goal'], 'Senior']),
+      () => {
+        for (const type of ['click', 'input', 'change'])
+          document.body.addEventListener(type, () => heard.push(type), { once: true });
+      },
+      true,
+    );
     expect(ticked()).toEqual(['a']);
-    expect(again.storage.getItem('points')).toBe('20');
+    expect(document.querySelector<HTMLInputElement>('#n')!.value).toBe('Senior');
+    expect(heard).toEqual([]);
+    page.click('#b');
+    expect(page.filled()).toEqual({ a: true, b: true, n: 'Senior' });
   });
 
   it('“Reset all” also counts for what is on another tab, and “Reset week 1” or “Clear notes” do not', () => {
@@ -503,6 +713,25 @@ describe('filling in', () => {
       remembered(...steps.map((step): Filled => [['checkbox', `s${step}`, words(step).toLowerCase()], true, OLD])), // prettier-ignore
     );
     expect(ticked()).toHaveLength(3_000);
+    expect(performance.now() - start).toBeLessThan(20_000);
+    start = performance.now();
+    const all = open(
+      `<button>Check all</button>${steps.map((step) => box('', words(step))).join('')}`,
+      {},
+      (storage) => {
+        const save = () => storage.setItem('s', JSON.stringify(Array.from(document.querySelectorAll('input'), ({ checked }) => checked))); // prettier-ignore
+        document.querySelector('button')!.addEventListener('click', () => {
+          for (const one of document.querySelectorAll('input')) one.checked = true;
+          save();
+        });
+        document.body.addEventListener('change', save);
+      },
+    );
+    all.click('button');
+    all.click('input');
+    expect(Object.values(all.filled()).filter((one) => JSON.stringify(one) === '[true,"s"]')).toHaveLength(499); // prettier-ignore
+    // The page has them, and there is room for them.
+    expect(JSON.stringify(all.texts()).length).toBeLessThan(100_000);
     expect(performance.now() - start).toBeLessThan(20_000);
     start = performance.now();
     const many = open(`<div>${'<div><input type="checkbox"></div>'.repeat(3_650)}</div>`);

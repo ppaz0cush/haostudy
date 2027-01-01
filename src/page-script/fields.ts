@@ -1,8 +1,10 @@
 import {
   choicesOf,
   CONTROLS,
+  dateByPage,
   fillIn,
   findControls,
+  isForNotes,
   isEmpty,
   isSame,
   isMore,
@@ -14,13 +16,15 @@ import {
   noteChange,
   noteUse,
   valueOf,
+  withoutNumber,
   wordsOfContext,
   type Control,
   type Found,
   type Name,
+  type Others,
   type Value,
 } from './controls';
-import { isCounted, isKeptIn, type Written } from './evidence';
+import { examine, type Written } from './evidence';
 import type { Memory } from './memory';
 import type { LocalStorage } from './storage';
 
@@ -31,8 +35,14 @@ interface Filled {
   html: string;
   /** Where the page keeps this itself, in its `localStorage`. Then the page decides, and this is only for a later version of it. */
   keptIn?: string | undefined;
-  /** The page has only counted it, such as with points. It is filled in without a click then, or it would count it again. */
+  /** The page keeps points, but not for what. Then it must hear nothing of what is filled in, or it would count that again. */
   isCounted?: boolean | undefined;
+  /** What the page had written into a field for a day, usually today. On another day, his choice is over. */
+  instead?: string | undefined;
+  /** Of sentences, none is left out when he has written on two computers (`src/domain/remembered.ts`). */
+  isNote?: boolean | undefined;
+  /** Whether its words alone say which one it is. */
+  others?: Others;
 }
 interface Remembered {
   key: string;
@@ -57,6 +67,9 @@ const MOST_TRIES = 5;
 /** What a page writes so often without him, such as a clock, is about nothing that he has done. */
 const OFTEN = 3;
 
+/** What the page keeps itself is only noted for a later version. In one with more steps than that, there would be no room for what has to be saved. */
+const MOST_KEPT = 500;
+
 /** An id that the page makes up each time that it is opened. */
 const isMadeUp = (id: string): boolean => /\d{6,}|[0-9a-f]{8,}|^[«:_]r_?\w+[»:_]$/i.test(id);
 
@@ -69,16 +82,55 @@ const isForAll = (words: string): boolean =>
       words,
     ));
 
-/** In which ways a field of another version can be the same one. Empty when it has none of that. */
-const WAYS: readonly ((name: Name) => string)[] = [
-  ({ kind, label, section, context }) =>
-    label && [kind, label, section, wordsOfContext(context)].join('\n'),
-  ({ kind, label, context }) => label && context && `${kind}\n${label}\n${wordsOfContext(context)}`,
-  ({ kind, label, section }) => label && [kind, label, section].join('\n'),
-  ({ kind, label }) => label && `${kind}\n${label}`,
+/** In which ways a field can be the same one in another version. */
+interface Way {
+  /** Empty when it has none of that. */
+  of: (name: Name) => string;
+  /** Whether that is enough to be sure, when both have only this in common. */
+  isEnough?: (before: Name & Pick<Filled, 'others'>, now: Name) => boolean;
+}
+/** On another card, it is another one. */
+const isOnSameCard = (before: Name, now: Name): boolean =>
+  before.context === '' || isMore(wordsOfContext(before.context), wordsOfContext(now.context));
+const WAYS: readonly Way[] = [
+  {
+    of: ({ kind, label, section, context }) =>
+      label && [kind, label, section, wordsOfContext(context)].join('\n'),
+  },
+  {
+    of: ({ kind, label, context }) =>
+      label && context && `${kind}\n${label}\n${wordsOfContext(context)}`,
+  },
+  {
+    of: ({ kind, label, section }) => label && [kind, label, section].join('\n'),
+    isEnough: isOnSameCard,
+  },
+  {
+    of: ({ kind, label }) => label && `${kind}\n${label}`,
+    isEnough: (before, now) => before.others !== 'same' && isOnSameCard(before, now),
+  },
+  // With one more in front, "2. Kafka" is "3. Kafka" by now.
+  {
+    of: ({ kind, label, context }) =>
+      label && [kind, withoutNumber(label), withoutNumber(wordsOfContext(context))].join('\n'),
+    isEnough: (before) => before.others === undefined,
+  },
+  // Only at the end: with another word, it can be another step that has got this number. And a check box without words can be any.
+  {
+    of: ({ kind, id }) => id && `${kind}\n${id}`,
+    isEnough: (before, now) =>
+      isMore(before.label, now.label) && (now.label !== '' || now.kind !== 'checkbox'),
+  },
 ];
-const BY_ID = WAYS.length;
-const byId = ({ kind, id }: Name): string => id && `${kind}\n${id}`;
+
+interface Options {
+  html: string;
+  /** Filling in has loaded the page again and again. */
+  isLooping: boolean;
+  onFill: () => void;
+  /** The page has counted something twice. That was put right, but the page knows it only when it begins anew. */
+  onCounted: () => void;
+}
 
 /**
  * For pages that keep nothing themselves: what he ticks, chooses and writes is remembered, and filled in the next time.
@@ -89,10 +141,7 @@ const byId = ({ kind, id }: Name): string => id && `${kind}\n${id}`;
  *   from the moment when he touches something, so that its own "Reset" works.
  * - **Which field it is.** In the same HTML, only its exact name counts. In another version, only words that are there once, before and now.
  */
-export function createFields(
-  memory: Memory,
-  { html, isLooping, onFill }: { html: string; isLooping: boolean; onFill: () => void },
-) {
+export function createFields(memory: Memory, { html, isLooping, onFill, onCounted }: Options) {
   let local: LocalStorage;
   /** What is on the page and was looked at already, with what it says. */
   const shown = new Map<string, Value>();
@@ -107,11 +156,18 @@ export function createFields(
   let actedAt = 0;
   /** The words on the button that he has just pressed. */
   let pressed = '';
+  let hasUsedField = false;
   /** What the page has written since, and how often each of it without him. */
   let writes = new Map<string, Written>();
   const quiet = new Map<string, number>();
-  /** What he has filled in, as long as nobody knows whether the page keeps it itself. */
-  const unkept = new Set<string>();
+  /** What he has filled in, as long as nobody knows whether the page keeps it itself, with the places where something was written at the same moment. */
+  const unkept = new Map<string, ReadonlySet<string>>();
+  /** What the page itself has written into its fields for a day. */
+  const dates = new Map<string, string>();
+  let isCounting = false;
+  /** What was filled in without telling the page. When it draws everything anew, it does not know that. */
+  const untold = new Set<string>();
+  const isQuiet = (place: string): boolean => (quiet.get(place) ?? 0) >= OFTEN;
   /** Whether the page decides by now. Some pages draw everything anew a moment after they were loaded, and he can be faster than that. */
   const isFollowing = (): boolean => hasTouched && hasStarted;
 
@@ -119,16 +175,11 @@ export function createFields(
     const text = memory.get(FIELD + key);
     return text === undefined ? null : (JSON.parse(text) as Filled);
   };
-  const write = (key: string, { value, keptIn, isCounted: counted }: Omit<Filled, 'html'>): void =>
-    memory.set(
-      FIELD + key,
-      JSON.stringify({
-        value,
-        html,
-        ...(keptIn !== undefined && { keptIn }),
-        ...(counted && { isCounted: true }),
-      }),
-    );
+  const write = (key: string, filled: Omit<Filled, 'html'>): void => {
+    const isCounted = isCounting || filled.isCounted;
+    // What is undefined is not written down.
+    memory.set(FIELD + key, JSON.stringify({ ...filled, html, isCounted: isCounted || undefined }));
+  };
   const all = (): Remembered[] =>
     memory.names(FIELD).map((name) => {
       const key = name.slice(FIELD.length);
@@ -149,24 +200,19 @@ export function createFields(
       const own = exact.get(key);
       if (own && own.filled.html === html) take(key, own);
     }
-    const isNew = ({ filled }: Remembered) => filled.html !== html;
-    // First everything that has the same words, and only then what has the same number.
-    for (const [index, wayOf] of [...WAYS, byId].entries()) {
-      const before = Map.groupBy(remembered, ({ name }) => wayOf(name));
-      const now = Map.groupBy(present, ([, one]) => wayOf(one));
+    for (const [index, { of, isEnough }] of WAYS.entries()) {
+      const before = Map.groupBy(remembered, ({ name }) => of(name));
+      const now = Map.groupBy(present, ([, one]) => of(one));
       for (const [way, [first, ...others]] of now) {
         const [match, ...more] = before.get(way) ?? [];
         if (!way || others.length > 0 || !match || more.length > 0) continue;
         const [key, one] = first!;
         if (found.has(key) || taken.has(match.key)) continue;
-        const isSure =
-          index === BY_ID
-            ? // With another word, it can be another step that has got this number. And a check box without words can be any.
-              isNew(match) &&
-              isMore(match.name.label, one.label) &&
-              (one.label || one.kind !== 'checkbox')
-            : isNew(match) || (index === 0 && isMadeUp(match.name.id) && isMadeUp(one.id));
-        if (isSure) take(key, match);
+        const { name, filled } = match;
+        const isNew = filled.html !== html;
+        // In the same version, only with ids that are others each time.
+        if (!isNew && (index > 0 || !isMadeUp(name.id) || !isMadeUp(one.id))) continue;
+        if (isEnough?.({ ...name, others: filled.others }, one) ?? true) take(key, match);
       }
     }
     return found;
@@ -174,30 +220,43 @@ export function createFields(
 
   /** Finds out which fields the page keeps itself. */
   function attribute(present: ReadonlyMap<string, Found>): void {
+    if (unkept.size === 0) return;
     const boxes = [...present.values()].filter(({ kind }) => kind === 'checkbox').length;
+    let count = all().filter(({ filled }) => filled.keptIn !== undefined).length;
+    const noteKept = (key: string, filled: Filled, keptIn: string): void => {
+      if (count++ < MOST_KEPT) write(key, { ...filled, keptIn });
+      else memory.set(FIELD + key, undefined);
+      unkept.delete(key);
+    };
     for (const written of writes.values()) {
-      if ((quiet.get(written.place) ?? 0) >= OFTEN) continue;
-      for (const key of unkept) {
+      const { place } = written;
+      if (isQuiet(place)) continue;
+      const evidence = examine(written);
+      let isForSteps = false;
+      for (const [key, places] of unkept) {
         const filled = read(key);
         if (!filled) continue;
         const control = present.get(key)?.control;
         const isAtOnce = written.isAtOnce && (isFilling || isUsed(control));
         const choices = control ? choicesOf(control) : [];
-        if (
-          isKeptIn(
-            { ...written, isAtOnce },
-            { ...nameIn(key), value: filled.value, choices },
-            boxes,
-          )
-        ) {
-          write(key, { value: filled.value, keptIn: written.place });
-          unkept.delete(key);
-        } else if (isAtOnce && !isFilling && isCounted(written)) {
-          write(key, { ...filled, isCounted: true });
-        }
+        const group = (control as HTMLInputElement | undefined)?.name ?? '';
+        const field = { ...nameIn(key), value: filled.value, choices, group };
+        if (evidence.keeps(field, isAtOnce, boxes)) {
+          noteKept(key, filled, place);
+          isForSteps ||= isAtOnce && typeof filled.value === 'boolean';
+        } else if (isAtOnce) unkept.set(key, new Set([...places, place]));
+      }
+      if (!isForSteps) continue;
+      // The first one of a list such as "1,2" was only a number, which could have been a count as well.
+      for (const [key, places] of unkept) {
+        const filled = read(key);
+        if (filled && places.has(place) && typeof filled.value === 'boolean') noteKept(key, filled, place); // prettier-ignore
       }
     }
   }
+
+  const isOver = (key: string, { instead }: Filled): boolean =>
+    dates.has(key) && dates.get(key) !== instead;
 
   /** Fills in what has appeared, and forgets what is gone: when it comes back, such as on another tab of the page, it is new. */
   function settle(): void {
@@ -216,28 +275,27 @@ export function createFields(
       if (shown.has(key) && !isStarting && !waiting.has(key)) continue;
       const now = before.get(key)!;
       shown.set(key, now);
+      const { control, others } = present.get(key)!;
+      const date = dateByPage(control);
+      if (date !== null && !dates.has(key)) dates.set(key, date);
       const found = filledIn.get(key);
       if (!found) continue;
-      const { value, html: version, keptIn, isCounted: counted } = found.filled;
+      const { value, html: version, keptIn } = found.filled;
       const isNew = version !== html;
       const isKept = keptIn !== undefined && (!isNew || local.hasRead(keptIn));
       if (isNew || found.key !== key) {
         // Where the page has kept it before, this version does not look.
-        const filled = {
-          value,
-          keptIn: isNew && !isKept ? undefined : keptIn,
-          isCounted: counted,
-        };
+        const filled = { ...found.filled, others, keptIn: isNew && !isKept ? undefined : keptIn };
         moved.push({ from: found.key, key, filled });
       }
-      if (isSame(value, now)) continue;
+      if (isSame(value, now) || isOver(key, found.filled)) continue;
       if (!isKept) toFill.set(key, value);
       else if (isNew) disputed.set(key, value);
     }
     for (const { from } of moved) memory.set(FIELD + from, undefined);
     for (const { key, filled } of moved) write(key, filled);
     for (const [key, value] of inOtherPlaces(present, filledIn, disputed)) toFill.set(key, value); // prettier-ignore
-    if (toFill.size > 0 && !isLooping) fill(present, before, toFill);
+    if (toFill.size > 0) fill(present, before, toFill);
   }
 
   /**
@@ -283,6 +341,7 @@ export function createFields(
     isFilling = true;
     const earlier = writes;
     writes = new Map();
+    const counted: boolean[] = [];
     for (const [key, value] of toFill) {
       const count = (tries.get(key) ?? 0) + 1;
       tries.set(key, count);
@@ -291,10 +350,17 @@ export function createFields(
       const given = present.get(key)!.control;
       const control = given.isConnected ? given : findAgain(key);
       if (!control) continue;
-      if (fillIn(control, value, read(key)?.isCounted)) waiting.delete(key);
-      else waiting.add(key);
-      unkept.add(key);
+      const isSilent = isLooping || (isCounting && typeof value === 'boolean');
+      const tick = (): void => {
+        if (fillIn(control, value, isSilent)) waiting.delete(key);
+        else waiting.add(key);
+      };
+      if (value === true && counted.length < 2) counted.push(hasCountedIn(tick));
+      else tick();
+      if (isSilent) untold.add(key);
+      unkept.set(key, new Set());
     }
+    if (counted.length > 0 && counted.every(Boolean)) putRight();
     // One box can tick others, such as "the whole week". He has not.
     for (const [key, { kind, control }] of findNow()) {
       const value = toFill.get(key) ?? before.get(key);
@@ -307,6 +373,31 @@ export function createFields(
     for (const key of toFill.keys()) unkept.delete(key);
     writes = earlier;
     isFilling = false;
+  }
+  /**
+   * Whether the page has counted something up because of that. A page that counts what is ticked begins with one again, which is less than what it has kept, and a page that counts what is left
+   * goes down with the second one. One that only keeps its points goes on from there.
+   */
+  function hasCountedIn(act: () => void): boolean {
+    const whole = writes;
+    writes = new Map();
+    act();
+    const hasCounted = [...writes.values()].some((written) => examine(written).hasCounted);
+    for (const [place, one] of writes) {
+      const first = whole.get(place);
+      whole.set(place, first ? { ...one, before: first.before } : one);
+    }
+    writes = whole;
+    return hasCounted;
+  }
+  /** The points are as before filling in again. From the next time on, the page hears nothing of that. */
+  function putRight(): void {
+    isCounting = true;
+    for (const written of writes.values()) {
+      if (examine(written).hasCounted) memory.set(`l:${written.place}`, written.before);
+    }
+    for (const { key, filled } of all()) if (filled.html === html) write(key, filled);
+    onCounted();
   }
   function findNow(): Map<string, Found> {
     noteMutations();
@@ -324,6 +415,14 @@ export function createFields(
       if (before === undefined) continue;
       const value = valueOf(one.control);
       const filled = read(key);
+      const { control, others } = one;
+      if (isUsed(control)) untold.delete(key);
+      // It draws everything anew, and does not know this one.
+      const isForgotten = filled !== null && untold.has(key) && hasUsedField;
+      if (isForgotten && !isSame(filled.value, value)) {
+        fillIn(control, filled.value, true);
+        continue;
+      }
       if (isSame(before, value)) {
         // The page has decided otherwise, such as when it was reset.
         const isOutdated = filled?.keptIn !== undefined && !isSame(filled.value, value);
@@ -333,8 +432,9 @@ export function createFields(
       changed.push(one);
       shown.set(key, value);
       waiting.delete(key);
-      write(key, { ...filled, value });
-      if (filled?.keptIn === undefined) unkept.add(key);
+      const isNote = isForNotes(control) || undefined;
+      write(key, { ...filled, value, others, isNote, instead: dates.get(key) });
+      if (filled?.keptIn === undefined) unkept.set(key, new Set());
     }
     if (
       pressed &&
@@ -398,7 +498,7 @@ export function createFields(
       writes.set(place, { place, before: first ? first.before : before, after, isAtOnce });
     },
     /** Whether this is something that the page writes again and again without him. */
-    isQuiet: (name: string): boolean => (quiet.get(name) ?? 0) >= OFTEN,
+    isQuiet,
     /** He is about to use this. */
     noteAction(target: EventTarget | null): void {
       // What the page has written because of the one before.
@@ -408,6 +508,7 @@ export function createFields(
       const field = noteUse(target);
       const button =
         target instanceof Element ? target.closest('button,a,[role=button],input') : null;
+      hasUsedField = field !== null;
       pressed = field
         ? ''
         : ((button as HTMLInputElement | null)?.value ?? '') + (button?.textContent ?? '');
@@ -415,7 +516,10 @@ export function createFields(
     look,
     start(given: LocalStorage): void {
       local = given;
-      for (const { name } of all()) noteRepeated(name);
+      for (const { name, filled } of all()) {
+        noteRepeated(name);
+        isCounting ||= filled.isCounted === true;
+      }
       appear();
       observer.observe(document, { childList: true, characterData: true, subtree: true });
       // Some pages only begin when their pictures are there.
@@ -434,7 +538,7 @@ export function createFields(
       for (const name of names) {
         const key = name.slice(FIELD.length);
         const filled = name.startsWith(FIELD) && present.has(key) ? read(key) : null;
-        if (filled && filled.keptIn === undefined) toFill.set(key, filled.value);
+        if (filled && filled.keptIn === undefined && !isOver(key, filled)) toFill.set(key, filled.value); // prettier-ignore
       }
       tries.clear();
       if (toFill.size > 0) fill(present, before, toFill);
