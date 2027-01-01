@@ -1,4 +1,10 @@
-import { updateConcepts, type DocBlock, type DrawingContent, type Id } from '@/domain';
+import {
+  updateConcepts,
+  type DocBlock,
+  type DocText,
+  type DrawingContent,
+  type Id,
+} from '@/domain';
 import { runIn } from '../testing-computer';
 import { pickConcept } from './records';
 import { without, wordsIn } from './typed-words';
@@ -20,15 +26,23 @@ function edit(blocks: DocBlock[], { random, words }: World): DocBlock[] {
     blocks.toSpliced(random.below(blocks.length + 1), 0, paragraph(words.invent('text')));
   if (!block || random.chance(0.35)) return add();
   const others = blocks.toSpliced(at, 1);
-  const kind = random.pick(['append', 'append', 'replace', 'delete', 'move', 'nest'] as const)!;
+  const kinds = ['append', 'append', 'replace', 'delete', 'move', 'nest', 'note', 'note'] as const;
+  const kind = random.pick(kinds)!;
   if (kind === 'delete') return others;
   if (kind === 'move') return others.toSpliced(random.below(others.length + 1), 0, block);
   if (kind === 'nest') return nest(blocks, at);
   if (block.type !== 'paragraph') return add();
-  const [before] = block.content as { text: string }[];
-  const typed = words.invent('text');
-  const text = kind === 'append' ? `${before!.text} ${typed}` : typed;
-  return blocks.with(at, { ...block, content: [{ type: 'text', text, styles: {} }] });
+  const before = block.content as DocText[];
+  if (kind === 'note') {
+    const note = words.invent('note');
+    if (random.chance(0.3)) return blocks.with(at, { ...block, props: { ...block.props, note } });
+    const place = random.below(before.length);
+    const noted = { ...before[place]!, styles: { note } };
+    return blocks.with(at, { ...block, content: before.with(place, noted) });
+  }
+  const typed: DocText = { type: 'text', text: ` ${words.invent('text')}`, styles: {} };
+  const content = kind === 'append' ? [...before, typed] : [typed];
+  return blocks.with(at, { ...block, content });
 }
 
 /** Puts a block below the one before it, or takes everything out that is below it. */

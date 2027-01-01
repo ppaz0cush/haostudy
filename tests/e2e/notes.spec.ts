@@ -217,3 +217,34 @@ test.describe('a page from elsewhere looks the same after pasting', () => {
     await expect(page.getByText('2 folded parts came without their text')).toBeVisible();
   });
 });
+
+test('a note on a word is kept when the page closes in the middle of it, while another tab writes in the same line', async ({
+  page,
+  context,
+  server,
+}) => {
+  const id = await writeConcept(server, 'The lock expires after ten minutes.');
+  const editor = await open(page, id);
+  const other = await context.newPage();
+  const elsewhere = await open(other, id);
+
+  await editor.getByText('The lock expires').dblclick({ position: { x: 45, y: 10 } });
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.keyboard.type('Khoá tự hết hạn 🔒, cho');
+  await elsewhere.click();
+  await other.keyboard.press('Control+Home');
+  await other.keyboard.type('Remember: ');
+  await waitUntilSaved(other);
+  await page.keyboard.type('i/o chậm');
+  const closed = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await closed;
+
+  await expect.poll(() => readMarkdown(server, id)).toContain('Khoá tự hết hạn');
+  // Somebody who comes back to a tab sees what has happened elsewhere.
+  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(elsewhere.locator('[data-style-type="note"]')).toHaveText('lock');
+  await expect(elsewhere).toHaveText('Remember: The lock expires after ten minutes.');
+  await elsewhere.locator('[data-style-type="note"]').hover();
+  await expect(other.getByRole('dialog')).toHaveText('Khoá tự hết hạn 🔒, choi/o chậm');
+});
