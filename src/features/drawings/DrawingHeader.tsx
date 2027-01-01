@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { MINDMAP_FORMAT } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
+import { kindOf } from './engines';
 
 export function DrawingHeader({ format, children }: { format?: string; children: ReactNode }) {
   return (
@@ -10,5 +12,7 @@ export function DrawingHeader({ format, children }: { format?: string; children:
   );
 }
 
-const nameOf = (format: string | undefined): string =>
-  format === MINDMAP_FORMAT ? 'Mindmap' : 'Drawing';
+const nameOf = (format: string | undefined): string => {
+  if (IS_NEW && format) return kindOf(format)?.label ?? 'Drawing';
+  return format === MINDMAP_FORMAT ? 'Mindmap' : 'Drawing';
+};

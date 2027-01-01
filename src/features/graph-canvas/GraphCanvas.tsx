@@ -1,6 +1,8 @@
 import './canvas.css';
 import {
   Background,
+  type Edge,
+  type Node,
   ConnectionMode,
   MiniMap,
   ReactFlow,
@@ -23,23 +25,23 @@ const SNAP: [number, number] = [8, 8];
 /** Below this zoom, labels are too small to read and only shown for the selected concept. */
 const LABEL_ZOOM = 0.8;
 
-interface GraphCanvasProps<N extends CanvasNode> extends ReactFlowProps<N, RelationshipEdge> {
+interface GraphCanvasProps<N extends Node, E extends Edge> extends ReactFlowProps<N, E> {
   /** "hand" drags the canvas, "select" draws a selection. Shift+drag always selects. */
   tool?: 'hand' | 'select';
 }
 
-/** The canvas shared by boards and exploration: look, zoom and pan behavior, background. */
-export function GraphCanvas<N extends CanvasNode>({
+/** The canvas shared by boards, exploration and knowledge graphs: look, zoom and pan behavior, background. Whoever has nodes and lines of its own says how they look. */
+export function GraphCanvas<N extends Node = CanvasNode, E extends Edge = RelationshipEdge>({
   tool = 'hand',
   className,
   children,
   ...props
-}: GraphCanvasProps<N>) {
+}: GraphCanvasProps<N, E>) {
   const { boardGrid, boardSnap, boardMinimap } = usePreferences();
   const selecting = tool === 'select';
   const isFar = useViewportStore((state) => state.transform[2] < LABEL_ZOOM);
   return (
-    <ReactFlow<N, RelationshipEdge>
+    <ReactFlow<N, E>
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       minZoom={0.1}
