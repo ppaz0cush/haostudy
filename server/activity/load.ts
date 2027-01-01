@@ -172,7 +172,7 @@ function selectOthers(
   return [
     ...selectNeighbours(states),
     withIds('concepts', practiced),
-    withNames('concepts', names, { numbered: true }),
+    withNames(names, { numbered: true }),
     select(
       'practiceResults',
       belongsTo([...practiced, ...returning], 'practice_results_by_concept'),

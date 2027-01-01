@@ -146,7 +146,7 @@ const answerFrom = (copy: WorkingCopy, id: Id): ConceptAnswer =>
 export function newConcept({ document, fields, ...draft }: NewConcept): Step<ConceptAnswer> {
   const text = firstText(document);
   return {
-    load: [withNames('concepts', [draft.title]), ...NAMED, ...text.load],
+    load: [withNames([draft.title]), ...NAMED, ...text.load],
     change: (copy) => {
       requireFreeName(copy, draft.title);
       const { id } = createConcept(copy, { ...contentOf(copy, draft), title: draft.title });
@@ -166,10 +166,7 @@ export const conceptChange = (
 ): RecordStep<'concepts', ConceptAnswer> => ({
   table: 'concepts',
   id,
-  load: [
-    ...NAMED,
-    ...(content.title === undefined ? [] : [withNames('concepts', [content.title])]),
-  ],
+  load: [...NAMED, ...(content.title === undefined ? [] : [withNames([content.title])])],
   change: (copy, concept) => {
     if (content.title !== undefined) requireFreeName(copy, content.title, { own: concept });
     const patch = differing(concept, contentOf(copy, content));

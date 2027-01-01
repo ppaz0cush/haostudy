@@ -146,6 +146,11 @@ An AI that may write SHALL be able to create, change and delete everything that 
 - **WHEN** one of 50 concepts in a call is wrong
 - **THEN** none of them is saved, and the AI is told which one and what to do
 
+#### Scenario: A name that exists
+
+- **WHEN** an AI makes a concept, or renames one, and another one is called like that
+- **THEN** nothing is saved, and it is told which concept has the name
+
 #### Scenario: One paragraph
 
 - **WHEN** an AI changes a paragraph of a text

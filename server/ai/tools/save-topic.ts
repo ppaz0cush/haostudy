@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { edit } from '../../shared/edit';
-import { withNames } from '../../shared/names';
+import { all } from '../../shared/selection';
 import { placed } from '../../shared/steps';
 import { newTopicSchema, topicChangeSchema } from '../../topics/schema';
 import { newTopic, topicChange } from '../../topics/topics';
@@ -26,7 +26,7 @@ export const saveTopicTool = defineChange({
       ),
     );
     return edit(editor, {
-      load: [...load, withNames('topics', names)],
+      load: [...load, all('topics')],
       change: (copy) => {
         const { id, version, name, parentId } = change(copy);
         return withNotes(

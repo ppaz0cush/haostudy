@@ -97,17 +97,19 @@ export function InlineEdit({
   }, []);
 
   // The one that was in the way is gone or called something else, and he is not writing here any more.
-  const isFreeNow = draft !== null && !problem;
+  const hasProblem = Boolean(problem);
+  const hadProblem = useRef(false);
   const onFree = useEffectEvent(() => {
-    if (document.activeElement === field.current) return;
+    if (draft === null || document.activeElement === field.current) return;
     uncommitted.current = draft;
     takeOver();
     setDraft(null);
     onDone?.();
   });
   useEffect(() => {
-    if (isFreeNow) onFree();
-  }, [isFreeNow]);
+    if (hadProblem.current && !hasProblem) onFree();
+    hadProblem.current = hasProblem;
+  }, [hasProblem]);
 
   const leave = () => {
     field.current?.blur();

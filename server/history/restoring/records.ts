@@ -48,7 +48,6 @@ export async function selectForReturn(
     all('fields'),
     // Others can have their names by now.
     withNames(
-      'concepts',
       records.flatMap((it) =>
         it.collection === 'concepts' && it.kind === 'delete' ? it.value.title : [],
       ),

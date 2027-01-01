@@ -44,7 +44,7 @@ through tools (`ai/`).
 - **Texts** are changed block by block (`documents/`). What Markdown cannot express is only replaced when the program says so.
 - **What is the user's can only be read:** drawings and lines ([only he draws](../docs/decisions/0017-only-the-user-draws.md)), the status of a concept and what he has missed. `documents/his.ts` looks that no drawing leaves or enters a page with its text, and `ONLY_HIS` in
   `concepts/schema.ts` has the reasons, which `explaining` (`http/schemas.ts`) gives to whoever sends such a field.
-- **A name of its own:** `shared/names.ts` finds who is called like something, and `requireFreeName` refuses a second concept with a name. Whoever brings one back loads `withNames` with `numbered`, so that the domain can put a number behind it.
+- **A name of its own:** `shared/names.ts` finds who is called like something, with an index for the number of letters because the database cannot compare names itself, and `requireFreeName` refuses a second concept with a name. Whoever brings one back loads `withNames` with `numbered`, so that the domain can put a number behind it.
 - **Names or ids:** a program names a type, a field and a choice as the user does, and `fields/names.ts` finds them. Values of fields are always a list of texts for programs (`fields/values.ts`).
 - **One filter** for `GET /concepts`, `list_records` and table views: `table-views/filter.ts` turns what programs send into a `TableFilter` and back, and `shared/table-filter.ts` makes SQL of that.
 - `Idempotency-Key`: the answer is saved together with the change (`shared/remembered-answers.ts`), for a day. AIs do not send one, so their
@@ -174,7 +174,7 @@ The app can be published (`docs/deployment.md`). The free plan has limits that a
   80 kB as well. `npx playwright test --project=perf server.spec` prints what every request costs, also in rows of the database.
 - **Rows are limited per day.** A row counts each time it is read, also when it waits in a `MATERIALIZED` part of the query, or is sorted
   (`ORDER BY`, `GROUP BY`, `OVER`). So the search only puts together what is on the page that it returns (`search/`), and the overview
-  goes from topic to topic along an index. Of rows that are written, only a fiftieth of that is free, so an index has to be worth it: an ordinary change writes 3 to 16, with its indexes, its history and the note for the job.
+  goes from topic to topic along an index. Of rows that are written, only a fiftieth of that is free, so an index has to be worth it: an ordinary change writes 3 to 17, with its indexes, its history and the note for the job.
 - **Whoever is not signed in must not be expensive,** because anybody can send requests. So look first at what costs nothing, and count in
   one statement, because many requests can arrive at the same moment (`auth/attempts.ts`).
 

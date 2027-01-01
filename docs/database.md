@@ -4,7 +4,7 @@ The user's data is in a database, Cloudflare D1 on the website and a file of SQL
 `server/migrations` is the complete history of the database, as plain SQL with comments. How records map to tables is in
 `server/records/definitions.ts`, what they mean in [domain.md](domain.md).
 
-It began anew with Tech and Life on 2027-01-01: `0001_tech_and_life.sql` is the whole database, and **22** is the first version of the data format. Nothing reads
+It began anew with Tech and Life on 2027-01-01: `0001_tech_and_life.sql` is the whole database of that day, and **22** is the first version of the data format. Nothing reads
 what was stored before. From here on, everything that was ever stored or downloaded has to open for good.
 
 ## Everything, and its version

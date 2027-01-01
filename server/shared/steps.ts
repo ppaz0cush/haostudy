@@ -86,7 +86,7 @@ function withoutRepetition(selections: readonly Selection[]): Selection[] {
   }
   return [
     ...[...ids].map(([table, known]) => withIds(table, [...known])),
-    ...(names.length > 0 ? [withNames('concepts', names)] : []),
+    ...(names.length > 0 ? [withNames(names)] : []),
     ...others.values(),
   ];
 }

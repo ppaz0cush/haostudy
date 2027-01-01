@@ -1,11 +1,8 @@
 import { z } from '@hono/zod-openapi';
 import { conceptCalled, nameKey, takeNameApart, type Concept } from '@/domain';
 import { ApiError } from '../http/errors';
-import { select, type Selection } from './selection';
+import { CURRENT_WORKSPACE, isOneOf, select, type Selection } from './selection';
 import type { WorkingCopy } from './working-copy';
-
-const COLUMNS = { concepts: 't.title', topics: 't.name' } as const;
-type Named = keyof typeof COLUMNS;
 
 /** The longest pattern that D1 takes, in bytes. */
 const LONGEST_PATTERN = 50;
@@ -33,31 +30,30 @@ function clueOf(name: string, more = 0): Clue {
 /** With "(99999)" behind the first line. */
 const NUMBER = '(99999)'.length;
 
-const inLetters = (column: string): string =>
-  [32, 9, 10, 13, 160, 12288].reduce((sql, sign) => `replace(${sql}, char(${sign}), '')`, column);
+/** Exactly as in the index `concepts_by_letters`, which would not be used otherwise. */
+const LETTERS = `length(${[32, 9, 10, 13, 160, 12288].reduce((sql, sign) => `replace(${sql}, char(${sign}), '')`, 'i.title')})`;
 
 interface Wanted {
   /** Also what is called like this with a number, for finding one that is free (`freeName`). */
   numbered?: boolean;
 }
 
-/** Everything that is called like one of these. Something else can be among it. */
-export function withNames<K extends Named>(
-  table: K,
+/** Every concept that is called like one of these. Others can be among them. */
+export function withNames(
   names: readonly string[],
   { numbered = false }: Wanted = {},
-): Selection<K> {
+): Selection<'concepts'> {
   const clues = names.filter(nameKey).flatMap((name) => {
     if (!numbered) return [clueOf(name)];
     const { first, rest } = takeNameApart(name);
     return [clueOf(name, NUMBER), clueOf(`${first}${rest}`, NUMBER)];
   });
-  const sql = `EXISTS (SELECT 1 FROM json_each(?) n
-    WHERE length(${inLetters(COLUMNS[table])}) BETWEEN n.value->>0 AND n.value->>1 AND ${COLUMNS[table]} LIKE n.value->>2)`;
-  return {
-    ...select(table, { sql, values: [JSON.stringify(clues)] }),
-    ...(!numbered && { names }),
+  const found = {
+    select: `SELECT i.id FROM json_each(?) n CROSS JOIN concepts i INDEXED BY concepts_by_letters
+      WHERE i.workspace_id = ${CURRENT_WORKSPACE} AND ${LETTERS} BETWEEN n.value->>0 AND n.value->>1 AND i.title LIKE n.value->>2`,
+    values: [JSON.stringify(clues)],
   };
+  return { ...select('concepts', isOneOf('t.id', found)), ...(!numbered && { names }) };
 }
 
 /**

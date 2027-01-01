@@ -25,6 +25,7 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
  */
 const CHECKSUMS = {
   '0001_tech_and_life.sql': 'ce73bdeefbb9ece33857ecc97c6f8a4e591c92fd1eb903a42f67ac1f4cf4d144',
+  '0002_letters_of_names.sql': 'd8e309f3a7704505132ebebfdc1a6d396157e99d697c93df1340e3089e6c75b7',
 };
 
 interface Column {

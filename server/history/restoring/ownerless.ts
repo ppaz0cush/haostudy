@@ -22,7 +22,7 @@ export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
       since: workspace ?? undefined,
       load: [
         // There can be some from before, and the new one gets the next number.
-        withNames('concepts', [DRAWING, 'Restored text'], { numbered: true }),
+        withNames([DRAWING, 'Restored text'], { numbered: true }),
         withIds('choices', [IDEA_TYPE_ID]),
         ...(table === 'drawings'
           ? [none('documents'), ...loadShown({ fileIds: [], drawingIds: [id] })]
