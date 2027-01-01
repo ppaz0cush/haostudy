@@ -1,11 +1,11 @@
 export { changeConcepts } from './concept-changes';
-export { ChoiceTags, PriorityBadge, ResultBadge, StatusBadge } from './badges';
+export { ResultBadge, StatusBadge } from './badges';
 export { defaultEntry } from './concept-defaults';
 export { openDatesEditor } from './DatesEditor';
 export { useFacts, type ConceptFact } from './facts';
 export { fieldActions } from './field-actions';
 export { fieldMenu, openNewField } from './field-editors';
-export { FIELD_KINDS, fieldKindOf } from './field-kinds';
+export { fieldKindOf } from './field-kinds';
 export { NameButton, NameTaken, useConceptCalled, useNameProblem, useRename } from './name-taken';
 export { PRIORITY_CHOICES, RESULT_CHOICES, STATUS_CHOICES } from './labels';
 export { topicActions } from './topic-actions';

@@ -4,6 +4,7 @@
 
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
+| `npm run check:quick`            | types, lint, format, module boundaries. At each commit                                                | 10 s  |
 | `npm run check`                  | types, lint, format, module boundaries, unused code, all unit tests except those of the tools         | 40 s  |
 | `npm run test:e2e`               | every critical scenario in a real browser, with a real server                                         | 2 min |
 | `npm run test:perf`              | the performance targets below, and what requests cost                                                 | 5 min |
@@ -13,10 +14,12 @@
 
 The times are those of a computer with nothing else to do. On a busy one, `check` takes about three minutes with four workers, and the scenarios ten with two.
 
-`check` runs by itself before every commit and merge, and refuses it when something fails (`.githooks`, switched on by
-`npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what
-reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask it for commits that
-`rebase`, `cherry-pick` and `revert` make. It contains no scenario and no test of the tools. GitHub runs those after every push. `test:perf` never runs by itself.
+**When what runs,** decided by the user on 2027-01-02, because agents spent much of their time waiting for tests:
+
+- While working: only the tests of the part that changed (below). Who changes saving, undo, several tabs or the database runs those of `src/data`, `src/domain` and `server/records` as well before he is finished.
+- At each commit: `npm run check:quick`, a few seconds, by itself (`.githooks`, switched on by `npm install`). It looks at the files as they are, not only at what is part of the commit. When nothing but Markdown has changed, only what reads documents is checked (`check:docs`): a new test of that kind has to be named there. Git does not ask
+  it for commits that `rebase`, `cherry-pick` and `revert` make.
+- After a push: everything except `test:perf`, at GitHub. Nothing comes to `main` before that has passed. `test:perf` never runs by itself.
 
 **Do not wait twice.** After a push, GitHub runs everything except `test:perf`, on six computers at once. Before pushing, run what belongs to the change (below);
 running all scenarios here as well only repeats that. When a branch has passed and comes to `main` with exactly the same files, the
