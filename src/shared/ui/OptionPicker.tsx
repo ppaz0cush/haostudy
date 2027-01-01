@@ -14,6 +14,8 @@ export interface Option {
   hint?: string;
   /** Built in, so `renderEditor` does not apply to it. */
   fixed?: boolean;
+  /** How far below others it is, for a tree. The list keeps its order then, and `hint` is only shown while he is looking for something, when the tree is not there to say it. */
+  level?: number;
 }
 
 const CREATE = '\0create';
@@ -60,13 +62,16 @@ export function OptionPicker({
     return renderEditor(edited.value, () => setEdited({ ...edited, isOpen: false }));
   }
 
-  const matches = query.trim()
-    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
-    : [
-        ...options.filter((option) => pinned.has(option.value)),
-        ...options.filter((option) => !pinned.has(option.value)),
-      ].slice(0, UI.picker.maxOptions);
   const name = query.trim();
+  const isTree = name === '' && options.some(({ level }) => level !== undefined);
+  const matches = name
+    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
+    : isTree
+      ? options
+      : [
+          ...options.filter((option) => pinned.has(option.value)),
+          ...options.filter((option) => !pinned.has(option.value)),
+        ].slice(0, UI.picker.maxOptions);
   const canCreate =
     onCreate &&
     name !== '' &&
@@ -147,11 +152,12 @@ export function OptionPicker({
               >
                 {option ? (
                   <>
+                    {isTree && <span style={{ width: (option.level ?? 0) * 14 }} className="-mr-2" />}
                     {option.tone && <Dot tone={option.tone} />}
                     <span title={option.label} className="flex-1 truncate">
                       {option.label}
                     </span>
-                    {option.hint && (
+                    {option.hint && !isTree && (
                       <span
                         title={option.hint}
                         className="max-w-1/2 shrink-0 truncate text-xs text-fg-faint"
