@@ -1,6 +1,15 @@
 import { flushSync } from 'react-dom';
 import { transact, type Contents } from '@/data';
-import { makeConcept, withLinkAt, type DocBlock, type Id, type NotePlace, type Tx } from '@/domain';
+import {
+  makeConcept,
+  onOneLine,
+  withLinkAt,
+  type DocBlock,
+  type Id,
+  type NotePlace,
+  type Tx,
+} from '@/domain';
+import { toast } from '@/shared/ui/toast';
 import type { createAppSteps } from './app-steps';
 import type { DocumentEditor } from './editor-schema';
 
@@ -19,7 +28,7 @@ export interface TextSteps {
   putBlock: (label: string, make: (tx: Tx, contents: Contents) => DocBlock) => void;
   /** Puts blocks where the cursor is. An empty line stays as the first one in which nothing is written yet. Returns them as they are in the text. */
   putBlocks: (label: string, make: (tx: Tx, contents: Contents) => DocBlock[]) => DocBlock[];
-  /** Words become a concept, and a link to it. The note that they have becomes the beginning of its page. */
+  /** Words become a concept, and a link to it. The note that they have becomes the beginning of its page. If one is called like that already, they lead to that one, and the note stays. */
   makeConcept: (place: Required<NotePlace>, note: string) => void;
 }
 
@@ -86,9 +95,15 @@ export function createTextSteps(
         label: 'Make a concept',
         change: (tx, contents, documentId) => {
           const { text } = place.words;
-          const { link, document } = makeConcept(tx, { text, note, pageOf: given.ownerId });
-          contents.write(documentId, (blocks) => withLinkAt(blocks, place, link));
+          const made = makeConcept(tx, { text, note, pageOf: given.ownerId });
+          const { link, document, isNew } = made;
+          contents.write(documentId, (blocks) =>
+            withLinkAt(blocks, place, link, { keepsNote: !isNew }),
+          );
           if (document) contents.addText(document);
+          if (!isNew) {
+            toast({ title: `“${onOneLine(text)}” exists already, so the words lead to it` });
+          }
         },
       }),
   };

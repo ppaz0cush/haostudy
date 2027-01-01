@@ -33,8 +33,7 @@ export const conceptActions = {
     const hasText = !isEmptyDocument(blocks);
     const { id } = transact({ label: 'Duplicate concept' }, (tx, contents) => {
       const copy = createConcept(tx, {
-        // Lists show the first line.
-        title: title.replace(/^.*/, (line) => `${line} (copy)`),
+        title,
         typeId,
         topicIds,
         status,

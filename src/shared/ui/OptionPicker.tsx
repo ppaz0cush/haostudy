@@ -1,7 +1,7 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { onOneLine, rankByText, type ColorName } from '@/domain';
+import { isSameName, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
 import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
@@ -30,6 +30,8 @@ interface OptionPickerProps {
   multiple?: boolean;
   onDone?: () => void;
   onCreate?: (name: string) => void;
+  /** For a name that is taken by something that is not in the list. */
+  canCreate?: (name: string) => boolean;
   /**
    * Changes an option itself, on a second page that takes the place of the list until `onDone` is
    * called. Usually an OptionEditor.
@@ -51,6 +53,7 @@ export function OptionPicker({
   multiple = true,
   onDone,
   onCreate,
+  canCreate: isFree = () => true,
   renderEditor,
   onReorder,
   placeholder = 'Search…',
@@ -84,9 +87,8 @@ export function OptionPicker({
   const canCreate =
     onCreate &&
     name !== '' &&
-    !options.some(
-      (option) => onOneLine(option.label).toLowerCase() === onOneLine(name).toLowerCase(),
-    );
+    isFree(name) &&
+    !options.some((option) => isSameName(option.label, name));
   const items = [...matches.map((option) => option.value), ...(canCreate ? [CREATE] : [])];
 
   const select = (next: string[]) => {

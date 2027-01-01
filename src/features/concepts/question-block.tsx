@@ -15,7 +15,7 @@ import {
 import { definePageBlock, type PageBlockProps } from '@/features/documents';
 import { PeekLink, routes } from '@/navigation';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
-import { askForName } from './ask-for-name';
+import { askForConcept } from './ask-for-name';
 
 interface QuestionProps {
   /** The address of the question, so whoever looks for links in a text finds it. */
@@ -32,13 +32,18 @@ export const questionBlock = definePageBlock<QuestionProps>({
   spaces: ['tech'],
   props: { href: '' },
   async begin(pageOf) {
-    const title = await askForName(cursorAnchor(), 'Question');
-    return title
-      ? {
-          label: 'Create question',
-          make: (tx) => ({ href: routes.concept(createQuestionAbout(tx, pageOf, title)) }),
-        }
-      : null;
+    const answer = await askForConcept(cursorAnchor(), 'Question', ({ id }) => id !== pageOf);
+    if (!answer) return null;
+    return {
+      label: 'existing' in answer ? 'Add question' : 'Create question',
+      make: (tx) => {
+        const id =
+          'existing' in answer
+            ? askAbout(tx, pageOf, answer.existing.id)
+            : createQuestionAbout(tx, pageOf, answer.title);
+        return { href: routes.concept(id) };
+      },
+    };
   },
   async renew({ href }, pageOf) {
     const question = useEntities.getState().concepts.get(conceptOfLink(href) ?? '');
@@ -65,6 +70,11 @@ export const questionBlock = definePageBlock<QuestionProps>({
 function createQuestionAbout(tx: Tx, pageOf: Id, title: string): Id {
   const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
   const { id } = createConcept(tx, { title, topicIds, typeId: QUESTION_TYPE_ID });
+  return askAbout(tx, pageOf, id);
+}
+
+/** With the line between the question and the page. */
+function askAbout(tx: Tx, pageOf: Id, id: Id): Id {
   createRelationship(tx, { sourceId: id, targetId: pageOf, typeId: ASKS_ABOUT_ID });
   return id;
 }
