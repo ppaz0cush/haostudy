@@ -30,8 +30,13 @@ export function splitPath(path: string): { space: Space | null; inside: string }
   };
 }
 
+/** The workspaces until January 2027, and which one has taken the place of each. Their addresses are in bookmarks. */
+const FORMER: Readonly<Record<string, Space>> = { main: 'tech', wiki: 'tech', draft: 'life' };
+export const formerSpaceAt = (path: string): Space | undefined => FORMER[path.split(/[/?#]/)[1] ?? ''];
+
 /** Which workspace a path of this website belongs to. */
-export const spaceAt = (path: string): Space => splitPath(path).space ?? FIRST_SPACE;
+export const spaceAt = (path: string): Space =>
+  splitPath(path).space ?? formerSpaceAt(path) ?? FIRST_SPACE;
 
 /** Where the website has something that is at this path inside of a workspace. */
 export const pathIn = (space: Space, inside: string): string =>
