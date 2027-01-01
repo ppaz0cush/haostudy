@@ -24,7 +24,7 @@ import { readAddress } from '../pages';
 import { fitting, MAX_ANSWER, partOf, withShortTexts } from '../size';
 import { tableOf } from '../things';
 import { changesOf, type Values } from '../things/changes';
-import { describeDrawing } from '../things/drawn';
+import { describeDrawing } from '../../drawings/describe';
 import { hasText } from '../things/thing';
 import { defineTool } from '../tool';
 
@@ -50,7 +50,7 @@ interface Content {
 function contentOf(table: TableName, id: Id, record: Values): Content | null {
   if (isContentTable(table)) return { table, id };
   if (!hasText(table)) return null;
-  const named = (record['documentId'] ?? record['answerDocumentId']) as Id | undefined;
+  const named = record['documentId'] as Id | undefined;
   return { table: 'documents', id: named ?? documentIdFor(id) };
 }
 
@@ -97,7 +97,7 @@ export const getHistoryTool = defineTool({
   title: 'History',
   description: `How something was before, when it was changed, and by whom: a browser of the user ("Chrome on Windows"), an AI ("AI: ChatGPT"), or a program with a key ("key: Backup"). It also knows what was deleted.
 
-\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields, and needs the present \`version\` for that: of \`current\`, or the one beside \`changes\`.`,
+\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Lines and drawings have a history of their own: ask with their ids. A field of the user is called `field:` with its id. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields, and needs the present \`version\` for that: of \`current\`, or the one beside \`changes\`.`,
   effect: 'reads',
   input: z.strictObject({
     id: z.string().trim().min(1).max(2_000).meta({

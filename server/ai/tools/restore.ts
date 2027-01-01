@@ -9,7 +9,6 @@ import { ApiError } from '../../http/errors';
 import { countTypes } from '../../shared/deletion';
 import type { Editor } from '../../shared/edit';
 import { PATHS, urlOf } from '../addresses';
-import { fieldOf } from '../names';
 import { readAddress } from '../pages';
 import { fitting } from '../size';
 import { tableOf } from '../things';
@@ -21,12 +20,12 @@ export const restoreTool = defineChange({
   name: 'restore',
   title: 'Restore',
   description: `Brings back what was deleted, or how something was before. There are four ways:
-- \`entry\`: something from the trash. list_trash has the entries; one is everything that was deleted together, and all of it comes back that is still deleted: a concept with its text, its connections and its places on boards. \`stays\` says what could not, and why. If it needs something else that is deleted, restore that first, and then the same entry again.
-- \`id\`, \`revision\` and \`version\`: an earlier version of the text of a concept, question or template, or of a drawing. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
+- \`entry\`: something from the trash. list_trash has the entries; one is everything that was deleted together, and all of it comes back that is still deleted: a concept with its page, its drawings and its lines. \`stays\` says what could not, and why. If it needs something else that is deleted, restore that first, and then the same entry again.
+- \`id\`, \`revision\` and \`version\`: an earlier version of the page of a concept, or of a drawing. The revision is one of \`versions\` in get_history; read that version there before, to be sure that it is the right one. The present text becomes a version itself, so nothing is lost.
 - \`id\`, \`revision\`, \`version\` and \`fields\`: some fields of anything get back what they were \`before\` a change. The revision is one of \`changes\` in get_history, and \`fields\` are names from there. All other fields stay as they are now.
 - \`id\` alone: a text or drawing that nothing leads to (list_trash with \`withoutOwner\`). It goes back to what it was written for, or gets a new concept.
 
-To take back what you have just done yourself, use undo_ai_job instead. What the user has undone himself stays undone, unless he asks for it. Only the user himself can bring back reviews and attempts of a question that exists, in the app; with a deleted question, they come back together.`,
+Only bring back what the user wants back. To take back what you have just done yourself, use undo_ai_job instead. What he has undone himself stays undone, unless he asks for it. Results of practice come back with their concept; those of one that exists only he can bring back, in the app.`,
   effect: 'changes',
   input: z.strictObject({
     entry: z.string().optional().meta({ description: 'From list_trash' }),
@@ -74,7 +73,7 @@ To take back what you have just done yourself, use undo_ai_job instead. What the
       if (revision === undefined) {
         throw new ApiError('bad_request', 'revision: is needed, get_history has it');
       }
-      const earlier = { revision, fields: fields.map(fieldOf), overruled };
+      const earlier = { revision, fields, overruled };
       return restoreValues(editor, id, earlier, version);
     }
     const table = await tableOf(editor.db, id);
@@ -115,7 +114,5 @@ const describeVersion = ({ owner, ...content }: RestoredVersion, place: Place): 
   note: 'What was there before is a version in its history now',
 });
 
-const urlOfOwner = (type: string, id: Id, place: Place): string | undefined => {
-  if (type !== 'concept' && type !== 'question' && type !== 'template') return undefined;
-  return urlOf(place, PATHS[type](id));
-};
+const urlOfOwner = (type: string, id: Id, place: Place): string | undefined =>
+  type === 'concept' ? urlOf(place, PATHS.concept(id)) : undefined;

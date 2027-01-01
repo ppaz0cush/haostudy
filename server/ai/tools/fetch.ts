@@ -48,11 +48,11 @@ async function passageOf(db: D1Database, id: Id, blockId: Id) {
 export const fetchTool = defineTool({
   name: 'fetch',
   title: 'Read',
-  description: `Reads one thing completely: a concept, question, board, topic, subpage, saved view, connection, template, attempt, drawing or file. \`id\` is an id from another answer, or an address of the app that the user has copied (also one with a passage behind "#", or of a page such as /revision).
+  description: `Reads one thing completely: a concept (also a question, wiki or template), a topic, field, folder, table view, drawing, line or file. \`id\` is an id from another answer, or an address of the app that the user has copied (also one with a passage behind "#", or of a page such as /trash).
 
-\`text\` is what the user has written about it, as Markdown; for a board or topic it is what is on it, in words, and for a drawing its shapes, words and arrows, each with its place and what it is connected with. \`metadata\` has its fields, the \`version\` that a change needs (\`textVersion\` is for edit_text), and everything that belongs to it, with ids that you can fetch: the connections of a concept as sentences, its boards, topics and questions. Which texts mention it is not among them, because that needs a look through all texts: list_records with \`kind\` mentions and \`of\`.
+For a concept, \`text\` is its page as Markdown; for a question, that is the answer. For a drawing, it is what is drawn, in words: each node with the concept that it leads to and its note, and what connects them. \`metadata\` has the fields, the \`version\` that a change needs (\`textVersion\` is for edit_text), and everything that belongs to it, with ids that you can fetch: the lines of a concept as sentences, the pages on which it appears, and how well he knew it.
 
-In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id>\` a drawing (fetch it to know what is in it). A long text comes in parts: then its last line says how to get the next one. To see a list of things, use list_records; for what is around a concept over several steps, get_graph.`,
+In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id>\` a drawing (fetch it to know what is in it), and {==words==}{>>note<<} are words with a note of the user; {>>note<<} at the end of a block is a note on all of it. A long text comes in parts: then its last line says how to get the next one. To see a list of things, use list_records; for what is around a concept over several lines, get_graph.`,
   effect: 'reads',
   input: z.strictObject({
     id: z.string().trim().min(1).max(2_000).meta({
@@ -72,14 +72,12 @@ In a text, \`attachment:<id>\` is an image or file (see get_file), \`drawing:<id
   }),
   covers: [
     'GET /concepts/{id}',
-    'GET /questions/{id}',
-    'GET /boards/{id}',
     'GET /topics/{id}',
-    'GET /subpages/{id}',
-    'GET /views/{id}',
-    'GET /templates/{id}',
-    'GET /connections/{id}',
-    'GET /connection-kinds/{id}',
+    'GET /fields/{id}',
+    'GET /folders/{id}',
+    'GET /table-views/{id}',
+    'GET /lines/{id}',
+    'GET /line-kinds/{id}',
     'GET /drawings/{id}',
     'GET /drawings/{id}/content',
     'GET /drawings/{id}/elements',

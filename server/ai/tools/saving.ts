@@ -26,7 +26,7 @@ export const which = {
   id: z.string().optional().meta({ description: 'Of the one to change. None: it is a new one' }),
   version: z.string().optional().meta({
     description:
-      'Together with the id: the `version` from fetch, list_records or the last answer. Send it whenever you have it: if the user has changed something since then, nothing is saved. A description, a note or a list needs it',
+      'Together with the id: the `version` from fetch, list_records or the last answer. Send it whenever you have it: if the user has changed something since then, nothing is saved. A list needs it',
   }),
 };
 
@@ -46,7 +46,7 @@ const { markdown } = newTextSchema.shape;
 /** A text that something new comes with. The one of something that exists is protected by the rules of edit_text. */
 export const firstText = (what: string) =>
   markdown.meta({
-    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links and boxes for hints ("> [!NOTE]"), but no HTML. An image has to be stored first (upload_file). \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
+    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links, boxes for hints ("> [!NOTE]") and notes ({==words==}{>>note<<}), but no HTML. An image has to be stored first (upload_file). \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
   });
 
 /** What an AI has to know although everything was saved. */
@@ -117,17 +117,18 @@ export function changeOne<K extends TableName, C extends z.ZodType, T extends { 
   };
 }
 
-const TEXTS: ReadonlySet<string> = new Set(['description', 'note']);
+/** Lists in which each item says itself what it changes, so nothing is lost that is not in them. */
+const ADDED: ReadonlySet<string> = new Set(['choices']);
 
-/** The user may have added a sentence or a topic since the AI has read it. A new title or status replaces nothing that he would miss. */
+/** The user may have added a topic since the AI has read it. A new name or priority replaces nothing that he would miss. */
 function requireNothingReplaced(given: object): void {
   const replaced = Object.entries(given).flatMap(([name, value]) =>
-    TEXTS.has(name) || Array.isArray(value) ? [name] : [],
+    Array.isArray(value) && !ADDED.has(name) ? [name] : [],
   );
   if (replaced.length === 0) return;
   throw new ApiError(
     'version_required',
-    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch says it: look at what is there now, keep it, and add yours`,
+    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch and list_records say it: look at what is there now, keep it, and add yours`,
   );
 }
 
