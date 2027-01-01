@@ -1,6 +1,7 @@
 import {
   blocksToMarkdown,
   CALLOUT_BLOCK,
+  MERMAID_BLOCK,
   cellContent,
   DRAWING_BLOCK,
   isTable,
@@ -108,7 +109,7 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
   return blocks.flatMap((block): DocBlock[] => {
     const { type, props } = block;
     const children = prepare(block.children, addresses);
-    if (type === 'codeBlock') return [{ ...block, children }];
+    if (type === 'codeBlock' || type === MERMAID_BLOCK) return [{ ...block, children }];
     if (PLAIN.includes(type)) return [{ ...block, ...contentOf(block), children }];
     if (FILES.includes(type)) {
       const url = String(props.url ?? '');

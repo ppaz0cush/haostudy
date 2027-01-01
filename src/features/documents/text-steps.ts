@@ -16,8 +16,8 @@ interface TextStep {
  */
 export interface TextSteps {
   run: (step: TextStep) => void;
-  /** Puts a block where the cursor is. He goes on writing below it. */
-  putBlock: (label: string, make: (tx: Tx, contents: Contents) => DocBlock) => void;
+  /** Puts a block where the cursor is, or at the block `at` if that is still there. He goes on writing below it. */
+  putBlock: (label: string, make: (tx: Tx, contents: Contents) => DocBlock, at?: Id) => void;
   /** Puts blocks where the cursor is. An empty line stays as the first one in which nothing is written yet. Returns them as they are in the text. */
   putBlocks: (label: string, make: (tx: Tx, contents: Contents) => DocBlock[]) => DocBlock[];
   /** Words become a link to a concept. Their note stays with them. */
@@ -40,8 +40,8 @@ export function createTextSteps(
   };
   return {
     run,
-    putBlock(label, make) {
-      const { block: at } = editor.getTextCursorPosition();
+    putBlock(label, make, place) {
+      const at = (place && editor.getBlock(place)) || editor.getTextCursorPosition().block;
       const line: DocBlock = {
         id: crypto.randomUUID(),
         type: 'paragraph',

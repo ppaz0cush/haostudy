@@ -5,8 +5,8 @@ import {
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
-import { createDrawing, useEntities } from '@/data';
-import { DRAWING_BLOCK, type Id } from '@/domain';
+import { createDrawing, useEntities, type Contents } from '@/data';
+import { DRAWING_BLOCK, type DocBlock, type Id, type Tx } from '@/domain';
 import { DRAWING_KINDS, openDrawing, type DrawingKind } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
@@ -132,15 +132,17 @@ async function insertPlugged(
   { id: type, label, begin, props: nothing }: PageBlock,
   { steps, pageOf }: { steps: TextSteps; pageOf: Id },
 ): Promise<void> {
+  const { block: place } = editor.getTextCursorPosition();
   try {
     const beginning = await begin(pageOf);
     // The user may have left the page meanwhile.
     if (!editor.domElement) return;
     if (beginning) {
-      steps.putBlock(beginning.label, (tx, contents) => {
+      const make = (tx: Tx, contents: Contents): DocBlock => {
         const props = { ...nothing, ...beginning.make(tx, contents) };
         return { id: crypto.randomUUID(), type, props, children: [] };
-      });
+      };
+      steps.putBlock(beginning.label, make, place.id);
     }
     // A popup that has asked for something gives the keyboard back to what had it before the text. Whoever has clicked into another field instead wants to write there.
     setTimeout(() => {

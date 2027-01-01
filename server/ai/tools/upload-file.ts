@@ -10,7 +10,7 @@ export const uploadFileTool = defineChange({
   name: 'upload_file',
   title: 'Upload a file',
   description:
-    'Stores a small image or another small file, so that a text can show it. Send the content either as `text` (for example an SVG or a CSV) or as `base64` (for example a PNG). Nothing shows the file until a text does: put the `markdown` of the answer into it with edit_text or save_concepts. For larger files, tell the user to drag them into the text in the app. Do not make a diagram for him in this way: he draws himself, because he learns by it.',
+    'Stores a small image or another small file, so that a text can show it. Send the content either as `text` (for example an SVG or a CSV) or as `base64` (for example a PNG). Nothing shows the file until a text does: put the `markdown` of the answer into it with edit_text or save_concepts. For larger files, tell the user to drag them into the text in the app. Do not make a diagram for him in this way: offer him one in Mermaid, which needs no file (edit_text).',
   effect: 'changes',
   input: z.strictObject({
     name: z.string().trim().min(1).max(255).meta({ description: 'With its ending: "cache.png"' }),

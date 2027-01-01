@@ -1,4 +1,5 @@
 import type { DocBlock, DocTable } from '../entities/document';
+import { MERMAID_BLOCK } from '../mermaid/kinds';
 import { CALLOUT_BLOCK, calloutKind } from './callouts';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
 import { longerThanIn, writeInline, writeNoteSign } from './inline-markdown';
@@ -97,6 +98,8 @@ function writeOwn(block: DocBlock): string[] {
         inlineToText(inlineContent(block)),
         props.language === 'text' ? '' : String(props.language ?? ''),
       );
+    case MERMAID_BLOCK:
+      return writeMermaid(String(props.code ?? ''), String(props.name ?? ''));
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
     case DRAWING_BLOCK:
@@ -115,6 +118,14 @@ function writeOwn(block: DocBlock): string[] {
 function writeCode(code: string, language: string): string[] {
   const fence = longerThanIn(code, 3);
   return [fence + language, ...code.split('\n'), fence];
+}
+
+/** As on GitHub. The name stands where others have more about the code, and a backtick there would mean something else. */
+function writeMermaid(code: string, name: string): string[] {
+  const lines = writeCode(code, [MERMAID_BLOCK, name].filter(Boolean).join(' '));
+  return name.includes('`')
+    ? [`~~~~${lines[0]!.replace(/^`+/, '')}`, ...lines.slice(1, -1), '~~~~']
+    : lines;
 }
 
 /** Text such as "1. " or "# " at the start of a line would become a list or a heading. */

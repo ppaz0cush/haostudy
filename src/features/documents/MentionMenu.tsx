@@ -29,7 +29,7 @@ export const isMentioning = (editor: DocumentEditor): boolean => {
 };
 
 /** Before a link is inserted: undo brings the “@” back then, and leaves alone what was typed just before. */
-const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
+export const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
   editor.transact((tr) => void closeHistory(tr));
 
 /** Before the editor gets Enter. The open list, also the one for blocks, would take it even if nothing in it is chosen. */

@@ -3,7 +3,7 @@ import { API_PATH, currentSchemaVersion } from '@/contract';
 import { sendJson, type AppEnv } from './router';
 
 /** Written for somebody who has nothing but this document. */
-const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also practices for interviews with it. Whatever the user can do in the app is possible here too, except three things: he draws and makes lines between concepts himself, because he learns by it, and he sets the status himself, because it says how good he finds a page. All of that can be read.
+const DESCRIPTION = `HaoStudy is the knowledge base of one person, who also practices for interviews with it. Whatever the user can do in the app is possible here too, except three things: only he draws, because arranging shapes takes more computing than the free plan of this server has, only he makes lines between concepts, and only he sets the status. All of that can be read. A diagram can be written in Mermaid instead, as a block of a text.
 
 **Key.** Send \`Authorization: Bearer hsk_…\`. The user creates a key in the app under Settings, AI access.
 

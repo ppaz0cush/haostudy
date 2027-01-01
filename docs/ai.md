@@ -23,6 +23,7 @@ It finds only what is saved on the server. What you have written without a conne
 - "Make concepts for these ten words, with short pages. I will draw them myself."
 - "Add a paragraph about rebalancing to Consumer group, and explain the word offset in a note."
 - "Make five interview questions about Redis, with answers."
+- "Show me in Mermaid how a key is rotated, and put it on the page of Secret." You see a label there, and a click opens the diagram. It can also change it later.
 - "Make a field Level with easy and hard, and fill it in for my questions about Java."
 - "Make a folder for my next interview, with a table view of all questions that I do not know well."
 - "Put Spring below Java."
@@ -38,9 +39,9 @@ What is open in the app shows the changes by itself, within ten seconds, or at o
 
 When you ask an AI for one of these, it says why not, and what you can do instead:
 
-- **Draw, and make lines between concepts,** because you learn by it. It sees all of it, without a screenshot: every node with the concept that it leads to, every line and every note. So it can be your tutor and say what is missing, what
+- **Draw,** because arranging shapes takes more computing than the free plan of Cloudflare allows, **and make lines between concepts.** It sees all of it, without a screenshot: every node with the concept that it leads to, every line and every note. So it can be your tutor and say what is missing, what
   does not fit and what you could draw next. It cannot see what is in an image, and it cannot take a drawing away from a page, or bring back a drawing or a line that you have deleted.
-- **Set the status,** because only you know how good a page is. It can tell you what is missing.
+- **Set the status.** It can tell you what is missing on a page.
 - **Write into "Missed",** and change what you have practiced in the past. It notes how well you knew something only when you ask for it, and you choose between no, partly and good.
 - **Connect a question with what it is about,** because that is a line: use "Add a line" on one of the two pages.
 - **Everything that needs your password:** letting somebody in or out, deleting for good, replacing all data, and Render. No AI sees your pages there or can make one public.

@@ -139,27 +139,19 @@ export const FieldKinds = ({ examples }: { examples: Readonly<Record<FieldHolds,
 interface BlocksProps {
   /** The ones of every text, which are in no list. */
   ready: readonly (readonly [name: string, meaning: string])[];
-  /** What is said about all drawings. */
-  drawings: string;
+  /** By the kind of drawing, or the type of the block. */
   meanings: Readonly<Record<string, string>>;
 }
 
-export const Blocks = ({ ready, drawings, meanings }: BlocksProps) => (
+export const Blocks = ({ ready, meanings }: BlocksProps) => (
   <Table
     head={['Block', 'What it is']}
     rows={[
       ...ready,
-      [
-        <span key="name" className="flex flex-wrap gap-x-4 gap-y-1">
-          {DRAWING_KINDS.map(({ format, label, icon }) => (
-            <Named key={format} icon={icon}>
-              {label}
-            </Named>
-          ))}
-        </span>,
-        drawings,
-      ],
-      ...PAGE_BLOCKS.all().map(({ id, label, icon }) => [
+      ...[
+        ...DRAWING_KINDS.map(({ format, label, icon }) => ({ id: format, label, icon })),
+        ...PAGE_BLOCKS.all(),
+      ].map(({ id, label, icon }) => [
         <Named key="name" icon={icon}>
           {label}
         </Named>,

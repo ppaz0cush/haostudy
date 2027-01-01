@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Contents } from '@/data';
 import { BLOCK_KINDS, type DocBlock, type Id, type Space, type Tx } from '@/domain';
 import { createRegistry } from '@/shared/lib/registry';
@@ -14,6 +14,8 @@ export interface PageBlockProps<P extends BlockProps = BlockProps> {
   pageOf: Id | null;
   /** One step of Ctrl+Z in the text. Null where it can only be read. */
   onChange: ((props: Partial<P>) => void) | null;
+  /** Takes it out of the text. Null where that can only be read. */
+  onRemove: (() => void) | null;
 }
 
 /** What a new block has from the beginning. */
@@ -44,8 +46,10 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
   renew?: (props: P, pageOf: Id) => Promise<Beginning<P> | null>;
   /** Shows it, in the editor and where the page is only read. An error in it stays in the block. */
   Content: ComponentType<PageBlockProps<P>>;
+  /** Enter presses its link when it is selected. */
+  opensWithEnter?: true;
   /** What another program gets when the block is copied. */
-  inWords: (props: P) => string;
+  inWords: (props: P) => ReactNode;
   /** In both workspaces, if nothing is said. */
   spaces?: readonly Space[];
 }

@@ -1,10 +1,10 @@
-import { CALLOUT_KINDS, type CalloutKind } from '@/domain';
+import { CALLOUT_KINDS, isCertainlyMermaid, MERMAID_BLOCK, type CalloutKind } from '@/domain';
 import { CALLOUT_LOOK } from './callout-look';
 import { resolveLanguage } from './highlight';
 
 /**
  * Websites build boxes, folded parts and code out of elements that say nothing to the editor. This writes them in the way
- * that it understands: `<aside data-callout>`, `<details>` and `<pre><code class="language-…">`. Everything else stays.
+ * that it understands: `<aside data-callout>`, `<details>`, `<pre><code class="language-…">`, and the block of a diagram. Everything else stays.
  * `missing` counts the folded parts whose text the website has kept for itself, because they were closed.
  */
 export function translateHtml(html: string): { html: string; missing: number } {
@@ -142,9 +142,17 @@ function translateCode(pre: HTMLPreElement): void {
   const language = languageOf(pre, source);
   if (source === pre) pre.querySelectorAll('button').forEach((button) => button.remove());
   source.querySelectorAll('br').forEach((line) => line.replaceWith('\n'));
+  const words = source.textContent.replace(/\n$/, '');
+  if (language === MERMAID_BLOCK || isCertainlyMermaid(words)) {
+    const diagram = pre.ownerDocument.createElement('div');
+    diagram.dataset.contentType = MERMAID_BLOCK;
+    diagram.dataset.code = words;
+    pre.replaceWith(diagram);
+    return;
+  }
   const code = pre.ownerDocument.createElement('code');
   code.className = `language-${language}`;
-  code.textContent = source.textContent.replace(/\n$/, '');
+  code.textContent = words;
   pre.replaceChildren(code);
 }
 
@@ -166,6 +174,7 @@ function languageOf(pre: HTMLPreElement, code: Element): string {
   const header = code === pre ? '' : pre.textContent.replace(code.textContent, '');
   const above = pre.previousElementSibling?.textContent ?? '';
   for (const name of [...names, ...header.trim().split(/\s+/, 1), above.trim()]) {
+    if (name?.toLowerCase() === MERMAID_BLOCK) return MERMAID_BLOCK;
     const known = name && resolveLanguage(GRAMMAR_NAMES[name] ?? name);
     if (known && known !== 'text') return known;
   }

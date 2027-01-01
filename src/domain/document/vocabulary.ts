@@ -40,6 +40,7 @@ export const BLOCK_KINDS: Readonly<Record<string, BlockKind>> = {
   file: { content: 'none', props: file },
   drawing: { content: 'none', props: { drawingId: 'text', caption: 'text', width: 'number' } },
   question: { content: 'none', props: { href: 'text' }, isPluggedIn: true },
+  mermaid: { content: 'none', props: { code: 'text', name: 'text' }, isPluggedIn: true },
 };
 
 /** What every block can have, whatever it is. A table says this only of its own properties, and not of its cells. */

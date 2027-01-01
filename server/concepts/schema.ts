@@ -46,7 +46,7 @@ const content = {
 };
 
 const ONLY_HE_RATES =
-  'Nobody but the user sets the status, because it says how good he finds the page. Say what is missing there, or that it looks complete, and let him change it in the app, in the table or on the page of the concept';
+  'Nobody but the user sets the status. Say what is missing on the page, or that it looks complete, and let him change it in the app, in the table or on the page of the concept';
 
 /** What only the user fills in, and why. */
 export const ONLY_HIS: Readonly<Record<string, string>> = {

@@ -1,5 +1,6 @@
 import {
   CALLOUT_BLOCK,
+  MERMAID_BLOCK,
   calloutKind,
   cellContent,
   groupByNote,
@@ -103,6 +104,10 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
         const language = String(props.language ?? 'text');
         const name = language === 'text' ? '' : `<figcaption>${escapeHtml(language)}</figcaption>`;
         return `<figure class="code">${name}<pre><code>${escapeHtml(code)}</code></pre></figure>`;
+      }
+      case MERMAID_BLOCK: {
+        const name = ['Mermaid', props.name].filter(Boolean).join(' · ');
+        return `<figure class="code"><figcaption>${escapeHtml(name)}</figcaption><pre><code>${escapeHtml(String(props.code ?? ''))}</code></pre></figure>`;
       }
       case 'divider':
         return '<hr>';

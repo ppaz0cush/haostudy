@@ -1,4 +1,5 @@
 import type { DocBlock, DocInline, DocTable } from '../entities/document';
+import { MERMAID_BLOCK } from '../mermaid/kinds';
 import { noteWords } from '../notes/note';
 import { inlineToText } from './inline-text';
 import { groupByNote } from './noted';
@@ -13,7 +14,7 @@ export const inlineContent = ({ content }: DocBlock): DocInline[] =>
 export const cellContent = (cell: DocTable['rows'][number]['cells'][number]): DocInline[] =>
   Array.isArray(cell) ? cell : cell.content;
 
-/** What a block says itself, without its notes and the blocks inside of it: one line, or one for each row of a table. */
+/** What a block says itself, without its notes and the blocks inside of it: one line, or one for each row of a table or line of a diagram. */
 function textLinesOf(block: DocBlock): string[] {
   if (isTable(block.content)) {
     return block.content.rows.map((row) =>
@@ -21,6 +22,12 @@ function textLinesOf(block: DocBlock): string[] {
     );
   }
   if (inlineContent(block).length > 0) return [inlineToText(inlineContent(block))];
+  if (block.type === MERMAID_BLOCK) {
+    const { name, code } = block.props;
+    return [name, ...String(code ?? '').split('\n')].flatMap(
+      (line) => String(line ?? '').trim() || [],
+    );
+  }
   // The name of a file is in its caption, if it means something.
   const { caption } = block.props;
   return typeof caption === 'string' && caption ? [caption] : [];

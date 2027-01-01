@@ -24,7 +24,7 @@ function paste(clipboard: Record<string, string>) {
     return '';
   });
   const asUsual = vi.fn();
-  pasteContent(clipboardEvent(clipboard), editor, asUsual);
+  void pasteContent(clipboardEvent(clipboard), editor, asUsual);
   return { asUsual, markdown: blocksToMarkdown(pasted) };
 }
 
@@ -249,7 +249,7 @@ describe('The editor pastes on its own', () => {
     const editor = openEditor(markdownToBlocks('```\nseat\n```'));
     setCursor(editor, 'seat');
     const asUsual = vi.fn();
-    pasteContent(clipboardEvent({ 'text/plain': '> [!NOTE]\n> a' }), editor, asUsual);
+    void pasteContent(clipboardEvent({ 'text/plain': '> [!NOTE]\n> a' }), editor, asUsual);
     expect(asUsual).toHaveBeenCalledOnce();
   });
 });

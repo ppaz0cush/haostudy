@@ -27,6 +27,7 @@ import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
 import { insertImageFile, storeInsertedImages } from './pasted-images';
+import { PAGE_BLOCKS } from './page-blocks';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 import type { StartingText } from './starting-texts';
@@ -277,7 +278,7 @@ export function BlockEditor({
             // While Chinese is typed, for example, Enter chooses the characters.
             if (event.nativeEvent.isComposing) return;
             prepareEnter(editor);
-            if (!openSelectedDrawing(editor, ownerId)) return;
+            if (!openSelectedDrawing(editor, ownerId) && !openSelectedBlock(editor)) return;
           }
           event.preventDefault();
           event.stopPropagation();
@@ -321,4 +322,13 @@ export function BlockEditor({
       </BlockNoteView>
     </StepInTextContext>
   );
+}
+
+/** Opens what the block that is selected as a whole leads to, as a click on it does. Returns false when there is none. */
+function openSelectedBlock(editor: DocumentEditor): boolean {
+  if (!editor.isFocused()) return false;
+  const { block } = editor.getTextCursorPosition();
+  if (!PAGE_BLOCKS.find(block.type)?.opensWithEnter) return false;
+  editor.domElement?.querySelector<HTMLElement>(`[data-id="${CSS.escape(block.id)}"] a`)?.click();
+  return true;
 }

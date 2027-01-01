@@ -395,3 +395,41 @@ The user SHALL be able to put a question on a page with "/". It SHALL be a conce
 
 - **WHEN** the user clicks the question on the page
 - **THEN** it opens with its own page, which is the answer
+
+### Requirement: Diagrams in Mermaid
+
+The user SHALL be able to put a diagram on a page that is written in Mermaid, mostly by an AI. On the page it SHALL be a quiet label with the name that he has given it, or its kind, wherever the page is shown. What is stored SHALL be the code as he has pasted it. The app SHALL NOT draw it or contain anything that does.
+
+#### Scenario: Add one
+
+- **WHEN** the user chooses "Mermaid" in the "/" menu, pastes the code or a link of mermaid.live, and presses Ctrl+Enter
+- **THEN** the label is on the page, and a name is not needed
+- **AND** without code, or with a link that cannot be read, nothing is added
+
+#### Scenario: Open it
+
+- **WHEN** the user clicks the label, or presses Enter while it is selected
+- **THEN** the diagram is open in a new tab at mermaid.live, where he can zoom and move it
+
+#### Scenario: Code with the usual mistakes of an AI
+
+- **WHEN** the code has something that Mermaid refuses or leaves out, such as brackets in a box or a semicolon in a message, and it is clear what is meant
+- **THEN** the diagram that opens has the words as they were meant
+- **AND** the stored code stays as it was pasted, and code that works is opened as it is
+
+#### Scenario: Paste onto the page
+
+- **WHEN** the user pastes the code alone, in a `mermaid` code block, in the tags that ChatGPT puts around it, or as a link of mermaid.live
+- **THEN** it becomes a diagram, and one Ctrl+Z gives back the text that he pasted
+- **AND** what is not certainly a diagram stays text, a link that cannot be read stays a link, and inside of a code block nothing is changed
+
+#### Scenario: Change it
+
+- **WHEN** the user right-clicks the label
+- **THEN** he can change the code and the name, copy the code, and delete the diagram
+- **AND** where the page can only be read, he can only copy the code
+
+#### Scenario: Find, save and export
+
+- **WHEN** the user searches for the name or for a word of the code, or the page is put into a backup, exported or read by a program
+- **THEN** the search leads to the label, and everywhere else the code is there, in Markdown as a `mermaid` code block

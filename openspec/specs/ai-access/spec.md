@@ -215,7 +215,7 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 ### Requirement: What only the user does
 
-An AI SHALL see everything that is drawn, and SHALL NOT draw or make lines between concepts, because the user learns by it. It SHALL NOT set the status of a concept, which is his judgement, or write what he has missed. This SHALL hold for programs with a key as well.
+An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make lines between concepts, set the status of a concept, or write what he has missed. This SHALL hold for programs with a key as well.
 
 #### Scenario: Looking at a drawing
 
@@ -226,6 +226,11 @@ An AI SHALL see everything that is drawn, and SHALL NOT draw or make lines betwe
 
 - **WHEN** an AI wants to draw, to connect concepts, or to put the block of a question on a page
 - **THEN** nothing is changed, and it is told that only the user does this and how it can help him
+
+#### Scenario: The user wants something drawn
+
+- **WHEN** the user asks an AI for a diagram
+- **THEN** it is told to offer one in Mermaid, and can write it on a page, read it there as a `mermaid` code block, and change it
 
 #### Scenario: A page with a drawing
 
