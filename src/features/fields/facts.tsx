@@ -119,11 +119,12 @@ function TypeOf({ ids, onDone }: { ids: readonly Id[]; onDone: () => void }) {
   );
 }
 
-/** In how many drawings, links and lines it appears. As long as the server has not answered, only lines are known. */
+/** In how many drawings, links and lines it appears. Nothing is said before the server has answered, because only lines are known until then. */
 function UsedIn({ id }: { id: Id }) {
   const { countOf, isComplete } = useUses();
   const count = countOf(id);
-  return count > 0 ? count : <span className="text-fg-faint">{isComplete ? '–' : '…'}</span>;
+  if (!isComplete) return <span className="text-fg-faint">…</span>;
+  return count > 0 ? count : <span className="text-fg-faint">–</span>;
 }
 
 const currentResult = (concept: Concept) => resultOf(concept, forgottenSince(Date.now()));

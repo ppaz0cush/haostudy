@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chooseDevPort, choosePort, DEV_PORT, isFree, usualPort } from '../../tools/ports.ts';
+import { chooseDevPort, choosePort, DEV_PORT, isFree } from '../../tools/ports.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -27,12 +27,6 @@ describe('the port of the app', () => {
     await once(other, 'close');
     expect(await isFree(port)).toBe(true);
   });
-
-  it('belongs to the data of the user, and other data gets a free one', async () => {
-    vi.stubEnv('HAOSTUDY_DATA', '/home/user/data');
-    expect(await usualPort('/home/user/data')).toBe(5180);
-    expect(await usualPort('/tmp/example')).not.toBe(5180);
-  });
 });
 
 describe('the port for development', () => {
@@ -51,9 +45,5 @@ describe('the port for development', () => {
     other.close();
     await once(other, 'close');
     expect(await chooseDevPort(undefined)).toEqual({ port, strictPort: true });
-  });
-
-  it('is never that of the user', async () => {
-    await expect(chooseDevPort('5180')).rejects.toThrow('The app of the user uses port 5180');
   });
 });

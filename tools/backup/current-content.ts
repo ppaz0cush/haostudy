@@ -50,7 +50,7 @@ export async function writeCurrentContent(
   const pages = writePages(
     snapshot,
     paths,
-    `${about} ${plural(collections.concepts.length, 'concept')} and ${plural(collections.questions.length, 'question')}. These pages are for reading. Boards, saved views and everything else are in data.json and database.sql.`,
+    `${about} ${plural(collections.concepts.length, 'concept')}. These pages are for reading. Everything else is in data.json and database.sql.`,
   );
   return [
     ...pages.map(({ path, text }) => ({ path, content: new Blob([text]), compress: true })),

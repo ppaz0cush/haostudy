@@ -66,6 +66,8 @@ export const SHORTCUTS = {
   tableStatus: { keys: 's', label: 'Set status', group: 'Tables' },
   tablePriority: { keys: 'p', label: 'Set priority', group: 'Tables' },
   tableTopics: { keys: 't', label: 'Set topics', group: 'Tables' },
+  tableType: { keys: 'y', label: 'Set type', group: 'Tables', isNew: true },
+  tableFields: { keys: 'f', label: 'Change one of my fields', group: 'Tables', isNew: true },
   tableSubpages: { keys: 'a', label: 'Add to pages', group: 'Tables' },
   tableConfidence: {
     keys: 'r',

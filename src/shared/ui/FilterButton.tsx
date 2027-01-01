@@ -97,6 +97,11 @@ interface ChoiceListProps<T, V> {
   onChange: (value: T[]) => void;
 }
 
+export const openChoiceList = <T extends string | number>(
+  anchor: HTMLElement,
+  list: ChoiceListProps<T, Live<readonly T[]>>,
+): void => openPopover(anchor, () => <LiveChoiceList {...list} />);
+
 /** The filter for a property with a few fixed values. Its list stays open for several choices. */
 export function ChoiceFilter<T extends string | number>({
   icon,
@@ -112,7 +117,7 @@ export function ChoiceFilter<T extends string | number>({
         .filter(({ value }) => chosen.includes(value))
         .map((option) => option.label)
         .join(', ')}
-      onOpen={(anchor) => openPopover(anchor, () => <LiveChoiceList {...list} />)}
+      onOpen={(anchor) => openChoiceList(anchor, list)}
       onClear={() => list.onChange([])}
     />
   );
