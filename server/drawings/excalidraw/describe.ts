@@ -203,7 +203,7 @@ export function tellElements(content: DrawingContent, titleOf: TitleOf): string[
     ),
     ...(strokes.length > 0
       ? [
-          `${strokes.length} strokes are drawn by hand${strokes.length > 5 ? '' : `: ${strokes.map(placeOf).join('; ')}`}.`,
+          `${strokes.length === 1 ? '1 stroke is' : `${strokes.length} strokes are`} drawn by hand${strokes.length > 5 ? '' : `: ${strokes.map(placeOf).join('; ')}`}.`,
         ]
       : []),
   ];

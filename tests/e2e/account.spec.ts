@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { addStoredBlocks } from './stored';
 
 const PASSWORD = 'correct horse battery';
 
@@ -81,7 +82,10 @@ test.describe('signing out', () => {
     await page.route('**/changes', (route) =>
       route.fulfill({ status: 503, json: { error: { code: 'internal', message: 'No service' } } }),
     );
-    const topic = page.getByRole('region', { name: 'Topics' }).getByLabel('Topic name').first();
+    const topic = page
+      .getByRole('region', { name: 'Topics' })
+      .getByLabel('Name of the topic')
+      .first();
     await topic.fill('Renamed while offline');
     await topic.press('Enter');
     await page.getByRole('link', { name: 'Account' }).click();
@@ -102,8 +106,19 @@ test.describe('signing out', () => {
     server,
   }) => {
     await server.setPassword(PASSWORD);
+    await page.goto('/concepts/cpt_raft');
+    const id = await page.evaluate(async () => {
+      const body = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
+      const headers = { 'Content-Type': 'image/svg+xml' };
+      const response = await fetch('/api/v1/files?name=x.svg', { method: 'POST', headers, body });
+      return ((await response.json()) as { id: string }).id;
+    });
+    await addStoredBlocks(server, 'cpt_raft', [
+      { id: 'i', type: 'image', props: { url: `attachment:${id}` }, children: [] },
+    ]);
+    await server.db.prepare("DELETE FROM sessions WHERE name = 'Another computer'").run();
     const image = page.waitForResponse(/attachments\/[^/]+\/content$/);
-    await page.goto('/concepts/cpt_redis-cluster');
+    await page.reload();
     const address = (await image).url();
     const isKept = () =>
       page.evaluate(async (url) => {

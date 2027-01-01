@@ -54,3 +54,15 @@ export function openAroundCursor(editor: DocumentEditor): void {
   const content = editor.domElement && contentOf(editor.domElement, block.id);
   if (content) openFolded(content);
 }
+
+/**
+ * Before something is typed into an empty line. When the page has only a drawing or a divider above it, Chrome can have worked out its cursor before the line had its place, and then takes no
+ * letters there, although the cursor blinks. The same cursor once more helps.
+ */
+export function renewCursor(): void {
+  const selection = document.getSelection();
+  const line = selection?.anchorNode;
+  if (selection?.isCollapsed && line instanceof Element) {
+    selection.collapse(line, selection.anchorOffset);
+  }
+}

@@ -1,4 +1,5 @@
 import { expect, test } from '../e2e/fixtures';
+import { addStoredBlocks } from '../e2e/stored';
 import { measureInteractions } from './interactions';
 import { report, RUNS, timeToFrame } from './measure';
 
@@ -6,15 +7,20 @@ import { report, RUNS, timeToFrame } from './measure';
 test.use({ dataset: 'stress' });
 
 measureInteractions({
-  board: 'stress',
-  boardName: 'Everything at once',
-  nodes: 300,
-  questions: 5000,
+  concepts: 2000,
   script: 6,
 });
 
-test('typing in a very long document', async ({ page }) => {
-  await page.goto('/concepts/cpt_stress');
+test('typing in a very long document', async ({ page, server }) => {
+  const blocks = Array.from({ length: 1500 }, (_, index) => ({
+    id: `b_${index}`,
+    type: 'paragraph',
+    props: {},
+    content: [{ type: 'text', text: `Đoạn ${index}: `.padEnd(200, 'words '), styles: {} }],
+    children: [],
+  }));
+  await addStoredBlocks(server, 'cpt_raft', blocks);
+  await page.goto('/concepts/cpt_raft');
   const editor = page.locator('.bn-editor');
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await editor.locator('p').nth(20).click();

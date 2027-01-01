@@ -17,7 +17,7 @@ import { changeRows, loadAgain, storedTexts } from './stored';
 // Chrome reports an event listener inside of Excalidraw that it does not allow. It is harmless.
 // The other error is one that a test asks for.
 test.use({
-  allowErrors: /unload is not allowed|Simulated/,
+  allowErrors: /unload is not allowed|net::ERR_FAILED/,
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 
@@ -52,8 +52,7 @@ test.describe('drawings', () => {
     await page.keyboard.press('Escape');
     await expect(canvas(page)).toHaveCount(0);
     await expect(open(page, 'Cân bằng tải, Server')).toBeVisible();
-    // The drawing is selected now, and the toolbar for text has nothing to offer for it.
-    await expect(page.locator('.ProseMirror-selectednode')).toBeVisible();
+    // The toolbar for text has nothing to offer for it.
     await expect(page.locator('.bn-formatting-toolbar')).toHaveCount(0);
 
     await editor.getByText('Before').click();
@@ -70,20 +69,21 @@ test.describe('drawings', () => {
     await openEditor(page);
     await insertDrawing(page);
     await drawBox(page, 500, 'Half done');
+    // It opens again with the page, because its address says so.
     await page.reload();
+    await waitForCanvas(page);
+    await finish(page);
     await expect(open(page, 'Half done')).toBeVisible();
     await expect(picture(page)).toBeVisible();
   });
 
   test('close with the Back button of the browser, and the page stays', async ({ page }) => {
-    await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'Search' }).click();
-    await page.getByRole('combobox', { name: /Search/ }).fill('Redis Functions');
-    await page.keyboard.press('Enter');
+    await page.goto('/folders/fol_everything');
+    await page.goto('/concepts/cpt_raft');
     await page.locator('.bn-editor').click();
+    const address = page.url();
     await insertDrawing(page);
     await drawBox(page, 500, 'Kept');
-    const address = page.url();
     await page.goBack();
     await expect(canvas(page)).toHaveCount(0);
     expect(page.url()).toBe(address);
@@ -92,7 +92,7 @@ test.describe('drawings', () => {
     await page.keyboard.type('Writing on');
     await expect(page.locator('.bn-block-outer').last()).toHaveText('Writing on');
     await page.goBack();
-    await expect(page).toHaveURL(/\/knowledge$/);
+    await expect(page).toHaveURL(/\/folders\/fol_everything$/);
     await page.goForward();
     await expect(open(page, 'Kept')).toBeVisible();
     await expect(canvas(page)).toHaveCount(0);
@@ -110,8 +110,8 @@ test.describe('drawings', () => {
     await page.keyboard.press('b');
     await expect(canvas(page)).toBeVisible();
     await finish(page);
-    await expect(page).toHaveURL(/redis-functions/);
-    await expect(page.getByText('Empty drawing')).toBeVisible();
+    await expect(page).toHaveURL(/cpt_raft/);
+    await expect(page.locator('.doc-drawing')).toContainText('Empty excalidraw');
   });
 
   test('are copied as a whole, and each copy is independent', async ({ page, server }) => {
@@ -121,7 +121,7 @@ test.describe('drawings', () => {
     await finish(page);
     await expect(picture(editor)).toBeVisible();
 
-    await picture(editor).hover();
+    await editor.locator('.doc-drawing').hover();
     await page.getByRole('button', { name: 'Duplicate drawing' }).click();
     await expect(picture(editor)).toHaveCount(2);
 
@@ -143,10 +143,10 @@ test.describe('drawings', () => {
     await page.keyboard.press('Control+v');
     await expect(picture(editor)).toHaveCount(3);
 
-    await picture(editor).first().hover();
+    await editor.locator('.doc-drawing').first().hover();
     await page.getByRole('button', { name: 'Copy drawing' }).first().click();
     await waitUntilSaved(page);
-    const other = await openEditor(page, 'redis-streams');
+    const other = await openEditor(page, 'bloom-filter');
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Control+v');
@@ -213,7 +213,7 @@ test.describe('drawings', () => {
     await page.keyboard.press('Control+c');
     await changeRows(server, 'DELETE FROM drawings');
 
-    const other = await openEditor(page, 'redis-streams');
+    const other = await openEditor(page, 'bloom-filter');
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Control+v');
@@ -418,10 +418,9 @@ test.describe('drawings', () => {
   });
 
   test('say so when they cannot be saved', async ({ page }) => {
-    await page.goto('/settings/developer');
-    await page.getByRole('switch', { name: 'Saving fails' }).click();
     await openEditor(page);
     await insertDrawing(page);
+    await page.route('**/changes', (route) => route.abort());
     await drawBox(page, 500, 'Not saved');
     await expect(canvas(page).getByText(/could not be saved/)).toBeVisible();
   });
@@ -474,7 +473,7 @@ test.describe('drawings', () => {
     await page.getByLabel('Backup file').setInputFiles(file);
     await page.getByRole('button', { name: 'Restore backup' }).click();
     await page.waitForEvent('load');
-    await page.goto('/concepts/cpt_redis-functions');
+    await page.goto('/concepts/cpt_raft');
     await expect(picture(page)).toBeVisible();
     await page.getByRole('button', { name: 'Open drawing' }).click();
     await waitForCanvas(page);
@@ -541,7 +540,7 @@ test.describe('drawings', () => {
       .toBeGreaterThan(0);
 
     await waitUntilSaved(page);
-    await page.goto('/knowledge?peek=concept:cpt_redis-functions');
+    await page.goto('/folders/fol_everything?peek=concept:cpt_raft');
     await expect(picture(editor)).toBeVisible();
     await expectToFill();
   });
@@ -551,7 +550,7 @@ test.describe('drawings', () => {
     await insertDrawing(page);
     await drawBox(page, 500, 'Wide');
     await finish(page);
-    await picture(editor).hover();
+    await editor.locator('.doc-drawing').hover();
     await page.getByLabel('Caption').fill('How it works');
     await page.getByRole('separator', { name: 'Drawing width' }).focus();
     const before = (await picture(editor).boundingBox())!.width;

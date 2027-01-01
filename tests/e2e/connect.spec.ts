@@ -118,7 +118,7 @@ test.describe('an AI', () => {
     await closed;
 
     await expect(page).toHaveTitle(/^\?code=/);
-    expect(await ai.search(await page.title(), 'redis functions')).toContain('Redis Functions');
+    expect(await ai.search(await page.title(), 'raft')).toContain('Raft');
     const { results } = await server.db.prepare('SELECT name, permission FROM sessions').all();
     expect(results).toContainEqual({ name: 'Trợ lý 🧠', permission: 'read' });
   });

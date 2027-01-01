@@ -26,8 +26,8 @@ test('what an AI has created goes and comes back in every open tab', async ({
   const job = 'Ghi lại Kafka Streams 🎯';
   const title = 'Kafka Streams 🐘';
   const ai = await connectAi(server, 'ChatGPT');
-  await visit(page, '/knowledge');
-  await page.getByLabel('Filter concepts').fill('kafka streams');
+  await visit(page, '/folders/fol_everything');
+  await page.getByLabel('Filter by name').fill('kafka streams');
   const row = page.getByRole('grid').getByRole('link', { name: title });
   await expect(row).toHaveCount(0);
   await ai('save_concepts', {
@@ -57,7 +57,7 @@ test('what an AI has created goes and comes back in every open tab', async ({
   await comeBack(page);
   await expect(row).toBeVisible();
   await reload(page);
-  await page.getByLabel('Filter concepts').fill('kafka streams');
+  await page.getByLabel('Filter by name').fill('kafka streams');
   await expect(row).toBeVisible();
 });
 
@@ -67,8 +67,8 @@ test('his own words stay in a text that an AI has changed as well, also those of
 }) => {
   const job = 'Explain rate limiting in Vietnamese';
   const ai = await connectAi(server, 'Claude');
-  const id = 'cpt_rate-limiting';
-  await rewrite(ai, job, id, 'A limit is a policy', 'Giới hạn là một chính sách.');
+  const id = 'cpt_rate-limiter';
+  await rewrite(ai, job, id, 'Allows each user', 'Giới hạn là một chính sách.');
   const changes = [
     { action: 'add_at_end', markdown: 'Ví dụ: `429 Too Many Requests`' },
     { action: 'add_at_end', markdown: 'Của AI 🤖' },
@@ -87,7 +87,7 @@ test('his own words stay in a text that an AI has changed as well, also those of
   await expect(stays).toContainText('was changed since');
   await expect(stays).toContainText('429 Too Many Requests');
   const expectBoth = async (editor: Locator) => {
-    await expect(editor).toContainText('A limit is a policy');
+    await expect(editor).toContainText('Allows each user');
     await expect(editor).toContainText('429 Too Many Requests — tôi thích cách này 🙂');
     await expect(editor).not.toContainText('Giới hạn là một chính sách.');
     await expect(editor).not.toContainText('Của AI 🤖');
@@ -146,17 +146,16 @@ test('what another AI has changed later is undone first, and then the rest', asy
   const chatGpt = await connectAi(server, 'ChatGPT');
   const claude = await connectAi(server, 'Claude');
   const save = (ai: Ai, job: string, concept: object) =>
-    ai('save_concepts', { job, concepts: [{ id: 'cpt_redis-functions', ...concept }] });
-  const version = await versionOf(chatGpt, 'cpt_redis-functions');
-  const vietnamese = { title: 'Hàm trong Redis', description: 'Chạy trên máy chủ' };
-  await save(chatGpt, first, { version, ...vietnamese });
-  await save(claude, second, { title: 'Hàm Redis' });
+    ai('save_concepts', { job, concepts: [{ id: 'cpt_raft', ...concept }] });
+  const version = await versionOf(chatGpt, 'cpt_raft');
+  await save(chatGpt, first, { version, title: 'Đồng thuận trong cụm', priority: 'high' });
+  await save(claude, second, { title: 'Đồng thuận' });
 
   await page.goto('/ai-activity');
   await press(page, 'Undo all', first);
   await expect(notice(page, `Partly undone: “${first}”`)).toBeVisible();
   const reason = entry(page, first).getByRole('link', { name: `“${second}” by Claude` });
-  await expect(entry(page, first)).toContainText('has changed its title since');
+  await expect(entry(page, first)).toContainText(/has changed its (title|name) since/);
   await reason.click();
   await press(page, 'Undo all', second);
   await expect(notice(page, `Undone: “${second}”`)).toBeVisible();
@@ -164,8 +163,8 @@ test('what another AI has changed later is undone first, and then the rest', asy
   await press(page, 'Undo the rest', first);
   await expect(notice(page, `Undone: “${first}”`)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
-  await page.goto('/concepts/cpt_redis-functions');
-  await expect(page.getByLabel('Title')).toHaveValue('Redis Functions');
+  await page.goto('/concepts/cpt_raft');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveText('Raft');
 });
 
 test('it does not claim to have undone what he has changed himself since', async ({
@@ -174,9 +173,9 @@ test('it does not claim to have undone what he has changed himself since', async
 }) => {
   const job = 'Shorter names';
   const ai = await connectAi(server, 'Claude');
-  await ai('save_concepts', { job, concepts: [{ id: 'cpt_redis-functions', title: 'Hàm' }] });
-  await visit(page, '/concepts/cpt_redis-functions');
-  await page.getByLabel('Title').fill('Hàm của tôi');
+  await ai('save_concepts', { job, concepts: [{ id: 'cpt_raft', title: 'Hàm' }] });
+  await visit(page, '/concepts/cpt_raft');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Hàm của tôi');
   await page.keyboard.press('Enter');
   await waitUntilSaved(page);
   await page.goto('/ai-activity');
@@ -185,8 +184,8 @@ test('it does not claim to have undone what he has changed himself since', async
   await expect(entry(page, job)).toContainText('Nothing was undone.');
   await expect(entry(page, job)).not.toContainText('too long ago');
   await expect(page.getByRole('button', { name: `Undo all: “${job}”` })).toBeVisible();
-  await page.goto('/concepts/cpt_redis-functions');
-  await expect(page.getByLabel('Title')).toHaveValue('Hàm của tôi');
+  await page.goto('/concepts/cpt_raft');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveText('Hàm của tôi');
 });
 
 test('it says when somebody else was first, and the name stays when the AI is gone', async ({
@@ -242,10 +241,10 @@ test.describe('without a connection', () => {
   test('nothing is touched, and what was typed is kept', async ({ page, context, server }) => {
     const job = 'Describe functions';
     const ai = await connectAi(server, 'ChatGPT');
-    const id = 'cpt_redis-functions';
-    const concepts = [{ id, version: await versionOf(ai, id), description: 'Của AI' }];
+    const id = 'cpt_raft';
+    const concepts = [{ id, version: await versionOf(ai, id), priority: 'high' }];
     await ai('save_concepts', { job, concepts });
-    await visit(page, '/ai-activity?peek=concept:cpt_redis-functions');
+    await visit(page, '/ai-activity?peek=concept:cpt_raft');
     await expect(entry(page, job)).toBeVisible();
     await context.setOffline(true);
     await panelEditor(page).click();
@@ -258,7 +257,7 @@ test.describe('without a connection', () => {
     await expect(page.getByRole('button', { name: `Undo all: “${job}”` })).toBeFocused();
 
     await context.setOffline(false);
-    await visit(page, '/ai-activity?peek=concept:cpt_redis-functions');
+    await visit(page, '/ai-activity?peek=concept:cpt_raft');
     await expect(panelEditor(page)).toContainText('Gõ khi mất mạng 📴');
     await waitUntilSaved(page);
     await press(page, 'Undo all', job);
@@ -295,16 +294,16 @@ test('there is a way to it from everywhere, and it says what will be there', asy
   page,
   server,
 }) => {
-  await visit(page, '/knowledge');
+  await visit(page, '/folders/fol_everything');
   await sidebar(page).getByRole('link', { name: 'AI activity' }).click();
   await expect(page.getByText('No AI has changed anything yet')).toBeVisible();
   const ai = await connectAi(server, 'Claude');
-  const version = await versionOf(ai, 'cpt_redis');
-  const concepts = [{ id: 'cpt_redis', version, description: '' }];
-  await ai('save_concepts', { job: 'Without a description', concepts });
+  const version = await versionOf(ai, 'cpt_cache');
+  const concepts = [{ id: 'cpt_cache', version, priority: 'low' }];
+  await ai('save_concepts', { job: 'Less important', concepts });
   await ai('save_topic', { job: 'Something else', name: 'Kafka' });
 
-  await page.goto('/knowledge');
+  await page.goto('/folders/fol_everything');
   await expect(sidebar(page)).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Search' }).fill('ai activity');
@@ -315,7 +314,7 @@ test('there is a way to it from everywhere, and it says what will be there', asy
   await page.getByRole('link', { name: /^What Claude.* has done$/ }).click();
   await expect(page.getByText('Only what Claude has done.')).toBeVisible();
 
-  await page.goto('/concepts/cpt_redis');
+  await page.goto('/concepts/cpt_cache');
   await page.getByRole('button', { name: 'Concept actions' }).click();
   await page.getByRole('menuitem', { name: 'Version history…' }).click();
   await page.getByRole('tab', { name: 'Details' }).click();
@@ -324,6 +323,6 @@ test('there is a way to it from everywhere, and it says what will be there', asy
     .getByRole('link', { name: /Claude/ })
     .first()
     .click();
-  await expect(entry(page, 'Without a description')).toBeVisible();
+  await expect(entry(page, 'Less important')).toBeVisible();
   await expect(entry(page, 'Something else')).toHaveCount(0);
 });

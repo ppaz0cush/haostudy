@@ -1,4 +1,5 @@
 import {
+  documentIdFor,
   COLLECTION_NAMES,
   documentToPlainText,
   IDEA_TYPE_ID,
@@ -66,7 +67,7 @@ export function generateExample(
   const concepts = merged(files.map((file) => file.concepts)).map(([key, content]): Concept => {
     const id = `cpt_${key}`;
     const dates = history();
-    const documentId = content.page ? `doc_${key}` : null;
+    const documentId = content.page ? documentIdFor(id) : null;
     if (documentId) {
       const blocks = markdownToBlocks(content.page!, `${documentId}-`);
       documents.push({

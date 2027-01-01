@@ -50,8 +50,6 @@ interface EditableDocumentProps {
   placeholder?: string;
   /** Starts at the first letter, or behind the last one to go on with the text. */
   autoFocus?: boolean | 'end';
-  /** Nothing comes below it on the page, so the empty space there belongs to the text. */
-  isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
   /** What else changes when the text is started with a template. */
@@ -91,7 +89,6 @@ function OpenDocument({
   onOpenHistory,
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
-  isLast,
   offersTemplates,
   onStart,
   onlySection,
@@ -162,7 +159,6 @@ function OpenDocument({
             stored={stored}
             placeholder={placeholder}
             autoFocus={autoFocus || startsAgain}
-            isLast={isLast}
             offersTemplates={offersTemplates}
             onStart={onStart}
             onlySection={onlySection}

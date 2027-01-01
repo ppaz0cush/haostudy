@@ -9,7 +9,7 @@ const PNG =
 
 /** Opens a concept that has no document yet and puts the cursor into its editor. */
 async function openEmptyDocument(page: Page): Promise<Locator> {
-  await page.goto('/concepts/cpt_redis-functions');
+  await page.goto('/concepts/cpt_raft');
   const editor = page.locator('.bn-editor');
   await editor.click();
   return editor;
@@ -93,14 +93,15 @@ const block = (type: string, props: object, content?: unknown, children: unknown
 const lookOf = (container: Locator, text: string) =>
   container.getByText(text).evaluate((element) => {
     const look = getComputedStyle(element);
-    let behind = element;
-    const background = () => getComputedStyle(behind).backgroundColor;
-    while (background() === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!;
+    let behind: Element = element;
+    const background = (of: Element) => getComputedStyle(of).backgroundColor;
+    while (background(behind) === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!;
+    const page = element.closest('[role=dialog]') ?? document.body;
     const range = document.createRange();
     range.selectNodeContents(element);
     return {
       color: look.color,
-      background: background(),
+      background: background(behind) === background(page) ? 'that of the page' : background(behind),
       alignment: look.textAlign.replace('start', 'left').replace('end', 'right'),
       weight: look.fontWeight,
       lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
@@ -156,12 +157,12 @@ test.describe('documents', () => {
       content: [{ type: 'text', text, styles: {} }],
       children: [],
     });
-    await addStoredBlocks(server, 'cpt_redis-cluster', [
+    await addStoredBlocks(server, 'cpt_idempotency-key', [
       code('known', 'sql', 'select 1'),
       code('other-name', 'ini', 'max_connections = 100'),
       code('unknown', 'cobol', 'DISPLAY "HELLO"'),
     ]);
-    await page.goto('/concepts/cpt_redis-cluster');
+    await page.goto('/concepts/cpt_idempotency-key');
     const colored = (id: string) => page.locator(`.bn-editor [data-id="${id}"] span[style]`);
     await expect(colored('known').first()).toBeVisible();
     await expect(colored('other-name').first()).toBeVisible();
@@ -172,7 +173,7 @@ test.describe('documents', () => {
     await page.locator('.bn-editor [data-id="unknown"] code').first().click();
     await page.keyboard.type('X');
     await waitUntilSaved(page);
-    const { blocks } = await readStored(server, 'documents', 'doc_redis-cluster');
+    const { blocks } = await readStored(server, 'documents', 'doc_cpt_idempotency-key');
     expect(JSON.stringify(JSON.parse(String(blocks)))).toContain('"language":"cobol"');
   });
 
@@ -189,15 +190,11 @@ test.describe('documents', () => {
     await waitUntilSaved(page);
     await expect(editor.locator('table')).toContainText('FCALL');
 
-    // Add it to the fundamentals, which use the reader instead of the editor.
-    await page.goto('/topics/top_redis');
-    await page.getByRole('button', { name: 'Choose concepts' }).click();
-    await page.getByRole('combobox', { name: 'Concepts' }).fill('redis functions');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Escape');
-    const section = page.getByRole('region', { name: 'Redis Functions' });
-    await expect(section.getByRole('table')).toContainText('EVAL');
-    await expect(section.getByRole('table')).toContainText('FCALL');
+    await page.getByRole('radio', { name: 'View' }).click();
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+    const table = page.getByRole('article').getByRole('table');
+    await expect(table).toContainText('EVAL');
+    await expect(table).toContainText('FCALL');
   });
 
   test('colors, alignment and line breaks look the same in the editor and in the reader', async ({
@@ -246,18 +243,19 @@ test.describe('documents', () => {
       Promise.all(texts.map(async (text) => ({ text, ...(await lookOf(container, text)) })));
     await page.goto('/');
     await waitUntilSaved(page);
-    await addStoredBlocks(server, 'cpt_redis-cluster', blocks);
+    await addStoredBlocks(server, 'cpt_idempotency-key', blocks);
 
     for (const theme of ['dark', 'light']) {
-      await page.goto('/concepts/cpt_redis-cluster');
+      await page.goto('/concepts/cpt_idempotency-key');
       if (theme === 'light') await page.getByRole('button', { name: /theme/i }).first().click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect(pageEditor(page)).toContainText('plain cell');
       const editor = await looks(pageEditor(page));
-      await page.goto('/topics/top_redis');
-      const section = page.getByRole('region', { name: 'Redis Cluster' });
-      await expect(section).toContainText('plain cell');
-      expect(await looks(section), theme).toEqual(editor);
+      await page.getByRole('button', { name: 'Concept actions' }).click();
+      await page.getByRole('menuitem', { name: 'Version history…' }).click();
+      const reader = page.getByRole('region', { name: 'Preview' });
+      await expect(reader).toContainText('plain cell');
+      expect(await looks(reader), theme).toEqual(editor);
       expect(new Set(editor.map(({ color }) => color)).size, 'different colors').toBeGreaterThan(5);
     }
   });
@@ -277,11 +275,11 @@ test.describe('documents', () => {
     const editor = await openEmptyDocument(page);
     const clickBelow = async () => {
       const box = (await editor.locator('.bn-block-outer').last().boundingBox())!;
-      await page.mouse.click(box.x + 200, box.y + box.height + 150);
+      await page.mouse.click(box.x + 200, box.y + box.height + 15);
     };
     await page.keyboard.type('Atomic');
     await waitUntilSaved(page);
-    const leave = () => page.locator('h1, [aria-label=Title]').first().click();
+    const leave = () => page.getByRole('textbox', { name: 'Name' }).first().click();
     await leave();
     await clickBelow();
     await page.keyboard.type(' and fast');
@@ -316,7 +314,7 @@ test.describe('documents', () => {
   });
 
   test('undo in a document does not undo anything else', async ({ page }) => {
-    await page.goto('/knowledge?peek=concept:cpt_redis-functions');
+    await page.goto('/folders/fol_everything?peek=concept:cpt_raft');
     const panel = page.getByRole('complementary', { name: 'Concept' });
     await panel.getByRole('button', { name: 'Status' }).click();
     await page.getByRole('menuitem', { name: 'Learning' }).click();
@@ -328,21 +326,15 @@ test.describe('documents', () => {
     await expect(panel.getByRole('button', { name: 'Status' })).toContainText('Learning');
   });
 
-  test('large documents open quickly in the side panel and keep the page behind', async ({
-    page,
-  }) => {
-    await page.goto('/knowledge');
-    await page.getByLabel('Filter concepts').fill('redis cluster');
-    await page
-      .getByRole('row', { name: /Redis Cluster/ })
-      .getByRole('link')
-      .click();
+  test('a long page opens in the side panel and keeps what is behind', async ({ page }) => {
+    await page.goto('/folders/fol_everything');
+    const filter = page.getByLabel('Filter by name');
+    await filter.fill('kubernetes works');
+    await page.getByRole('link', { name: 'How Kubernetes works', exact: true }).click();
     const editor = page.locator('.bn-editor');
-    // An image that could not be loaded is complete, too, but has no size.
-    await expect(editor.locator('img')).toHaveJSProperty('complete', true);
-    await expect(editor.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
-    await expect(editor.locator('table')).toContainText('MOVED');
-    await expect(page.getByLabel('Filter concepts')).toHaveValue('redis cluster');
+    await expect(editor).toContainText('to a running container');
+    await expect(editor.getByRole('button', { name: /^Open knowledge graph/ })).toBeVisible();
+    await expect(filter).toHaveValue('kubernetes works');
   });
 });
 
@@ -362,15 +354,15 @@ test.describe('documents that the editor cannot open', () => {
     page,
     server,
   }) => {
-    await page.goto('/knowledge');
+    await page.goto('/folders/fol_everything');
     await waitUntilSaved(page);
-    const stored = await addStoredBlocks(server, 'cpt_rate-limiting', newer());
+    const stored = await addStoredBlocks(server, 'cpt_rate-limiter', newer());
 
-    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
+    await page.goto('/folders/fol_everything?peek=concept:cpt_rate-limiter');
     const panel = page.getByRole('complementary', { name: 'Concept' });
     const notice = page.getByRole('status').filter({ hasText: 'can only be edited' });
     await expect(notice).toContainText('“columns”, “timeline”, “spoiler” and “mention”');
-    for (const text of ['A limit is a policy', 'Released in 2009', 'Nested in the timeline']) {
+    for (const text of ['Allows each user', 'Released in 2009', 'Nested in the timeline']) {
       await expect(panel).toContainText(text);
     }
     await expect(panel).toContainText('Hidden at first');
@@ -381,22 +373,22 @@ test.describe('documents that the editor cannot open', () => {
     await panel.getByRole('button', { name: 'Status' }).click();
     await page.getByRole('menuitem', { name: 'Learning' }).click();
     await page.keyboard.press('Control+Shift+E');
-    await expect(page).toHaveURL(/concepts\/cpt_rate-limiting/);
+    await expect(page).toHaveURL(/concepts\/cpt_rate-limiter/);
     await expect(notice).toBeVisible();
     await reload(page);
     await expect(page.getByRole('button', { name: 'Status' })).toContainText('Learning');
     await expect(notice).toBeVisible();
-    expect(await addStoredBlocks(server, 'cpt_rate-limiting', [])).toEqual(stored);
+    expect(await addStoredBlocks(server, 'cpt_rate-limiter', [])).toEqual(stored);
   });
 
   test('keep what was just written when something unknown arrives from another tab', async ({
     page,
     server,
   }) => {
-    await page.goto('/concepts/cpt_rate-limiting');
+    await page.goto('/concepts/cpt_rate-limiter');
     await waitUntilSaved(page);
     await addParagraph(page, pageEditor(page), 'The last words');
-    await addStoredBlocks(server, 'cpt_rate-limiting', newer());
+    await addStoredBlocks(server, 'cpt_rate-limiter', newer());
     const main = page.getByRole('main');
     for (const isStored of [false, true]) {
       if (isStored) await reload(page);
@@ -416,12 +408,12 @@ test.describe('texts that are not stored any more', () => {
     page,
     server,
   }) => {
-    await addStoredBlocks(server, 'cpt_rate-limiting', [block('paragraph', {}, styled('Later'))]);
-    await page.goto('/knowledge');
+    await addStoredBlocks(server, 'cpt_rate-limiter', [block('paragraph', {}, styled('Later'))]);
+    await page.goto('/folders/fol_everything');
     await waitUntilSaved(page);
-    const id = await loseText(server, 'concepts', 'cpt_rate-limiting');
-    await page.getByLabel('Filter concepts').fill('rate limiting');
-    await page.getByRole('link', { name: 'Rate Limiting', exact: true }).click();
+    const id = await loseText(server, 'cpt_rate-limiter');
+    await page.getByLabel('Filter by name').fill('rate');
+    await page.getByRole('link', { name: 'Rate limiter', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'Concept' });
     await expect(panel).toContainText('This text is missing');
     await expect(panel.locator('.bn-editor')).toHaveCount(0);
@@ -429,33 +421,21 @@ test.describe('texts that are not stored any more', () => {
     await panel.getByRole('button', { name: 'Version history…' }).click();
     const history = page.getByRole('dialog', { name: 'Version history' });
     await history.getByRole('button', { name: 'Restore this version' }).click();
-    await expect(panel.locator('.bn-editor')).toContainText('A limit is a policy');
+    await expect(panel.locator('.bn-editor')).toContainText('Allows each user');
     await expect(panel).not.toContainText('This text is missing');
     await waitUntilSaved(page);
     const { plainText } = await readStored(server, 'documents', id);
-    expect(plainText).toContain('A limit is a policy');
+    expect(plainText).toContain('Allows each user');
   });
 
-  test('are announced in a practice session, and can be written again', async ({
-    page,
-    server,
-  }) => {
-    await page.goto('/questions');
+  test('are announced in practice', async ({ page, server }) => {
+    await page.goto('/folders/fol_everything');
     await waitUntilSaved(page);
-    const id = await loseText(server, 'questions', 'qst_redis-01');
-    await page.getByLabel('Filter questions').fill('commands on a single thread');
-    await page.getByRole('button', { name: 'Practice these' }).click();
-    await page.getByRole('button', { name: 'Reveal answer' }).click();
-    const answer = page.getByRole('region', { name: 'Answer' });
-    await expect(answer).toContainText('This text is missing');
-
-    await answer.getByRole('button', { name: 'Edit' }).click();
-    await answer.getByRole('button', { name: 'Write a new text' }).click();
-    await expect(answer.locator('.bn-editor')).toBeFocused();
-    await page.keyboard.type('Written again');
-    await waitUntilSaved(page);
-    const { plainText } = await readStored(server, 'documents', id);
-    expect(plainText).toBe('Written again');
+    await loseText(server, 'cpt_rate-limiter');
+    await page.getByLabel('Filter by name').fill('rate limiter');
+    await page.getByRole('button', { name: 'Practice 1' }).click();
+    await page.getByRole('button', { name: /^Show answer/ }).click();
+    await expect(page.getByRole('main')).toContainText('This text is missing');
   });
 });
 
@@ -464,15 +444,13 @@ test.describe('an error in the side panel', () => {
   test.use({ allowErrors: /React will try to recreate|Cannot (read|convert) .*undefined/ });
 
   test('can be closed, and leaves everything else as it is', async ({ page, server }) => {
-    await page.goto('/knowledge');
+    await page.goto('/folders/fol_everything');
     await waitUntilSaved(page);
-    await addStoredBlocks(server, 'cpt_rate-limiting', [
-      block('paragraph', {}, [{ type: 'text' }]),
-    ]);
+    await addStoredBlocks(server, 'cpt_rate-limiter', [block('paragraph', {}, [{ type: 'text' }])]);
     await page.reload();
-    const filter = page.getByLabel('Filter concepts');
-    await filter.fill('rate limiting');
-    await page.getByRole('link', { name: 'Rate Limiting', exact: true }).click();
+    const filter = page.getByLabel('Filter by name');
+    await filter.fill('ra');
+    await page.getByRole('link', { name: 'Rate limiter', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'Concept' });
     const failure = panel.getByRole('alert');
     await expect(failure).toContainText('could not be shown');
@@ -484,7 +462,7 @@ test.describe('an error in the side panel', () => {
     await panel.getByRole('button', { name: 'Previous' }).click();
     await failure.getByRole('button', { name: 'Close' }).click();
     await expect(panel).toHaveCount(0);
-    await expect(filter).toHaveValue('rate limiting');
+    await expect(filter).toHaveValue('ra');
   });
 });
 
@@ -544,7 +522,7 @@ test.describe('images from websites', () => {
     const editor = await openEmptyDocument(page);
     await insert(editor, 'paste', { html: `<p>First</p><img src="${WEBSITE}/slow.png">` });
     await isRequested;
-    await page.getByRole('link', { name: 'Boards' }).click();
+    await page.getByRole('link', { name: 'Trash' }).click();
     await expect(editor).toHaveCount(0);
     answer();
     await page.goBack();

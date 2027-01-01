@@ -63,11 +63,17 @@ export const test = base.extend<TestFixtures, { dataset: Dataset; server: TestSe
 
 export { expect };
 
-export const node = (page: Page, conceptKey: string): Locator =>
-  page.getByTestId(`node-cpt_${conceptKey}`);
+/** The concept that is open beside a table. */
+export const panel = (page: Page): Locator => page.getByRole('complementary', { name: 'Concept' });
 
-export const nodeNamed = (page: Page, title: string): Locator =>
-  page.locator('.react-flow__node', { hasText: title }).first();
+/** Makes one with its key, as he does. It opens beside the table. */
+export async function newConcept(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Idea' }).click();
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(panel(page).getByLabel('Name')).toHaveText(name);
+}
 
 export const sidebar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
@@ -86,11 +92,6 @@ export async function waitUntilSaved(page: Page): Promise<void> {
 export async function reload(page: Page): Promise<void> {
   await waitUntilSaved(page);
   await page.reload();
-}
-
-export async function openBoard(page: Page, key: string): Promise<void> {
-  await page.goto(`/boards/brd_${key}`);
-  await expect(page.locator('.react-flow__node').first()).toBeVisible();
 }
 
 export async function centerOf(locator: Locator): Promise<{ x: number; y: number }> {
@@ -130,7 +131,7 @@ export const workspaceButton = (page: Page): Locator =>
 /** The link to a workspace, in the menu that this opens. */
 export async function workspaceLink(
   page: Page,
-  name: 'Main' | 'Draft' | 'Wiki' | 'Tech' | 'Life' | 'Render',
+  name: 'Tech' | 'Life' | 'Render',
 ): Promise<Locator> {
   await workspaceButton(page).click();
   return page.getByRole('group', { name: 'Workspaces' }).getByRole('link', { name });

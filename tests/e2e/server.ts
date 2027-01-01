@@ -39,9 +39,6 @@ export interface Elsewhere {
 export interface TestServer extends Elsewhere {
   url: string;
   db: Database;
-  inDraft: Elsewhere;
-  inWiki: Elsewhere;
-  inTech: Elsewhere;
   inLife: Elsewhere;
   /** Everything as after the first start with the demo content. Returns the cookie of a browser that is signed in. */
   reset: () => Promise<string>;
@@ -72,6 +69,9 @@ export async function startTestServer(
   for (const { queries } of await readD1Migrations(path('server/migrations'))) {
     await db.batch(queries.map((sql) => db.prepare(sql)));
   }
+  const beginning = (
+    await db.prepare("SELECT id, status FROM workspaces WHERE status LIKE '%current%'").all()
+  ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
   const { createSession } = await loadTypeScript<{
     createSession: (
       db: Database,
@@ -92,15 +92,8 @@ export async function startTestServer(
   }>('src/data/testing-demo.ts');
   const { token: session } = await createSession(db, 'browser', 'Test');
   const template = await fillServer(origin, `${cookieNameAt(origin)}=${session}`, dataset);
-  /** They are there from the beginning, and empty. */
-  const others = (
-    await db
-      .prepare(
-        "SELECT id, status FROM workspaces WHERE status IN ('draft-current', 'current-wiki', 'current-tech', 'current-life')",
-      )
-      .all()
-  ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
-  const originals = JSON.stringify([template, ...others.map(({ id }) => id)]);
+  const others = beginning.filter(({ status }) => status !== 'current');
+  const originals = JSON.stringify([template, ...beginning.map(({ id }) => id)]);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns
@@ -187,9 +180,6 @@ export async function startTestServer(
 
   return {
     ...at(''),
-    inDraft: at('/draft'),
-    inWiki: at('/wiki'),
-    inTech: at('/tech'),
     inLife: at('/life'),
     url: origin,
     db,
@@ -208,7 +198,7 @@ export async function startTestServer(
       await db.batch([
         db.prepare('PRAGMA defer_foreign_keys = on'),
         ...hideAll(),
-        ...others.flatMap(({ id, status }) => copyOf(id, status)),
+        ...beginning.flatMap(({ id, status }) => copyOf(id, status)),
       ]);
     },
     async setPassword(password) {

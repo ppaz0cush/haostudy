@@ -213,7 +213,8 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
   action = 'Get what another computer has saved';
   for (let run = 0; run < runs; run++) await gateway.fetchChanges(workspaceId, before);
   action = 'Backup';
-  await gateway.exportAll();
+  // Without the concepts that were deleted above.
+  const present = await gateway.exportAll();
 
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   const program = programActions(async (method, path, content, job) => {
@@ -224,7 +225,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
     });
     if (!response.ok) throw new Error(`${action}: ${await response.text()}`);
     return response.json();
-  }, snapshot);
+  }, present);
   action = 'Upload a text file';
   const file = await measure(`http://localhost${API_PATH}/files?name=log.txt`, {
     method: 'POST',
@@ -250,7 +251,7 @@ export async function measureCosts(dataset: Dataset, runs: number, d1?: Database
         throw new Error(`${action}: ${answer}`);
       }
     },
-    { ...snapshot, fileId },
+    { ...present, fileId },
   );
   for (const [name, act] of [...program, ...ai]) {
     action = name;

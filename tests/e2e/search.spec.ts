@@ -1,11 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { pageEditor, panelEditor } from './editors';
-import { expect, reload, test, visit, waitUntilSaved } from './fixtures';
-import { addStoredBlocks, createElsewhere } from './stored';
+import { expect, panel, reload, test, visit, waitUntilSaved } from './fixtures';
+import { addStoredBlocks, createElsewhere, saveElsewhere } from './stored';
 import type { TestServer } from './server';
-
-const panel = (page: Page, name: 'Concept' | 'Question') =>
-  page.getByRole('complementary', { name });
 
 /** So long that no passage is visible at first. */
 const filling = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1} about something.`);
@@ -68,17 +65,17 @@ test.describe('Ctrl+K', () => {
   test('finds words inside of a text, and opens the passage', async ({ page, server, context }) => {
     const passage = 'Khóa phân tán giữ một vé trong mười phút.';
     const { id, blockIds } = await writeLongText(server, 'Tickets', passage, 'End.');
-    await visit(page, '/boards');
+    await visit(page, '/trash');
     // In any order, without accents, and only the beginning of a word.
     await search(page, 'TAN ve kho');
-    const result = option(page, `Tickets ${passage}`);
+    const result = option(page, new RegExp(`^Tickets .*${passage}`));
     await expect(result).toHaveAttribute('aria-selected', 'true');
     await expect(result.locator('mark')).toHaveText(['Khó', 'tán', 'vé']);
 
     const opened = context.waitForEvent('page');
     await page.keyboard.press('Control+Enter');
     const other = await opened;
-    await expect(other).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
+    await expect(other).toHaveURL(`/tech/concepts/${id}#${blockIds[0]}`);
     await expectShown(pageEditor(other).getByText(passage));
     await other.close();
 
@@ -86,35 +83,17 @@ test.describe('Ctrl+K', () => {
     await expect(result).toBeVisible();
     await page.keyboard.press('Enter');
     await expectShown(panelEditor(page).getByText(passage));
-    await expect(page).toHaveURL(`/main/boards?peek=concept:${id}:${blockIds[0]}`);
+    await expect(page).toHaveURL(`/tech/trash?peek=concept:${id}:${blockIds[0]}`);
   });
 
-  test('says that words are in an answer or a note, and gives neither away', async ({
-    page,
-    server,
-  }) => {
-    const markdown = [...filling, 'A lock prevents overselling.', 'End.'].join('\n\n');
-    await server.request('POST', '/questions', {
-      title: 'Design Ticketmaster',
-      answer: { markdown },
-      note: 'Forgot the waitingroom.',
-    });
-    await visit(page, '/boards');
+  test('says that words are in what he has missed', async ({ page, server }) => {
+    await saveElsewhere(server, 'concepts', 'cpt_raft', (concept) => ({
+      ...concept,
+      missed: 'Forgot the waitingroom.',
+    }));
+    await visit(page, '/trash');
     await search(page, 'waitingroom');
-    await expect(option(page, 'Design Ticketmaster In the note')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await search(page, 'overselling');
-    const result = option(page, 'Design Ticketmaster In the answer');
-    await expect(result).toBeVisible();
-    await expect(page.getByText('A lock prevents')).toHaveCount(0);
-
-    await page.keyboard.press('Enter');
-    const reveal = panel(page, 'Question').getByRole('button', { name: /Reveal answer/ });
-    await expect(reveal).toBeVisible();
-    const passage = panel(page, 'Question').getByText('A lock prevents overselling.');
-    await expect(passage).toHaveCount(0);
-    await reveal.click();
-    await expectShown(passage);
+    await expect(option(page, /^Raft.*Forgot the waitingroom/)).toBeVisible();
   });
 
   test('finds words in a drawing, and shows the drawing', async ({ page, server }) => {
@@ -139,10 +118,11 @@ test.describe('Ctrl+K', () => {
     });
     const drawing = { id: 'b_seats', type: 'drawing', props: { drawingId: 'drw_seats' } };
     await addStoredBlocks(server, id, [{ ...drawing, children: [] }]);
-    await visit(page, '/boards');
+    await visit(page, '/trash');
     await search(page, 'reservation');
-    await option(page, 'Tickets In a drawing · Reservation service').click();
-    await expectShown(panelEditor(page).getByRole('button', { name: /^Open drawing: Client/ }));
+    await option(page, /^Tickets.*Reservation service/).click();
+    await expect(page).toHaveURL(new RegExp(`/concepts/${id}\\?drawing=drw_seats`));
+    await expect(page.getByRole('dialog', { name: 'Drawing' })).toContainText('Tickets');
   });
 
   test('leaves titles where they are when texts arrive', async ({ page }) => {
@@ -156,8 +136,8 @@ test.describe('Ctrl+K', () => {
         await route.continue();
       });
     });
-    await visit(page, '/boards');
-    await search(page, 'redis');
+    await visit(page, '/trash');
+    await search(page, 'cache');
     await isAsked;
     const options = page.getByRole('option');
     const titles = await options.allInnerTexts();
@@ -167,7 +147,7 @@ test.describe('Ctrl+K', () => {
     const position = await last.boundingBox();
 
     answer();
-    await expect(page.getByText(/^In texts/)).toBeAttached();
+    await expect(page.getByText(/^On pages/)).toBeAttached();
     expect((await options.allInnerTexts()).slice(0, titles.length)).toEqual(titles);
     await expect(last).toHaveAttribute('aria-selected', 'true');
     expect(await last.boundingBox()).toEqual(position);
@@ -180,7 +160,7 @@ test.describe('Ctrl+K', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' Overselling is over.');
     await search(page, 'overselling');
-    await expect(option(page, 'Tickets End. Overselling is over.')).toBeVisible();
+    await expect(option(page, /^Tickets .*End\. Overselling is over\./)).toBeVisible();
     await waitUntilSaved(page);
   });
 
@@ -191,14 +171,14 @@ test.describe('Ctrl+K', () => {
     // The editor gets the focus back, and its cursor is somewhere else.
     await first.click();
     await search(page, 'waitingroom');
-    await option(page, 'Tickets Waitingroom.').click();
+    await option(page, /^Tickets .*Waitingroom\./).click();
     await expectShown(pageEditor(page).getByText('Waitingroom.'));
-    await expect(page).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
-    await expect(panel(page, 'Concept')).toHaveCount(0);
+    await expect(page).toHaveURL(`/tech/concepts/${id}#${blockIds[0]}`);
+    await expect(panel(page)).toHaveCount(0);
 
     await first.scrollIntoViewIfNeeded();
     await search(page, 'waitingroom');
-    await option(page, 'Tickets Waitingroom.').click();
+    await option(page, /^Tickets .*Waitingroom\./).click();
     await expect(pageEditor(page).getByText('Waitingroom.')).toBeInViewport();
   });
 
@@ -209,20 +189,20 @@ test.describe('Ctrl+K', () => {
       page,
       context,
     }) => {
-      await visit(page, '/boards');
-      await search(page, 'cluster');
-      await expect(page.getByText(/^In texts/)).toBeAttached();
+      await visit(page, '/trash');
+      await search(page, 'idempotency');
+      await expect(page.getByText(/^On pages/)).toBeAttached();
       await context.setOffline(true);
       const input = page.getByRole('combobox', { name: 'Search' });
-      await input.pressSequentially(' redi');
+      await input.pressSequentially(' ke');
       const line = page.getByRole('status').filter({ hasText: 'Texts cannot be searched now' });
       await expect(line).toHaveText('Texts cannot be searched now. The server is not reachable.');
-      await expect(option(page, 'Redis Cluster Redis')).toBeVisible();
+      await expect(option(page, /^Idempotency key/)).toBeVisible();
 
       await context.setOffline(false);
-      await input.pressSequentially('s');
+      await input.pressSequentially('y');
       await expect(line).toHaveCount(0);
-      await expect(page.getByText(/^In texts/)).toBeAttached();
+      await expect(page.getByText(/^On pages/)).toBeAttached();
     });
   });
 });
@@ -243,15 +223,12 @@ test.describe('the address of a passage', () => {
     await expect.poll(marks).toBe(0);
 
     // The panel remembers what it showed last, and the passage is in the document.
-    await page.goto('/knowledge?peek=concept:cpt_redis');
-    await panel(page, 'Concept')
-      .getByRole('tab', { name: /Connections/ })
-      .click();
-    await page.goto(`/knowledge?peek=concept:${id}:${blockIds[0]}`);
+    await page.goto('/folders/fol_everything?peek=concept:cpt_cache');
+    await page.goto(`/folders/fol_everything?peek=concept:${id}:${blockIds[0]}`);
     const inPanel = panelEditor(page).getByText('One seat, two buyers.');
     await expectShown(inPanel);
-    await panel(page, 'Concept').getByRole('button', { name: 'Open as full page' }).click();
-    await expect(page).toHaveURL(`/main/concepts/${id}#${blockIds[0]}`);
+    await panel(page).getByRole('button', { name: 'Open as full page' }).click();
+    await expect(page).toHaveURL(`/tech/concepts/${id}#${blockIds[0]}`);
     await expectShown(onPage);
 
     await reload(page);
@@ -276,7 +253,7 @@ test.describe('the address of a passage', () => {
     await link.click();
     await expectShown(passage);
     await expect(page).toHaveURL(
-      `/main/concepts/${from.id}?peek=concept:${id}:${blockIds[0]}#${from.blockIds[0]}`,
+      `/tech/concepts/${from.id}?peek=concept:${id}:${blockIds[0]}#${from.blockIds[0]}`,
     );
 
     // The same one again, after reading on somewhere else.
@@ -308,23 +285,5 @@ test.describe('the address of a passage', () => {
     await page.goto(`/concepts/${id}#b_deleted`);
     await expect(pageEditor(page).getByText('Paragraph 1 about')).toBeInViewport();
     await expect(pageEditor(page).getByText('End.')).not.toBeInViewport();
-  });
-
-  test('does not reveal an answer, and leads to the passage once it is revealed', async ({
-    page,
-    server,
-  }) => {
-    const markdown = [...filling, 'Hold every seat for ten minutes.', 'End.'].join('\n\n');
-    const { id } = await server.request<{ id: string }>('POST', '/questions', {
-      title: 'Design a shop for tickets',
-      answer: { markdown },
-    });
-    const blockId = (await blocksOf(server, id)).at(-2);
-    await page.goto(`/questions/${id}#${blockId}`);
-    const passage = pageEditor(page).getByText('Hold every seat for ten minutes.');
-    await expect(page.getByRole('button', { name: /Reveal answer/ })).toBeVisible();
-    await expect(passage).toHaveCount(0);
-    await page.keyboard.press('Space');
-    await expectShown(passage);
   });
 });

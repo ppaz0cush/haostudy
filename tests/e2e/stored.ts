@@ -6,10 +6,13 @@ type Row = Record<string, unknown>;
 
 const CURRENT = "(SELECT id FROM workspaces WHERE status = 'current')";
 
-/** The texts of all drawings, for what a picture alone does not tell. */
+/** The texts of all drawings of a test, and not those of the example content. A picture alone does not tell them. */
 export async function storedTexts({ db }: TestServer): Promise<string[]> {
   const { results } = await db
-    .prepare(`SELECT plain_text AS text FROM drawings WHERE workspace_id = ${CURRENT}`)
+    .prepare(
+      `SELECT plain_text AS text FROM drawings WHERE workspace_id = ${CURRENT}
+         AND updated_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')`,
+    )
     .all();
   return results.map(({ text }) => String(text)).toSorted((a, b) => a.localeCompare(b));
 }
@@ -73,42 +76,8 @@ export const DATES = {
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
-const shared = { ...DATES, description: '', topicIds: [], subpageIds: [], datesSetAt: null };
-/** Records as another browser stores them. Their ids are known from their keys. */
-export const newConcept = (key: string, title: string, priority = 'medium') => ({
-  ...shared,
-  id: `cpt_${key}`,
-  title,
-  priority,
-  status: 'new',
-  documentId: null,
-  archivedAt: null,
-});
-export const newBoard = (key: string, name: string, priority = 'low') => ({
-  ...shared,
-  id: `brd_${key}`,
-  name,
-  priority,
-  hiddenRelationshipIds: [],
-  drawingIds: [],
-  isMindmap: false,
-});
-export const newPlace = (boardKey: string, conceptKey: string, x: number) => ({
-  ...DATES,
-  id: `nod_${boardKey}-${conceptKey}`,
-  boardId: `brd_${boardKey}`,
-  conceptId: `cpt_${conceptKey}`,
-  x,
-  y: 0,
-  width: 160,
-  height: 48,
-  shape: 'rectangle',
-  color: null,
-  frameId: null,
-});
-
 /** As another computer stores it, or gets it back from the history. Whoever shows it first makes the picture. */
-const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
+export const drawingWith = (id: string, drawn: readonly Drawn[]): Row => {
   const content = sceneOf(drawn);
   const at = new Date().toISOString();
   return {
@@ -129,33 +98,13 @@ export async function drawInText(
   drawn: readonly Drawn[],
 ): Promise<void> {
   await createElsewhere(server, 'drawings', drawingWith(id, drawn));
-  const blocks = [{ type: 'drawing', props: { drawingId: id } }];
-  await server.request('POST', `/documents/${into}/blocks`, { blocks });
-}
-
-/** Somebody makes a board that is a drawing on another computer. */
-export async function drawBoard(
-  server: Elsewhere,
-  { id, name, priority = 'low' }: { id: string; name: string; priority?: string },
-  drawn: readonly Drawn[],
-): Promise<{ drawingId: string }> {
-  const drawing = drawingWith(`drw_${id}`, drawn);
-  await createElsewhere(server, 'drawings', drawing);
-  await createElsewhere(server, 'boards', {
-    id,
-    name,
-    description: '',
-    topicIds: [],
-    subpageIds: [],
-    priority,
-    hiddenRelationshipIds: [],
-    drawingIds: [drawing['id']],
-    isMindmap: false,
-    datesSetAt: null,
-    createdAt: drawing['createdAt'],
-    updatedAt: drawing['createdAt'],
-  });
-  return { drawingId: String(drawing['id']) };
+  const block = {
+    id: crypto.randomUUID(),
+    type: 'drawing',
+    props: { drawingId: id },
+    children: [],
+  };
+  await addStoredBlocks(server, into, [block]);
 }
 
 /** A mindmap as it is stored: every branch with the one above it. */
@@ -175,19 +124,23 @@ export function mindmapWith(id: string, branches: readonly object[], more: objec
   };
 }
 
-/** Somebody makes a board that is a mindmap on another computer. */
+/** Somebody makes a concept with a mindmap on its page on another computer. */
 export async function storeMindmap(
   server: Elsewhere,
-  { id, drawingId, name }: { id: string; drawingId: string; name: string },
+  { id, drawingId, title }: { id: string; drawingId: string; title: string },
   branches: readonly object[],
   more: object = {},
 ): Promise<void> {
   await createElsewhere(server, 'drawings', mindmapWith(drawingId, branches, more));
-  await createElsewhere(server, 'boards', {
-    ...newBoard(id.replace('brd_', ''), name),
-    drawingIds: [drawingId],
-    isMindmap: true,
+  await createElsewhere(server, 'concepts', {
+    ...(await readStored(server, 'concepts', 'cpt_raft')),
+    ...DATES,
+    id,
+    title,
   });
+  await addStoredBlocks(server, id, [
+    { id: 'map', type: 'drawing', props: { drawingId }, children: [] },
+  ]);
 }
 
 /** Replaces everything that is drawn there. The picture from before does not come along. */
@@ -197,13 +150,29 @@ export const redraw = (server: Elsewhere, id: string, drawn: readonly Drawn[]): 
     createdAt,
   }));
 
-/** Adds blocks at the end of a concept's document that cannot be entered by hand. */
+/** Adds blocks at the end of a page that cannot be entered by hand, or begins one with them. */
 export async function addStoredBlocks(
   server: Elsewhere,
   conceptId: string,
   added: readonly unknown[],
 ): Promise<unknown[]> {
   const { documentId } = await readStored(server, 'concepts', conceptId);
+  if (!documentId) {
+    const id = `doc_${conceptId}`;
+    const stored = {
+      format: 'blocks',
+      formatVersion: 1,
+      blocks: JSON.stringify(added),
+      plainText: '',
+    };
+    await createElsewhere(server, 'documents', { id, ...stored, ...DATES });
+    await saveElsewhere(server, 'concepts', conceptId, (concept) => ({
+      ...concept,
+      documentId: id,
+      updatedAt: new Date().toISOString(),
+    }));
+    return [...added];
+  }
   const { blocks } = await saveElsewhere(server, 'documents', String(documentId), (document) => ({
     ...document,
     blocks: JSON.stringify([...JSON.parse(String(document.blocks)), ...added]),
@@ -212,23 +181,18 @@ export async function addStoredBlocks(
 }
 
 /**
- * Removes the text of a concept or question as if it had got lost. The database refuses that while something refers to
+ * Removes the text of a concept as if it had got lost. The database refuses that while something refers to
  * it, so the reference goes as well. A page that is open does not know, and still expects the text. Returns its id.
  */
-export async function loseText(
-  { db }: TestServer,
-  table: 'concepts' | 'questions',
-  id: string,
-): Promise<string> {
-  const column = table === 'concepts' ? 'document_id' : 'answer_document_id';
+export async function loseText({ db }: TestServer, id: string): Promise<string> {
   const row = `workspace_id = ${CURRENT} AND id = ?1`;
   const { results } = await db
-    .prepare(`SELECT ${column} AS text FROM ${table} WHERE ${row}`)
+    .prepare(`SELECT document_id AS text FROM concepts WHERE ${row}`)
     .bind(id)
     .all();
   const textId = String(results[0]!.text);
   await db.batch([
-    db.prepare(`UPDATE ${table} SET ${column} = NULL WHERE ${row}`).bind(id),
+    db.prepare(`UPDATE concepts SET document_id = NULL WHERE ${row}`).bind(id),
     db.prepare(`DELETE FROM documents WHERE ${row}`).bind(textId),
   ]);
   return textId;
