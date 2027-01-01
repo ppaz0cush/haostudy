@@ -78,6 +78,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 ## Pages
 
 - Blocks are added with "/". A question block makes a new concept of the type question, and connects it with this page by the line "asks about".
+- **Colors are one list everywhere** (decided on 2027-01-02): topics, fields, lines, nodes, and the words, backgrounds and table cells of a page offer the same ten, in the same order, and each looks the same wherever it is. Words that have another color already, such as brown and yellow, keep it. Excalidraw has colors of its own.
 - **Mermaid** is a block for a diagram that is written as code, mostly by an AI (decided on 2027-01-01). On the page it is only a label. A left click opens the diagram in a new tab at mermaid.live, a right click has "Change code". The user pastes the code, or a link of mermaid.live. It is no drawing: nothing in it points to a concept, and an AI
   may write and change it.
 - A link is a normal link: it is no line, and shows nothing on hover.
