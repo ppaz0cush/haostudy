@@ -111,6 +111,16 @@ export const text = (
   },
 });
 
+export const result = (
+  id: string,
+  conceptId: string,
+  rating: WireRecords['practiceResults']['rating'] = 'partly',
+): RecordChange => ({
+  table: 'practiceResults',
+  id,
+  value: { id, conceptId, practicedAt: T, rating, previousRating: null, ...stamps },
+});
+
 /** `updatedAt` is when it was drawn. With the same date it is the same drawing with a new picture, which is no version of its own. */
 export const drawing = (id: string, content = '{}', updatedAt = T): RecordChange => ({
   table: 'drawings',

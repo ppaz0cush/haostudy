@@ -1,9 +1,6 @@
 import { TABLE_NAMES, type ActivityType, type AiJob, type AiJobPage } from '@/contract';
 import type { Id } from '@/domain';
-import {
-  TEXTS_OF_LIVING,
-  textsOfDeleted,
-} from '../history/deleted';
+import { TEXTS_OF_LIVING, textsOfDeleted } from '../history/deleted';
 import { LATEST_OF_JOB, NOTES_KEPT_FOR } from '../history/retention';
 import { toPage, type PageRequest } from '../shared/pages';
 import { allOf, CURRENT_WORKSPACE, isOneOf } from '../shared/selection';

@@ -17,7 +17,7 @@ export const heightOfLines = (title: string): number => {
   return lines > 1 ? 10 + lines * 17 : 0;
 };
 /** The box as it is drawn. Its name can come from a concept that is in many drawings, so its lines do not change what is stored for each of them. */
-export const withRoomForLines = <T extends { height: number }>(box: T, title: string): T => {
+const withRoomForLines = <T extends { height: number }>(box: T, title: string): T => {
   const height = heightOfLines(title);
   return height > box.height ? { ...box, height } : box;
 };

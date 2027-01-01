@@ -11,10 +11,10 @@ import { readBuild } from './tools/build-information.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
-/** Where the local server keeps its data. The user's app and tests have folders of their own. */
+/** Where the local server keeps its data. Tests and `npm start` have folders of their own. */
 const STATE = process.env.HAOSTUDY_STATE ?? '.wrangler/state';
-// Otherwise, the runtime writes 10 KB about every request into the folder with the user's data, never deletes them, and takes
-// twice as long for each request.
+// Otherwise, the runtime writes 10 KB about every request into the folder with the data, never deletes them, and takes twice as
+// long for each request.
 process.env.X_LOCAL_OBSERVABILITY ??= 'false';
 
 /** Serves Excalidraw's fonts from the app itself. It would load them from the internet otherwise. */
@@ -146,8 +146,6 @@ export default defineConfig(async ({ mode }) => ({
           name: 'tools',
           environment: 'node',
           include: ['tests/tools/*.test.ts'],
-          // No test can ever find the data of the user.
-          env: { HAOSTUDY_DATA: '/nowhere' },
           testTimeout: 300_000,
           hookTimeout: 300_000,
           // They start real runtimes. After all others and a few at a time, they slow nobody down.

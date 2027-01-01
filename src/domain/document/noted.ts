@@ -1,7 +1,7 @@
 import type { DocInline } from '../entities/document';
 
 /** The note of a piece of text. That of a link, when all of its words have the same one. */
-export function noteOf(item: DocInline): string | undefined {
+function noteOf(item: DocInline): string | undefined {
   if (item.type === 'text') return item.styles.note || undefined;
   const [first, ...others] = item.content ?? [];
   const note = first?.styles.note || undefined;

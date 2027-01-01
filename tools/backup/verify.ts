@@ -9,7 +9,7 @@ import { checkIntegrity, type Finding } from '../stored/integrity.ts';
 import { openLocal } from '../stored/local.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { countAll } from '../stored/tables.ts';
-import { DATA_PATH, DUMP_PATH, openContents, type Contents } from './contents.ts';
+import { DATA_PATH, DUMP_PATH, openContents, spacesIn, type Contents } from './contents.ts';
 import { checkFiles, readManifest, type Manifest } from './manifest.ts';
 import { openComplete, openPresent } from './open-backup.ts';
 import { build } from './restore.ts';
@@ -32,6 +32,8 @@ export interface Verification {
 export async function verify(path: string): Promise<Verification> {
   const contents = await openContents(path);
   const manifest = await readManifest(contents);
+  // Says what is wrong with something else before anything is tried.
+  if (!manifest) await spacesIn(contents);
   const result: Verification = { manifest, passed: [], problems: [], notes: [], findings: [] };
   const temporary = temporaryFolder();
   try {

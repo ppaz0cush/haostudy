@@ -3,7 +3,7 @@
 Random histories find ways to lose data that nobody has thought of. Tabs on two computers and a program write, delete, undo, restore,
 go offline, lose answers, crash and replace all data at random, against the real server. At the end, everything that was typed must still
 be in the data, the history, the trash, an earlier version or a journal, and nothing twice. All tabs must show what is stored, and reviews,
-files, boards and connections must be right, partly also in data that was put aside.
+files, drawings and lines must be right, partly also in data that was put aside.
 
 `npm run check` repeats the same few histories. A change to `src/data/persistence`, `sync.ts`, `merge.ts`, `recovery.ts`, `belongings.ts` or
 `server/workspaces` is finished when it has survived hundreds of new ones, about two in a second. Each command takes others, so several can run at the same time:

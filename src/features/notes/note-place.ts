@@ -1,4 +1,10 @@
-import type { NoteRequest } from './open-note';
+import type { PopupAnchor } from '@/shared/ui/menu-types';
+
+/**
+ * What a note is on. It opens beside it. A rectangle on the screen, where that is no element, as on the canvas of Excalidraw. A function, where the elements can be others at any
+ * time, as in an editor.
+ */
+export type NoteAnchor = PopupAnchor | DOMRect | (() => readonly Element[]);
 
 /** Where a note belongs on the screen. */
 export interface NotePlace {
@@ -20,7 +26,7 @@ const isInside = (rect: DOMRect, x: number, y: number): boolean =>
   y >= rect.top - AROUND &&
   y <= rect.bottom + AROUND;
 
-export function placeOfNote(anchor: NoteRequest['anchor']): NotePlace {
+export function placeOfNote(anchor: NoteAnchor): NotePlace {
   if (typeof anchor !== 'function' && !(anchor instanceof Element)) {
     const rect = anchor instanceof DOMRect ? anchor : new DOMRect(anchor.x, anchor.y, 0, 0);
     return {

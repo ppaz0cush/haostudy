@@ -22,8 +22,14 @@ const TAKEN = [
     what: 'The HTML of the pages of Render',
     condition: 'sha256 IN (SELECT sha256 FROM render_pages)',
   },
-  { table: 'render_pages', what: 'The pages of Render' },
+  {
+    table: 'render_pages',
+    what: 'The pages of Render',
+    condition: 'sha256 IN (SELECT sha256 FROM files)',
+  },
 ] as const;
+/** The server never lets that happen, and nobody could open such a page. */
+const WITHOUT_HTML = 'sha256 NOT IN (SELECT sha256 FROM files)';
 
 export interface Preparation {
   /** The database that is in use. It is only read. */
@@ -61,6 +67,12 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
       );
     }
     say(`${what}: ${rows.length}, the same in both.`);
+  }
+  const broken = await from.readRows('render_pages', WITHOUT_HTML);
+  if (broken.length > 0) {
+    say(
+      `NOT taken over, because their HTML is lost: pages of Render with the links ${broken.map(({ link }) => link).join(', ')}.`,
+    );
   }
 }
 

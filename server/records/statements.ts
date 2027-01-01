@@ -1,10 +1,5 @@
 import { isContentTable, PARENTS_FIRST, type TableName } from '@/contract';
-import {
-  DEFINITIONS,
-  type Field,
-  type ListField,
-  type RecordDefinition,
-} from './definitions';
+import { DEFINITIONS, type Field, type ListField, type RecordDefinition } from './definitions';
 
 /**
  * All SQL for records. Lists of records are passed as one JSON parameter and taken apart by SQLite, for two

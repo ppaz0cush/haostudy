@@ -21,50 +21,44 @@ describe('list_records', () => {
   it('finds what fits all filters', async () => {
     const caching = await program.create('/topics', { name: 'Caching' });
     const topicIds = [caching];
-    const old = await program.create('/concepts', { title: 'Cũ', topicIds, status: 'solid' });
-    await program.create('/concepts', { title: 'Cache-aside', topicIds, status: 'solid' });
-    await program.create('/concepts', { title: 'Kafka', status: 'solid' });
-    await program.create('/concepts', { title: 'TTL', topicIds, status: 'new' });
-    await program.ask('PATCH', `/concepts/${old}`, { archived: true });
+    const create = (title: string, more: object = {}) =>
+      program.create('/concepts', { title, priority: 'high', ...more });
+    await create('Cache-aside', { topicIds });
+    await create('Kafka');
+    await create('TTL', { topicIds, priority: 'low' });
+    await create('Design', { topicIds, type: 'template' });
 
-    const filter = { topicIds, status: ['solid', 'learning'] };
+    const filter = { topicIds, priority: ['high', 'medium'] };
     expect(await titles('concepts', filter)).toEqual(['Cache-aside']);
-    expect(await titles('concepts', { ...filter, archived: 'yes' })).toEqual(['Cũ']);
+    expect(await titles('concepts', { ...filter, type: ['template'] })).toEqual(['Design']);
     // Some AIs send every input that there is.
-    const empty = { text: '', conceptIds: [], isolated: false, boardId: '' };
+    const empty = { text: '', conceptIds: [], due: false, folderId: '' };
     expect(await titles('concepts', { ...filter, ...empty })).toEqual(['Cache-aside']);
     expect(await titles('topics')).toEqual(['Caching']);
   });
 
   it('knows what to practice', async () => {
     const [weak, good, fresh] = await Promise.all(
-      ['weak', 'good', 'fresh'].map((title) => program.create('/questions', { title })),
+      ['weak', 'good', 'fresh'].map((title) => program.create('/concepts', { title })),
     );
-    await program.ask('POST', `/questions/${weak}/reviews`, { confidence: 2 });
-    await program.ask('POST', `/questions/${good}/reviews`, { confidence: 5 });
-    const { items } = await list('questions', { needsPractice: true, sort: 'practice' });
+    await program.create(`/concepts/${weak}/results`, { rating: 'no' });
+    await program.create(`/concepts/${good}/results`, { rating: 'good' });
+    const { items } = await list('concepts', { due: true, sort: 'practice' });
     expect(new Set(items.map(({ id }: { id: string }) => id))).toEqual(new Set([weak, fresh]));
-    expect(items[0].url).toMatch(/^http:\/\/localhost\/main\/questions\/qst_/);
-    expect(await list('reviews', { questionId: weak })).toMatchObject({
-      items: [{ confidence: 2 }],
+    expect(items[0].url).toMatch(/^http:\/\/localhost\/tech\/concepts\/cpt_/);
+    expect(await list('results', { conceptId: weak })).toMatchObject({
+      items: [{ rating: 'no' }],
       total: 1,
     });
   });
 
   it('has every kind, and says which filters it has when one is wrong', async () => {
-    const boardId = await program.makeBoard({ name: 'Board' });
-    const questionId = await program.create('/questions', { title: 'Question' });
-    const needed: Record<string, object> = {
-      board_nodes: { boardId },
-      board_frames: { boardId },
-      reviews: { questionId },
-      attempts: { questionId },
-      mentions: { of: questionId },
-    };
+    const id = await program.create('/concepts', { title: 'Concept' });
+    const needed: Record<string, object> = { results: { conceptId: id }, mentions: { of: id } };
     for (const kind of LIST_KINDS) {
       expect(await list(kind, needed[kind])).toMatchObject({ total: expect.any(Number) });
     }
-    await expect(list('reviews')).rejects.toThrow('questionId: is needed for this `kind`');
+    await expect(list('results')).rejects.toThrow('conceptId: is needed for this `kind`');
     await expect(list('topics', { status: ['new'] })).rejects.toThrow(
       'status: not for this `kind`. It has these filters: limit, offset',
     );
@@ -72,11 +66,10 @@ describe('list_records', () => {
   });
 
   it('gives as many as there is room for, and goes on where it has stopped', async () => {
-    const description = 'Mô tả "dài" 🧠\n'.repeat(120);
+    const words = ' "dài" 🧠'.repeat(300);
     for (let index = 0; index < 60; index += 1) {
       await program.create('/concepts', {
-        title: `C ${String(index).padStart(2, '0')}`,
-        description,
+        title: `C ${String(index).padStart(2, '0')}${words}`,
       });
     }
     const found: string[] = [];
@@ -98,53 +91,18 @@ describe('list_records', () => {
     expect(short.items[0]).toEqual({ id: expect.any(String), title: expect.any(String) });
   });
 
-  it('shows what a saved view shows', async () => {
+  it('shows what a table view shows', async () => {
     const topicIds = [await program.create('/topics', { name: 'Caching' })];
-    await program.create('/questions', { title: 'In', topicIds });
-    await program.create('/questions', { title: 'Out' });
-    await program.store([
-      {
-        table: 'savedViews',
-        id: 'viw_1',
-        value: {
-          id: 'viw_1',
-          scope: 'questions',
-          name: 'Để ôn',
-          filter: {
-            text: '',
-            topicIds,
-            topicMatch: 'any',
-            conceptIds: [],
-            conceptMatch: 'any',
-            statuses: ['new'],
-            priorities: [],
-            confidences: [0],
-            needsPractice: true,
-            notReviewedForDays: null,
-            answer: 'any',
-            connections: 'any',
-            archived: false,
-            advanced: { combinator: 'and', rules: [] },
-          } as never,
-          layout: {
-            display: 'table',
-            sorting: [],
-            hiddenColumns: [],
-            columnOrder: [],
-            columnWidths: {},
-            groupBy: null,
-          },
-          subpageIds: [],
-          order: 0,
-          createdAt: '2026-01-02T03:04:05.678Z',
-          updatedAt: '2026-01-02T03:04:05.678Z',
-        },
-      },
-    ]);
-    expect(await ai.ask('fetch', { id: 'viw_1' })).toMatchObject({
-      title: 'Để ôn',
-      url: 'http://localhost/main/questions',
-      metadata: { type: 'view', questions: [{ title: 'In' }] },
+    await program.create('/concepts', { title: 'In', topicIds });
+    await program.create('/concepts', { title: 'Out' });
+    const folderId = await program.create('/folders', { name: 'Để ôn' });
+    const view = { name: 'Caching', folderId, topicIds, due: true };
+    const tableViewId = await program.create('/table-views', view);
+    expect(await titles('concepts', { tableViewId })).toEqual(['In']);
+    expect(await ai.ask('fetch', { id: tableViewId })).toMatchObject({
+      title: 'Caching',
+      url: `http://localhost/tech/folders/${folderId}?view=${tableViewId}`,
+      metadata: { type: 'table view', concepts: [{ title: 'In' }] },
     });
   });
 });

@@ -44,7 +44,7 @@ it('the elements of a drawing say what they are, what they connect and where the
   const content = sceneOf([
     { id: 'topic', type: 'frame', words: 'Topic "đơn hàng"', width: 400, height: 300 },
     { id: 'p0', words: 'Partition 0 🚀', inside: 'topic', colors: ['#1971c2', '#a5d8ff'] },
-    { id: 'why', type: 'ellipse', words: 'Vì sao?', x: 500, link: '/questions/qst_1' },
+    { id: 'why', type: 'ellipse', words: 'Vì sao?', x: 500, link: '/concepts/cpt_why' },
     { id: 'note', type: 'text', words: 'nothing behind it', x: 5, y: 6 },
     { id: 'reads', type: 'arrow', from: 'p0', to: 'why', words: 'đọc 📖' },
   ]);

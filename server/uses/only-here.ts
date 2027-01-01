@@ -45,10 +45,7 @@ export async function findOnlyUsedHere(
   keep: readonly Id[] = [],
 ): Promise<{ goes: Affected[]; stays: Affected[] }> {
   const steps = bringUpToDate(db);
-  const found = await db.batch([
-    ...steps,
-    db.prepare(REACHED).bind(JSON.stringify(conceptIds)),
-  ]);
+  const found = await db.batch([...steps, db.prepare(REACHED).bind(JSON.stringify(conceptIds))]);
   const ids = (found.at(-1)!.results as { id: Id }[]).map(({ id }) => id);
   const [{ results: places }, { lines }] = await Promise.all([
     db.prepare(AROUND).bind(JSON.stringify(ids)).all<PlaceRow>(),
@@ -121,7 +118,9 @@ function pagesFrom(rows: readonly PlaceRow[]): Map<Id, PageLead> {
       return [
         page,
         {
-          linkedIds: on.flatMap(({ conceptId, drawingId }) => (drawingId === null ? conceptId : [])),
+          linkedIds: on.flatMap(({ conceptId, drawingId }) =>
+            drawingId === null ? conceptId : [],
+          ),
           drawings: [...drawn].map(([id, nodes]) => ({
             id,
             conceptIds: nodes.map(({ conceptId }) => conceptId),
@@ -137,11 +136,10 @@ const placesFrom = (rows: readonly PlaceRow[]): Map<Id, UsePlace[]> =>
   new Map(
     [...Map.groupBy(rows, ({ conceptId }) => conceptId)].map(([concept, where]) => [
       concept,
-      where.map(
-        ({ pageId, drawingId }): UsePlace =>
-          drawingId === null
-            ? { kind: 'link', conceptId: pageId }
-            : { kind: 'drawing', conceptId: pageId, drawingId },
+      where.map(({ pageId, drawingId }): UsePlace =>
+        drawingId === null
+          ? { kind: 'link', conceptId: pageId }
+          : { kind: 'drawing', conceptId: pageId, drawingId },
       ),
     ]),
   );

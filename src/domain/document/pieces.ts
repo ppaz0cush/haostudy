@@ -2,7 +2,7 @@ import type { DocBlock, DocInline, DocTable } from '../entities/document';
 import { isSameContent } from './same-content';
 
 /** The same text, without pieces that are divided although they look the same. */
-export const joinPieces = <T extends DocInline>(items: readonly T[] = []): T[] => {
+const joinPieces = <T extends DocInline>(items: readonly T[] = []): T[] => {
   const result: T[] = [];
   for (const item of items) {
     const last = result.at(-1);

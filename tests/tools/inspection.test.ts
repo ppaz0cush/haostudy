@@ -79,8 +79,8 @@ describe('integrity', () => {
     const problems = (await check(folder)).filter(({ isProblem }) => isProblem);
     const title = 'Records do not have the form that the app expects';
     expect(problems.map((found) => found.title).toSorted()).toEqual([
-      `${title} in life`,
-      `${title} in tech`,
+      `In life: ${title}`,
+      `In tech: ${title}`,
     ]);
   });
 

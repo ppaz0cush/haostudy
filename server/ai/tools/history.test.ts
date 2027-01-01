@@ -15,7 +15,7 @@ describe('get_history', () => {
   it('says what was different, before and after, and by whom', async () => {
     const id = await program.create('/concepts', { title: 'Bộ đệm' });
     await program.ask('PATCH', `/concepts/${id}`, { title: 'Bộ nhớ đệm 🚀' });
-    await program.ask('PATCH', `/concepts/${id}`, { status: 'solid', priority: 'high' });
+    await program.ask('PATCH', `/concepts/${id}`, { type: 'wiki', priority: 'high' });
     expect(await history(`/concepts/${id}`)).toMatchObject({
       id,
       type: 'concept',
@@ -25,8 +25,8 @@ describe('get_history', () => {
         {
           by: 'key: Copilot',
           kind: 'changed',
-          before: { status: 'new', priority: 'low' },
-          after: { status: 'solid', priority: 'high' },
+          before: { typeId: 'cho_idea', priority: 'low' },
+          after: { typeId: 'cho_wiki', priority: 'high' },
         },
         { before: { title: 'Bộ đệm' }, after: { title: 'Bộ nhớ đệm 🚀' } },
       ],
@@ -38,15 +38,15 @@ describe('get_history', () => {
     const id = await program.create('/concepts', { title: 'T0' });
     for (let index = 1; index <= 120; index += 1) {
       await program.ask('PATCH', `/concepts/${id}`, {
-        title: `T${index}`,
-        description: `${index} ${'"mô tả" '.repeat(100)}`,
+        title: `T${index} ${'"mô tả" '.repeat(100)}`,
       });
     }
     const titles: unknown[] = [];
     let before: number | undefined;
     do {
       const { changes, next } = await history(id, { before });
-      for (const change of changes) titles.push([change.before.title, change.after.title]);
+      for (const change of changes)
+        titles.push([change.before.title, change.after.title].map((title) => title.split(' ')[0]));
       before = next ?? undefined;
     } while (before !== undefined);
     expect(titles).toEqual(

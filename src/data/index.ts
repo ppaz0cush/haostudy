@@ -46,6 +46,7 @@ export {
   useDrawing,
 } from './drawings';
 export { fitSnapshot } from './fit-snapshot';
+export { readUnsavedFromBefore, throwAwayUnsavedFromBefore } from './from-before';
 export { isBackupDue, useLastBackup, watchForChanges } from './last-backup';
 export { useEntities, type EntityState } from './entity-store';
 export type { JobFilter, UndoDirection } from './gateway/activity';
@@ -87,14 +88,12 @@ export { startSettings } from './settings';
 export { readStorageUse, type StorageUse } from './storage-use';
 export { checkNow } from './sync';
 export {
-  APP_SCOPE,
   historyTurns,
   redo,
   takeTurn,
   transact,
   undo,
   undoHandle,
-  useHistory,
   changeText,
   useHistoryEpoch,
   type Contents,

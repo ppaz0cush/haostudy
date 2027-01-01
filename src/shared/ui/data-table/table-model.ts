@@ -2,23 +2,11 @@ import type { ReactNode } from 'react';
 import { shownLines } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '../menu-types';
 
-/** How a table is presented, independent of what it filters. */
+/** How a table is presented, apart from its columns. */
 export interface TableLayout {
-  sorting: { id: string; desc: boolean }[];
-  hiddenColumns: string[];
-  columnOrder: string[];
-  columnWidths: Record<string, number>;
-}
-
-/** Columns that the saved order does not know keep their default place. */
-function orderColumns<C extends { id: string }>(
-  columns: readonly C[],
-  { columnOrder }: Pick<TableLayout, 'columnOrder'>,
-): C[] {
-  const known = columns
-    .filter((column) => columnOrder.includes(column.id))
-    .toSorted((a, b) => columnOrder.indexOf(a.id) - columnOrder.indexOf(b.id));
-  return columns.map((column) => (columnOrder.includes(column.id) ? known.shift()! : column));
+  readonly sorting: readonly { readonly id: string; readonly desc: boolean }[];
+  /** Only those that the user has chosen. */
+  readonly columnWidths: Readonly<Record<string, number>>;
 }
 
 export interface DataTableColumn<T> {
@@ -40,20 +28,10 @@ export interface DataTableColumn<T> {
   descendingFirst?: boolean;
   /** Opens an editor for the cell when it is clicked. */
   edit?: (row: T, anchor: HTMLElement) => void;
-  /** The entry in the menu of the header that sets what new rows have here. */
-  defaultEntry?: (anchor: PopupAnchor) => MenuEntry;
+  /** Whether this row has something to edit there. A click opens the row if not. Missing when every row has. */
+  canEdit?: (row: T) => boolean;
   /** What else can be done with the column, at the end of that menu. */
   menuEntries?: (anchor: PopupAnchor) => readonly MenuEntry[];
-}
-
-/** The columns that are shown, in their order. */
-export function visibleColumns<T>(
-  columns: readonly DataTableColumn<T>[],
-  layout: TableLayout,
-): DataTableColumn<T>[] {
-  return orderColumns(columns, layout).filter(
-    (column) => column.hideable === false || !layout.hiddenColumns.includes(column.id),
-  );
 }
 
 export function sortRows<T>(
@@ -130,32 +108,4 @@ export function toggleSort(
   if (!additive) return next ? [next] : [];
   if (!current) return next ? [...sorting, next] : [...sorting];
   return sorting.flatMap((entry) => (entry.id === column.id ? (next ? [next] : []) : [entry]));
-}
-
-/** The order after one column was dropped in front of another one, or behind it. */
-export function placeColumn<T>(
-  columns: readonly DataTableColumn<T>[],
-  layout: TableLayout,
-  id: string,
-  target: { id: string; isBehind: boolean },
-): string[] {
-  const order = orderColumns(columns, layout).flatMap((column) =>
-    column.id === id ? [] : [column.id],
-  );
-  return order.toSpliced(order.indexOf(target.id) + (target.isBehind ? 1 : 0), 0, id);
-}
-
-export function moveColumn<T>(
-  columns: readonly DataTableColumn<T>[],
-  layout: TableLayout,
-  id: string,
-  offset: -1 | 1,
-): string[] {
-  const visible = visibleColumns(columns, layout).map((column) => column.id);
-  const neighbor = visible[visible.indexOf(id) + offset];
-  const order = orderColumns(columns, layout).map((column) => column.id);
-  if (!neighbor) return order;
-  const without = order.filter((columnId) => columnId !== id);
-  without.splice(without.indexOf(neighbor) + (offset === 1 ? 1 : 0), 0, id);
-  return without;
 }

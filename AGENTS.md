@@ -47,8 +47,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 
 ## What you cannot know
 
-- **His real data** is on the website, and can also be at port 5180 of his browser and in the folder `~/.haostudy`; [status](docs/STATUS.md) says where it is now. Try nothing out in
-  any of them. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. `npm run dev` has data of
+- **His real data** is on the website, and nowhere else. Try nothing out there. HaoStudy tools that you have yourself, such as `save_concepts`, change the website: use them only when he asks for something in his notes. `npm run dev` has data of
   its own, [also for trying it as an AI](server/ai/README.md#adding-something), and says at which address.
 - **`main` is the truth,** the one at GitHub: that of a folder here is often days old (`git fetch`, then `origin/main`). Whatever comes to it is published by itself as soon as its checks have passed. Start every piece of work from the
   newest one, on a branch of its own. It comes back when he says so, and only through a pull request that is squashed into one commit. Request no reviewer at GitHub: nobody
@@ -81,7 +80,7 @@ as "can we go back?" is not an order yet. He has allowed you to push your own br
 | Which tests and libraries are there?                | [testing](docs/testing.md), [libraries](docs/libraries.md)                                                                                 |
 | The website: publishing, going back, limits         | [publishing](docs/deployment.md)                                                                                                           |
 | What is known to be open about security?            | [security](docs/security.md)                                                                                                               |
-| The app on his computer: running, repairing, saving | [maintenance](docs/maintenance.md), [backups](docs/backup.md)                                                                              |
+| Showing him a version, looking into data, saving it | [maintenance](docs/maintenance.md), [backups](docs/backup.md)                                                                              |
 | How do I read or change what he has written?        | [the API](docs/api.md)                                                                                                                     |
 | What can AIs do, how are they connected?            | [AI and HaoStudy](docs/ai.md); the tools: `server/ai/README.md`, the sign-in: `server/connect/README.md`                                   |
 

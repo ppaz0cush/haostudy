@@ -73,32 +73,34 @@ function Row<T>({
           )}
         />
       </div>
-      {columns.map((column) => (
-        <div
-          key={column.id}
-          role="gridcell"
-          data-column={column.id}
-          style={cellStyle(column)}
-          onClick={
-            column.edit
-              ? (event) => {
-                  if ((event.target as Element).closest(INTERACTIVE)) return;
-                  event.stopPropagation();
-                  column.edit!(row, event.currentTarget);
-                }
-              : undefined
-          }
-          className={cn(
-            'flex min-w-0 items-center gap-1 overflow-hidden px-2 whitespace-nowrap',
-            'has-[textarea]:items-start has-[textarea]:overflow-visible has-[textarea]:pt-(--cell-top)',
-            column.align === 'end' && 'justify-end tabular-nums',
-            column.edit && 'hover:bg-active',
-            column.hideable === false && [PINNED, PINNED_COLUMN],
-          )}
-        >
-          {column.render(row)}
-        </div>
-      ))}
+      {columns.map((column) => {
+        const edit = (column.canEdit?.(row) ?? true) ? column.edit : undefined;
+        return (
+          <div
+            key={column.id}
+            role="gridcell"
+            data-column={column.id}
+            style={cellStyle(column)}
+            onClick={
+              edit &&
+              ((event) => {
+                if ((event.target as Element).closest(INTERACTIVE)) return;
+                event.stopPropagation();
+                edit(row, event.currentTarget);
+              })
+            }
+            className={cn(
+              'flex min-w-0 items-center gap-1 overflow-hidden px-2 whitespace-nowrap',
+              'has-[textarea]:items-start has-[textarea]:overflow-visible has-[textarea]:pt-(--cell-top)',
+              column.align === 'end' && 'justify-end tabular-nums',
+              edit && 'hover:bg-active',
+              column.hideable === false && [PINNED, PINNED_COLUMN],
+            )}
+          >
+            {column.render(row)}
+          </div>
+        );
+      })}
     </div>
   );
 }

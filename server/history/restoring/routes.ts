@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { isUser } from '../../auth/access';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../../http/changes';
 import { answers, body, createRouter } from '../../http/router';
 import { idParam } from '../../http/schemas';
@@ -10,11 +11,10 @@ import {
   restoredEntrySchema,
   restoredPageSchema,
   restoredValuesSchema,
-  restoredVersionSchema,
   versionChoiceSchema,
 } from './schema';
 import { restoreValues } from './values';
-import { restoreDrawing, restorePage } from './version';
+import { restorePage, restoreText } from './version';
 
 const tags = ['Restoring'];
 
@@ -45,9 +45,9 @@ export const restoringRoutes = createRouter()
       method: 'post',
       path: '/documents/{id}/restore',
       tags,
-      summary: 'Go back to an earlier version of a page: its text, and its drawings as they were at that time',
+      summary: 'Go back to an earlier version of a page',
       description:
-        'They take the place of the present ones, which become versions themselves. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. An attempt cannot be changed',
+        'It takes the place of the present one, which becomes a version itself. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. For the user, in the app, the drawings of the page become what they were at that time as well. A program only gets the text back, because only the user changes drawings',
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
@@ -58,32 +58,9 @@ export const restoringRoutes = createRouter()
     async (c) => {
       const choice = c.req.valid('json');
       const editor = await editorOf(c, choice);
+      const restore = isUser(editor.actor) ? restorePage : restoreText;
       return c.json(
-        withVersion(c, await restorePage(editor, c.req.valid('param').id, choice.revision)),
-        200,
-      );
-    },
-  )
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/drawings/{id}/restore',
-      tags,
-      summary: 'Go back to an earlier version of a drawing',
-      description:
-        'As with a text: `GET /workspaces/{id}/records/drawings/{recordId}/versions` lists all that are kept. Its picture is missing until a browser has opened the page with it',
-      request: {
-        params: idParam('drawing', 'drw_01'),
-        headers: changeHeaders,
-        body: body(versionChoiceSchema),
-      },
-      responses: answers(restoredVersionSchema, 'The drawing is as it was'),
-    }),
-    async (c) => {
-      const choice = c.req.valid('json');
-      const editor = await editorOf(c, choice);
-      return c.json(
-        withVersion(c, await restoreDrawing(editor, c.req.valid('param').id, choice.revision)),
+        withVersion(c, await restore(editor, c.req.valid('param').id, choice.revision)),
         200,
       );
     },
@@ -95,7 +72,7 @@ export const restoringRoutes = createRouter()
       tags,
       summary: 'Give fields the values that they had before a change',
       description:
-        'Of anything but a text, a drawing, a file or practice. `GET /workspaces/{id}/records/{table}/{recordId}/history` has the revisions and the names of the fields. What was deleted has to come back from the trash first',
+        'Of anything but a text, a drawing, a file, practice, a line, and the status of a concept, which only the user changes. `GET /workspaces/{id}/records/{table}/{recordId}/history` has the revisions and the names of the fields. What was deleted has to come back from the trash first',
       request: {
         params: idParam('record', 'cpt_cache_aside'),
         headers: changeHeaders,
@@ -119,7 +96,7 @@ export const restoringRoutes = createRouter()
       tags,
       summary: 'Show a text or drawing again that nothing leads to',
       description:
-        'Of what `GET /workspaces/{id}/ownerless` lists. A text goes back to the concept or question that it was written for if that has no other one by now. Everything else gets a new concept',
+        'Of what `GET /workspaces/{id}/ownerless` lists. A text goes back to the concept that it was written for if that has no other one by now. Everything else gets a new concept',
       request: {
         params: idParam('document or drawing', 'doc_cpt_cache_aside'),
         headers: creationHeaders,

@@ -1,4 +1,6 @@
-import type { Choice, Concept, Field, FieldValue, Id } from './entities';
+import type { Id } from './entities/common';
+import type { Concept } from './entities/concept';
+import type { Choice, Field, FieldValue } from './entities/field';
 
 /** How a field that the user has made is called where fields have names: in columns, sorting, filters, merging, and the history. */
 const OWN = 'field:';

@@ -15,8 +15,6 @@ export interface Session {
   kind: 'browser' | 'key' | 'ai';
   name: string;
   permission: Permission;
-  /** Whether it may correct what the user has practiced. Keys could, before there was a choice, and those from then still can. */
-  mayCorrectPractice: boolean;
   /** Where an AI is, such as "chatgpt.com". */
   address: string | null;
   createdAt: IsoDateTime;
@@ -24,25 +22,8 @@ export interface Session {
   expiresAt: IsoDateTime | null;
 }
 
-/** A key that may only read is stored as "reader", see `0009_ai_connections.sql`. */
-const storedKind = (kind: Session['kind'], permission: Permission) =>
-  kind === 'key' && permission === 'read' ? 'reader' : kind;
-
 const COLUMNS = `s.id, s.kind, s.name, s.permission, s.address, s.created_at AS createdAt, s.last_used_at AS lastUsedAt,
   s.expires_at AS expiresAt`;
-
-interface Row extends Omit<Session, 'kind' | 'permission' | 'mayCorrectPractice'> {
-  kind: Session['kind'] | 'reader';
-  /** "before": the key is older than the choice. */
-  permission: Permission | 'before';
-}
-
-const toSession = ({ kind, permission, ...rest }: Row): Session => ({
-  ...rest,
-  kind: kind === 'reader' ? 'key' : kind,
-  permission: permission === 'read' ? 'read' : 'write',
-  mayCorrectPractice: kind === 'browser' || permission === 'before',
-});
 
 /** What an AI sends with each request begins like this. It is valid for a while, and only at the address for AIs. */
 export const AI_TOKEN = 'hsa_';
@@ -62,7 +43,6 @@ export async function createSession(
     kind,
     name,
     permission,
-    mayCorrectPractice: kind === 'browser',
     address: null,
     createdAt: now,
     lastUsedAt: now,
@@ -75,15 +55,7 @@ export async function createSession(
         `INSERT INTO sessions (id, token_hash, kind, name, permission, created_at, last_used_at, expires_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)`,
       )
-      .bind(
-        session.id,
-        await hashSecret(token),
-        storedKind(kind, permission),
-        name,
-        permission,
-        now,
-        session.expiresAt,
-      ),
+      .bind(session.id, await hashSecret(token), kind, name, permission, now, session.expiresAt),
   ]);
   return { session, token };
 }
@@ -93,7 +65,7 @@ export async function createSession(
  * write. The first use counts, so that the list of keys shows which ones nobody has used yet.
  */
 export async function findSession(db: D1Database, token: string): Promise<Session | null> {
-  const row = await (
+  const session = await (
     token.startsWith(AI_TOKEN)
       ? db
           .prepare(
@@ -104,10 +76,9 @@ export async function findSession(db: D1Database, token: string): Promise<Sessio
       : db
           .prepare(`SELECT ${COLUMNS} FROM sessions s WHERE s.token_hash = ?1`)
           .bind(await hashSecret(token))
-  ).first<Row>();
+  ).first<Session>();
   const now = Date.now();
-  if (!row || (row.expiresAt && Date.parse(row.expiresAt) <= now)) return null;
-  const session = toSession(row);
+  if (!session || (session.expiresAt && Date.parse(session.expiresAt) <= now)) return null;
   const isDue =
     session.lastUsedAt === session.createdAt || now - Date.parse(session.lastUsedAt) > HOUR;
   if (!isDue) return session;
@@ -137,8 +108,8 @@ export async function listSessions(db: D1Database): Promise<Session[]> {
       `SELECT ${COLUMNS} FROM sessions s WHERE s.expires_at IS NULL OR s.expires_at > ?1 ORDER BY s.last_used_at DESC`,
     )
     .bind(nowIso())
-    .all<Row>();
-  return results.map(toSession);
+    .all<Session>();
+  return results;
 }
 
 export async function deleteSession(db: D1Database, id: string): Promise<boolean> {
@@ -149,10 +120,7 @@ export async function deleteSession(db: D1Database, id: string): Promise<boolean
   return deleted!.meta.changes > 0;
 }
 
-/**
- * Counts from the next request. A browser can always do everything, so there is nothing to change. A key from before keeps all that it may
- * do when nothing changes for it.
- */
+/** Counts from the next request. A browser can always do everything, so there is nothing to change. */
 export const changePermission = async (
   db: D1Database,
   id: string,
@@ -160,11 +128,7 @@ export const changePermission = async (
 ): Promise<boolean> =>
   (
     await db
-      .prepare(
-        `UPDATE sessions SET permission = iif(permission = 'before' AND ?2 = 'write', permission, ?2),
-           kind = iif(kind = 'ai', kind, iif(?2 = 'read', 'reader', 'key'))
-         WHERE id = ?1 AND kind <> 'browser'`,
-      )
+      .prepare("UPDATE sessions SET permission = ?2 WHERE id = ?1 AND kind <> 'browser'")
       .bind(id, permission)
       .run()
   ).meta.changes > 0;

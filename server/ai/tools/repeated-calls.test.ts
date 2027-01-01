@@ -70,7 +70,7 @@ it('a paragraph that is added twice on purpose is added once within a moment, an
 it('calls at the same moment are all carried out, and none overwrites another one', async () => {
   const id = await program.create('/concepts', { title: 'A' });
   const answers = await Promise.all([
-    save({ id, status: 'solid' }),
+    save({ id, priority: 'high' }),
     program.ask('PATCH', `/concepts/${id}`, { title: 'By the user' }),
     ai.use('edit_text', { id, changes: [{ action: 'add_at_end', markdown: 'Text' }] }),
     save({ title: 'New' }),
@@ -78,7 +78,7 @@ it('calls at the same moment are all carried out, and none overwrites another on
   expect(answers.map(({ error }) => error)).toEqual(answers.map(() => undefined));
   expect(await program.ask('GET', `/concepts/${id}?include=document`)).toMatchObject({
     title: 'By the user',
-    status: 'solid',
+    priority: 'high',
     document: { markdown: 'Text\n' },
   });
 });

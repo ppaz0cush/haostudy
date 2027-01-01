@@ -44,8 +44,7 @@ export const topicRoutes = createRouter()
       path: '/topics/{id}',
       tags,
       summary: 'Read a topic',
-      description:
-        'What is about it, and about the topics below it: GET /concepts?topicIds=…',
+      description: 'What is about it, and about the topics below it: GET /concepts?topicIds=…',
       request: { params },
       responses: answers(topicSchema, 'The topic'),
     }),
