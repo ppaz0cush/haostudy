@@ -10,7 +10,7 @@ without him.
 
 | Word           | What it is                                                                                                           |
 | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Workspace**  | Tech or Life. They are completely separate                                                                           |
+| **Workspace**  | Tech or Life. They share only the kinds of line, nothing else                                                        |
 | **Folder**     | One item on the left side. It has table views, and can have other folders in it                                      |
 | **Table view** | A list of concepts with its own filter, sorting and columns. A tab in a folder                                       |
 | **Concept**    | One thing to learn or practice. It has a name, a page, topics and fields. It is the root, and the only main table    |
@@ -28,7 +28,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 
 ## Workspaces
 
-- Tech is what Main and the Wiki were, Life is what Draft was. They load, find, count, link and connect nothing of each other. Each has its own folders, topics and fields.
+- Tech is what Main and the Wiki were, Life is what Draft was. They load, find, count, link and connect nothing of each other. Each has its own folders, topics and fields. Only the **kinds of line** are one list for both (the user wanted it for Main and Draft on 2026-12-31, and for Tech and Life on 2027-01-01): adding, changing, ordering or deleting one counts in both.
 - Life has no practice: no type "question", no button, and none of the fields Last result, Practiced and Missed.
 
 ## Concepts and fields
