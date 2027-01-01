@@ -2,6 +2,8 @@ import { MIN_NODE_SIZE, type ColorName, type Id, type NodeShape } from '../entit
 import type { Arrangement } from '../queries/frame-layout';
 import { findFrame, nodesInFrame, putInto, settle } from './frames';
 import {
+  conceptNodes,
+  conceptOfNode,
   findNode,
   type Box,
   type Graph,
@@ -68,6 +70,37 @@ export function removeFrom(graph: Graph, ids: readonly string[]): void {
   for (const node of graph.nodes) {
     if (node.frameId && doomed.has(node.frameId)) delete node.frameId;
   }
+}
+
+/** Brings back what was removed, as it was before, also when something else was done since. */
+export function putBack(graph: Graph, before: Graph, ids: readonly string[]): void {
+  const wanted = new Set(ids);
+  const isMissing = ({ id }: { id: string }) =>
+    ![...graph.nodes, ...graph.frames, ...graph.arrows].some((one) => one.id === id);
+  const { nodes, frames, arrows } = structuredClone(before);
+  graph.frames.push(...frames.filter((frame) => wanted.has(frame.id) && isMissing(frame)));
+  const known = conceptNodes(graph);
+  graph.nodes.push(
+    ...nodes.filter(
+      (node) =>
+        wanted.has(node.id) && isMissing(node) && !known.has(conceptOfNode(node) ?? ''),
+    ),
+  );
+  for (const node of nodes) {
+    const present = findNode(graph, node.id);
+    if (present && !present.frameId && node.frameId && wanted.has(node.frameId)) {
+      settle(graph, present);
+    }
+  }
+  graph.arrows.push(
+    ...arrows.filter(
+      (arrow) =>
+        isMissing(arrow) &&
+        [arrow.id, arrow.from, arrow.to].some((id) => wanted.has(id)) &&
+        findNode(graph, arrow.from) &&
+        findNode(graph, arrow.to),
+    ),
+  );
 }
 
 export type Place = Point & { id: string };

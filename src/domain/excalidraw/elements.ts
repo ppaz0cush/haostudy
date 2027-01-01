@@ -21,6 +21,9 @@ export interface SceneElement {
   /** Where it leads to: the address of a concept, or a website. */
   link: string | null;
   locked: boolean;
+  /** Excalidraw counts up with each change, and compares the other one, which is random. */
+  version?: number;
+  versionNonce?: number;
   /** What others than Excalidraw store with it. It copies this along with the element. Ours is the `note`. */
   customData?: Readonly<Record<string, unknown>> | undefined;
 

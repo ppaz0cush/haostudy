@@ -19,8 +19,9 @@ export interface Steps<T> {
 export interface GeneralHistory {
   takeTurn: () => number;
   turns: () => { undo: number; redo: number; changedAt: number };
-  undo: () => void;
-  redo: () => void;
+  /** Whether something was taken back. What somebody has gone on with since is kept. */
+  undo: () => boolean;
+  redo: () => boolean;
 }
 
 const MOST_STEPS = 200;
@@ -70,7 +71,11 @@ export function createUndo<T>(
       }
       if (!own) return null;
       const isTogether = own.along !== undefined && own.along === general;
-      if (isTogether) history().undo();
+      if (isTogether && !history().undo()) {
+        // A concept whose page was written on since stays, and so does the node that points to it. The next time, it goes on with what was before.
+        put(present, { past: past.slice(0, -1), future, changedAt });
+        return null;
+      }
       const along = isTogether ? history().turns().redo : undefined;
       const back = { state: present, turn: history().takeTurn(), along };
       put(own.state, { past: past.slice(0, -1), future: [...future, back], changedAt });
@@ -85,7 +90,10 @@ export function createUndo<T>(
         return null;
       }
       const isTogether = own.along !== undefined && own.along === general.redo;
-      if (isTogether) history().redo();
+      if (isTogether && !history().redo()) {
+        put(present, { past, future: future.slice(0, -1), changedAt });
+        return null;
+      }
       const along = isTogether ? history().turns().undo : undefined;
       const back = { state: present, turn: history().takeTurn(), along };
       put(own.state, { past: [...past, back], future: future.slice(0, -1), changedAt });

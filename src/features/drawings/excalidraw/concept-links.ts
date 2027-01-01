@@ -10,6 +10,8 @@ import type { PlacedSigns } from '../engine';
 
 /** Where the address of a concept is while the drawing is open. */
 const POINTER = 'concept';
+/** Where the address of a website is stored, for something that also points to a concept: an element has only one link. */
+const WEBSITE = 'website';
 
 type Linked = Pick<SceneElement, 'link' | 'customData'>;
 
@@ -33,17 +35,21 @@ export function pointElement<T extends Linked>(element: T, pointer: string | nul
 export const asOnCanvas = <T extends Linked>(elements: readonly T[]): T[] =>
   elements.map((element) => {
     const pointer = pointerOf(element);
-    return pointer && element.link ? pointElement(element, pointer) : element;
+    if (!pointer || pointer !== element.link) return element;
+    const { [WEBSITE]: website, ...others } = element.customData ?? {};
+    const pointed = pointElement({ ...element, customData: others }, pointer);
+    return typeof website === 'string' ? { ...pointed, link: website } : pointed;
   });
 
 export function asStored<T extends Linked>(element: T): T {
-  const pointer = pointerOf(element);
-  if (!pointer || !element.customData || !(POINTER in element.customData)) return element;
-  const { [POINTER]: _pointer, ...others } = element.customData;
+  if (!element.customData) return element;
+  const { [POINTER]: pointer, ...own } = element.customData;
+  const website = typeof pointer === 'string' && element.link ? { [WEBSITE]: element.link } : {};
+  const others = { ...own, ...website };
   const { customData: _all, ...rest } = element;
   return {
     ...rest,
-    link: pointer,
+    ...(typeof pointer === 'string' && { link: pointer }),
     ...(Object.keys(others).length > 0 && { customData: others }),
   } as unknown as T;
 }
