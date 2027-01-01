@@ -35,7 +35,13 @@ import { openMenu, openPopover } from '@/shared/ui/overlays';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { ChoiceTags, PriorityBadge, ResultBadge, StatusBadge, TopicTags } from './badges';
 import { ChoicePicker } from './ChoicePicker';
-import { applyChange, changeBetween, changeConcepts, changeTopics, shared } from './concept-changes';
+import {
+  applyChange,
+  changeBetween,
+  changeConcepts,
+  changeTopics,
+  shared,
+} from './concept-changes';
 import { openDatesEditor, openPracticedEditor } from './DatesEditor';
 import { fieldKindOf } from './field-kinds';
 import { PRIORITY_CHOICES, STATUS_CHOICES } from './labels';

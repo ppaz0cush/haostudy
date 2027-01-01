@@ -2,7 +2,6 @@ import {
   documentIdFor,
   documentToPlainText,
   isSame,
-  losesDiagrams,
   mergeBlocks,
   nowIso,
   type DocBlock,
@@ -47,22 +46,17 @@ export function saveDocument(id: Id, blocks: DocBlock[], basedOn?: readonly DocB
     updatedAt: now,
   };
   cache.put(id, document);
-  const isLosing = base !== undefined && losesDiagrams(base.blocks, content);
   persistence.enqueue([
-    // Undefined, and not false: what was typed since is put together with this, and must not take the mark away.
     {
       table: 'documents',
       id,
       value: document,
       base,
-      keepsVersion: isLosing || undefined,
     },
   ]);
 }
 
-/**
- * Creates the document of a concept or question; the caller stores the returned id there.
- */
+/** Creates the page of a concept; the caller stores the returned id there. */
 export function createDocument(ownerId: Id, blocks: DocBlock[], basedOn?: readonly DocBlock[]): Id {
   const id = documentIdFor(ownerId);
   saveDocument(id, blocks, basedOn);

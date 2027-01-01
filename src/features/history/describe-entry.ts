@@ -1,6 +1,5 @@
 import type { RestoreResult, TrashEntry } from '@/data';
 import { onOneLine, type CollectionName } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 
 type Counts = Partial<Record<CollectionName, number>>;
@@ -8,20 +7,9 @@ type Counts = Partial<Record<CollectionName, number>>;
 /** Singular and plural, in the order in which they are named. */
 export const NOUNS: Record<CollectionName, [string, string]> = {
   concepts: ['concept', 'concepts'],
-  questions: ['question', 'questions'],
-  boards: ['board', 'boards'],
   topics: ['topic', 'topics'],
-  subpages: ['page', 'pages'],
-  relationshipTypes: IS_NEW
-    ? ['kind of line', 'kinds of line']
-    : ['kind of connection', 'kinds of connection'],
-  savedViews: ['view', 'views'],
-  templates: ['template', 'templates'],
-  relationships: IS_NEW ? ['line', 'lines'] : ['connection', 'connections'],
-  boardFrames: ['frame', 'frames'],
-  boardNodes: ['place on a board', 'places on boards'],
-  questionReviews: ['review', 'reviews'],
-  attempts: ['attempt', 'attempts'],
+  relationshipTypes: ['kind of line', 'kinds of line'],
+  relationships: ['line', 'lines'],
   fields: ['field', 'fields'],
   choices: ['choice', 'choices'],
   folders: ['folder', 'folders'],
@@ -29,14 +17,9 @@ export const NOUNS: Record<CollectionName, [string, string]> = {
   practiceResults: ['result', 'results'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
-/** What belongs to something else. Connections, attempts, frames and views can also be deleted on their own. */
+/** What belongs to something else. Most of it can also be deleted on its own. */
 const BELONGINGS: readonly CollectionName[] = [
   'relationships',
-  'boardFrames',
-  'boardNodes',
-  'questionReviews',
-  'attempts',
-  'savedViews',
   'choices',
   'tableViews',
   'practiceResults',
@@ -68,14 +51,11 @@ export function describeEntry(entry: TrashEntry): string {
     kind && BELONGINGS.includes(kind) ? table === kind : !BELONGINGS.includes(table);
 
   const own = partsOf(deleted, TABLES.filter(isOwn));
-  const places = deleted.boardNodes ?? 0;
-  const isBoard = kinds.has('boards') && places > 0;
   const belongings = [
     ...(texts > 0 ? [texts === 1 ? 'its text' : plural(texts, 'text')] : []),
-    ...(isBoard ? [`the places of ${plural(places, 'concept')}`] : []),
     ...partsOf(
       deleted,
-      TABLES.filter((table) => !isOwn(table) && !(isBoard && table === 'boardNodes')),
+      TABLES.filter((table) => !isOwn(table)),
     ),
   ];
   if (items.some(({ isBack }) => isBack)) {
@@ -83,21 +63,14 @@ export function describeEntry(entry: TrashEntry): string {
     return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
   }
 
-  const isPage = kinds.has('subpages');
-  const isLabel =
-    kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
-  // That a connection was hidden on a board is not worth mentioning, unlike the topic or the page of a board.
+  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
   const links = partsOf(
     changed,
-    TABLES.filter(
-      (table) =>
-        (table !== 'boards' || isLabel || isPage) &&
-        !(table === 'topics' && kinds.has('topics')),
-    ),
+    TABLES.filter((table) => !(table === 'topics' && kinds.has('topics'))),
   );
   // They have moved one step up when it was deleted.
   const below = kinds.has('topics') ? (changed.topics ?? 0) : 0;
-  const verb = isLabel ? 'used by' : isPage ? 'for' : 'linked from';
+  const verb = isLabel ? 'used by' : 'linked from';
   return capitalize(
     [
       itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),

@@ -1,6 +1,4 @@
-import type { BoardNode } from '../entities/board';
-
-type Box = Pick<BoardNode, 'x' | 'y' | 'width' | 'height'>;
+type Box = { x: number; y: number; width: number; height: number };
 
 export interface LayoutNode {
   id: string;

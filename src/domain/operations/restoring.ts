@@ -1,18 +1,10 @@
-import {
-  FALLBACK_RELATIONSHIP_TYPE_ID,
-  type BoardNode,
-  type Id,
-  type Relationship,
-} from '../entities';
-import { frameOf, isInside } from '../queries/frames';
+import { FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Relationship } from '../entities';
 import { indexBy } from '../queries/indexes';
 import { circleWith } from '../queries/tree';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
-import { updateAttempt } from './attempts';
 import { createConcept, updateConcepts } from './concepts';
 import { summarizeResults } from './practice-results';
-import { summarizeReviews, updateQuestions } from './questions';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
 type RecordRef = { collection: CollectionName; id: Id };
@@ -28,19 +20,11 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
     restored.filter((record) => record.collection === collection).map(({ id }) => id);
 
   fitRelationships(tx, now, idsOf('relationships'));
-  for (const id of idsOf('boardFrames')) fitFrame(tx, id);
-  fitBoardNodes(tx, now, idsOf('boardNodes'));
-  for (const id of idsOf('boardFrames')) refillFrame(tx, now, id);
-  fitReviews(tx, now, idsOf('questionReviews'));
-  recountReviews(tx, now, idsOf('questions'));
-  for (const id of idsOf('attempts')) fitAttempt(tx, id);
-  for (const id of idsOf('subpages')) fitSubpage(tx, id);
   for (const collection of TREES)
     for (const id of idsOf(collection)) fitPlace(tx, collection, id, now);
   for (const collection of PARTS) for (const id of idsOf(collection)) fitPart(tx, collection, id);
   for (const id of idsOf('concepts')) fitType(tx, id);
   recountResults(tx, now, idsOf('concepts'));
-  // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
 
@@ -73,108 +57,13 @@ const isUnchanged = (a: Relationship, b: Relationship): boolean =>
   a.sourceId === b.sourceId &&
   a.targetId === b.targetId;
 
-function fitBoardNodes(tx: Tx, now: Lookup, ids: readonly Id[]): void {
-  if (ids.length === 0) return;
-  const byConcept = indexBy(tx.list('boardNodes'), ({ conceptId }) => [conceptId]);
-  for (const id of ids) {
-    dropMissingFrame(tx, id);
-    const node = tx.get('boardNodes', id);
-    if (!node || now.get('boardNodes', id)) continue;
-    const { boardId, conceptId } = node;
-    // Two tabs can have added the concept at the same moment. Then one of the two returns.
-    const isThere = byConcept
-      .get(conceptId)
-      ?.some(
-        (other) => other.boardId === boardId && other.id !== id && tx.get('boardNodes', other.id),
-      );
-    if (isThere || !tx.get('boards', boardId) || !tx.get('concepts', conceptId)) {
-      tx.remove('boardNodes', id);
-    }
-  }
-}
-
-function fitFrame(tx: Tx, id: Id): void {
-  const frame = tx.get('boardFrames', id);
-  if (frame && !tx.get('boards', frame.boardId)) tx.remove('boardFrames', id);
-}
-
-/**
- * A frame that returns to its board is as if it was drawn again: what is inside and in no other frame belongs to it. Those that
- * were in it say so themselves, unless it was drawn and deleted before anything was saved. Then nobody has noted it.
- */
-function refillFrame(tx: Tx, now: Lookup, id: Id): void {
-  const frame = tx.get('boardFrames', id);
-  if (!frame || now.get('boardFrames', id) || !now.get('boards', frame.boardId)) return;
-  const frames = { get: (frameId: Id) => tx.get('boardFrames', frameId) };
-  for (const node of tx.list('boardNodes')) {
-    if (node.boardId !== frame.boardId || !isInside(frame, node) || frameOf(node, frames)) continue;
-    tx.update('boardNodes', node.id, { frameId: id });
-  }
-}
-
-function dropMissingFrame(tx: Tx, nodeId: Id): void {
-  const frameId = tx.get('boardNodes', nodeId)?.frameId;
-  if (frameId && !tx.get('boardFrames', frameId))
-    tx.update('boardNodes', nodeId, { frameId: null });
-}
-
-function fitReviews(tx: Tx, now: Lookup, ids: readonly Id[]): void {
-  const rated = new Set<Id>();
-  for (const id of ids) {
-    const questionId = tx.get('questionReviews', id)?.questionId;
-    if (!questionId) continue;
-    if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
-    // A question that returns brings its reviews with it. Another tab may have rated any other.
-    else if (now.get('questions', questionId)) rated.add(questionId);
-  }
-  for (const questionId of rated) summarizeReviews(tx, questionId);
-}
-
-/** A review of a question that returns may have been deleted on its own before. Then it does not return with it. */
-function recountReviews(tx: Tx, now: Lookup, questionIds: readonly Id[]): void {
-  const returned = questionIds.flatMap((id) =>
-    now.get('questions', id) ? [] : (tx.get('questions', id) ?? []),
-  );
-  if (returned.length === 0) return;
-  const reviews = indexBy(tx.list('questionReviews'), ({ questionId }) => [questionId]);
-  for (const { id, reviewCount } of returned) {
-    if (reviewCount !== (reviews.get(id)?.length ?? 0)) summarizeReviews(tx, id);
-  }
-}
-
-/** An attempt belongs to its question. Without the review that it was rated with, it is not finished again. */
-function fitAttempt(tx: Tx, id: Id): void {
-  const attempt = tx.get('attempts', id);
-  if (!attempt) return;
-  if (!tx.get('questions', attempt.questionId)) tx.remove('attempts', id);
-  else if (attempt.reviewId && !tx.get('questionReviews', attempt.reviewId)) {
-    tx.update('attempts', id, { reviewId: null });
-  }
-}
-
-/**
- * There are two levels, so whatever is in a subpage has none in it. Where that is not so any more, for example because two
- * computers have put two of them into each other, it goes to the first level, where it is found with all that is on it.
- */
-function fitSubpage(tx: Tx, id: Id): void {
-  const subpage = tx.get('subpages', id);
-  if (!subpage?.parentId) return;
-  const parent = tx.get('subpages', subpage.parentId);
-  const isParent = tx.list('subpages').some((other) => other.parentId === id);
-  if (isParent || parent?.parentId !== null || parent.scope !== subpage.scope) {
-    tx.update('subpages', id, { parentId: null });
-  }
-}
-
-/** As with reviews: a result of a concept that returns may have been taken back on its own before. */
+/** A result of a concept that returns may have been taken back on its own before. Then it does not return with it. */
 function recountResults(tx: Tx, now: Lookup, conceptIds: readonly Id[]): void {
   const returned = conceptIds.filter((id) => tx.get('concepts', id) && !now.get('concepts', id));
   if (returned.length === 0) return;
   const results = indexBy(tx.list('practiceResults'), ({ conceptId }) => [conceptId]);
-  const isWrong = (id: Id) => {
-    const rated = (results.get(id) ?? []).filter(({ rating }) => rating !== null);
-    return rated.length !== tx.get('concepts', id)?.practiceCount;
-  };
+  const isWrong = (id: Id) =>
+    (results.get(id)?.length ?? 0) !== tx.get('concepts', id)?.practiceCount;
   summarizeResults(tx, returned.filter(isWrong));
 }
 
@@ -255,23 +144,6 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
       tx.update('relationships', id, { typeId: FALLBACK_RELATIONSHIP_TYPE_ID });
     }
   }
-  for (const { id } of existing('boardFrames')) fitFrame(tx, id);
-  const nodes = existing('boardNodes');
-  const placeOf = ({ boardId, conceptId }: BoardNode) => `${boardId} ${conceptId}`;
-  const byPlace = nodes.length > 0 ? indexBy(tx.list('boardNodes'), (it) => [placeOf(it)]) : null;
-  for (const node of nodes) {
-    const isThere = byPlace
-      ?.get(placeOf(node))
-      ?.some(({ id }) => id !== node.id && tx.get('boardNodes', id));
-    if (isThere || !tx.get('boards', node.boardId) || !tx.get('concepts', node.conceptId)) {
-      tx.remove('boardNodes', node.id);
-    } else dropMissingFrame(tx, node.id);
-  }
-  for (const { id, questionId } of existing('questionReviews')) {
-    if (!tx.get('questions', questionId)) tx.remove('questionReviews', id);
-  }
-  for (const { id } of existing('attempts')) fitAttempt(tx, id);
-  for (const { id } of existing('subpages')) fitSubpage(tx, id);
   for (const collection of TREES) {
     for (const { id } of existing(collection)) fitPlace(tx, collection, id);
   }
@@ -342,31 +214,19 @@ export function afterDeletion<K extends CollectionName>(
   if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
     after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
   }
-  if (collection === 'boardNodes' && isDeleted('boardFrames', after.frameId as Id)) {
-    after.frameId = null;
-  }
-  if (collection === 'attempts' && isDeleted('questionReviews', after.reviewId as Id)) {
-    after.reviewId = null;
-  }
-  if (collection === 'subpages' && isDeleted('subpages', after.parentId as Id)) {
-    after.parentId = null;
-  }
   return after as unknown as Collections[K];
 }
 
 /** Where a record is, or what it is: it can be without that. */
 const PLACES: { readonly [K in CollectionName]?: string } = {
-  subpages: 'parentId',
   topics: 'parentId',
   folders: 'parentId',
   concepts: 'typeId',
 };
 
-/** The topics, subpages, folders and concepts that a record is linked with, and its type. */
+/** The topics, folders and concepts that a record is linked with, and its type. */
 export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] => [
-  ...listsOf(collection).flatMap(([key, target]) =>
-    target === 'relationships' ? [] : idsIn(record, key),
-  ),
+  ...listsOf(collection).flatMap(([key]) => idsIn(record, key)),
   ...(PLACES[collection] ? idsIn(record, PLACES[collection]) : []),
 ];
 
@@ -379,18 +239,6 @@ export function adoptText(tx: Tx, documentId: Id): RecordRef {
   if (tx.get('concepts', id)?.documentId === null) {
     updateConcepts(tx, [id], { documentId });
     return { collection: 'concepts', id };
-  }
-  if (tx.get('questions', id)?.answerDocumentId === null) {
-    updateQuestions(tx, [id], { answerDocumentId: documentId });
-    return { collection: 'questions', id };
-  }
-  if (tx.get('attempts', id)?.documentId === null) {
-    updateAttempt(tx, id, { documentId });
-    return { collection: 'attempts', id };
-  }
-  if (tx.get('practiceResults', id)?.documentId === null) {
-    tx.update('practiceResults', id, { documentId });
-    return { collection: 'practiceResults', id };
   }
   return {
     collection: 'concepts',

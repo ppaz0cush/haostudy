@@ -3,7 +3,7 @@ import type { ColorName, Id, Timestamps } from './common';
 export const LINE_STYLES = ['solid', 'dashed', 'dotted'] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
 
-/** A user-configurable kind of connection, for example "uses" / "used by". */
+/** A kind of line, for example "uses" / "used by". The user can change all of them. */
 export interface RelationshipType extends Timestamps {
   id: Id;
   name: string;
@@ -18,10 +18,10 @@ export interface RelationshipType extends Timestamps {
 /** The type that always exists and that connections fall back to when their type is deleted. */
 export const FALLBACK_RELATIONSHIP_TYPE_ID = 'rlt_related';
 
-/** “A question asks about a concept”, in Tech. */
+/** A question asks about a concept. Only Tech has this kind, and only the user makes lines of it. */
 export const ASKS_ABOUT_ID = 'rlt_asks-about';
 
-/** A global connection between two concepts. Boards draw it; they never own it. */
+/** A line between two concepts. Every knowledge graph that has both shows it, and none of them owns it. */
 export interface Relationship extends Timestamps {
   id: Id;
   sourceId: Id;
@@ -30,7 +30,7 @@ export interface Relationship extends Timestamps {
   directed: boolean;
   /** Overrides the type's name when not empty. */
   label: string;
-  /** What the user has noted on it, in Tech and Life. Every graph that shows it has it. */
+  /** What the user has noted on it. Every graph that shows it has it. */
   note: string;
 }
 

@@ -1,8 +1,7 @@
-import { MIN_FRAME_SIZE, type BoardFrame, type BoardNode } from '../entities/board';
-import type { Id } from '../entities/common';
+import { MIN_FRAME_SIZE } from '../entities/node-box';
 
-type Size = Pick<BoardFrame, 'width' | 'height'>;
-type Box = Pick<BoardFrame, 'x' | 'y'> & Size;
+type Size = { width: number; height: number };
+type Box = { x: number; y: number } & Size;
 
 /** Between the border of a frame and what is in it, when the app decides about that. */
 export const FRAME_PADDING = 24;
@@ -15,18 +14,6 @@ const STEP = 14;
 export function isInside(frame: Box, box: Box): boolean {
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height;
-}
-
-/**
- * The frame that a node is in. The id alone does not decide: two computers can have moved the node and the frame at the same
- * moment, and an earlier version of the app moves nodes without knowing frames. So everybody sees what is drawn.
- */
-export function frameOf(
-  node: Pick<BoardNode, 'boardId' | 'frameId'> & Box,
-  frames: { get: (id: Id) => BoardFrame | undefined },
-): BoardFrame | null {
-  const frame = node.frameId === null ? undefined : frames.get(node.frameId);
-  return frame && frame.boardId === node.boardId && isInside(frame, node) ? frame : null;
 }
 
 /** Where something belongs that is put at this place. Of several frames, it is the smallest. */

@@ -1,5 +1,4 @@
 import {
-  ASKS_ABOUT,
   COLLECTION_NAMES,
   documentToPlainText,
   IDEA_TYPE_ID,
@@ -15,12 +14,11 @@ import {
   type RelationshipType,
   type RichDocument,
 } from '@/domain';
-import { parseRelations } from '../content-types';
-import { catalog } from '../load-content';
-import { createRandom } from '../random';
 import { LIFE_FILES, TECH_FILES, type ExampleFile } from './content';
 import { LIFE_DRAWINGS, TECH_DRAWINGS } from './drawings';
 import { LIFE_FIELDS, LIFE_FOLDERS, TECH_FIELDS, TECH_FOLDERS } from './folders';
+import { createRandom } from './random';
+import { parseRelations } from './relations';
 
 export interface ExampleWorkspace {
   collections: { [K in keyof Collections]: Collections[K][] };
@@ -35,14 +33,12 @@ const EXAMPLES = {
     drawings: TECH_DRAWINGS,
     folders: TECH_FOLDERS,
     own: TECH_FIELDS,
-    kinds: [ASKS_ABOUT],
   },
   life: {
     files: LIFE_FILES,
     drawings: LIFE_DRAWINGS,
     folders: LIFE_FOLDERS,
     own: LIFE_FIELDS,
-    kinds: [],
   },
 } as const;
 
@@ -53,7 +49,7 @@ export function generateExample(
   space: 'tech' | 'life',
   now: number = Date.now(),
 ): ExampleWorkspace {
-  const { files, drawings, folders, own, kinds } = EXAMPLES[space];
+  const { files, drawings, folders, own } = EXAMPLES[space];
   const random = createRandom(7);
   const daysAgo = (days: number) => new Date(now - days * DAY).toISOString();
   const history = () => {
@@ -94,13 +90,10 @@ export function generateExample(
       return {
         id,
         title: content.name.trim(),
-        description: '',
         topicIds: content.topics.map((topic) => `top_${topic}`),
-        subpageIds: [],
         status: content.status,
         priority: content.priority,
         documentId,
-        archivedAt: null,
         typeId: content.type ? `cho_${content.type}` : IDEA_TYPE_ID,
         missed: content.missed ?? '',
         lastResult: last?.rating ?? null,
@@ -113,16 +106,10 @@ export function generateExample(
     },
   );
 
-  const relationshipTypes: RelationshipType[] = [
-    ...Object.entries(catalog.relationshipTypes).map(([key, { inverse, ...type }], order) => ({
-      id: `rlt_${key}`,
-      ...type,
-      inverseName: inverse,
-      order,
-      ...atFirst,
-    })),
-    ...kinds,
-  ];
+  const relationshipTypes: RelationshipType[] = starting.relationshipTypes.map((kind) => ({
+    ...kind,
+    ...atFirst,
+  }));
   const directed = new Map(relationshipTypes.map((type) => [type.id, type.directed]));
   const line = (source: string, type: string, target: string, label = '', note = '') => ({
     id: `rel_${source}--${target}`,
@@ -145,9 +132,7 @@ export function generateExample(
           id: `top_${key}`,
           name,
           color,
-          description: '',
           parentId: above ? `top_${above}` : null,
-          fundamentalConceptIds: [],
           order,
           ...atFirst,
         }),
@@ -213,8 +198,6 @@ function resultsOf(
       practicedAt,
       rating,
       previousRating,
-      documentId: null,
-      seconds: null,
       createdAt: practicedAt,
       updatedAt: practicedAt,
     };

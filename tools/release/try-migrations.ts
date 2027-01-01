@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { quote } from './importable.ts';
@@ -6,6 +7,13 @@ export interface MigrationFile {
   name: string;
   sql: string;
 }
+
+/** Those of this folder, in order. */
+export const readMigrationFiles = (): MigrationFile[] =>
+  readdirSync('server/migrations')
+    .filter((name) => name.endsWith('.sql'))
+    .toSorted()
+    .map((name) => ({ name, sql: readFileSync(`server/migrations/${name}`, 'utf8') }));
 
 /**
  * What is stored only grows (docs/database.md), so that nothing is lost, and the version before still understands it. The tests look at that with invented data. Only

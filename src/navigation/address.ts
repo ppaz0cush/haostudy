@@ -17,7 +17,6 @@ export function pathOf(address: string): string | null {
   const url = URL.parse(address, origin);
   if (url?.origin !== origin) return null;
   const { space, inside } = splitPath(url.pathname);
-  // A path without a workspace is meant for the one in which it is written. A whole address without one was copied from the main one, before that had /main.
-  const meant = space ?? (address.startsWith('/') ? SPACE : 'main');
-  return meant === SPACE ? inside + url.search + url.hash : null;
+  // A path without a workspace is meant for the one in which it is written.
+  return (space ?? SPACE) === SPACE ? inside + url.search + url.hash : null;
 }

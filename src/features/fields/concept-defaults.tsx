@@ -30,13 +30,22 @@ interface DefaultOptions {
 const NONE: readonly Id[] = [];
 
 const namesOf = (named: ReadonlyMap<Id, { name: string }>, ids: readonly Id[]): string =>
-  ids.flatMap((id) => named.get(id)?.name ?? []).map(onOneLine).join(', ');
+  ids
+    .flatMap((id) => named.get(id)?.name ?? [])
+    .map(onOneLine)
+    .join(', ');
 
 function inWords({ holds }: Field, value: FieldValue | undefined): string {
   if (value === undefined) return '';
   if (Array.isArray(value)) return namesOf(useEntities.getState().choices, value as readonly Id[]);
   return holds === 'date' ? formatDay(String(value)) : onOneLine(String(value));
 }
+
+/** What is undefined is taken out, as it is when it is saved. */
+const withChange = (defaults: ConceptDefaults, change: ConceptDefaults): ConceptDefaults =>
+  Object.fromEntries(
+    Object.entries({ ...defaults, ...change }).filter(([, value]) => value !== undefined),
+  );
 
 /** One of a few fixed values, in a menu, and none of them. */
 function openFixed<T>(
@@ -48,11 +57,19 @@ function openFixed<T>(
   openMenu(anchor, [
     ...choiceEntries(choices, current, onSelect),
     { type: 'separator' },
-    { label: 'Nothing special', checked: current === undefined, onSelect: () => onSelect(undefined) },
+    {
+      label: 'Nothing special',
+      checked: current === undefined,
+      onSelect: () => onSelect(undefined),
+    },
   ]);
 }
 
-function DefaultType({ value, onChange, onDone }: Omit<DefaultOptions, 'anchor'> & { onDone: () => void }) {
+function DefaultType({
+  value,
+  onChange,
+  onDone,
+}: Omit<DefaultOptions, 'anchor'> & { onDone: () => void }) {
   const { typeId } = useLive(value);
   return (
     <ChoicePicker
@@ -60,7 +77,7 @@ function DefaultType({ value, onChange, onDone }: Omit<DefaultOptions, 'anchor'>
       value={typeId ? [typeId] : NONE}
       isMultiple={false}
       canBeEmpty
-      onChange={([next]) => onChange({ ...value.get(), typeId: next })}
+      onChange={([next]) => onChange(withChange(value.get(), { typeId: next }))}
       onDone={onDone}
     />
   );
@@ -71,7 +88,9 @@ const DefaultTopics = ({ value, onChange }: Omit<DefaultOptions, 'anchor'>) => (
     value={useLive(value).topicIds ?? NONE}
     onChange={(ids) => {
       const topicIds = nearestTopics(useEntities.getState().topics, ids);
-      onChange({ ...value.get(), topicIds: topicIds.length > 0 ? topicIds : undefined });
+      onChange(
+        withChange(value.get(), { topicIds: topicIds.length > 0 ? topicIds : undefined }),
+      );
     }}
   />
 );
@@ -79,7 +98,7 @@ const DefaultTopics = ({ value, onChange }: Omit<DefaultOptions, 'anchor'>) => (
 /** What a new concept gets in this fact: how it is called now, and how he chooses it. Null for what nobody can choose. */
 function defaultOf({ name, own }: ConceptFact, { anchor, value, onChange }: DefaultOptions) {
   const now = value.get();
-  const set = (patch: ConceptDefaults) => onChange({ ...value.get(), ...patch });
+  const set = (change: ConceptDefaults) => onChange(withChange(value.get(), change));
   if (own) {
     return {
       words: inWords(own, now.values?.[own.id]),
@@ -106,7 +125,8 @@ function defaultOf({ name, own }: ConceptFact, { anchor, value, onChange }: Defa
     case 'topics':
       return {
         words: namesOf(useEntities.getState().topics, now.topicIds ?? []),
-        choose: () => openPopover(anchor, () => <DefaultTopics value={value} onChange={onChange} />),
+        choose: () =>
+          openPopover(anchor, () => <DefaultTopics value={value} onChange={onChange} />),
       };
     case 'status':
       return {

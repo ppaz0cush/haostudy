@@ -6,17 +6,15 @@ import {
 } from '@blocknote/react';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
-import { Plus } from 'lucide-react';
+import { Lightbulb, Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { createNewConcept, transact, useEntities } from '@/data';
+import { useEntities } from '@/data';
 import { onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
-import { CONCEPT_WORDS, IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
 import { wordsAt } from './editor-notes';
 import type { DocumentEditor } from './editor-schema';
-import { ItemIcon } from './ItemIcon';
 import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
 import type { TextSteps } from './text-steps';
 
@@ -50,7 +48,7 @@ export function startsWord({ selection }: Pick<Transaction, 'selection'>): boole
   return !isCode && !continuesWord(before?.text ?? '');
 }
 
-/** The list behind “@”, which links the text to a concept or question. */
+/** The list behind “@”, which links the text to a concept. */
 export function MentionMenu({
   editor,
   ownerId,
@@ -71,8 +69,8 @@ export function MentionMenu({
         return options;
       }}
       onItemClick={(option) => {
-        if (option.type === 'new' && IS_NEW) makeConceptOf(editor, option.title, steps);
-        else if (option.type !== 'none') insertLink(editor, option, ownerId);
+        if (option.type === 'new') makeConceptOf(editor, option.title, steps);
+        else if (option.type === 'concept') insertLink(editor, option);
       }}
       suggestionMenuComponent={MentionOptions}
     />
@@ -90,14 +88,14 @@ function makeConceptOf(editor: DocumentEditor, title: string, steps: TextSteps):
   if (words) steps.makeConcept(words, '');
 }
 
-type Linkable = Exclude<MentionOption, { type: 'none' }>;
+type Linkable = Extract<MentionOption, { type: 'concept' }>;
 
-function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void {
+function insertLink(editor: DocumentEditor, option: Linkable): void {
   editor.insertInlineContent(
     [
       {
         type: 'link',
-        href: hrefOfOption(option, ownerId),
+        href: peekHref(option),
         content: [
           { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
         ],
@@ -105,23 +103,6 @@ function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void
     ],
     { updateSelection: true },
   );
-}
-
-/** Where it leads. A new one is created for that. */
-const hrefOfOption = (option: Linkable, ownerId: Id): string =>
-  peekHref(
-    option.type === 'new'
-      ? { type: 'concept', id: createInSameTopics(option.title, ownerId) }
-      : option,
-  );
-
-function createInSameTopics(title: string, ownerId: Id): Id {
-  const { concepts, questions } = useEntities.getState();
-  const { topicIds, subpageIds } = concepts.get(ownerId) ?? questions.get(ownerId) ?? {};
-  return transact({ label: `Create ${CONCEPT_WORDS.one}` }, (tx) =>
-    // In the Wiki, one that a text mentions stays with it.
-    createNewConcept(tx, { title, topicIds, ...(IS_WIKI && { subpageIds }) }),
-  ).id;
 }
 
 function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionOption>) {
@@ -165,7 +146,7 @@ function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuPro
               </>
             ) : (
               <>
-                <ItemIcon type={option.type} />
+                <Lightbulb size={14} aria-hidden className="shrink-0 text-fg-faint" />
                 <span title={option.title} className="flex-1 truncate">
                   {option.title}
                 </span>

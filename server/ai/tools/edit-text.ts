@@ -41,16 +41,18 @@ type Given = z.output<typeof textChange>;
 export const editTextTool = defineChange({
   name: 'edit_text',
   title: 'Edit a text',
-  description: `Changes the text of a concept, or the answer to a question: up to ${MOST_CHANGES} changes in one step with ${MOST_CHARACTERS} characters together, all of them or none. It also writes the first text of something that has none. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
+  description: `Changes the page of a concept (for a question, that is the answer): up to ${MOST_CHANGES} changes in one step with ${MOST_CHARACTERS} characters together, all of them or none. It also writes the first text of a page that is empty. A text consists of blocks: paragraphs, headings, points of lists, code and so on.
 
 To add something, "add_at_end" needs nothing else. For everything in the middle, first read the text with read_text and format "parts": it has the id of each block and the \`version\`. Whatever replaces or removes something needs this version, once beside \`changes\`, so that nothing gets lost that the user has written meanwhile. The answer has the next one: with that, go on without reading again.
 
 Change as little as possible: replace the one paragraph and not the whole text. These are the user's words, so do not correct or rephrase what he has not asked you to change, and add new knowledge where it belongs, in his language and style. With "replace_everything", everything that is not in your text disappears.
 
-Some texts have formatting that Markdown cannot express, such as colors, drawings or diagrams. A diagram has a name, layers and notes, which say what its boxes are about: you can change the words in it, each by the id of its block, but not its layers and which notes there are. A change that would destroy it is refused and says what to do. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. The changes are made one after the other, and each sees the result of the ones before. The user can take everything back. What he has written while he practiced a question (attempts) can only be read.`,
+A note is a small text that he sees when he hovers: {==words==}{>>note<<} on some words, {>>note<<} at the end of a block on all of it. To add one, replace the block with the same text and the note in it. Keep the notes that are there.
+
+Some texts have formatting that Markdown cannot express, such as colors. A change that would destroy it is refused and says what to do. Drawings only the user adds and takes away, and a question only he puts on a page as a block: keep these blocks where they are. An image has to be stored with upload_file first, which answers with the \`markdown\` for the text; one from another website becomes a link. To link to a concept, write [words](/concepts/<id>). The changes are made one after the other, and each sees the result of the ones before. The user can take everything back.`,
   effect: 'changes',
   input: z.strictObject({
-    id: z.string().meta({ description: 'Of the concept, the question or the text itself' }),
+    id: z.string().meta({ description: 'Of the concept, or of the text itself' }),
     version: z.string().optional().meta({
       description:
         'The `version` from read_text, `textVersion` from fetch, or the one from the last answer of edit_text. Needed to replace or remove something',
@@ -89,12 +91,7 @@ Some texts have formatting that Markdown cannot express, such as colors, drawing
           // As in `saveOne`: only for who knows what was there.
           version: seen !== undefined || isEmptyDocument(before) ? version : undefined,
           title: owner?.title,
-          ...((owner?.table === 'concepts' || owner?.table === 'questions') && {
-            url: urlOf(
-              { origin, space },
-              PATHS[owner.table === 'concepts' ? 'concept' : 'question'](owner.id),
-            ),
-          }),
+          ...(owner && { url: urlOf({ origin, space }, PATHS.concept(owner.id)) }),
           written: name(written),
           removed: name(removed),
         };

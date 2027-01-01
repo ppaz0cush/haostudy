@@ -56,44 +56,36 @@ describe('names of files', () => {
 
 /** What nobody misses who reads without the app. `data.json` has it. */
 const NOT_SHOWN = {
-  topics: ['color', 'createdAt', 'updatedAt'],
-  concepts: ['datesSetAt'],
-  questions: ['datesSetAt', 'difficulty'],
-  templates: ['createdAt', 'updatedAt'],
+  topics: ['color', 'createdAt', 'order', 'updatedAt'],
+  concepts: ['datesSetAt', 'practiceCount'],
 };
 
 function somethingElse(value: unknown): unknown {
   if (Array.isArray(value)) return [];
-  // Another confidence that exists, and the opposite order.
   return typeof value === 'number' ? 4 - value : `Something else than ${String(value)}`;
 }
 
 describe('pages for reading without the app', () => {
-  it.each(['topics', 'concepts', 'questions', 'templates'] as const)(
-    'show every property of %s',
-    (name) => {
-      const isShown = (property: string) => {
-        const content = awkwardContent();
-        const records = content.collections[name].map((record) => ({
-          ...record,
-          [property]: somethingElse(record[property as keyof typeof record]),
-        }));
-        const collections = { ...content.collections, [name]: records };
-        const pages = writePages({ ...content, collections }, files, 'About');
-        return pages.some(({ path, text: page }) => everything().get(path) !== page);
-      };
-      const properties = Object.keys(awkwardContent().collections[name][0]!);
-      expect(properties.filter((property) => !isShown(property)).toSorted()).toEqual(
-        NOT_SHOWN[name],
-      );
-    },
-  );
+  it.each(['topics', 'concepts'] as const)('show every property of %s', (name) => {
+    const isShown = (property: string) => {
+      const content = awkwardContent();
+      const records = content.collections[name].map((record) => ({
+        ...record,
+        [property]: somethingElse(record[property as keyof typeof record]),
+      }));
+      const collections = { ...content.collections, [name]: records };
+      const pages = writePages({ ...content, collections }, files, 'About');
+      return pages.some(({ path, text: page }) => everything().get(path) !== page);
+    };
+    const properties = Object.keys(awkwardContent().collections[name][0]!);
+    expect(properties.filter((property) => !isShown(property)).toSorted()).toEqual(NOT_SHOWN[name]);
+  });
 
   it('has one for everything with a text, and a first one that leads there', () => {
     const paths = [...everything().keys()];
     expect(paths).toContain('concepts/Everything.html');
     expect(paths).toContain('concepts/CON .. “Titel” i 日本語.md');
-    expect(paths).toContain('questions/Why b Because b.html');
+    expect(paths).toContain('concepts/Why b Because b.html');
     expect(paths).toContain('documents/Belongs to nothing.md');
     expect(everything().get('index.html')).toContain('href="concepts/Everything.html"');
   });
@@ -109,7 +101,6 @@ describe('pages for reading without the app', () => {
     const textOf = (wanted: string) => pages.find(({ path }) => path === wanted)?.text;
     expect(textOf('index.md')).toContain('## System Design');
     expect(textOf('concepts/Everything.md')).toMatch(/^- .*System Design/m);
-    expect(textOf('concepts/Everything.md')).toMatch(/^- \[Why\? .*Because.*\]\(/m);
   });
 
   it('says how concepts are connected, as far as the connection has a name', () => {
@@ -128,10 +119,9 @@ describe('pages for reading without the app', () => {
     const blocks = [
       paragraph([
         link('/concepts/cpt_2'),
-        link('http://localhost:5180/questions/qst_1?mode=x#y'),
-        link('https://study.example/main/questions/qst_1#y'),
-        link('/main/boards/brd_1'),
-        link('/mainland/questions/qst_1'),
+        link('http://localhost:5191/concepts/cpt_question?mode=x#y'),
+        link('https://study.example/tech/concepts/cpt_question#y'),
+        link('/technology/concepts/cpt_question'),
         link('attachment:att_notes'),
         link('/concepts/gone'),
         link('https://example.com/a?b=(c)'),
@@ -139,7 +129,7 @@ describe('pages for reading without the app', () => {
     ];
     const pages = pagesOf(blocks);
     const html = pages.get('concepts/Everything.html')!;
-    expect(html).toContain('href="../questions/Why%20b%20Because%20b.html"');
+    expect(html).toContain('href="Why%20b%20Because%20b.html"');
     expect(html).toContain('href="../files/att_notes%20%281%29.txt"');
     expect(html).toContain('<span class="no-link" title="/concepts/gone">here</span>');
     expect(html).toContain('href="https://example.com/a?b=(c)"');
@@ -153,34 +143,6 @@ describe('pages for reading without the app', () => {
       '![How it works](../files/att_preview.svg)',
     );
     expect(pages.get('concepts/Everything.md')).toContain('Drawing (without a picture): Client');
-  });
-
-  it('has one for a board that is a drawing, with what its shapes lead to', () => {
-    const content = awkwardContent();
-    const drawings = content.drawings.map((drawing) =>
-      drawing.id === 'drw_board'
-        ? {
-            ...drawing,
-            content: {
-              ...drawing.content,
-              plainText: 'Bộ nhớ',
-              scene: { elements: [{ link: '/questions/qst_1' }, { link: '/concepts/gone' }] },
-            },
-          }
-        : drawing,
-    );
-    const pages = new Map(
-      writePages({ ...content, drawings }, files, 'About').map(({ path, text: page }) => [
-        path,
-        page,
-      ]),
-    );
-    const html = pages.get('boards/Drawn board.html')!;
-    expect(html).toContain('Bộ nhớ');
-    expect(html).toContain('href="../questions/Why%20b%20Because%20b.html"');
-    expect(html).not.toContain('gone');
-    expect(pages.get('index.html')).toContain('href="boards/Drawn%20board.html"');
-    expect(pages.has('boards/Board.html')).toBe(false);
   });
 
   it.each(Object.keys(BLOCK_KINDS))('knows blocks of the kind %s', (type) => {

@@ -1,5 +1,5 @@
+import { conceptOfLink } from '../document/links';
 import type { ColorName, Id } from '../entities';
-import { linkedItem } from '../document/links';
 
 export type Side = 'left' | 'right';
 
@@ -9,7 +9,7 @@ export interface Branch {
   /** Of one that is called like what it leads to, the title from when the map was changed last. */
   text: string;
   children: Branch[];
-  /** The address of a concept or question, as in a text. */
+  /** The address of a concept, as in a text. */
   link?: string;
   /** Shows the present title of what it leads to, because the user has written nothing of his own. */
   isNamed?: boolean;
@@ -85,19 +85,11 @@ export const findBranch = (root: Branch, id: string | null): Branch | undefined 
 export const parentOf = (root: Branch, id: string): Branch | undefined =>
   branchesIn(root).find(({ children }) => children.some((child) => child.id === id));
 
-const conceptIn = (link: string): Id | null => {
-  const item = linkedItem(link);
-  return item?.type === 'concept' ? item.id : null;
-};
-
-/** The branches that lead to concepts, the first one for each concept. In Tech and Life, `conceptOf` is `conceptOfLink`. */
-export function conceptBranches(
-  { root }: Mindmap,
-  conceptOf: (link: string) => Id | null = conceptIn,
-): Map<Id, Branch> {
+/** The branches that lead to concepts, the first one for each concept. */
+export function conceptBranches({ root }: Mindmap): Map<Id, Branch> {
   const found = new Map<Id, Branch>();
   walkBranches(root, (branch) => {
-    const id = branch.link ? conceptOf(branch.link) : null;
+    const id = branch.link ? conceptOfLink(branch.link) : null;
     if (id && !found.has(id)) found.set(id, branch);
   });
   return found;

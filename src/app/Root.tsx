@@ -1,6 +1,5 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { SetUpForm, SignInForm } from '@/features/account';
-import { WelcomeScreen } from '@/features/welcome';
 import { Loading } from '@/shared/ui/feedback';
 import { StartPanel } from '@/shared/ui/StartPanel';
 import { App } from './App';
@@ -39,8 +38,6 @@ export function Root() {
           description="For your safety, the first one cannot be chosen here. How to set it is described in docs/deployment.md."
         />
       );
-    case 'welcome':
-      return <WelcomeScreen onReady={start} />;
     case 'error':
       return <StartupError error={state.error} onRetry={start} />;
     case 'ready':

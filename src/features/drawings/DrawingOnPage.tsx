@@ -44,7 +44,7 @@ export interface DrawingMode {
 
 interface DrawingOnPageProps extends Pick<
   OnPageProps,
-  'view' | 'onView' | 'nameOfLink' | 'focusId' | 'arriving' | 'onArrived' | 'onPasteLinks'
+  'view' | 'onView' | 'nameOfLink' | 'focusId' | 'arriving' | 'onArrived'
 > {
   id: Id;
   onLink: DrawingEditorProps['onLink'];
@@ -129,7 +129,6 @@ function Canvas({
   focusId,
   arriving,
   onArrived,
-  onPasteLinks,
   onLink,
   wantsEditing,
   onDrawn,
@@ -289,7 +288,6 @@ function Canvas({
             focusId,
             arriving,
             onArrived,
-            onPasteLinks,
             handle: canvas,
             mayTakeFocus,
           }}

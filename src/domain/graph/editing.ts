@@ -82,8 +82,7 @@ export function putBack(graph: Graph, before: Graph, ids: readonly string[]): vo
   const known = conceptNodes(graph);
   graph.nodes.push(
     ...nodes.filter(
-      (node) =>
-        wanted.has(node.id) && isMissing(node) && !known.has(conceptOfNode(node) ?? ''),
+      (node) => wanted.has(node.id) && isMissing(node) && !known.has(conceptOfNode(node) ?? ''),
     ),
   );
   for (const node of nodes) {

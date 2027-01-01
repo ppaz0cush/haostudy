@@ -38,19 +38,14 @@ export interface Note {
   /** The batch that wrote it as it is now, or the value of the setting; null when it does not exist. */
   now: number | string | null;
   size: number;
-  /** Of practice, what was practiced: a question, or a concept in Tech. */
-  questionId: Id | null;
+  /** Of a result of practice: the concept that was practiced. */
+  conceptId: Id | null;
   /** The text that belongs to it. */
   documentId: Id | null;
-  /** Of a topic, what it had before and after. */
-  fundamentals: readonly Id[] | null;
 }
-type Row = Omit<Note, 'stayed' | 'fundamentals'> & {
-  stayed: string | null;
-  fundamentals: string | null;
-};
+type Row = Omit<Note, 'stayed'> & { stayed: string | null };
 /** Nearly all are, and a large job has thousands that are read for each part of it. So they are not even copied. */
-const isComplete = (row: Row | Note): row is Note => !row.stayed && !row.fundamentals;
+const isComplete = (row: Row | Note): row is Note => !row.stayed;
 
 export interface Outline {
   workspace: WorkspaceRow;
@@ -96,14 +91,11 @@ const OUTLINE = `
     n.before IS NOT NULL AS wasThere, n.after IS NOT NULL AS isThere,
     iif(n.table_name IN ('documents', 'drawings', 'settings'), n.before, NULL) AS before,
     iif(n.table_name IN ('documents', 'drawings', 'settings'), n.after, NULL) AS after,
-    iif(n.table_name = 'topics', (SELECT json_group_array(value) FROM (
-      SELECT value FROM json_each(n.before, '$.fundamentalConceptIds')
-      UNION ALL SELECT value FROM json_each(n.after, '$.fundamentalConceptIds'))), NULL) AS fundamentals,
     CASE n.table_name WHEN 'settings' THEN (SELECT value FROM settings WHERE name = n.record_id)
       ${present(TABLE_NAMES, () => 't.revision')} END AS now,
     CASE n.table_name ${present(CONTENT, (table) => CONTENT_SIZE[table])}
       ELSE coalesce(length(n.before), 0) + coalesce(length(n.after), 0) END AS size,
-    iif(n.table_name = 'practiceResults', ${oneOf(['$.conceptId'])}, ${oneOf(['$.questionId'])}) AS questionId, ${oneOf(TEXTS)} AS documentId
+    iif(n.table_name = 'practiceResults', ${oneOf(['$.conceptId'])}, NULL) AS conceptId, ${oneOf(TEXTS)} AS documentId
   FROM ai_changes n INDEXED BY ai_changes_by_job
   WHERE n.workspace_id = ${CURRENT_WORKSPACE} AND n.job_id = ?1
     AND NOT ${isNewText} ORDER BY n.first_revision DESC`;
@@ -146,9 +138,7 @@ export async function readOutline(
   const [job] = jobs.results;
   if (!workspace || !job) throw noSuchJob(jobId);
   const notes = noted.results.map((row): Note => {
-    if (isComplete(row)) return row;
-    const [stayed, fundamentals] = [row.stayed, row.fundamentals].map((it) => it && JSON.parse(it));
-    return { ...row, stayed, fundamentals };
+    return isComplete(row) ? row : { ...row, stayed: JSON.parse(row.stayed!) as Remainder };
   });
   const newTexts = (JSON.parse(texts.results[0]!.texts) as NewText[]).map(noteOf);
   const ownTexts = findOwnTexts([...notes, ...newTexts]);
@@ -177,9 +167,8 @@ const noteOf = ([id, first, revision, size, undone]: NewText): Note => ({
   stayed: null,
   now: revision,
   size,
-  questionId: null,
+  conceptId: null,
   documentId: null,
-  fundamentals: null,
 });
 
 export const noSuchJob = (id: Id): ApiError =>
@@ -206,10 +195,10 @@ export function thingsToTakeBack({ notes, ownTexts }: Outline, open: readonly No
   const isDone = ({ table, undone }: Note) => table === 'documents' && undone === 1;
   const done = Map.groupBy(notes.filter(isDone), ({ id }) => id);
   return groupNotes(open).flatMap((history): Thing[] => {
-    const { table, id, now, isThere, questionId, documentId } = history[0]!;
+    const { table, id, now, isThere, conceptId, documentId } = history[0]!;
     if (table === 'settings' || table === 'attachments') return [];
     const isGone = now === null;
-    const thing = { table, id, questionId, documentId, now: now as number | null };
+    const thing = { table, id, conceptId, documentId, now: now as number | null };
     if (isContentTable(table)) {
       // What was created is never deleted, and stays or goes together with what it belongs to.
       const changes = ownTexts.has(id)
@@ -224,10 +213,7 @@ export function thingsToTakeBack({ notes, ownTexts }: Outline, open: readonly No
     // Somebody has deleted it, unless the job has, after somebody had worked on it.
     if (isCreated && isGone && (isThere || history.length === 1)) return [];
     const cost = isCreated && isAsLeft(history) ? COST.untouched : costOf(history);
-    const fundamentalConceptIds = history.flatMap(({ fundamentals }) => fundamentals ?? []);
-    return [
-      { ...thing, notes: history, isCreated, isDeleted: !isThere, cost, fundamentalConceptIds },
-    ];
+    return [{ ...thing, notes: history, isCreated, isDeleted: !isThere, cost }];
   });
 }
 

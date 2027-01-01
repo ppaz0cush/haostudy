@@ -39,11 +39,7 @@ interface NewFieldOptions {
 export const openNewField = (anchor: PopupAnchor, options: NewFieldOptions = {}): void =>
   openPopover(anchor, (close) => <NewField {...options} onDone={close} />);
 
-function NewField({
-  shownIn,
-  onCreated,
-  onDone,
-}: NewFieldOptions & { onDone: () => void }) {
+function NewField({ shownIn, onCreated, onDone }: NewFieldOptions & { onDone: () => void }) {
   const [name, setName] = useState('');
   const [offerId, setOfferId] = useState(OFFERS[0]!.id);
   return (
@@ -101,8 +97,7 @@ export const fieldMenu = (field: Field, anchor: PopupAnchor): MenuEntry[] => [
   {
     label: 'Rename field…',
     icon: Pencil,
-    onSelect: () =>
-      openPopover(anchor, (close) => <FieldName fieldId={field.id} onDone={close} />),
+    onSelect: () => openPopover(anchor, (close) => <FieldName fieldId={field.id} onDone={close} />),
   },
   {
     label: 'Delete field',

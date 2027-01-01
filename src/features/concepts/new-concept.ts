@@ -5,8 +5,9 @@ import {
   MessageCircleQuestion,
   type LucideIcon,
 } from 'lucide-react';
-import { createDrawing, createNewConcept, transact } from '@/data';
+import { createDrawing, transact } from '@/data';
 import {
+  createConcept,
   documentIdFor,
   drawingBlock,
   IDEA_TYPE_ID,
@@ -52,7 +53,7 @@ const entryOfType = ({ typeId, label, ...rest }: EntryOfType): NewEntry => ({
     const title = await askForNewName(anchor, label);
     if (!title) return;
     const { id } = transact({ label: `Create ${label.toLowerCase()}` }, (tx) =>
-      createNewConcept(tx, { ...given, title, typeId: existingType(tx, typeId) }),
+      createConcept(tx, { ...given, title, typeId: existingType(tx, typeId) }),
     );
     noteJustCreated(id);
     openConcept(id);
@@ -85,7 +86,7 @@ function createWithDrawing(title: string, kind: DrawingKind, given: NewConceptGi
     children: [],
   };
   const { id } = transact({ label: `Create ${kind.label.toLowerCase()}` }, (tx, contents) => {
-    const concept = createNewConcept(tx, {
+    const concept = createConcept(tx, {
       ...given,
       title,
       typeId: existingType(tx, given.typeId ?? IDEA_TYPE_ID),

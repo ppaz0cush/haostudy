@@ -22,9 +22,9 @@ export const deletionSchema = named(
   {
     deleted: [
       { type: 'concept', id: 'cpt_cache_aside' },
-      { type: 'connection', id: 'rel_01' },
+      { type: 'line', id: 'rel_01' },
     ],
-    changed: [{ type: 'question', id: 'qst_stale_reads' }],
+    changed: [],
   },
 );
 export type Deletion = z.output<typeof deletionSchema>;

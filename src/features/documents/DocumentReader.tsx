@@ -1,19 +1,15 @@
 import { createContext, use, type ReactNode } from 'react';
 import {
-  BOX_NOTE_BLOCK,
   CALLOUT_BLOCK,
   calloutKind,
-  DIAGRAM_BLOCK,
   DRAWING_BLOCK,
   inlineContent,
   inlineToText,
   isFoldable,
   isTable,
-  readDiagram,
   type DocBlock,
   type Id,
 } from '@/domain';
-import { DiagramFigure } from './DiagramBlock';
 import { DrawingView } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { alignment, colors } from './block-look';
@@ -22,7 +18,7 @@ import { CodeView } from './CodeView';
 import { FileView } from './FileView';
 import { FoldedPart, ShowsEverything } from './FoldedPart';
 import { InlineContent } from './InlineContent';
-import { TextPlaceContext } from './open-diagram';
+import { TextPlaceContext } from './text-place';
 import { PAGE_BLOCKS } from './page-blocks';
 import { PluggedBlock } from './PluggedBlock';
 import { BlockNotes } from './ReaderNotes';
@@ -120,8 +116,7 @@ function Block({ block }: { block: DocBlock }) {
   const look = colors(block.props);
   const markedClass = look.backgroundColor && 'doc-marked';
   if (block.type === CALLOUT_BLOCK) return <Callout block={block} />;
-  if (block.type === DIAGRAM_BLOCK) return <DiagramBlock block={block} />;
-  if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) {
+  if (isFoldable(block)) {
     return (
       <FoldedPart
         id={block.id}
@@ -142,20 +137,6 @@ function Block({ block }: { block: DocBlock }) {
         <div className="pl-6">
           <Blocks blocks={block.children} />
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Where a text is looked through, what its boxes are about is below it. Otherwise it is opened for that. */
-function DiagramBlock({ block }: { block: DocBlock }) {
-  const showsNotes = use(ShowsEverything);
-  return (
-    <div data-block={block.id}>
-      <DiagramFigure diagram={readDiagram(block)} />
-      <BlockNotes block={block} />
-      {showsNotes && (
-        <Blocks blocks={block.children.filter(({ type }) => type === BOX_NOTE_BLOCK)} />
       )}
     </div>
   );
@@ -195,7 +176,6 @@ function BlockContent({ block }: { block: DocBlock }) {
   switch (type) {
     case 'paragraph':
     case 'toggleListItem':
-    case BOX_NOTE_BLOCK:
       return <p style={alignment(props)}>{text}</p>;
     case 'heading': {
       const Heading = `h${Math.min(6, Number(props.level ?? 1) + 1)}` as 'h2';

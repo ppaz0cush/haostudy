@@ -141,16 +141,7 @@ export function reverseRelationship(tx: Tx, id: Id): Id {
 }
 
 export function deleteRelationships(tx: Tx, ids: readonly Id[]): void {
-  if (ids.length === 0) return;
-  const doomed = new Set(ids);
-  for (const { id, hiddenRelationshipIds } of tx.list('boards')) {
-    if (hiddenRelationshipIds.some((hidden) => doomed.has(hidden))) {
-      tx.update('boards', id, {
-        hiddenRelationshipIds: hiddenRelationshipIds.filter((hidden) => !doomed.has(hidden)),
-      });
-    }
-  }
-  for (const id of doomed) tx.remove('relationships', id);
+  for (const id of new Set(ids)) tx.remove('relationships', id);
 }
 
 export type RelationshipTypePatch = Partial<

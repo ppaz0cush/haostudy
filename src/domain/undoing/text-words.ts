@@ -61,7 +61,9 @@ export function sentencesOf(block: DocBlock): readonly Sentence[] {
   const { content, props } = block;
   const texts = isTable(content)
     ? [
-        ...content.rows.flatMap(({ cells }) => cells.map((cell) => inlineToText(cellContent(cell)))),
+        ...content.rows.flatMap(({ cells }) =>
+          cells.map((cell) => inlineToText(cellContent(cell))),
+        ),
         ...noteLinesOf(block),
       ]
     : linesOf(block);

@@ -1,5 +1,3 @@
-export * from './attempt-clock';
-export * from './confidence';
 export * from './document';
 export * from './drawn-nodes';
 export * from './join-drawings';
@@ -19,7 +17,5 @@ export * from './references';
 export * from './same';
 export * from './spaces';
 export * from './starting-records';
-export * from './starting-templates';
-export * from './tables';
 export * from './transaction';
 export * from './undoing';

@@ -4,16 +4,8 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
-import {
-  isEmptyDocument,
-  isSame,
-  mergeBlocks,
-  withStoredLinks,
-  type DocBlock,
-  type Id,
-} from '@/domain';
+import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
 import { StepInTextContext } from '@/features/drawings';
-import { IS_NEW, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -31,7 +23,6 @@ import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-sche
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
 import { MentionMenu, prepareEnter } from './MentionMenu';
-import { ChangeDiagramContext, type ChangeDiagram } from './open-diagram';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
 import { pasteContent } from './pasted-content';
@@ -148,7 +139,7 @@ export function BlockEditor({
    * yet must not look as if it had been deleted here.
    */
   const synced = useRef(stored ?? []);
-  const readEditor = () => withStoredLinks(fromEditor(editor.document), SPACE);
+  const readEditor = () => fromEditor(editor.document);
   const save = useDebouncedCallback(() => {
     const basedOn = synced.current;
     const blocks = readEditor();
@@ -158,19 +149,6 @@ export function BlockEditor({
 
   useEffect(() => {
     latest.current = { follow, save: save.call, flush: save.flush };
-  });
-
-  const [changeDiagram] = useState(() => {
-    const change: ChangeDiagram = (id, edit) => {
-      const block = editor.getBlock(id);
-      // It can have been deleted elsewhere while somebody was typing its name.
-      if (block?.type !== 'diagram') return;
-      editor.updateBlock(id, { props: edit(block.props) });
-      // The editor does not report changes any more once it has disappeared.
-      latest.current.save();
-      latest.current.flush();
-    };
-    return change;
   });
 
   const store = (): Id => {
@@ -189,7 +167,7 @@ export function BlockEditor({
   const [steps] = useState(() => createTextSteps(editor, appSteps, () => owning.current));
   const [notes] = useState(() =>
     createNotes(editor, () => ({
-      makeConcept: IS_NEW && onStore ? steps.makeConcept : undefined,
+      makeConcept: onStore ? steps.makeConcept : undefined,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.current.save();
@@ -225,115 +203,109 @@ export function BlockEditor({
 
   return (
     <StepInTextContext value={appSteps.add}>
-      <ChangeDiagramContext value={isReadOnly ? null : changeDiagram}>
-        <BlockNoteView
-          editor={editor}
-          theme={theme}
-          editable={!isReadOnly}
-          onChange={() => save.call()}
-          onBlur={() => save.flush()}
-          onPointerOver={(event) => {
-            if (event.buttons === 0) notes.hover(event.target);
-          }}
-          onClickCapture={(event) => {
-            if (!notes.click(event.target)) return;
+      <BlockNoteView
+        editor={editor}
+        theme={theme}
+        editable={!isReadOnly}
+        onChange={() => save.call()}
+        onBlur={() => save.flush()}
+        onPointerOver={(event) => {
+          if (event.buttons === 0) notes.hover(event.target);
+        }}
+        onClickCapture={(event) => {
+          if (!notes.click(event.target)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onDropCapture={(event) => {
+          if (isReadOnly) return;
+          if (insertImageFile(event.nativeEvent, editor)) {
             event.preventDefault();
             event.stopPropagation();
-          }}
-          onDropCapture={(event) => {
-            if (isReadOnly) return;
-            if (insertImageFile(event.nativeEvent, editor)) {
-              event.preventDefault();
-              event.stopPropagation();
-            } else {
-              // The editor gets the event after this handler.
-              const insertion = new Promise((resolve) => setTimeout(resolve));
-              finishBeforeLeaving(
-                storeInsertedImages(
-                  editor,
-                  () => insertion,
-                  () => latest.current.save(),
-                ),
-              );
-            }
-          }}
-          onMouseDownCapture={(event) => {
-            if (isReadOnly) return;
-            if (onlySection && (event.target as Element).matches('.bn-editor')) {
-              const last = [
-                ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
-              ].at(-1);
-              if (last && event.clientY < last.getBoundingClientRect().bottom) return;
-              continueSection(editor);
-              event.preventDefault();
-              event.stopPropagation();
-              return;
-            }
-            // The editor would add an empty line with each click below the text.
-            if (!(event.target as Element).matches('.bn-trailing-block')) return;
-            if (!continueLastLine(editor)) return;
+          } else {
+            // The editor gets the event after this handler.
+            const insertion = new Promise((resolve) => setTimeout(resolve));
+            finishBeforeLeaving(
+              storeInsertedImages(
+                editor,
+                () => insertion,
+                () => latest.current.save(),
+              ),
+            );
+          }
+        }}
+        onMouseDownCapture={(event) => {
+          if (isReadOnly) return;
+          if (onlySection && (event.target as Element).matches('.bn-editor')) {
+            const last = [
+              ...event.currentTarget.querySelectorAll('.bn-block-outer:not(.doc-hidden)'),
+            ].at(-1);
+            if (last && event.clientY < last.getBoundingClientRect().bottom) return;
+            continueSection(editor);
             event.preventDefault();
             event.stopPropagation();
-          }}
-          onKeyDownCapture={(event) => {
-            if (event.target !== editor.domElement) return;
-            if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
-              startLine.current.querySelector('button')?.focus();
-            } else if (
-              IS_NEW &&
-              !isReadOnly &&
-              keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys
-            ) {
-              notes.openSelected();
-            } else if (isReadOnly || !takesStep(event.nativeEvent, appSteps)) {
-              if (event.key !== 'Enter') return;
-              // While Chinese is typed, for example, Enter chooses the characters.
-              if (event.nativeEvent.isComposing) return;
-              prepareEnter(editor);
-              if (!openSelectedDrawing(editor, ownerId)) return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Backspace') openAroundCursor(editor);
-          }}
-          slashMenu={false}
-          formattingToolbar={false}
-          linkToolbar={false}
-          sideMenu={!blockActions && !isReadOnly && !IS_NEW}
-          className={cn(
-            'doc-editor',
-            isLast && 'doc-editor-last',
-            onlySection && 'doc-editor-part',
-            startsEmpty && 'doc-editor-start',
-          )}
-          data-testid="document-editor"
-        >
-          {!isReadOnly && (
-            <>
-              <BlockMenu editor={editor} steps={steps} onInserted={save.flush} />
-              <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
-              <EditorToolbar notes={IS_NEW ? notes : null} />
-              <LinkBar />
-            </>
-          )}
-          {(blockActions || IS_NEW) && !isReadOnly && (
-            <BlockActionsContext value={blockActions ?? null}>
-              <BlockHandle notes={IS_NEW ? notes : null} />
-            </BlockActionsContext>
-          )}
-          {offersTemplates && !isReadOnly && (
-            <StartLine
-              editor={editor}
-              steps={steps}
-              pageOf={ownerId}
-              onStart={onStart}
-              ref={startLine}
-            />
-          )}
-        </BlockNoteView>
-      </ChangeDiagramContext>
+            return;
+          }
+          // The editor would add an empty line with each click below the text.
+          if (!(event.target as Element).matches('.bn-trailing-block')) return;
+          if (!continueLastLine(editor)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.target !== editor.domElement) return;
+          if (startLine.current && keyOf(event.nativeEvent) === SHORTCUTS.startWith.keys) {
+            startLine.current.querySelector('button')?.focus();
+          } else if (!isReadOnly && keyOf(event.nativeEvent) === SHORTCUTS.addNote.keys) {
+            notes.openSelected();
+          } else if (isReadOnly || !takesStep(event.nativeEvent, appSteps)) {
+            if (event.key !== 'Enter') return;
+            // While Chinese is typed, for example, Enter chooses the characters.
+            if (event.nativeEvent.isComposing) return;
+            prepareEnter(editor);
+            if (!openSelectedDrawing(editor, ownerId)) return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Backspace') openAroundCursor(editor);
+        }}
+        slashMenu={false}
+        formattingToolbar={false}
+        linkToolbar={false}
+        sideMenu={false}
+        className={cn(
+          'doc-editor',
+          isLast && 'doc-editor-last',
+          onlySection && 'doc-editor-part',
+          startsEmpty && 'doc-editor-start',
+        )}
+        data-testid="document-editor"
+      >
+        {!isReadOnly && (
+          <>
+            <BlockMenu editor={editor} steps={steps} onInserted={save.flush} />
+            <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
+            <EditorToolbar notes={notes} />
+            <LinkBar />
+          </>
+        )}
+        {!isReadOnly && (
+          <BlockActionsContext value={blockActions ?? null}>
+            <BlockHandle notes={notes} />
+          </BlockActionsContext>
+        )}
+        {offersTemplates && !isReadOnly && (
+          <StartLine
+            editor={editor}
+            steps={steps}
+            pageOf={ownerId}
+            onStart={onStart}
+            ref={startLine}
+          />
+        )}
+      </BlockNoteView>
     </StepInTextContext>
   );
 }

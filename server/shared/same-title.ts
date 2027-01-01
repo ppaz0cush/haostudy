@@ -2,7 +2,7 @@ import { onOneLine } from '@/domain';
 import { isOneOf, select, type Selection } from './selection';
 import type { WorkingCopy } from './working-copy';
 
-const COLUMNS = { concepts: 't.title', questions: 't.title', topics: 't.name' } as const;
+const COLUMNS = { concepts: 't.title', topics: 't.name' } as const;
 type Titled = keyof typeof COLUMNS;
 
 /** With accents, unlike when the user chooses from a list himself: "bán" and "bạn" are two concepts. */
@@ -25,8 +25,7 @@ export function repeatedTitles(copy: WorkingCopy, table: Titled, titles: readonl
   const found = new Map(titles.map((title) => [titleKey(title), { title, ids: [] as string[] }]));
   for (const record of copy.list(table)) {
     const title = 'name' in record ? record.name : record.title;
-    const isArchived = 'archivedAt' in record && record.archivedAt !== null;
-    found.get(titleKey(title))?.ids.push(record.id + (isArchived ? ' (archived)' : ''));
+    found.get(titleKey(title))?.ids.push(record.id);
   }
   return [...found.values()].filter(({ ids }) => ids.length > 1);
 }
