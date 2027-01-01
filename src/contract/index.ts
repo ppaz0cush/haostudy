@@ -3,7 +3,6 @@ export * from './activity';
 export * from './ai';
 export * from './ai-client';
 export * from './api';
-export * from './computer';
 export * from './connect';
 export * from './history';
 export * from './mentions';

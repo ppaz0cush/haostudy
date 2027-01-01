@@ -98,10 +98,10 @@ function checkRules(stored: WorkspaceCollections): string[] {
     if (!folderIds.has(folderId)) problems.push(`${id} is in a folder that does not exist`);
   }
   for (const tree of [topics, folders]) {
-    const items = new Map<Id, { parentId: Id | null }>(tree.map((item) => [item.id, item]));
+    const items = new Map<Id, Topic | Folder>(tree.map((item) => [item.id, item]));
     for (const { id, parentId } of tree) {
       if (parentId && !items.has(parentId)) problems.push(`${id} is in something that is gone`);
-      if (circleWith(items as ReadonlyMap<Id, Topic | Folder>, id).length > 0) {
+      if (circleWith(items, id).length > 0) {
         problems.push(`${id} is in a circle`);
       }
     }
