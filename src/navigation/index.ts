@@ -2,7 +2,7 @@ export { hrefOf, openTab, pathOf } from './address';
 export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
 export { askAgain, usePageDrawing, usePagePassage, type PassageTarget } from './passage';
 export { BackButton } from './BackButton';
-export { linkTarget, useFollowLink } from './follow-link';
+export { useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
 export {
   goTo,
@@ -10,7 +10,6 @@ export {
   openConcept,
   showDrawing,
   useConnectedRouter,
-  type OpenConceptOptions,
 } from './open-concept';
 export { PeekLink } from './PeekLink';
-export { isPage, routes, type PassageView, type SettingsSection } from './routes';
+export { routes, type SettingsSection } from './routes';

@@ -1,11 +1,5 @@
 import type { MouseEvent } from 'react';
-import {
-  readDrawingsThen,
-  readVersion,
-  textIdOf,
-  useDocument,
-  type DrawingThen,
-} from '@/data';
+import { readDrawingsThen, readVersion, textIdOf, useDocument, type DrawingThen } from '@/data';
 import type { Id } from '@/domain';
 import { DocumentReader, StoredReader } from '@/features/documents';
 import { useLoaded } from '@/shared/hooks/use-loaded';
@@ -73,7 +67,7 @@ function EarlierPage({ conceptId, revision }: { conceptId: Id; revision: number 
       <DocumentReader
         blocks={text.blocks}
         showsEverything
-        drawingAsItWas={(id) => {
+        renderDrawing={(id) => {
           const then = drawings.find((drawing) => drawing.id === id);
           return typeof then?.revision !== 'number' ? undefined : (
             <button

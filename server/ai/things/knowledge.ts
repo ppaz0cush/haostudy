@@ -89,7 +89,7 @@ export const readTopic: Reader = async ({ DB: db }, id) => {
       ),
       'Its concepts are in `metadata`, also those of the topics below it.',
     ),
-    path: PATHS.topic(id),
+    path: PATHS.topic(),
     fields,
     lists: { concepts },
   };
@@ -103,7 +103,7 @@ export const readField: Reader = async ({ DB: db }, id) => {
       fields.id === 'fld_type'
         ? 'What a concept is. Every concept has one of these choices as its `type`.'
         : `A field that the user has made. It holds ${fields.holds === 'choices' ? `choices, of which a concept can have ${fields.isMultiple ? 'several' : 'one'}` : `a ${fields.holds}`}.`,
-    path: PATHS.field(id),
+    path: PATHS.field(),
     fields,
   };
 };
@@ -119,7 +119,7 @@ export const readChoice: Reader = async ({ DB: db }, id) => {
     title: value.name,
     text:
       field.id === 'fld_type' ? 'A type of concepts.' : `A choice of the field "${field.name}".`,
-    path: PATHS.field(field.id),
+    path: PATHS.field(),
     fields: { ...value, version },
     lists: { concepts: await firstOf(db, { ...filter, ...FIRST }) },
   };
@@ -147,7 +147,7 @@ export const readLineKind: Reader = async ({ DB: db }, id) => {
     text: directed
       ? `A line of this kind reads "A ${name} B", and from the other side "B ${inverseName} A".`
       : `A line of this kind reads "A ${name} B", which says the same from both sides.`,
-    path: PATHS.lineKind(id),
+    path: PATHS.lineKind(),
     fields: fieldsOf(kind),
     lists: {
       lines: {

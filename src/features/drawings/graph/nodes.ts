@@ -39,11 +39,21 @@ export function toCanvas(
   const nodes: GraphCanvasNode[] = graph.frames
     .toSorted((a, b) => b.width * b.height - a.width * a.height)
     .map(({ id, x, y, width, height, title, color }) => ({
-      ...{ id, type: 'frame', position: { x, y }, width, height },
+      id,
+      type: 'frame',
+      position: {
+        x,
+        y,
+      },
+      width,
+      height,
       dragHandle: '.frame-handle',
       connectable: false,
       selectable: !isSelecting,
-      data: { title, color },
+      data: {
+        title,
+        color,
+      },
     }));
   for (const node of graph.nodes) {
     const isWriting = node.id === writingId;
@@ -62,18 +72,33 @@ export function toCanvas(
     const frame = frames.get(node.frameId ?? '');
     const conceptId = existingConcept(node, knowledge);
     nodes.push({
-      ...{ id, type: 'thing', width, height, draggable: !isWriting },
+      id,
+      type: 'thing',
+      width,
+      height,
+      draggable: !isWriting,
       ...(frame && { parentId: frame.id }),
-      position: { x: x - (frame?.x ?? 0), y: y - (frame?.y ?? 0) },
+      position: {
+        x: x - (frame?.x ?? 0),
+        y: y - (frame?.y ?? 0),
+      },
       data: {
-        ...{ words: lines.join('\n'), shape, color, note, conceptId, isWriting },
+        words: lines.join('\n'),
+        shape,
+        color,
+        note,
+        conceptId,
+        isWriting,
         isLost: link !== undefined && conceptId === null,
       },
     });
   }
   const edges = arrowsOn(graph, knowledge).map(
     ({ id, from, to, isOwnWords, ...arrow }): ArrowEdge => ({
-      ...{ id, type: 'arrow', source: from, target: to },
+      id,
+      type: 'arrow',
+      source: from,
+      target: to,
       data: {
         ...arrow,
         isActive: selectedIds.has(from) || selectedIds.has(to),

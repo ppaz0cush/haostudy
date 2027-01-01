@@ -94,7 +94,7 @@ export function gatherValues<T extends object>(record: T, fields: Fields): Parti
     if (isEmptyValue(value)) delete values[id];
     else values[id] = value;
   }
-  return { ...Object.fromEntries(others), values } as object as Partial<T>;
+  return { ...Object.fromEntries(others), values } as object;
 }
 
 /** A whole record that has nothing but these properties. `like` says whether records of its kind have fields of the user at all. */

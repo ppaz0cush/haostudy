@@ -52,7 +52,7 @@ Real, but not worth an interruption. Fix them when working on the same place.
 
 ## Technical debt
 
-- **Tests:** [what is missing](testing.md#testing) since Tech and Life.
+- **Tests:** [what is missing](testing.md#what-is-behind-since-tech-and-life) since Tech and Life.
 - Never tried for real: signing in with ChatGPT, Claude and Grok by an agent, because the tests only imitate them (`server/connect/connect.test.ts`; the user himself has connected an AI since 2026-12-28), pasting from the user's own Notion and Google Docs, and installing the app as a window.
 - `@cloudflare/vite-plugin` 2 needs another configuration ([libraries](libraries.md#held-back-on-purpose)).
 - A backup reads every file into memory, about five times the size of the archive (`tools/backup`). Worth changing when an archive passes 1 GB.

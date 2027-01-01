@@ -12,7 +12,7 @@ export type NodeShape = (typeof NODE_SHAPES)[number];
 
 export const DEFAULT_NODE_SIZE = { width: 160, height: 42 } as const;
 /** What the line breaks of a title need. Nothing without any: lines that are wrapped have always fitted somehow. */
-export const heightOfLines = (title: string): number => {
+const heightOfLines = (title: string): number => {
   const lines = shownLines(title);
   return lines > 1 ? 10 + lines * 17 : 0;
 };

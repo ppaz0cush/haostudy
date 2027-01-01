@@ -14,7 +14,7 @@ export const cellContent = (cell: DocTable['rows'][number]['cells'][number]): Do
   Array.isArray(cell) ? cell : cell.content;
 
 /** What a block says itself, without its notes and the blocks inside of it: one line, or one for each row of a table. */
-export function textLinesOf(block: DocBlock): string[] {
+function textLinesOf(block: DocBlock): string[] {
   if (isTable(block.content)) {
     return block.content.rows.map((row) =>
       row.cells.map((cell) => inlineToText(cellContent(cell))).join(' | '),

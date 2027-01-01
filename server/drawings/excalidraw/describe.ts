@@ -190,7 +190,9 @@ export function tellElements(content: DrawingContent, titleOf: TitleOf): string[
             : from && place.x === undefined
               ? ''
               : `(${x + width}, ${y + height})`,
-          ...{ sign: signOf(arrow), words, note },
+          sign: signOf(arrow),
+          words,
+          note,
           more: [
             ...(color ? [color] : []),
             ...more.filter((one) => one !== HEAD_AT_ITS_START && one !== HEADS_AT_BOTH_ENDS),

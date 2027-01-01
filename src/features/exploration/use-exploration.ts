@@ -148,7 +148,10 @@ export function useExploration({
     ).map(({ line, from, to, bend }) => {
       const kind = types.get(line.typeId);
       return {
-        ...{ id: line.id, type: 'arrow', source: from, target: to },
+        id: line.id,
+        type: 'arrow',
+        source: from,
+        target: to,
         data: {
           words: line.label || (kind?.name ?? 'related to'),
           color: kind?.color ?? 'gray',

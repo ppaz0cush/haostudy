@@ -76,7 +76,7 @@ function toNode(
       side,
       tone,
       isUntitled: !branch.text && !target,
-      conceptId: target?.title == null ? null : target.id,
+      conceptId: target && target.title !== null ? target.id : null,
       note: branch.note,
       hint: title && title !== lines.join(' ') ? title : undefined,
       below: branchesIn(branch).length - 1,

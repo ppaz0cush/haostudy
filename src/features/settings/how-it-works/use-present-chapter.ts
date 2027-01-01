@@ -10,18 +10,23 @@ export function usePresentChapter(ids: readonly string[]): string {
   const chosen = ids.find((id) => `#${id}` === hash) ?? ids[0]!;
   /** Which one he has scrolled to since. A short chapter at the end cannot come up to the line, so a chosen one is the present one until then. */
   const [read, setRead] = useState({ key, id: chosen });
-  const isByUser = useRef(false);
+  /** The visit in which he has moved himself. */
+  const movedIn = useRef<string | null>(null);
 
-  const goThere = useEffectEvent(() => {
-    isByUser.current = false;
+  const goThere = useEffectEvent((visit: string) => {
+    if (movedIn.current === visit) return;
     const chapter = document.getElementById(chosen);
     chapter?.scrollIntoView();
     if (hash) chapter?.focus({ preventScroll: true });
   });
-  // The key as well: he can choose the same one again after scrolling away.
-  useEffect(() => goThere(), [key, hash]);
+  // By the key of the address, because he can choose the same one again after scrolling away.
+  useEffect(() => goThere(key), [key]);
+  const moved = useEffectEvent(() => {
+    movedIn.current = key;
+  });
 
   const look = useEffectEvent((area: HTMLElement) => {
+    if (movedIn.current !== key) return;
     const isAtEnd = area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
     const id = isAtEnd
       ? ids.at(-1)
@@ -32,13 +37,11 @@ export function usePresentChapter(ids: readonly string[]): string {
   });
   useEffect(() => {
     let frame = 0;
-    const begin = () => {
-      isByUser.current = true;
-    };
+    const begin = () => moved();
     const scroll = ({ target }: Event) => {
       // The list beside it scrolls as well in a low window.
       const isPage = target instanceof HTMLElement && target.querySelector(`#${ids[0]}`);
-      if (!isByUser.current || !isPage) return;
+      if (!isPage) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => look(target));
     };

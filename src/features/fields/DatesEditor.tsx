@@ -137,18 +137,21 @@ const DateInput = ({
   value: string;
   onChange: (value: string) => void;
   autoFocus: boolean;
-}) => (
-  <label className="grid grid-cols-[4.5rem_1fr] items-center">
-    <span className="text-fg-muted">{label}</span>
-    <Input
-      type="datetime-local"
-      autoFocus={autoFocus}
-      max={toField(new Date().toISOString())}
-      value={value}
-      onChange={({ target }) => onChange(target.value)}
-    />
-  </label>
-);
+}) => {
+  const [latest] = useState(() => toField(new Date().toISOString()));
+  return (
+    <label className="grid grid-cols-[4.5rem_1fr] items-center">
+      <span className="text-fg-muted">{label}</span>
+      <Input
+        type="datetime-local"
+        autoFocus={autoFocus}
+        max={latest}
+        value={value}
+        onChange={({ target }) => onChange(target.value)}
+      />
+    </label>
+  );
+};
 
 interface DatesFormProps {
   children: ReactNode;

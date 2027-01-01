@@ -118,12 +118,12 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 
 - **WHEN** a drawing is changed on another computer, and this one hears of it while the canvas is still loading or while a text on it is open
 - **THEN** the change is on the canvas as soon as it is ready or the text is closed
-- **AND** when he has changed something meanwhile, both versions are kept
+- **AND** what he has changed meanwhile is kept
 
 #### Scenario: A drawing was changed in two places
 
-- **WHEN** two versions of a drawing exist, for example after a crash
-- **THEN** both are kept, and the user can look at both before deleting one
+- **WHEN** the same thing in a drawing was changed in two places, for example before a crash
+- **THEN** both versions are kept, and the user can look at both before deleting one
 
 ### Requirement: Nothing is cleaned up on its own
 

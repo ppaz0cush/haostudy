@@ -4,7 +4,6 @@ export { DrawingView } from './DrawingView';
 export { openDrawing, useOpenDrawing } from './drawing-session';
 export { DRAWING_KINDS, loadEngine } from './engines';
 export type { DrawingKind } from './engine';
-export { LinkBar } from './LinkBar';
 export { StepInTextContext } from './step-in-text';
 export { fit as fitWords, suggestSize, TEXT as NODE_TEXT } from './graph/sizes';
 export { lineMenu, showLineNote } from './nodes/lines';

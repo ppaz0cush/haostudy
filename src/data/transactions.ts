@@ -145,10 +145,11 @@ function stageContents(): Contents & { steps: () => ContentStep[] } {
   };
 }
 
-function apply(step: ContentStep): void {
-  if (step.kind === 'drawing') saveDrawing(step.id, step.after, basedOn(step.before));
-  else if (step.kind === 'text') saveDocument(step.id, [...step.after], step.before);
-  else saveDocument(step.id, [...step.after]);
+function apply(content: ContentStep): void {
+  const { kind, id } = content;
+  if (kind === 'drawing') saveDrawing(id, content.after, basedOn(content.before));
+  else if (kind === 'text') saveDocument(id, [...content.after], content.before);
+  else saveDocument(id, [...content.after]);
 }
 const basedOn = (content: DrawingContent) => ({ basedOn: content, newFiles: [] });
 

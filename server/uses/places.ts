@@ -33,12 +33,6 @@ export const USE_COUNTS = `SELECT concept_id, count(*) AS number FROM (
     UNION ALL SELECT target_id FROM relationships WHERE workspace_id = ${CURRENT_WORKSPACE}
   ) GROUP BY concept_id`;
 
-/** Whether the concept `t` is used in more places than this. “Less than 3” is “not more than 2”. */
-export const isUsedMoreThan = (number: number): Condition => ({
-  sql: `t.id IN (SELECT concept_id FROM (${USE_COUNTS}) WHERE number > ?)`,
-  values: [number],
-});
-
 /** Whether the concept `t` has a drawing on its page, of any kind or of this one, such as `GRAPH_FORMAT`. */
 export const hasDrawing = (format?: string): Condition => ({
   sql: `EXISTS (SELECT 1 FROM uses u CROSS JOIN json_each(u.drawing_ids) shown

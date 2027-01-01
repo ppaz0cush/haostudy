@@ -37,21 +37,26 @@ const BEFORE = ['haostudy', 'haostudy-draft', 'haostudy-wiki'] as const;
 const DATA_PATH = 'data.json';
 
 const records = z.array(z.looseObject({ id: z.string() }));
-const attachment = { id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() };
-const content = {
+/** An archive with the records in one file and every image as a file of its own. */
+const archive = z.object({
   app: z.enum([...Object.values(BACKUP_APPS), ...BEFORE]),
   schemaVersion: z.number(),
   exportedAt: z.string(),
   collections: z.record(z.string(), records),
   documents: records,
   drawings: records.default([]),
+  attachments: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      mimeType: z.string(),
+      size: z.number(),
+      createdAt: z.string(),
+      path: z.string(),
+    }),
+  ),
   /** Ones that are damaged must not keep the knowledge from being restored. */
   settings: z.record(z.string(), z.unknown()).catch({}),
-};
-/** An archive with the records in one file and every image as a file of its own. */
-const archive = z.object({
-  ...content,
-  attachments: z.array(z.object({ ...attachment, createdAt: z.string(), path: z.string() })),
 });
 export interface Backup {
   file: Blob;
@@ -137,7 +142,10 @@ export function entriesOfBackup(
     collections,
     documents,
     drawings,
-    attachments: attachments.map(({ blob: _, ...file }) => ({ ...file, path: pathInBackup(file) })),
+    attachments: attachments.map((attachment) => {
+      const { blob: _, ...file } = attachment;
+      return { ...file, path: pathInBackup(file) };
+    }),
     settings,
   };
   return [

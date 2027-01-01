@@ -62,13 +62,13 @@ export const restorePage = (
       revision === undefined ? null : await findVersion(db, 'documents', documentId, revision);
     const wanted: readonly { id: Id; revision: number | null; drawnAt?: IsoDateTime }[] =
       chosen ?? (await findDrawingsThen(db, workspaceId, documentId, revision!));
-    const drawings: { then: WireRecords['drawings']; drawnAt: IsoDateTime | undefined }[] = [];
+    const drawings: { old: WireRecords['drawings']; drawnAt: IsoDateTime | undefined }[] = [];
     for (const { id, revision: drawn, drawnAt } of wanted) {
       if (drawn === null) continue;
-      const then = await readEarlier(db, workspaceId, 'drawings', id, drawn);
-      drawings.push({ then, drawnAt });
+      const old = await readEarlier(db, workspaceId, 'drawings', id, drawn);
+      drawings.push({ old, drawnAt });
     }
-    const ids = drawings.map(({ then }) => then.id);
+    const ids = drawings.map(({ old }) => old.id);
     const present = await readRevisions(db, workspaceId, ids);
     const text = textBack(editor, given, earlier?.blocks ?? null, version);
     return {
@@ -76,13 +76,13 @@ export const restorePage = (
       since,
       load: [...text.load, withIds('drawings', ids), pictureOf(ids)],
       change: (copy) => {
-        const replaced = drawings.flatMap(({ then, drawnAt }) => {
-          const { id } = then;
+        const replaced = drawings.flatMap(({ old, drawnAt }) => {
+          const { id } = old;
           const now = copy.get('drawings', id);
           const replacedRevision = present.get(id);
           if (!now || replacedRevision === undefined) return [];
           requireVersion(now.updatedAt, drawnAt);
-          if (!putDrawingBack(copy, then)) return [];
+          if (!putDrawingBack(copy, old)) return [];
           const { updatedAt } = copy.get('drawings', id)!;
           return [{ id, revision: replacedRevision, drawnAt: updatedAt }];
         });

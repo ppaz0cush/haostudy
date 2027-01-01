@@ -41,7 +41,7 @@ const content = {
   fields: valuesField,
 };
 
-export const ONLY_HE_RATES =
+const ONLY_HE_RATES =
   'Nobody but the user sets the status, because it says how good he finds the page. Say what is missing there, or that it looks complete, and let him change it in the app, in the table or on the page of the concept';
 
 /** What only the user fills in, and why. */
@@ -237,21 +237,20 @@ export const conceptChangeSchema = named(
   { priority: 'high' },
 );
 export type ConceptChange = z.output<typeof conceptChangeSchema>;
-/** For the tool, which takes both in one. */
-export const conceptContent = { ...conceptChangeSchema.shape };
+
 export { REFUSED as REFUSED_FIELDS };
 
 export const toConcept = (
   { version, value }: Found<'concepts'>,
   known: Omit<KnownToPrograms, 'topics'>,
 ): ConceptAnswer => {
-  const type = known.choices.get(value.typeId ?? '');
+  const itsType = known.choices.get(value.typeId ?? '');
   return {
     id: value.id,
     version,
     title: value.title,
-    type: type ? nameOfChoice(known, type) : null,
-    typeId: type?.id ?? null,
+    type: itsType ? nameOfChoice(known, itsType) : null,
+    typeId: itsType?.id ?? null,
     topicIds: [...value.topicIds],
     status: value.status,
     priority: value.priority,

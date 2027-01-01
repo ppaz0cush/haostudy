@@ -42,13 +42,15 @@ export function MapPicture({
   const look = lookOf(map, knowledge);
   const placed = layout(map, look);
   const bounds = boundsOf(placed);
-  const [width, height] = [bounds.width + 2 * PADDING, bounds.height + 2 * PADDING].map(Math.ceil);
+  const [fullWidth, fullHeight] = [bounds.width + 2 * PADDING, bounds.height + 2 * PADDING].map(
+    Math.ceil,
+  );
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width={width}
-      height={height}
-      viewBox={`${bounds.x - PADDING} ${bounds.y - PADDING} ${width} ${height}`}
+      width={fullWidth}
+      height={fullHeight}
+      viewBox={`${bounds.x - PADDING} ${bounds.y - PADDING} ${fullWidth} ${fullHeight}`}
       fontFamily={FONT}
       // In a text, BlockNote takes the width away from every picture like this one.
       className="h-auto! w-full!"
@@ -71,7 +73,7 @@ export function MapPicture({
             y={y}
             name={look.wordsOf(branch)}
             note={branch.note}
-            conceptId={target?.title == null ? null : target.id}
+            conceptId={target && target.title !== null ? target.id : null}
             colors={colors}
             {...(onNote && {
               onNote: (anchor, isWriting) => onNote(branch.id, anchor, isWriting),
