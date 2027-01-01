@@ -64,6 +64,8 @@ const firstLine = (text: string): string =>
     .find(Boolean) ?? '(no name)';
 
 const openPage = (path: string) => (newTab: boolean) => (newTab ? openTab(path) : goTo(path));
+/** For every result that is a concept, wherever its words were found. */
+const explore = (id: Id) => openPage(routes.explore(id));
 
 /** How a concept looks in the list: its name, its type and its topics. */
 function useConceptLook() {
@@ -122,6 +124,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
         if (newTab) openTab(routes.concept(concept.id));
         else openConcept(concept.id);
       },
+      explore: explore(concept.id),
     };
   };
   if (!query) {
@@ -187,6 +190,7 @@ export function useTextResults(found: TextSearch | null, titles: readonly Result
           else if (drawingId) openConcept(item.id, { show: 'full', blockId, drawingId });
           else openConcept(item.id, { blockId });
         },
+        explore: explore(item.id),
       },
     ];
   });

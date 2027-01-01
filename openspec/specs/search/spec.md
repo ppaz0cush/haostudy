@@ -23,6 +23,11 @@ accents, only the beginning of a word, several words in any order.
 - **WHEN** the user chooses a concept
 - **THEN** it opens in the side panel on top of the current page
 
+#### Scenario: Explore a result
+
+- **WHEN** the user clicks "Explore" at the right of a concept that was found, by its name or by what is in it, or presses Alt+Enter on it
+- **THEN** the search closes, and the exploration of this concept opens
+
 #### Scenario: Words inside of a page
 
 - **WHEN** the words are only on the page of a concept
