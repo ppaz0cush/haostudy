@@ -33,7 +33,7 @@ published and the website stays as it is. When several changes arrive together, 
 when the website has it, about three minutes after the merge: "Deploy" is green, and `/api/v1/health` there names its commit or a later one.
 
 It builds the app, copies the database into `haostudy-backups`, tries the migrations with that copy, applies them, publishes the app, and opens it like a visitor: is it
-the expected version, is it protected, does it refuse strangers? Last comes the public address of Render, which is looked at in the same way. It says what it does and prints nothing private. All of it takes one to two minutes. The
+the expected version, is it protected, does it refuse strangers? Last comes the public address of Render, which is looked at in the same way, and whether private pages can save there what is ticked in them. It says what it does and prints nothing private. All of it takes one to two minutes. The
 last part of that is waiting: for some seconds, only a part of Cloudflare's computers has the new version. Single files can need up to a minute
 longer. A page that stays empty in that minute works as soon as it is loaded again, because no browser remembers that a file was missing.
 

@@ -70,6 +70,47 @@ nothing of HaoStudy.
 - **WHEN** a script of another page at that address, public or private, asks for a private page, puts it into a frame or opens it in a window while this browser can open it
 - **THEN** it gets nothing of it
 
+### Requirement: A private page remembers
+
+What the user ticks, chooses and writes in a private page SHALL be there again on every computer, whether the page keeps it itself in `localStorage` or does nothing for that. It SHALL be saved a moment after each change, apart from the HTML, and the HTML SHALL never change by that. Passwords, files and search fields SHALL NOT be remembered. Each page SHALL have
+room for 200,000 letters. Nothing of it SHALL be in a page that is public, or in what is downloaded.
+
+#### Scenario: A roadmap from an AI
+
+- **WHEN** the user ticks steps in a page, closes it, and opens it on another computer
+- **THEN** the same steps are ticked, and its progress bar shows that
+
+#### Scenario: A longer version
+
+- **WHEN** the HTML is replaced by a version with more steps and other numbers in it
+- **THEN** the steps with the same words are still ticked, and the new ones are not
+
+#### Scenario: A page that begins anew each day
+
+- **WHEN** a page keeps itself what is ticked, and shows it as empty, such as a habit tracker on the next day
+- **THEN** nothing of the day before is ticked
+
+#### Scenario: The page is reset
+
+- **WHEN** the user presses a button of the page that takes all ticks away
+- **THEN** they are gone after the next time it is opened as well
+
+#### Scenario: Two computers
+
+- **WHEN** the user ticks something on two computers on which the page is open
+- **THEN** both are kept, and a page that was open before shows both after he comes back to it
+
+#### Scenario: No connection
+
+- **WHEN** a change cannot be saved
+- **THEN** the page says so quietly, tries again until it works, and the browser asks before the tab is closed
+
+#### Scenario: Deleting, and making it public
+
+- **WHEN** a private page is deleted
+- **THEN** what it remembers is deleted with it
+- **AND** when it is made public instead, it comes without all that, and has it again once it is private
+
 ### Requirement: The list
 
 `/render` SHALL list all pages behind the password of the app, the newest first, with title, link, access, size and dates. Active and archived pages SHALL be apart. Archiving SHALL only tidy the list.
@@ -117,7 +158,7 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 
 ### Requirement: Changing and deleting
 
-The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. In the app, nothing SHALL bring back HTML that was replaced or a page that was deleted, so it SHALL ask before both.
+The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. What a private page remembers SHALL stay when its HTML is replaced. In the app, nothing SHALL bring back HTML that was replaced or a page that was deleted, so it SHALL ask before both.
 
 #### Scenario: Another link
 

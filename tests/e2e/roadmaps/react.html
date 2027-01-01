@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>React Roadmap Tracker</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"
+    ></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const e = React.createElement;
+      const TOPICS = ['Spring Boot basics', 'Transactions', 'Testing with Testcontainers'];
+
+      function App() {
+        const [done, setDone] = React.useState({});
+        const [goal, setGoal] = React.useState('');
+        const [level, setLevel] = React.useState('mid');
+        const count = TOPICS.filter((topic) => done[topic]).length;
+        return e(
+          'main',
+          null,
+          e('h1', null, 'Roadmap Tracker'),
+          e('progress', { max: TOPICS.length, value: count }),
+          e('p', { id: 'count' }, `${count} / ${TOPICS.length} completed`),
+          TOPICS.map((topic) =>
+            e(
+              'label',
+              { key: topic, style: { display: 'block' } },
+              e('input', {
+                type: 'checkbox',
+                checked: !!done[topic],
+                onChange: (event) => setDone({ ...done, [topic]: event.target.checked }),
+              }),
+              ' ',
+              topic,
+            ),
+          ),
+          e(
+            'label',
+            null,
+            'My goal ',
+            e('input', { value: goal, onChange: (event) => setGoal(event.target.value) }),
+          ),
+          e('p', { id: 'goal' }, goal ? `Goal: ${goal}` : 'No goal yet'),
+          e(
+            'label',
+            null,
+            'Level ',
+            e(
+              'select',
+              { value: level, onChange: (event) => setLevel(event.target.value) },
+              ['junior', 'mid', 'senior'].map((one) => e('option', { key: one }, one)),
+            ),
+          ),
+          e('p', { id: 'level' }, level),
+        );
+      }
+      ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+    </script>
+  </body>
+</html>

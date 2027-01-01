@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { create } from 'zustand';
 import type { NewRenderPage, RenderPage, RenderPageChange, RenderPages } from '@/contract';
+import { isPageLink } from '@/domain';
 import { mapInParallel } from '@/shared/lib/parallel';
 import { connection } from './account';
 import { RequestError } from './server/connection';
@@ -85,6 +86,8 @@ export async function findRenderPage(page: string): Promise<string> {
     .slice(1)
     .toLowerCase()
     .replace(/\.html?$/, '');
+  // Such as a link that somebody has cut off.
+  if (!isPageLink(link)) throw new RequestError('not_found', 'There is no page with this link');
   const { url } = await connection.send<{ url: string }>('POST', '/render/open', { link });
   const found = new URL(url);
   for (const [name, value] of asked.searchParams) found.searchParams.append(name, value);

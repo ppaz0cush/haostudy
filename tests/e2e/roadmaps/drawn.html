@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lộ trình Redis</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      .done {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+      .tabs button.active {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Lộ trình Redis 🎯</h1>
+    <div class="tabs" id="tabs"></div>
+    <p id="summary"></p>
+    <div id="list"></div>
+    <script>
+      const weeks = [
+        {
+          name: 'Tuần 1',
+          tasks: [
+            { id: 'w1-1', text: 'Cấu trúc dữ liệu: String, Hash, List' },
+            { id: 'w1-2', text: 'Persistence: RDB và AOF' },
+            { id: 'w1-3', text: 'Cache-aside, TTL' },
+          ],
+        },
+        {
+          name: 'Tuần 2',
+          tasks: [
+            { id: 'w2-1', text: 'Redis Cluster' },
+            { id: 'w2-2', text: 'Distributed lock (Redlock)' },
+          ],
+        },
+      ];
+      const state = {};
+      let current = 0;
+
+      function render() {
+        document.getElementById('tabs').innerHTML = weeks
+          .map(
+            (week, i) =>
+              `<button class="${i === current ? 'active' : ''}" onclick="current = ${i}; render()">${week.name}</button>`,
+          )
+          .join(' ');
+        document.getElementById('list').innerHTML =
+          `<h2>${weeks[current].name}</h2>` +
+          weeks[current].tasks
+            .map(
+              (task) => `
+        <div class="task ${state[task.id] ? 'done' : ''}">
+          <input type="checkbox" id="${task.id}" ${state[task.id] ? 'checked' : ''} onchange="toggle('${task.id}')">
+          <label for="${task.id}">${task.text}</label>
+        </div>`,
+            )
+            .join('');
+        const all = weeks.flatMap((week) => week.tasks);
+        const done = all.filter((task) => state[task.id]).length;
+        document.getElementById('summary').textContent = `Hoàn thành ${done}/${all.length}`;
+      }
+      function toggle(id) {
+        state[id] = !state[id];
+        render();
+      }
+      render();
+    </script>
+  </body>
+</html>

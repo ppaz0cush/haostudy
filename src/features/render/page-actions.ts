@@ -79,7 +79,7 @@ export async function setPublic(pages: readonly RenderPage[], isPublic: boolean)
     title: `${sayPages(changed)} ${isOne ? 'is' : 'are'} ${isPublic ? 'public' : 'private'} now`,
     ...(isPublic
       ? {
-          description: `Everybody who has ${isOne ? 'the link' : 'a link'} can open ${isOne ? 'it' : 'that page'}, without a password.`,
+          description: `Everybody who has ${isOne ? 'the link' : 'a link'} can open ${isOne ? 'it' : 'that page'}, without a password. What somebody ticks there is not remembered.`,
           action: {
             label: isOne ? 'Copy link' : 'Copy links',
             onClick: () => void copyLink(changed.map((page) => ({ ...page, isPublic }))),
@@ -112,7 +112,7 @@ export async function deletePages(pages: readonly RenderPage[]): Promise<void> {
   const isOne = pages.length === 1;
   const isSure = await confirm({
     title: isOne ? `Delete “${first.title}” for good?` : `Delete ${pages.length} pages for good?`,
-    description: `Nobody can open ${isOne ? 'its link' : 'their links'} any more, and nothing brings ${isOne ? 'it' : 'them'} back. If you may need ${isOne ? 'it' : 'them'} again, download ${isOne ? 'it' : 'them'} first.`,
+    description: `Nobody can open ${isOne ? 'its link' : 'their links'} any more, and nothing brings ${isOne ? 'it' : 'them'} back, nor what you have ticked there. If you may need ${isOne ? 'it' : 'them'} again, download ${isOne ? 'it' : 'them'} first.`,
     confirmLabel: 'Delete',
     danger: true,
   });

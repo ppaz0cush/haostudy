@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Backend Interview Roadmap</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --fg: #111;
+      }
+      [data-theme='dark'] {
+        --bg: #111;
+        --fg: #eee;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Backend Interview Roadmap</h1>
+    <button id="theme">Toggle theme</button>
+    <button id="reset">Reset progress</button>
+    <p>Progress: <strong id="percent">0%</strong></p>
+    <div id="roadmap"></div>
+    <label>Notes<br /><textarea id="notes" rows="5" cols="60"></textarea></label>
+    <script>
+      const STORAGE_KEY = 'backend-roadmap-v1';
+      const sections = {
+        Java: ['Collections', 'Concurrency', 'JVM memory'],
+        'System design': ['Load balancing', 'Caching', 'Message queues'],
+      };
+      let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (!data.done) data = { done: [], notes: '' };
+      const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+      const root = document.getElementById('roadmap');
+      for (const [title, items] of Object.entries(sections)) {
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${title}</h2>`;
+        for (const item of items) {
+          const label = document.createElement('label');
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.checked = data.done.includes(item);
+          box.addEventListener('change', () => {
+            data.done = box.checked
+              ? [...data.done, item]
+              : data.done.filter((one) => one !== item);
+            save();
+            update();
+          });
+          label.append(box, ' ' + item, document.createElement('br'));
+          section.append(label);
+        }
+        root.append(section);
+      }
+      function update() {
+        const total = Object.values(sections).flat().length;
+        document.getElementById('percent').textContent =
+          Math.round((data.done.length / total) * 100) + '%';
+      }
+      const notes = document.getElementById('notes');
+      notes.value = data.notes;
+      notes.addEventListener('input', () => {
+        data.notes = notes.value;
+        save();
+      });
+      document.documentElement.dataset.theme = localStorage.theme ?? 'light';
+      document.getElementById('theme').onclick = () => {
+        localStorage.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = localStorage.theme;
+      };
+      document.getElementById('reset').onclick = () => {
+        if (!confirm('Reset all progress?')) return;
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();
+      };
+      update();
+    </script>
+  </body>
+</html>

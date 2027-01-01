@@ -9,9 +9,8 @@ import { publicAddress } from '../public/address';
 import { findPublic } from '../public/links';
 import { ApiError } from '../http/errors';
 import { addPage, changePage, listPages, removePage } from './pages';
+import { createTicket, TICKET_IN_ADDRESS } from './passes';
 import { addPageFor, changePageFor, ONLY_HE_PUBLISHES, removePageFor } from './programs';
-import { createTicket } from './passes';
-import { TICKET_IN_ADDRESS } from './private';
 import { newPageSchema, pageChangeSchema, renderPageSchema, renderPagesSchema } from './schema';
 
 const tags = ['Render'];

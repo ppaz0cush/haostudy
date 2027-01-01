@@ -5,6 +5,7 @@
     "src/main.tsx",
     "src/render.tsx",
     "src/reader.tsx",
+    "src/page-script/index.ts",
     "src/features/*/pages.ts",
     "src/data/testing-costs.ts",
     "src/data/testing-demo.ts",

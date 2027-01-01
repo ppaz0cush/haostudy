@@ -48,14 +48,14 @@ export const shareConcept = (db: D1Database, id: Id) =>
     )
     .bind(id, nowIso());
 
-/** The same for a page of Render, at the link that it has at that moment. */
-export const makePagePublic = (db: D1Database, id: Id) =>
+/** The same for a page of Render, at the link that it has at that moment. With a checksum, only when it has this HTML: nothing is public of a change that was refused. */
+export const makePagePublic = (db: D1Database, id: Id, sha256?: string) =>
   db
     .prepare(
       `INSERT INTO public_links (link, kind, target_id, since) SELECT p.link, 'render', p.id, ?2 FROM render_pages p
-       WHERE p.id = ?1 AND NOT EXISTS (SELECT 1 FROM public_links l WHERE l.link = p.link AND l.kind = 'render' AND l.target_id = p.id)`,
+       WHERE p.id = ?1 AND p.sha256 = coalesce(?3, p.sha256) AND NOT EXISTS (SELECT 1 FROM public_links l WHERE l.link = p.link AND l.kind = 'render' AND l.target_id = p.id)`,
     )
-    .bind(id, nowIso());
+    .bind(id, nowIso(), sha256 ?? null);
 
 export const makePagePrivate = (db: D1Database, id: Id) =>
   db

@@ -724,13 +724,13 @@ it('the door has the program of the page, and no other file of the app', async (
   expect(await ask('/assets/reader-1.js')).toBe(200);
   expect(await ask('/assets/none.js')).toBe(404);
   for (const path of [
-    '/index.html',
+    '/index',
     '/render',
     '/reader',
     '/favicon.svg',
     '/assets/',
-    '/assets/../index.html',
-    '/assets/%2e%2e/index.html',
+    '/assets/../index',
+    '/assets/%2e%2e/index',
   ]) {
     expect(await ask(path), path).toBe(404);
   }

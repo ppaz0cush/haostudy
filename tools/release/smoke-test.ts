@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { NOTHING_HERE } from '../../server/public/notice.ts';
+import { MEMORY_PATH } from '../../src/domain/remembered.ts';
 import { renderAddress } from './configuration.ts';
 
 /** Cloudflare refuses programs that do not say who they are. */
@@ -137,16 +138,21 @@ export async function checkRender(address: URL, pause = RENDER_PAUSE): Promise<v
 }
 
 async function findProblemOfRender(address: URL): Promise<string | null> {
-  for (const path of ['/', '/api/v1/health']) {
-    try {
-      const answer = await fetch(new URL(path, address), { headers: HEADERS, redirect: 'manual' });
+  const ask = (path: string, init?: RequestInit) =>
+    fetch(new URL(path, address), { headers: HEADERS, redirect: 'manual', ...init });
+  try {
+    for (const path of ['/', '/api/v1/health']) {
+      const answer = await ask(path);
       const isRight = answer.status === 404 && (await answer.text()).includes(NOTHING_HERE);
       if (!isRight) return `${path} is answered with ${answer.status}`;
-    } catch (error) {
-      return reasonOf(error);
     }
+    // Private pages save there what he ticks. This is refused, because it has no token, but in a way that a page can hear.
+    const { status, headers } = await ask(MEMORY_PATH, { method: 'POST', body: '{}' });
+    const isHeard = headers.get('Access-Control-Allow-Origin') === '*';
+    return status === 404 && isHeard ? null : 'private pages cannot save what he ticks in them';
+  } catch (error) {
+    return reasonOf(error);
   }
-  return null;
 }
 
 async function waitForVersion(

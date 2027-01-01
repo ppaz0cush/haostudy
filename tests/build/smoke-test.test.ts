@@ -145,11 +145,13 @@ it('says that there is no such address, instead of calling the version wrong', a
 });
 
 describe('the public address of Render', () => {
+  const SAVING = { '/.memory': [404, '{}', { 'Access-Control-Allow-Origin': '*' }] } satisfies Record<string, Answer>; // prettier-ignore
+
   it('is waited for, because it is new once', async () => {
     const nothing: Answer = [404, await nothingHere().text()];
     let asked = 0;
     const answer = (): Answer => (++asked < 3 ? [404, 'There is nothing here yet'] : nothing);
-    await checkRender(await start({ '/': answer, '/api/v1/health': nothing }), 0);
+    await checkRender(await start({ '/': answer, '/api/v1/health': nothing, ...SAVING }), 0);
     expect(asked).toBe(3);
   });
 
@@ -160,6 +162,12 @@ describe('the public address of Render', () => {
     server!.close();
     const alone = checkRender(await start({ '/': [503, 'cannot be shown'] }), 0);
     await expect(alone).rejects.toThrow('/ is answered with 503');
+  });
+
+  it('is wrong when private pages cannot save there', async () => {
+    const nothing: Answer = [404, await nothingHere().text()];
+    const refused = checkRender(await start({ '/': nothing, '/api/v1/health': nothing }), 0);
+    await expect(refused).rejects.toThrow('private pages cannot save');
   });
 
   it('is never named, because the logs are public', async () => {

@@ -309,7 +309,7 @@ export const CHAPTERS: readonly Chapter[] = [
           <b>Deleting a topic, a folder or a table view</b> deletes no concept.
         </li>
         <li>
-          <b>A page in Render is private</b> until you make it public, also in the archive.
+          <b>A page in Render is private</b> and remembers what you tick, until you make it public.
         </li>
         <li>
           <b>Only you, no AI:</b> draw, share and delete for good. It changes the rest when you ask
