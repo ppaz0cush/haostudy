@@ -26,7 +26,7 @@ const FEATURE_DEPENDENCIES = {
   render: [],
   search: ['fields'],
   // The page “How it works” shows what the others have.
-  settings: ['account', 'documents', 'drawings', 'fields', 'practice', 'tables'],
+  settings: ['account', 'documents', 'drawings', 'fields', 'practice'],
   tables: ['concepts', 'documents', 'fields'],
 };
 

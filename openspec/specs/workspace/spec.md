@@ -164,12 +164,17 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 
 ### Requirement: How it works
 
-The settings SHALL begin with a page that explains the app in simple words, short sentences and pictures, for each workspace only what it has. It SHALL say only what is true in the running version.
+The settings SHALL begin with a page for looking up what the user has forgotten: a diagram of the words of the app, and below it short lists of signs, rules and ways to do something, in simple words and for each workspace only what it has. It SHALL stay short, about 600 words besides the diagram, and say only what is true in the running version.
 
 #### Scenario: Something forgotten
 
-- **WHEN** the user has forgotten what a line, a status or a field is
-- **THEN** he finds it on this page, and "Add example content" and the help lead to it
+- **WHEN** the user has forgotten what a word, a sign or a status means, or how something is done that is not visible at once
+- **THEN** he finds it on this page within seconds, and Ctrl+K leads to it
+
+#### Scenario: A word of the app
+
+- **WHEN** the user clicks a card in the diagram
+- **THEN** one sentence says what it is, and only what belongs to it stays clear
 
 ### Requirement: A window of its own
 

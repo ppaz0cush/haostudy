@@ -73,8 +73,8 @@ behind it gives way first (`PageHeader`).
 - **Everything** can also be done by an AI that is connected: with a tool (`server/ai/README.md`), under a name that the user knows from the screen. Changes that an AI makes
   can be taken back as one.
 - **Everything is in both workspaces,** without any work, unless the user asks to hide it in one. Only what is about practice and its results asks `IS_PRACTICED` (`src/shared/config/space.ts`), because Life has none.
-- **The page "How it works"** in the settings says what is true now, in simple words: what is new or works in another way is in
-  `src/features/settings/how-it-works/chapters.tsx` as well.
+- **The page "How it works"** in the settings is for looking something up that he has forgotten. What is new and not visible at once, or works in another way, is in
+  `src/features/settings/how-it-works/chapters.tsx` as well, in one short line, for which another one goes.
 - **What only the server knows,** such as the history, says that it needs a connection. Everything else goes on without one.
 
 ## Keyboard

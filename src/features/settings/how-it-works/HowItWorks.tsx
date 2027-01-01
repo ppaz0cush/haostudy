@@ -3,9 +3,7 @@ import { cn } from '@/shared/lib/cn';
 import { CHAPTERS } from './chapters';
 import { usePresentChapter } from './use-present-chapter';
 
-const IDS = CHAPTERS.map(({ id }) => id);
-
-/** For somebody who has forgotten something about the app: what everything is called, and what it does. Only in Tech and Life. */
+/** For looking something up that he has forgotten. */
 export const HowItWorks = () => (
   <>
     {CHAPTERS.map(({ id, title, Content }) => (
@@ -15,7 +13,7 @@ export const HowItWorks = () => (
         aria-label={title}
         // So that the arrow keys scroll it, and Tab goes on in it, after it was chosen in the list.
         tabIndex={-1}
-        className="mb-11 scroll-mt-11 text-lg outline-none [&_b]:font-semibold [&>p]:mb-3 [&>ul]:mb-3 [&>ul]:list-disc [&>ul]:space-y-1 [&>ul]:pl-5 [&>ul]:marker:text-fg-faint"
+        className="mb-9 scroll-mt-11 outline-none [&_b]:font-semibold [&_b]:text-fg [&>ul]:list-disc [&>ul]:space-y-1 [&>ul]:pl-4.5 [&>ul]:text-base [&>ul]:text-fg-muted [&>ul]:marker:text-fg-faint"
       >
         <h2 className="mb-2 text-xl font-semibold">{title}</h2>
         <Content />
@@ -26,7 +24,7 @@ export const HowItWorks = () => (
 
 /** Below its name in the list of settings. */
 export function ChapterList() {
-  const present = usePresentChapter(IDS);
+  const present = usePresentChapter(CHAPTERS);
   return (
     <ul aria-label="Chapters" className="my-1 ml-3.5">
       {CHAPTERS.map(({ id, title }) => (

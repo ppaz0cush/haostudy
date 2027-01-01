@@ -67,7 +67,7 @@ function arrowBetween(from: WordName, to: WordName) {
   };
 }
 
-/** The words of the app as cards, and how they belong together. A click on one shows only what belongs to it. */
+/** The words of the app as cards, and how they belong together. A click on one says what it is, and shows only what belongs to it. */
 export function WordsPicture({ words }: { words: readonly Word[] }) {
   const [chosen, setChosen] = useState<WordName | null>(null);
   const present = new Set(words.map(({ name }) => name));
@@ -79,9 +79,10 @@ export function WordsPicture({ words }: { words: readonly Word[] }) {
   const near = new Set(
     arrows.flatMap(({ from, to }) => (from === chosen || to === chosen ? [from, to] : [])),
   );
+  const shown = words.find(({ name }) => name === chosen);
   const isFar = (name: WordName) => chosen !== null && chosen !== name && !near.has(name);
   return (
-    <div className="@container text-base">
+    <div className="text-base">
       <div className="relative mb-4" style={{ height: 3 * STEP + HEIGHT }}>
         <svg aria-hidden className="absolute inset-0 size-full">
           <defs>
@@ -167,21 +168,15 @@ export function WordsPicture({ words }: { words: readonly Word[] }) {
           );
         })}
       </div>
-      <dl className="gap-6 @xl:columns-2">
-        {words.map(({ name, means }) => (
-          <div
-            key={name}
-            className={cn(
-              'break-inside-avoid rounded-md px-2 py-1',
-              name === chosen && 'bg-accent-soft',
-              isFar(name) && 'opacity-50',
-            )}
-          >
-            <dt className="inline font-semibold">{name}: </dt>
-            <dd className="inline text-fg-muted">{means}</dd>
-          </div>
-        ))}
-      </dl>
+      <p role="status" className="text-fg-muted">
+        {shown ? (
+          <>
+            <b>{shown.name}:</b> {shown.means}
+          </>
+        ) : (
+          'Click a card to see what it is.'
+        )}
+      </p>
     </div>
   );
 }

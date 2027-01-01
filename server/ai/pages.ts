@@ -52,7 +52,7 @@ export const SETTINGS = {
   'how-it-works': {
     title: 'How it works',
     shows:
-      'What everything in the app is called and what it does, in simple words for the user. No tool has it',
+      'What the user looks up when he has forgotten it: the words of the app, signs, rules, and how something is done. No tool has it',
   },
   appearance: { title: 'Appearance', shows: 'How the app looks and behaves. get_settings has it' },
   topics: { title: 'Topics', shows: 'The tree of topics. list_records has it: `kind` topics' },
