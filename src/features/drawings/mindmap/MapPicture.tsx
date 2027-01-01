@@ -1,6 +1,7 @@
 import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
-import type { Colors } from './colors';
-import { FONT, lookOf, targetOf, type Knowledge } from './knowledge';
+import type { Colors } from '../colors';
+import { FONT } from '../text-lines';
+import { lookOf, targetOf, type Knowledge } from './knowledge';
 import {
   boundsOf,
   layout,

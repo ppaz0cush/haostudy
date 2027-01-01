@@ -106,6 +106,9 @@ export interface OnPageProps {
 }
 
 export interface DrawingEditorProps {
+  drawingId: Id;
+  /** The concept on whose page it is. What becomes a concept here gets its topics. Only in Tech and Life, and null when nobody knows it. */
+  pageOf?: Id | null | undefined;
   /** Another value takes the place of what is on the canvas. What the canvas has reported itself must not come back here. */
   content: DrawingContent;
   theme: 'light' | 'dark';
@@ -121,6 +124,13 @@ export interface DrawingEditorProps {
   onPage?: OnPageProps;
   /** Only used by mindmaps. Until it is there, a branch cannot lead to anything new. */
   mapSupport?: MapSupport | undefined;
+}
+
+/** Of a picture on a page that is drawn anew from what is stored and from the knowledge. */
+export interface LivePictureProps {
+  content: DrawingContent;
+  /** Shows the note of something on it. Left out where its signs cannot be used. */
+  onNote?: ((id: string, anchor: Element, isWriting: boolean) => void) | undefined;
 }
 
 interface DrawingPicture {
@@ -146,6 +156,11 @@ export interface DrawingKind {
   empty: DrawingContent;
   /** Its engine is a chunk of its own, because that is large. */
   load: () => Promise<DrawingEngine>;
+  /**
+   * Its picture on a page, for a kind that depends on more than what is stored with it, such as names and lines. Without it, the stored picture is shown. It is loaded with the
+   * app, so it is small.
+   */
+  Picture?: ComponentType<LivePictureProps>;
   /** Where new ones are offered, if not everywhere. One that exists is opened in every workspace. */
   spaces?: readonly Space[];
 }

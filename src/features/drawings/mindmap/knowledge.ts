@@ -2,14 +2,18 @@ import { selectAdjacency, useEntities, type EntityState } from '@/data';
 import {
   branchesIn,
   conceptBranches,
+  conceptOfLink,
   connectionPhrase,
   linkedItem,
+  noteOfLine,
   type Branch,
   type ColorName,
   type Id,
   type LineStyle,
   type Mindmap,
 } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
+import { measure } from '../text-lines';
 import type { Look } from './layout';
 
 /** What a mindmap shows of the knowledge. */
@@ -35,11 +39,18 @@ export interface Target {
   tone: ColorName;
 }
 
+/** In Tech and Life, everything that an address of the app can mean is a concept. */
+const itemOf = (link: string | undefined): Pick<Target, 'type' | 'id'> | null => {
+  if (!link || !IS_NEW) return link ? linkedItem(link) : null;
+  const id = conceptOfLink(link);
+  return id === null ? null : { type: 'concept', id };
+};
+
 export function targetOf(
   { link }: Pick<Branch, 'link'>,
   { concepts, questions, topics }: Knowledge,
 ): Target | null {
-  const item = link ? linkedItem(link) : null;
+  const item = itemOf(link);
   if (!item) return null;
   const found = (item.type === 'concept' ? concepts : questions).get(item.id);
   const tone = topics.get(found?.topicIds[0] ?? '')?.color ?? 'gray';
@@ -59,6 +70,7 @@ export function withPresentTitles(map: Mindmap, knowledge: Knowledge): Mindmap {
 
 /** A line between two branches: a connection of the knowledge, or one that is only drawn. */
 export interface Drawn {
+  note?: string | undefined;
   id: string;
   from: string;
   to: string;
@@ -79,6 +91,8 @@ interface OnMap {
   behindLabels: ReadonlyMap<string, Id>;
 }
 
+const conceptsOn = (map: Mindmap) => conceptBranches(map, IS_NEW ? conceptOfLink : undefined);
+
 const BEND = 34;
 const APART = 26;
 
@@ -87,7 +101,7 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
   const drawn: Drawn[] = [];
   const labels = new Map<string, string>();
   const behindLabels = new Map<string, Id>();
-  const onMap = map.hidesConnections ? new Map<Id, Branch>() : conceptBranches(map);
+  const onMap = map.hidesConnections ? new Map<Id, Branch>() : conceptsOn(map);
   const parents = new Map(
     branchesIn(map.root).flatMap((branch) =>
       branch.children.flatMap((child) => (child.isLoose ? [] : [[child.id, branch.id] as const])),
@@ -122,6 +136,7 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
         style: type?.line ?? 'solid',
         isDirected: directed,
         isOwn: false,
+        note: noteOfLine(relationship),
         bend: BEND + count * APART,
       });
     }
@@ -133,25 +148,12 @@ export function connectionsOn(map: Mindmap, knowledge: Knowledge): OnMap {
   return { drawn, labels, behindLabels };
 }
 
-let context: CanvasRenderingContext2D | null = null;
-export const FONT = "'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
-const measure: Look['measure'] = (text, size, weight) => {
-  context ??= document.createElement('canvas').getContext('2d')!;
-  context.font = `${weight} ${size}px ${FONT}`;
-  return context.measureText(text).width;
-};
-
-/** The size of each branch depends on it, so it has to be there, also the part for Vietnamese. */
-export async function loadFont(): Promise<void> {
-  const weights = [450, 600, 650];
-  await Promise.all(weights.map((weight) => document.fonts.load(`${weight} 14px ${FONT}`, 'Aạđ')));
-}
-
 export const lookOf = (map: Mindmap, knowledge: Knowledge): Look => ({
   measure,
   labels: connectionsOn(map, knowledge).labels,
   wordsOf: (branch) => wordsOf(branch, knowledge),
-  isMarked: ({ link }) => link !== undefined,
+  // In Tech and Life, a sign at its corner says it.
+  isMarked: ({ link }) => link !== undefined && !IS_NEW,
 });
 
 export interface Related {
@@ -165,7 +167,7 @@ export interface Related {
 export function relatedTo(branch: Branch, map: Mindmap, knowledge: Knowledge): Related[] {
   const target = targetOf(branch, knowledge);
   if (target?.type !== 'concept') return [];
-  const onMap = conceptBranches(map);
+  const onMap = conceptsOn(map);
   const found = new Map<Id, Related>();
   const connections = selectAdjacency(knowledge).get(target.id) ?? [];
   for (const { relationship, otherId: id } of connections) {

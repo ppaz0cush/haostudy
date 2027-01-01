@@ -1,0 +1,7 @@
+/* What nobody has given a color looks like the page. */
+.graph-thing:not([data-tone]) {
+  --tone-bg: var(--raised);
+  --tone-line: var(--line-strong);
+  --tone-fg: var(--fg);
+  --tone-solid: var(--fg-muted);
+}

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { ColorName, Mindmap } from '@/domain';
 import { edgeGeometry } from '@/shared/lib/edge-geometry';
-import type { Colors } from './colors';
+import type { Colors } from '../colors';
 import { connectionsOn, type Drawn, type Knowledge } from './knowledge';
 import { curveBetween, type PlacedBranch } from './layout';
 
