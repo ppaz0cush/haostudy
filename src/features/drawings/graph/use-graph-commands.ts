@@ -164,7 +164,7 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     storePages(pages);
   };
 
-  const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note));
+  const setNote = (id: string, note: string) => editing.commit((copy) => setNoteOn(copy, id, note), `note ${id}`);
 
   /** On a node, an arrow or a line. */
   const showNote = (id: string, anchor: Element | DOMRect, isWriting: boolean) => {

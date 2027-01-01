@@ -78,7 +78,9 @@ export function showLineNote(id: Id, anchor: Element | DOMRect, isWriting: boole
     isWriting,
     value: line.note,
     onChange: (note) =>
-      transact({ label: 'Change note' }, (tx) => updateRelationship(tx, id, { note })),
+      transact({ label: 'Change note', mergeKey: `note ${id}` }, (tx) =>
+        updateRelationship(tx, id, { note }),
+      ),
   });
 }
 

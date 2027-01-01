@@ -1,6 +1,12 @@
 import { PenTool } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { hasCurrentPreview, retryDrawing, saveDrawing, useDrawing } from '@/data';
+import {
+  getCachedDrawing,
+  hasCurrentPreview,
+  retryDrawing,
+  saveDrawing,
+  useDrawing,
+} from '@/data';
 import {
   arrowsIn,
   changeNote,
@@ -148,11 +154,11 @@ function notesOn({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['o
         ? { readOnly: true }
         : {
             isWriting,
-            onChange: (note) =>
-              saveDrawing(id, changeNote(content, drawnId, note), {
-                basedOn: content,
-                newFiles: [],
-              }),
+            // It is called while he writes, and something else can have changed the drawing since.
+            onChange: (note) => {
+              const now = getCachedDrawing(id)?.content ?? content;
+              saveDrawing(id, changeNote(now, drawnId, note), { basedOn: now, newFiles: [] });
+            },
           }),
     });
   };
