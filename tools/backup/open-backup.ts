@@ -74,7 +74,6 @@ export async function openPresent(description: string, file: Blob): Promise<Sour
       ...imported,
       description,
       contains: 'content',
-      home: null,
       async close() {
         await source.close();
         temporary.remove();

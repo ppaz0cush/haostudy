@@ -1,10 +1,8 @@
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { Refusal } from './command.ts';
-import { userFolder } from './data/home.ts';
 
-/** `npm start` serves the user's own data there. Development and tests never use it. */
-export const APP_PORT = 5180;
+/** For `npm run dev`. `npm start` takes a free one. */
 export const DEV_PORT = 5181;
 
 /** The port from the option `--port` or the variable PORT, or else the usual one. */
@@ -17,10 +15,6 @@ export function choosePort(option: string | undefined, usual: number): number {
   );
 }
 
-/** For `start` when nobody has chosen one: only the user's data is served at the address that he opens. */
-export const usualPort = async (folder: string): Promise<number> =>
-  folder === userFolder() ? APP_PORT : findFreePort();
-
 /**
  * For development. Several agents have a server each and know nothing of the others, so without a choice Vite goes on from the
  * usual port to the next one that is free.
@@ -30,9 +24,10 @@ export async function chooseDevPort(
 ): Promise<{ port: number; strictPort: boolean }> {
   const port = choosePort(option, DEV_PORT);
   const isChosen = Boolean(option ?? process.env.PORT);
-  if (port === APP_PORT || (isChosen && !(await isFree(port)))) {
-    const owner = port === APP_PORT ? 'The app of the user' : 'Something else';
-    throw new Refusal(`${owner} uses port ${port}. Without --port and PORT, a free one is taken.`);
+  if (isChosen && !(await isFree(port))) {
+    throw new Refusal(
+      `Something else uses port ${port}. Without --port and PORT, a free one is taken.`,
+    );
   }
   return { port, strictPort: isChosen };
 }

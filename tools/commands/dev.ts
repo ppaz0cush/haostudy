@@ -2,7 +2,6 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { Refusal, type Command } from '../command.ts';
-import { requireAllData } from '../data/check.ts';
 import { developmentData, REPOSITORY } from '../data/folder.ts';
 import { takeLock } from '../data/lock.ts';
 import { updateDatabase } from '../data/update.ts';
@@ -31,9 +30,8 @@ export const dev: Command = {
     process.once('exit', forget);
     try {
       const { port, strictPort } = await chooseDevPort(option('port'));
-      await requireAllData(folder);
       await updateDatabase(folder);
-      // Whatever the environment says: development never touches the user's data.
+      // Whatever the environment says: development has data of its own.
       process.env.HAOSTUDY_STATE = folder.state;
       const server = await createServer({
         root: REPOSITORY,
