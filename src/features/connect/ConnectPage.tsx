@@ -9,7 +9,7 @@ import { ConnectForm, type Decision } from './ConnectForm';
 
 /** An AI has sent the user here, to ask whether it may use HaoStudy. */
 export function ConnectPage() {
-  useDocumentTitle('Connect an AI');
+  useDocumentTitle('Connect an AI', 'HaoStudy');
   const [{ search, origin }] = useState(() => window.location);
   const [decision, setDecision] = useState<Decision | null>(null);
   const { value: account } = useLoaded(null, readAccount);
