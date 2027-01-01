@@ -224,7 +224,7 @@ export const activateRequestSchema = z.object({
 });
 
 /** One that is larger would keep all others from being stored, because they are sent together. */
-export const isSettingSmall = (value: unknown): boolean => JSON.stringify(value).length <= 10_000;
+const isSettingSmall = (value: unknown): boolean => JSON.stringify(value).length <= 10_000;
 
 /** What the user has chosen, for example `preferences.theme`. The server does not know what the names mean. */
 export const settingsSchema = z.record(

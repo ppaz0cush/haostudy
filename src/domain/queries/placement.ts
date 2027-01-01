@@ -32,13 +32,8 @@ export function around(boxes: readonly Box[]): Box {
   };
 }
 
-export const middleOf = ({ x, y, width, height }: Box): Point => ({
-  x: x + width / 2,
-  y: y + height / 2,
-});
-
 /** The left end of the first row beneath everything that is already on the board. */
-export const belowAll = (nodes: readonly Box[]): Point =>
+const belowAll = (nodes: readonly Box[]): Point =>
   nodes.length === 0
     ? { x: 0, y: 0 }
     : {

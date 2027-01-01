@@ -98,19 +98,6 @@ export function forceLayout(
   return new Map(bodies.map((body) => [body.id, toBox(body)]));
 }
 
-/** Moves overlapping boxes apart and leaves everything else where it is. */
-export function separateBoxes(boxes: readonly Box[]): Box[] {
-  const bodies = boxes.map((box, index) =>
-    toBody(
-      { id: String(index), width: box.width, height: box.height },
-      (box.x + box.width / 2) / ASPECT,
-      box.y + box.height / 2,
-    ),
-  );
-  for (let pass = 0; pass < 200 && separate(bodies); pass++);
-  return bodies.map(toBox);
-}
-
 const toBody = (node: LayoutNode, x: number, y: number, radius: number | null = null): Body => ({
   id: node.id,
   halfWidth: node.width / 2 / ASPECT,

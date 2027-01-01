@@ -102,27 +102,6 @@ export const openChoiceList = <T extends string | number>(
   list: ChoiceListProps<T, Live<readonly T[]>>,
 ): void => openPopover(anchor, () => <LiveChoiceList {...list} />);
 
-/** The filter for a property with a few fixed values. Its list stays open for several choices. */
-export function ChoiceFilter<T extends string | number>({
-  icon,
-  label,
-  ...list
-}: Pick<FilterButtonProps, 'icon' | 'label'> & ChoiceListProps<T, Live<readonly T[]>>) {
-  const chosen = useLive(list.value);
-  return (
-    <FilterButton
-      icon={icon}
-      label={label}
-      summary={list.options
-        .filter(({ value }) => chosen.includes(value))
-        .map((option) => option.label)
-        .join(', ')}
-      onOpen={(anchor) => openChoiceList(anchor, list)}
-      onClear={() => list.onChange([])}
-    />
-  );
-}
-
 function LiveChoiceList<T extends string | number>({
   value,
   ...props

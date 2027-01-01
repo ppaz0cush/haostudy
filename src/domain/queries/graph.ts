@@ -102,7 +102,7 @@ export function hiddenNeighbors(
 }
 
 /** Breadth-first distance from the start concepts, up to `depth` hops. Starts have distance 0. */
-export function neighborhood(
+function neighborhood(
   adjacency: Adjacency,
   startIds: Iterable<Id>,
   depth: number,
