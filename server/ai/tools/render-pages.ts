@@ -102,7 +102,7 @@ export const saveRenderPageTool = defineChange({
   title: 'Save a page in Render',
   description: `Adds a page of HTML to Render, or changes one. Only when the user asks for a page there.
 
-Without \`id\` it is a new one, which needs \`title\` and \`html\`: the whole document, from <!doctype html> on, with its styles and scripts in it. It is private: only he can open it, at the \`url\` of the answer. Making it public is up to him, in the app. What he ticks and fills in on a private page is remembered by HaoStudy, so the page needs no storage of its own. It should be readable in a dark and in a light window.
+Without \`id\` it is a new one, which needs \`title\` and \`html\`: the whole document, from <!doctype html> on, with its styles and scripts in it. It is private: only he can open it, at the \`url\` of the answer. Making it public is up to him, in the app. What he ticks and fills in on a private page is remembered by HaoStudy, so the page needs no storage of its own.
 
 With \`id\`, only what you send changes. \`html\` takes the place of all that is there, so send the \`version\` that you have read, and only do it when he clearly wants that: in the app, nothing brings the old HTML back. Only undo_ai_job does, for this job. To change one place, or to go on with a long page, send that place as \`find\` and what stands there instead as \`html\`.
 
