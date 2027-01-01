@@ -81,6 +81,7 @@ export async function takeBackRecords(
         loaded: new Set(loaded.found.flatMap(([, found]) => found.map(({ id }) => id))),
       })),
     ],
+    parentOf: loaded.parentOf,
     undecided: new Set(left.flatMap((it) => (exists(it) ? it.id : []))),
   });
 

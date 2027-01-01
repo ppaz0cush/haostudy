@@ -6,6 +6,8 @@ import {
   type Collections,
   type EntityChange,
   type Id,
+  type ParentOf,
+  type Topic,
 } from '@/domain';
 import type { TableName } from '@/contract';
 import type { UnsavedChange } from './gateway/types';
@@ -22,6 +24,10 @@ const PARTS: readonly TableName[] = [
   'attempts',
   'subpages',
   'savedViews',
+  'choices',
+  'folders',
+  'tableViews',
+  'practiceResults',
 ];
 
 const isCollection = (table: TableName): boolean =>
@@ -34,8 +40,12 @@ export const mentions = (record: object | undefined, ids: ReadonlySet<Id>): bool
 
 const beforeDeletion = ({ last, base }: UnsavedChange): object | undefined => last ?? base;
 
-const withoutLinks = <K extends CollectionName>(table: K, record: object, ids: ReadonlySet<Id>) =>
-  afterDeletion(table, record as Collections[K], (_, id) => ids.has(id));
+const withoutLinks = <K extends CollectionName>(
+  table: K,
+  record: object,
+  ids: ReadonlySet<Id>,
+  parentOf: ParentOf,
+) => afterDeletion(table, record as Collections[K], (_, id) => ids.has(id), parentOf);
 
 /**
  * A deletion also takes away what belongs to a record: the reviews of a question and the attempts at it, or the connections of a concept, its
@@ -54,19 +64,28 @@ export function keepBelongings(overruled: readonly UnsavedChange[]): void {
       (value || (steps.has(step) && PARTS.includes(table))),
   );
   const belongings = new Set<UnsavedChange>();
-  // Twice, because a board refers to a connection that it hides, and only the connection to the concept.
-  for (let round = 0; round < 2; round++) {
+  // Until nothing is added: a board refers to a connection that it hides, and only the connection to the concept, and folders can be in each other.
+  for (let known = -1; known < belongings.size;) {
+    known = belongings.size;
     for (const change of candidates) {
-      if (!mentions(beforeDeletion(change), staying)) continue;
+      if (belongings.has(change) || !mentions(beforeDeletion(change), staying)) continue;
       belongings.add(change);
       if (!change.value) staying.add(change.id);
     }
   }
+  const topics = new Map(
+    overruled.flatMap((change) =>
+      change.table === 'topics' ? [[change.id, beforeDeletion(change) as Topic]] : [],
+    ),
+  );
+  const parentOf = (id: Id) => topics.get(id)?.parentId;
   const changes = [...belongings].map((change) => {
     const { table: collection, id, value } = change;
     const before = beforeDeletion(change);
     // Only the links go back. What the user has written since then stays.
-    const after = value ? withoutLinks(collection as CollectionName, before!, staying) : undefined;
+    const after = value
+      ? withoutLinks(collection as CollectionName, before!, staying, parentOf)
+      : undefined;
     return { collection, id, before, after } as EntityChange;
   });
   publish(revert({ changes }));

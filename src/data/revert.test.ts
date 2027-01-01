@@ -51,7 +51,7 @@ let a: Concept;
 let b: Concept;
 beforeEach(() => {
   replaceEntities(emptySnapshot().collections);
-  transact({ label: 'setup' }, ensureFallbackRelationshipType);
+  transact({ label: 'setup' }, (tx) => ensureFallbackRelationshipType(tx));
   a = addConcept('A');
   b = addConcept('B');
   clearHistory();

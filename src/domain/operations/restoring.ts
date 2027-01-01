@@ -6,10 +6,12 @@ import {
 } from '../entities';
 import { frameOf, isInside } from '../queries/frames';
 import { indexBy } from '../queries/indexes';
+import { circleWith } from '../queries/tree';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
 import { updateAttempt } from './attempts';
 import { createConcept, updateConcepts } from './concepts';
+import { summarizeResults } from './practice-results';
 import { summarizeReviews, updateQuestions } from './questions';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
@@ -33,6 +35,11 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
   recountReviews(tx, now, idsOf('questions'));
   for (const id of idsOf('attempts')) fitAttempt(tx, id);
   for (const id of idsOf('subpages')) fitSubpage(tx, id);
+  for (const collection of TREES)
+    for (const id of idsOf(collection)) fitPlace(tx, collection, id, now);
+  for (const collection of PARTS) for (const id of idsOf(collection)) fitPart(tx, collection, id);
+  for (const id of idsOf('concepts')) fitType(tx, id);
+  recountResults(tx, now, idsOf('concepts'));
   // Last, because a connection that was refused must not be hidden on a board either.
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
@@ -159,6 +166,75 @@ function fitSubpage(tx: Tx, id: Id): void {
   }
 }
 
+/** As with reviews: a result of a concept that returns may have been taken back on its own before. */
+function recountResults(tx: Tx, now: Lookup, conceptIds: readonly Id[]): void {
+  const returned = conceptIds.filter((id) => tx.get('concepts', id) && !now.get('concepts', id));
+  if (returned.length === 0) return;
+  const results = indexBy(tx.list('practiceResults'), ({ conceptId }) => [conceptId]);
+  const isWrong = (id: Id) => {
+    const rated = (results.get(id) ?? []).filter(({ rating }) => rating !== null);
+    return rated.length !== tx.get('concepts', id)?.practiceCount;
+  };
+  summarizeResults(tx, returned.filter(isWrong));
+}
+
+/** These can be in each other, as deep as the user likes. */
+const TREES = ['topics', 'folders'] as const;
+
+/** Where something belongs that was in a topic that does not exist any more: in the nearest one above it that does. Null when nobody knows one. */
+function existingAbove(tx: Tx, topicId: Id | null | undefined): Id | null {
+  const seen = new Set<Id>();
+  for (let id = topicId; id && !seen.has(id); id = tx.parentOfDeleted?.(id)) {
+    if (tx.get('topics', id)) return id;
+    seen.add(id);
+  }
+  return null;
+}
+
+/**
+ * A topic or folder whose place is gone moves up, and then it is found with all that is in it. When two computers have put some of them into each other, the one that was moved last goes to
+ * the first level, or stays where it is `now` if this is about taking something back.
+ */
+function fitPlace(tx: Tx, collection: (typeof TREES)[number], id: Id, now?: Lookup): void {
+  const { parentId } = tx.get(collection, id) ?? {};
+  if (!parentId) return;
+  if (!tx.get(collection, parentId)) {
+    const above = collection === 'topics' ? existingAbove(tx, parentId) : null;
+    tx.update(collection, id, { parentId: above === id ? null : above });
+  }
+  const circle = circleWith({ get: (other: Id) => tx.get(collection, other) }, id);
+  if (circle.length === 0) return;
+  const before = now?.get(collection, id)?.parentId;
+  if (now) {
+    tx.update(collection, id, { parentId: null });
+    if (!before || !tx.get(collection, before)) return;
+    tx.update(collection, id, { parentId: before });
+    if (circleWith({ get: (other: Id) => tx.get(collection, other) }, id).length === 0) return;
+    tx.update(collection, id, { parentId: null });
+    return;
+  }
+  const [last] = circle.toSorted((a, b) =>
+    `${a.updatedAt} ${a.id}` > `${b.updatedAt} ${b.id}` ? -1 : 1,
+  );
+  tx.update(collection, last!.id, { parentId: null });
+}
+
+/** They cannot be without what they belong to. */
+const PARTS = ['choices', 'tableViews', 'practiceResults'] as const;
+function fitPart(tx: Tx, collection: (typeof PARTS)[number], id: Id): void {
+  if (missingOwnersOf(tx, collection, tx.get(collection, id) ?? null)) tx.remove(collection, id);
+}
+const missingOwnersOf = (tx: Tx, collection: (typeof PARTS)[number], part: object | null) =>
+  part !== null &&
+  linkFieldsOf(collection).some(([field, owner]) =>
+    idsIn(part, field).some((ownerId) => !tx.get(owner, ownerId)),
+  );
+
+function fitType(tx: Tx, conceptId: Id): void {
+  const typeId = tx.get('concepts', conceptId)?.typeId;
+  if (typeId && !tx.get('choices', typeId)) tx.update('concepts', conceptId, { typeId: null });
+}
+
 /**
  * Makes records fit together that were changed in different places at once, or come from data that did not have to
  * follow all rules. One tab gives a concept to a topic, for example, while another one deletes the topic. Afterwards
@@ -196,6 +272,13 @@ export function repairReferences(tx: Tx, records: readonly RecordRef[]): void {
   }
   for (const { id } of existing('attempts')) fitAttempt(tx, id);
   for (const { id } of existing('subpages')) fitSubpage(tx, id);
+  for (const collection of TREES) {
+    for (const { id } of existing(collection)) fitPlace(tx, collection, id);
+  }
+  for (const collection of PARTS) {
+    for (const { id } of existing(collection)) fitPart(tx, collection, id);
+  }
+  for (const { id } of existing('concepts')) fitType(tx, id);
   for (const { collection, id } of records) dropMissingIds(tx, collection, id);
 }
 
@@ -208,22 +291,53 @@ function dropMissingIds(tx: Tx, collection: CollectionName, id: Id): void {
   for (const [key, target] of listsOf(collection)) {
     const ids = idsIn(tx.get(collection, id) ?? {}, key);
     const existing = [...new Set(ids)].filter((other) => tx.get(target, other));
-    if (existing.length < ids.length) tx.update(collection, id, { [key]: existing });
+    if (existing.length === ids.length) continue;
+    // As if the topic had been deleted after that (`deleteTopic`).
+    const instead =
+      collection === 'concepts' && target === 'topics'
+        ? ids.flatMap((other) => (tx.get(target, other) ? [] : (existingAbove(tx, other) ?? [])))
+        : [];
+    tx.update(collection, id, { [key]: [...new Set([...existing, ...instead])] });
   }
 }
 
+/** What a topic was in that was deleted. */
+export type ParentOf = (topicId: Id) => Id | null | undefined;
+
 /**
  * How deleting other records has changed this one. The history only knows how it was before, and by now it may look
- * different for other reasons. Undo needs both to tell what exactly it has to give back.
+ * different for other reasons. Undo needs both to tell what exactly it has to give back. `parentOf` knows where deleted topics were, because what was in one of them is in the one above
+ * then.
  */
 export function afterDeletion<K extends CollectionName>(
   collection: K,
   record: Collections[K],
   isDeleted: (collection: CollectionName, id: Id) => boolean,
+  parentOf: ParentOf = () => null,
 ): Collections[K] {
   const after = { ...record } as Record<string, unknown>;
+  const topicAbove = (topicId: Id | null | undefined): Id | null => {
+    const seen = new Set<Id>();
+    let id = topicId;
+    while (id && isDeleted('topics', id)) {
+      if (seen.has(id)) return null;
+      seen.add(id);
+      id = parentOf(id);
+    }
+    return id ?? null;
+  };
   for (const [key, target] of listsOf(collection)) {
-    after[key] = idsIn(record, key).filter((id) => !isDeleted(target, id));
+    after[key] =
+      collection === 'concepts' && target === 'topics'
+        ? [...new Set(idsIn(record, key).flatMap((id) => topicAbove(id) ?? []))]
+        : idsIn(record, key).filter((id) => !isDeleted(target, id));
+  }
+  if (collection === 'topics') after.parentId = topicAbove(after.parentId as Id | null);
+  if (collection === 'folders' && isDeleted('folders', after.parentId as Id)) {
+    after.parentId = null;
+  }
+  if (collection === 'concepts' && isDeleted('choices', after.typeId as Id)) {
+    after.typeId = null;
   }
   if (collection === 'relationships' && isDeleted('relationshipTypes', after.typeId as Id)) {
     after.typeId = FALLBACK_RELATIONSHIP_TYPE_ID;
@@ -240,12 +354,20 @@ export function afterDeletion<K extends CollectionName>(
   return after as unknown as Collections[K];
 }
 
-/** The topics, subpages and concepts that a record is linked with. */
+/** Where a record is, or what it is: it can be without that. */
+const PLACES: { readonly [K in CollectionName]?: string } = {
+  subpages: 'parentId',
+  topics: 'parentId',
+  folders: 'parentId',
+  concepts: 'typeId',
+};
+
+/** The topics, subpages, folders and concepts that a record is linked with, and its type. */
 export const linksOf = <K extends CollectionName>(collection: K, record: Collections[K]): Id[] => [
   ...listsOf(collection).flatMap(([key, target]) =>
     target === 'relationships' ? [] : idsIn(record, key),
   ),
-  ...(collection === 'subpages' ? idsIn(record, 'parentId') : []),
+  ...(PLACES[collection] ? idsIn(record, PLACES[collection]) : []),
 ];
 
 /**
@@ -265,6 +387,10 @@ export function adoptText(tx: Tx, documentId: Id): RecordRef {
   if (tx.get('attempts', id)?.documentId === null) {
     updateAttempt(tx, id, { documentId });
     return { collection: 'attempts', id };
+  }
+  if (tx.get('practiceResults', id)?.documentId === null) {
+    tx.update('practiceResults', id, { documentId });
+    return { collection: 'practiceResults', id };
   }
   return {
     collection: 'concepts',

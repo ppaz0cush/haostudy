@@ -129,6 +129,7 @@ export {
   useHistory,
   changeText,
   useHistoryEpoch,
+  type Contents,
   type TransactOptions,
   type UndoResult,
 } from './transactions';

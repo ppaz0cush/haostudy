@@ -1,5 +1,5 @@
 import type { Id } from '../entities';
-import { idsIn, needingFieldsOf } from '../references';
+import { idsNeededBy } from '../references';
 import { COLLECTION_NAMES, type Tx } from '../transaction';
 
 /**
@@ -9,10 +9,9 @@ import { COLLECTION_NAMES, type Tx } from '../transaction';
 export function idsInUse(tx: Tx, ignored: ReadonlySet<Id>): ReadonlySet<Id> {
   const used = new Set<Id>();
   for (const collection of COLLECTION_NAMES) {
-    const fields = needingFieldsOf(collection);
     for (const record of tx.list(collection)) {
       if (ignored.has(record.id)) continue;
-      for (const [field] of fields) for (const id of idsIn(record, field)) used.add(id);
+      for (const id of idsNeededBy(collection, record)) used.add(id);
     }
   }
   return used;
