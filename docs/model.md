@@ -18,10 +18,10 @@ without him.
 | **Field**      | Everything else about a concept, shown as a column: type, status, priority, or his own                               |
 | **Page**       | The inside of a concept: a list of blocks. For a question, it is the answer                                          |
 | **Block**      | One piece of a page: text, picture, code, drawing or question                                                        |
-| **Drawing**    | A knowledge graph, mindmap or Excalidraw. It lives on one page. Only the user changes it                             |
+| **Drawing**    | A knowledge graph, mindmap or Excalidraw. It lives on one page. No AI draws                                          |
 | **Node**       | One item in a drawing. It is text, and can have a note and point to one concept                                      |
 | **Note**       | A small text on anything on a page or in a drawing. It is seen on hover, and never opens a page                      |
-| **Line**       | How two concepts relate. A solid arrow in the knowledge graph. Only the user makes it                                |
+| **Line**       | How two concepts relate. A solid arrow in the knowledge graph                                                        |
 | **Practice**   | Going through a table view one concept at a time: answer without looking, open the page, rate yourself. Only in Tech |
 
 These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`, `draft` and `wiki` (as a place) are not shown any more.
@@ -42,7 +42,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 | Other names | further names for the same thing                                                                               | user, AI     |
 | Type        | idea, wiki, question, template, or his own. One. It can be changed at any time, and the page stays             | user, AI     |
 | Topics      | several, from the tree                                                                                         | user, AI     |
-| Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect | only user    |
+| Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect | user, AI     |
 | Priority    | high, medium, low                                                                                              | user, AI     |
 | Last result | how well he knew it: No, Partly, Good                                                                          | practice     |
 | Practiced   | when he practiced it last                                                                                      | practice     |
@@ -81,6 +81,7 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 - **Colors are one list everywhere** (decided on 2027-01-02): topics, fields, lines, nodes, and the words, backgrounds and table cells of a page offer the same ten, in the same order, and each looks the same wherever it is. Words that have another color already, such as brown and yellow, keep it. Excalidraw has colors of its own.
 - **Mermaid** is a block for a diagram that is written as code, mostly by an AI (decided on 2027-01-01). On the page it is only a label. A left click opens the diagram in a new tab at mermaid.live, a right click has "Change code". The user pastes the code, or a link of mermaid.live. It is no drawing: nothing in it points to a concept, and an AI
   may write and change it.
+- **Columns** (decided on 2027-01-02): "/column" puts two or three beside each other, with any blocks in them. Their width can be dragged, and blocks go in and out by dragging. Where there is no room, as in a narrow side panel, they stand below each other.
 - A link is a normal link: it is no line, and shows nothing on hover.
 - An old version brings back the text, the drawings and the notes of this page. Other pages and the lines stay as they are.
 
@@ -149,8 +150,9 @@ What is public stands in one list for all kinds, so something else can become pu
 
 ## AI
 
-- It reads everything, also drawings. It makes, changes and deletes concepts, pages, topics, fields, folders and table views, and writes notes on words and blocks.
-- It never changes a drawing, never makes, changes or deletes a line, and never changes the status. It says why, and what the user can do instead.
+- **It can do everything that he can do, except draw** (decided on 2027-01-02), when he asks for it: also set the status, make and change lines and their kinds, write "Missed", correct what was practiced, and add and change HTML pages of Render, which are private then.
+- **It does not draw,** because arranging shapes takes more computing than the free plan of Cloudflare has. It offers Mermaid instead. Only an AI that tries out the app in a copy for development can draw there.
+- **Only he,** with his password: letting somebody in, making something public, deleting for good, and replacing all data.
 - Everything that it did can be undone.
 
 ## Adding things later
@@ -160,7 +162,7 @@ folder of its own that can be removed without touching the others. This is the r
 
 ## What happens to what is there
 
-On the same day he decided to copy by hand what he wants, so nothing was converted, and old backups are not read any more. What was where now has its place here:
+He decided at first to copy by hand, and on 2027-01-02 that a program moves his notes once, when the new app goes online. Old backups are not read any more. What was where now has its place here:
 
 | Before                              | After                                                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
