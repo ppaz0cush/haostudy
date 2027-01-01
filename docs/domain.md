@@ -37,7 +37,7 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 
 ## Concepts
 
-**Everything is a concept.** An idea, a question, a wiki and a template are the same record with another type, which can be changed at any time without losing anything. A concept exists once. Names do not have to be unique.
+**Everything is a concept.** An idea, a question, a wiki and a template are the same record with another type, which can be changed at any time without losing anything. A concept exists once.
 
 **Templates** are only shown to somebody who asks for the type. Starting a page with one copies its text, so neither changes the other later.
 
@@ -100,7 +100,7 @@ name must never keep anything from being saved. Two that came with a backup stay
 **"Point to a concept"** is how a node or words of a text come to a concept: to the one that is called so, to another one, or to a new one (`makeConcept`). All of it is one step with the change of the page or drawing. A new concept gets the
 topics of the page, and the note becomes the first text of its own page. With a concept that existed, the note stays where it is, and nothing is written on its page.
 
-**Lines are global.** The same two concepts can be connected several times with different kinds, but not twice with the same kind and direction. Kinds read from both sides ("uses", "used by"). "related to" always exists; when another kind is
+**Lines are global.** The same two concepts can be connected several times with different kinds, but not twice with the same kind and direction. When a change makes two of them equal, one stays, with the notes of both and his words for it (`changeOrMerge`). Kinds read from both sides ("uses", "used by"). "related to" always exists; when another kind is
 deleted, its lines become "related to".
 
 ## Practice

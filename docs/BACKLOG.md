@@ -33,13 +33,6 @@ Real, but not worth an interruption. Fix them when working on the same place.
 - With the keyboard only, the sidebar comes before the page, one or two Tab steps for each folder. A link "Skip to content" would help.
 - Creating a topic or a choice while choosing some takes two undo steps, each of them named in its message: first what was chosen, then what was created. One step would need a transaction from every place that opens these pickers.
 
-**Practice**
-
-- When two tabs or computers rate the same concept without knowing of each other, both results are kept and counted. But undoing the later
-  one gives the concept the result from before both, and not that of the other one. The same happens when both of them take their rating
-  back and bring it back in turns (`data/merge.ts`, `data/revert.ts`). To know better, results would have to learn what came before them
-  while they are combined.
-
 **AIs**
 
 - The reminder of a missing backup starts with the first change that is made in the app, not with one of an AI (`data/last-backup.ts`). The user writes nearly every day,

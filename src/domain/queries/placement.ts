@@ -1,5 +1,3 @@
-import { DEFAULT_NODE_SIZE } from '../entities/node-box';
-
 type Size = { width: number; height: number };
 type Point = { x: number; y: number };
 type Box = Point & Size;
@@ -32,15 +30,6 @@ export function around(boxes: readonly Box[]): Box {
   };
 }
 
-/** The left end of the first row beneath everything that is already there. */
-const belowAll = (nodes: readonly Box[]): Point =>
-  nodes.length === 0
-    ? { x: 0, y: 0 }
-    : {
-        x: Math.min(...nodes.map((node) => node.x)),
-        y: Math.max(...nodes.map((node) => node.y + node.height)) + 3 * GAP,
-      };
-
 /**
  * Where the center of a new node goes when it should be at `wanted`, but must not cover anything: the nearest place
  * with some distance to all others, in line with the wanted one if possible.
@@ -59,14 +48,4 @@ export function findFreeCenter(others: readonly Box[], wanted: Point, size: Size
     }
   }
   return wanted;
-}
-
-/** Positions for new nodes in rows beneath everything that is already there. */
-export function findFreeSpots(nodes: readonly Box[], count: number): { x: number; y: number }[] {
-  const { x: left, y: top } = belowAll(nodes);
-  const perRow = 5;
-  return Array.from({ length: count }, (_, index) => ({
-    x: left + (index % perRow) * (DEFAULT_NODE_SIZE.width + GAP),
-    y: top + Math.floor(index / perRow) * (DEFAULT_NODE_SIZE.height + GAP),
-  }));
 }
