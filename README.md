@@ -8,7 +8,7 @@ of the address bar gives it a window of its own.
 
 ## First steps
 
-- _Settings, How it works_ explains everything in simple words and pictures.
+- _Settings, How it works_ has the words of the app in one picture, and what one forgets: signs, rules and ways.
 - An empty table offers example content. `Ctrl K` finds everything. `?` lists all shortcuts. `C` creates a concept, `Q` a question.
 - The left side has folders, and each folder has table views as tabs. They only show concepts and hold none.
 - Type `/` on a page for headings, tables, code and drawings. Select words and press `Ctrl Alt M` for a note on them.

@@ -36,6 +36,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
   ([what is stored](docs/database.md)).
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
 - The page "How it works" in the settings says what is true now, in simple words. He looks there when he has forgotten something, so a change that it does not know is not finished.
+  It is for looking something up, not for learning the app, and stays short (about 600 words besides its diagram): whoever adds a line looks for one that can go. What one sees while using the app does not belong there.
 - `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands and what comes next.
 - The first line of the commit and the title of the pull request say what changes for him: `feat(tables): …`, `fix(search): …`.
 

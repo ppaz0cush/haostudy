@@ -2,9 +2,10 @@
 
 What the user can choose, and what belongs to the whole app: how it works, appearance, topics, fields, kinds of line, data and backups, access, shortcuts. `SettingsPage` has the sections in their order.
 
-- `how-it-works` is the page where the user looks when he has forgotten something. **All of its sentences are in `chapters.tsx`**, and nowhere else. What the app knows itself (fields, types, statuses,
-  kinds of drawing, blocks, what a filter can ask, the orders of practice and their days, shortcuts) comes from the lists that the app uses (`from-the-app.tsx`), so only its meaning is written down. What is new there has no meaning until
-  somebody writes one; for a status, for what a field can hold and for an order of practice, the compiler asks for it. `WordsPicture` places the arrows itself: a new word needs a place in `PLACES`.
+- `how-it-works` is the page where the user looks something up that he has forgotten, and finds it within seconds. It is no lesson. **It stays short,** about 600 words besides the diagram and six headings: whoever adds a line
+  looks for one that can go, and `HowItWorks.test.tsx` counts. **All of its sentences are in `chapters.tsx`**, and nowhere else. What the app knows itself (statuses, kinds of drawing, when something comes back in practice, keys)
+  comes from the lists that the app uses (`from-the-app.tsx`), so only its meaning is written down. Everything that is looked up has the same look (`Pairs`). `WordsPicture` is the diagram: it places the arrows itself, and a new
+  word needs a place in `PLACES`. A chapter that goes leaves its address to another one (`formerly`).
 - `AppearanceSettings` edits `shared/preferences`. A new preference needs its choices there and a row here. It is then the same on all
   computers and part of every backup (`src/data/settings.ts`).
 - `TopicTreeSettings` has the topics as a tree, and `FieldSettings` the types and the fields of the user, in an order that he can change. What they do is in `features/fields`. `ConnectionSettings` has the kinds of line,
