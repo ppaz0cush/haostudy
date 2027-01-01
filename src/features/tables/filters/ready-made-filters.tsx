@@ -106,7 +106,7 @@ function describeConditions({ filter }: OpenTableView, context: TableContext): s
   return all === 0 ? '' : active === all ? count : `${active} of ${count}`;
 }
 
-/** Those that every table view has a button for: the ones for every day, “Advanced”, and dates. */
+/** Those that every table view has a button for: the ones for every day, dates, and “Advanced”. */
 export function useReadyMadeFilters(view: OpenTableView, context: TableContext) {
   const choices = useEntities((state) => state.choices);
   const types = choicesOf(choices.values(), TYPE_FIELD_ID);
@@ -123,21 +123,6 @@ export function useReadyMadeFilters(view: OpenTableView, context: TableContext) 
     ...(IS_PRACTICED
       ? [choiceFilter(view, 'results', { label: 'Last result', icon: Target }, RESULT_CHOICES)]
       : []),
-    {
-      name: 'advanced',
-      label: 'Advanced',
-      icon: ListFilter,
-      title: 'Advanced filter with “and”, “or” and “not”',
-      summary: describeConditions(view, context),
-      open: (anchor) =>
-        openPopover(anchor, () => (
-          <ConditionEditor
-            value={liveFilter(view, 'advanced')}
-            onChange={(advanced) => changeFilter(view, { advanced })}
-          />
-        )),
-      clear: () => changeFilter(view, { advanced: NO_TABLE_CONDITIONS }),
-    },
   ];
   const dates = [
     dateFilter(view, 'updated', { label: 'Modified', icon: Clock }),
@@ -146,5 +131,20 @@ export function useReadyMadeFilters(view: OpenTableView, context: TableContext) 
       ? [dateFilter(view, 'practiced', { label: 'Practiced', icon: CalendarCheck })]
       : []),
   ];
-  return { everyDay, dates };
+  const advanced: SimpleFilter = {
+    name: 'advanced',
+    label: 'Advanced',
+    icon: ListFilter,
+    title: 'Advanced filter with “and”, “or” and “not”',
+    summary: describeConditions(view, context),
+    open: (anchor) =>
+      openPopover(anchor, () => (
+        <ConditionEditor
+          value={liveFilter(view, 'advanced')}
+          onChange={(conditions) => changeFilter(view, { advanced: conditions })}
+        />
+      )),
+    clear: () => changeFilter(view, { advanced: NO_TABLE_CONDITIONS }),
+  };
+  return { everyDay, dates, advanced };
 }

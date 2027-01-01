@@ -31,9 +31,9 @@ interface TableFiltersProps {
 export function TableFilters({ view, context }: TableFiltersProps) {
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
-  const { everyDay, dates } = useReadyMadeFilters(view, context);
+  const { everyDay, dates, advanced } = useReadyMadeFilters(view, context);
   const fields = useFieldFilters(view);
-  const all = [...everyDay, ...dates, ...fields];
+  const all = [...everyDay, ...dates, ...fields, advanced];
   const used = all.filter(({ summary }) => summary !== '').length;
 
   return (
@@ -52,7 +52,9 @@ export function TableFilters({ view, context }: TableFiltersProps) {
           label="Filters"
           title="Filters"
           summary={used > 0 ? String(used) : ''}
-          onOpen={(anchor) => openMenu(anchor, filterMenu([...everyDay, ...dates], fields, anchor))}
+          onOpen={(anchor) =>
+            openMenu(anchor, filterMenu([...everyDay, ...dates], fields, advanced, anchor))
+          }
           onClear={() => clearFilter(view)}
         />
       </div>
@@ -78,6 +80,7 @@ export function TableFilters({ view, context }: TableFiltersProps) {
         {fields.map(
           (filter) => filter.summary !== '' && <Filter key={filter.name} filter={filter} />,
         )}
+        <Filter filter={advanced} />
         {isFiltered(view) && (
           <Button
             size="sm"
@@ -119,9 +122,12 @@ function fieldEntries(fields: readonly SimpleFilter[], anchor: HTMLElement): Men
 const filterMenu = (
   readyMade: readonly SimpleFilter[],
   fields: readonly SimpleFilter[],
+  advanced: SimpleFilter,
   anchor: HTMLElement,
 ): MenuEntry[] => [
   ...readyMade.map((filter) => toEntry(filter, anchor)),
   { type: 'separator' },
   ...fieldEntries(fields, anchor),
+  { type: 'separator' },
+  toEntry(advanced, anchor),
 ];
