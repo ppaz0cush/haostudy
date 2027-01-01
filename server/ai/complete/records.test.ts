@@ -179,7 +179,9 @@ If nobody ever changes it, write the reason in NOT_CHANGEABLE (server/ai/complet
     const { id: job } = (activity['items'] as Answer[])[0]!;
     answers.push(activity, await ai.ask('list_ai_activity', { job: job as string }));
     answers.push(await ai.ask('undo_ai_job', { job: job as string }));
-    await ai.ask('delete_records', EXAMPLES['delete_records']![0]);
+    // Another one has its name, so it gets a number when it is back.
+    const { id } = ONE_OF_EACH.concepts;
+    await ai.ask('delete_records', { job: 'Test', records: [{ type: 'concept', id }] });
     const [entry] = (await ai.ask('list_trash'))['entries'] as Answer[];
     answers.push(await ai.ask('restore', { job: 'Test', entry: entry!['entry'] }));
     // The text of a drawing is JSON, too.

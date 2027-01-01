@@ -439,7 +439,8 @@ describe('undoing on the server', () => {
     it('in what the user has restored and deleted again, or given the value of an earlier job', async () => {
       await ai('PATCH', '/concepts/cpt_b', { title: 'Earlier' }, 'Earlier');
       await he((copy) => updateConcepts(copy, ['cpt_b'], { title: 'Redis' }));
-      for (const id of ['cpt_a', 'cpt_b']) await ai('PATCH', `/concepts/${id}`, { title: 'B' });
+      for (const id of ['cpt_a', 'cpt_b'])
+        await ai('PATCH', `/concepts/${id}`, { title: `B ${id}` });
       await he((copy) => updateConcepts(copy, ['cpt_b'], { title: 'Earlier' }));
       const value = await he((copy) => copy.get('concepts', 'cpt_a')!);
       await ai('DELETE', '/concepts/cpt_a', undefined, 'Other');
@@ -662,7 +663,7 @@ describe('undoing on the server', () => {
 
   it('leaves what somebody has deleted since, and names who has', async () => {
     await ai('PATCH', '/concepts/cpt_a', { title: 'AI' });
-    await ai('PATCH', '/concepts/cpt_b', { title: 'AI' });
+    await ai('PATCH', '/concepts/cpt_b', { title: 'AI too' });
     await program.store([removal('concepts', 'cpt_b', 'step')]);
     await ai('DELETE', '/concepts/cpt_a', undefined, 'Other');
     expect(await undo()).toEqual(['concepts: deleted', 'concepts: deleted (Other)']);

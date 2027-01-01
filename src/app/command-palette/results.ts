@@ -131,7 +131,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     const all = fitting.toSorted((a, b) => a.title.localeCompare(b.title));
     return { results: all.slice(0, MOST_LISTED).map(toConcept), total: all.length };
   }
-  // Two concepts may have the same name, and then he sees both.
+  // A backup can have two concepts with the same name, and then he sees both.
   const sameName = fitting.filter(({ title }) => isSameName(title, query)).length;
   const found = rankByText(fitting, query, ({ title }) => title, Math.max(LIMIT, sameName));
   const views = [...tableViews.values()].filter(({ folderId }) => folders.has(folderId));

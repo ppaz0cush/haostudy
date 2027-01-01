@@ -1,7 +1,7 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import type { Concept, Id, TableContext } from '@/domain';
-import { nameOf, type NewConceptGiven } from '@/features/concepts';
+import { nameOf, useNameProblem, type NewConceptGiven } from '@/features/concepts';
 import {
   changeConcepts,
   defaultEntry,
@@ -49,16 +49,10 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
   hideable: false,
   compare: SORTED_ALREADY,
   // Lists show the first line, and the tooltip all of them.
-  render: ({ id, title, documentId }) =>
-    id === renamedId ? (
-      <InlineEdit
-        label="Name"
-        value={title}
-        required
-        autoFocus
-        onCommit={(next) => changeConcepts([id], 'Rename concept', { title: next })}
-        onDone={onRenamed}
-      />
+  render: (concept) => {
+    const { id, title, documentId } = concept;
+    return id === renamedId ? (
+      <NameField concept={concept} onDone={onRenamed} />
     ) : (
       <>
         <PeekLink
@@ -72,8 +66,28 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
           <FileText size={12} aria-label="Has a page" className="shrink-0 text-fg-faint" />
         )}
       </>
-    ),
+    );
+  },
 });
+
+function NameField({ concept, onDone }: { concept: Concept; onDone: () => void }) {
+  // The next row is right below it.
+  const problemOf = useNameProblem(
+    concept,
+    'absolute top-full left-0 mt-1.5 rounded-md bg-raised px-2 py-1 shadow-popup',
+  );
+  return (
+    <InlineEdit
+      label="Name"
+      value={concept.title}
+      required
+      autoFocus
+      problemOf={problemOf}
+      onCommit={(title) => changeConcepts([concept.id], 'Rename concept', { title })}
+      onDone={onDone}
+    />
+  );
+}
 
 const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
   const { name, label, width, align, text, render, isEmpty, edit, isCorrection, own } = fact;

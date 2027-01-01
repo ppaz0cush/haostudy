@@ -3,6 +3,7 @@ import { pageChoiceSchema } from '@/contract';
 import { documentSchema } from '../../documents/schema';
 import { named, versionField } from '../../http/schemas';
 import { namedRecord } from '../../shared/deletion';
+import { renamedSchema } from '../../shared/names';
 
 export const restoredEntrySchema = named(
   'RestoredEntry',
@@ -26,6 +27,7 @@ export const restoredEntrySchema = named(
       description:
         'What had links that cannot come back. `missing` are the ids that they led to: these are still deleted',
     }),
+    renamed: renamedSchema,
   }),
   {
     restored: [
@@ -42,6 +44,7 @@ export const restoredEntrySchema = named(
       },
     ],
     unlinked: [{ type: 'concept', id: 'cpt_cache_aside', missing: ['top_databases'] }],
+    renamed: [],
   },
 );
 export type RestoredEntry = z.output<typeof restoredEntrySchema>;

@@ -1,6 +1,7 @@
 import type { AiJobChanges, AiJobPage, UndoProgress } from '@/contract';
 import type { Id } from '@/domain';
 import type { UndoDirection, JobFilter } from './gateway/activity';
+import { tellNumbered } from './numbered-names';
 import { getGateway, persistence } from './persistence';
 import { exchangeNow } from './settings';
 import { checkNow } from './sync';
@@ -38,6 +39,7 @@ export async function takeBackAiJob(
   }
   let [changed, stayCount] = [0, 0];
   const stays: UndoProgress['stays'] = [];
+  const renamed: UndoProgress['renamed'] = [];
   try {
     for (;;) {
       const done = await getGateway().activity.takeBack(id, direction);
@@ -45,10 +47,12 @@ export async function takeBackAiJob(
       changed += done.changed;
       stayCount += done.stayCount;
       stays.push(...done.stays);
-      if (done.left === 0) return { changed, stays, stayCount, job: done.job };
+      renamed.push(...done.renamed);
+      if (done.left === 0) return { changed, stays, stayCount, renamed, job: done.job };
       onProgress(done.left);
     }
   } finally {
     await Promise.all([checkNow(), exchangeNow()]);
+    tellNumbered(renamed);
   }
 }

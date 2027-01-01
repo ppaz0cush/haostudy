@@ -72,7 +72,7 @@ export async function explainStays(
 export async function describeProgress(
   db: D1Database,
   jobId: Id,
-  { left, changed, stays }: Progress,
+  { left, changed, stays, numbered }: Progress,
 ): Promise<UndoProgress> {
   const { job, workspaceId } = await readJob(db, jobId);
   const things = [...Map.groupBy(stays, ([note]) => keyOf(note)).values()].map((found) => ({
@@ -93,6 +93,7 @@ export async function describeProgress(
     changed,
     stays: shown.map(({ ref, stay }) => ({ ...nameOf(ref), stays: explain(stay) })),
     stayCount: things.length,
+    renamed: numbered,
     job,
   };
 }

@@ -31,24 +31,34 @@ export function conceptCalled(
 /** More than these are not of the app. "Olympics (2024)" is no 2024th one. */
 const MOST_NUMBERED = 99;
 
-/**
- * Where nobody can be asked: this name, or "Kafka (2)", "Kafka (3)" if others have it. The number stands behind the first line, which is what lists show. `ownId` is the concept that is to
- * get it.
- */
+/** The number stands behind the first line, which is what lists show. Null when there is none that the app could have given. */
+export function takeNameApart(name: string): {
+  first: string;
+  number: number | null;
+  rest: string;
+} {
+  const text = name.trim();
+  const [line = ''] = text.split('\n', 1);
+  const rest = text.slice(line.length);
+  const [, first, number] = /^(.*\S)\s+\((\d+)\)\s*$/u.exec(line) ?? [];
+  return first !== undefined && Number(number) <= MOST_NUMBERED
+    ? { first, number: Number(number), rest }
+    : { first: line.trimEnd(), number: null, rest };
+}
+
+/** Where nobody can be asked: this name, or "Kafka (2)", "Kafka (3)" if others have it. `ownId` is the concept that is to get it. */
 export function freeName(concepts: Iterable<Concept>, wanted: string, ownId?: Id): string {
   const key = nameKey(wanted);
   if (!key) return wanted;
   const taken = new Set<string>();
   for (const concept of concepts) if (concept.id !== ownId) taken.add(keyOfConcept(concept));
   if (!taken.has(key)) return wanted;
-  const [line = ''] = wanted.trimStart().split('\n', 1);
-  const rest = wanted.trimStart().slice(line.length);
-  const [, before = '', number] = /^(.*\S)\s+\((\d+)\)\s*$/u.exec(line) ?? [];
+  const { first, number, rest } = takeNameApart(wanted);
   // "Kafka (2)" goes on with 3, if there is a "Kafka".
-  const goesOn = Number(number) <= MOST_NUMBERED && taken.has(nameKey(before + rest));
-  const first = goesOn ? before : line.trimEnd();
-  for (let next = goesOn ? Number(number) + 1 : 2; ; next++) {
-    const name = `${first} (${next})${rest}`;
+  const goesOn = number !== null && taken.has(nameKey(first + rest));
+  const line = goesOn || number === null ? first : `${first} (${number})`;
+  for (let next = goesOn ? number + 1 : 2; ; next++) {
+    const name = `${line} (${next})${rest}`;
     if (!taken.has(nameKey(name))) return name;
   }
 }

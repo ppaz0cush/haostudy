@@ -30,6 +30,8 @@ It finds only what is saved on the server. What you have written without a conne
 - "Bring back the concept that I deleted yesterday." Or: "How was this page last week? I want it back."
 - "Delete How Kubernetes works, with what is only used there." It tells you first which concepts these are.
 
+No two concepts have the same name. An AI that wants to make one that exists is told which one it is, and can go on with yours.
+
 What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
 
 ## What only you do

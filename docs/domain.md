@@ -88,6 +88,10 @@ concept, and keeps the last name when that is gone.
 
 **A frame names nothing that is in it:** a node names its frame, and is only in it as long as its middle is, so ask `src/domain/graph/frames.ts` and never the id alone.
 
+**No two concepts of a workspace have the same name** (`src/domain/queries/concept-names.ts`). Compared are all words of it, without regard to capitals, spaces and the way in which accents are stored; a name without words is none.
+Whoever can ask for another name asks (`conceptCalled`): fields say it, and programs are refused. Everywhere else the newcomer gets " (2)" behind its first line (`freeName`), also what comes back and what two computers have made at
+once (`numberNames`). The database does not check it, because a name must never keep anything from being saved. Two that came with a backup stay as they are until one of them is renamed.
+
 **"Point to a concept"** is how a node or words of a text come to a concept: to the one that is called so, to another one, or to a new one (`makeConcept`). All of it is one step with the change of the page or drawing. A new concept gets the
 topics of the page, and the note becomes the first text of its own page. With a concept that existed, the note stays where it is, and nothing is written on its page.
 

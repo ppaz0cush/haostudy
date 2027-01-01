@@ -166,6 +166,7 @@ export const OPERATIONS: Readonly<Record<string, string>> = {
   setValue: 'PATCH /concepts/{id}',
   setDates: 'PATCH /concepts/{id}',
   findDatesProblem: FINDS,
+  numberNames: 'Whatever brings back a concept does it by itself',
 
   recordResult: 'POST /concepts/{id}/results',
   correctResult: HIS_PRACTICE,

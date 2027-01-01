@@ -32,6 +32,8 @@ interface OptionPickerProps {
   multiple?: boolean;
   onDone?: () => void;
   onCreate?: (name: string) => void;
+  /** For a name that is taken by something that is not in the list. */
+  canCreate?: (name: string) => boolean;
   /** What creating is called. */
   createLabel?: string;
   /**
@@ -59,6 +61,7 @@ export function OptionPicker({
   multiple = true,
   onDone,
   onCreate,
+  canCreate: isFree = () => true,
   createLabel = 'Create',
   words = '',
   renderEditor,
@@ -97,7 +100,8 @@ export function OptionPicker({
           ...options.filter((option) => pinned.has(option.value)),
           ...options.filter((option) => !pinned.has(option.value)),
         ].slice(0, UI.picker.maxOptions);
-  const created = onCreate && name !== '' && !options.some(isCalledSo) ? [CREATE] : [];
+  const canCreate = onCreate && name !== '' && isFree(name) && !options.some(isCalledSo);
+  const created = canCreate ? [CREATE] : [];
   const found = matches.map((option) => option.value);
   const items = isGiven ? [...created, ...found] : [...found, ...created];
 

@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useUncommittedInput } from '../hooks/use-uncommitted-input';
 import { cn } from '../lib/cn';
 
@@ -12,6 +19,8 @@ interface InlineEditProps {
   /** Long lines go on in the next one. Without it they are cut off, as in tables. */
   wrap?: boolean;
   required?: boolean;
+  /** Why this cannot be taken, which is shown below the field. Nothing changes then, and what was typed stays in the field until it can be taken or is given up. */
+  problemOf?: (value: string) => ReactNode;
   /** For a field that is only there while something is renamed. */
   autoFocus?: boolean;
   /** The field has lost the focus or has disappeared, for example together with its row in a table. */
@@ -32,6 +41,7 @@ export function InlineEdit({
   placeholder,
   wrap,
   required,
+  problemOf,
   autoFocus,
   onDone,
   className,
@@ -44,6 +54,13 @@ export function InlineEdit({
   const replaced = useRef<{ before: string; by: string } | null>(null);
   /** What had the focus before the field opened. The keys go on there, for example in a table. */
   const cameFrom = useRef<HTMLElement | null>(null);
+  const isGivenUp = useRef(false);
+
+  const findProblem = (typed: string | null): ReactNode => {
+    const next = typed?.trim();
+    return next === undefined || next === value ? null : problemOf?.(next);
+  };
+  const problem = findProblem(draft);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -59,10 +76,13 @@ export function InlineEdit({
   }, [autoFocus]);
 
   const takeOver = () => {
-    const next = uncommitted.current?.trim();
+    const typed = uncommitted.current?.trim();
     uncommitted.current = null;
-    if (next === undefined || next === value || (!next && required)) return;
+    if (typed === undefined) return;
     const before = replaced.current?.by === value ? replaced.current.before : value;
+    // The beginning of it may have been taken while he was typing.
+    const next = findProblem(typed) ? before : typed;
+    if (next === value || (!next && required)) return;
     replaced.current = { before, by: next };
     onCommit(next);
   };
@@ -76,6 +96,21 @@ export function InlineEdit({
     return () => queueMicrotask(() => element?.isConnected || onDisappeared());
   }, []);
 
+  // The one that was in the way is gone or called something else, and he is not writing here any more.
+  const hasProblem = Boolean(problem);
+  const hadProblem = useRef(false);
+  const onFree = useEffectEvent(() => {
+    if (draft === null || document.activeElement === field.current) return;
+    uncommitted.current = draft;
+    takeOver();
+    setDraft(null);
+    onDone?.();
+  });
+  useEffect(() => {
+    if (hadProblem.current && !hasProblem) onFree();
+    hadProblem.current = hasProblem;
+  }, [hasProblem]);
+
   const leave = () => {
     field.current?.blur();
     cameFrom.current?.focus();
@@ -85,10 +120,11 @@ export function InlineEdit({
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      leave();
+      if (!problem) leave();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      isGivenUp.current = true;
       uncommitted.current = null;
       input.clear();
       // Unless it was changed elsewhere in the meantime.
@@ -97,10 +133,11 @@ export function InlineEdit({
     }
   };
 
-  return (
+  const text = (
     <textarea
       ref={field}
       aria-label={label}
+      aria-invalid={problem ? true : undefined}
       rows={1}
       spellCheck={false}
       placeholder={placeholder}
@@ -113,9 +150,11 @@ export function InlineEdit({
       onBlur={(event) => {
         input.commit();
         const isComingBack = document.activeElement === event.currentTarget;
+        const isRefused = problem && !isGivenUp.current;
+        isGivenUp.current = false;
         // A space or a new line at the end is not committed, but the next word follows after it.
-        setDraft(isComingBack && draft && /\s$/.test(draft) ? draft : null);
-        if (isComingBack) return;
+        setDraft(isRefused || (isComingBack && draft && /\s$/.test(draft)) ? draft : null);
+        if (isComingBack || isRefused) return;
         replaced.current = null;
         onDone?.();
       }}
@@ -126,5 +165,12 @@ export function InlineEdit({
         className,
       )}
     />
+  );
+  if (!problemOf) return text;
+  return (
+    <div className="relative w-full min-w-0">
+      {text}
+      {problem}
+    </div>
   );
 }

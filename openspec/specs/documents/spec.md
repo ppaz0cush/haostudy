@@ -384,7 +384,7 @@ An empty page SHALL offer the concepts of the type "template", and insert a copy
 #### Scenario: A template with a question
 
 - **WHEN** the template has a question in its text
-- **THEN** the page gets a question of its own, with the answer of the other one and a line to this page
+- **THEN** the page gets a question of its own, with the answer of the other one, a number behind its name and a line to this page
 - **AND** the same Ctrl+Z takes it back
 
 ### Requirement: Questions on a page

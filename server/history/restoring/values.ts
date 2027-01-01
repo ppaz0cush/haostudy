@@ -17,6 +17,7 @@ import { ONLY_HIS } from '../../concepts/schema';
 import { ApiError } from '../../http/errors';
 import { edit, requireExpected, type Editor } from '../../shared/edit';
 import { changeDates } from '../../shared/fields';
+import { requireFreeName, withNames } from '../../shared/names';
 import { readStates, selectNeighbours, selectTrees, type State } from '../../shared/neighbours';
 import { NAMES } from '../../shared/references';
 import { none, withIds } from '../../shared/selection';
@@ -61,6 +62,9 @@ export const restoreValues = (
         withIds(table, [id]),
         ...selectNeighbours([...states.map(({ state }) => state), ...present]),
         ...selectTrees([table]),
+        ...(table === 'concepts' && fields.includes('title')
+          ? [withNames(states.map(({ earlier }) => String(earlier.title)))]
+          : []),
       ],
       change: (copy) => {
         const { earlier } = choose(states, overruled, `"${id}" with the revision ${revision}`);
@@ -73,6 +77,11 @@ export const restoreValues = (
         }
         requireExpected(editor, copy.found(table, id).version);
         requireVersion(copy.found(table, id).version, seen);
+        // A program can be asked for another name.
+        if (table === 'concepts' && fields.includes('title')) {
+          const own = copy.get('concepts', id);
+          requireFreeName(copy, String(earlier.title), { own, place: 'fields' });
+        }
         const missing = putBack(copy, { table, id }, earlier, [...new Set(fields)]);
         return { type: NAMES[table], id, version: copy.found(table, id).version, missing };
       },

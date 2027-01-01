@@ -1,12 +1,12 @@
 import { z } from '@hono/zod-openapi';
 import { edit } from '../../shared/edit';
-import { withTitles } from '../../shared/same-title';
+import { all } from '../../shared/selection';
 import { placed } from '../../shared/steps';
 import { newTopicSchema, topicChangeSchema } from '../../topics/schema';
 import { newTopic, topicChange } from '../../topics/topics';
 import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
-import { aboutTitles, saveOne, which, withNotes } from './saving';
+import { aboutTopics, saveOne, which, withNotes } from './saving';
 
 export const saveTopicTool = defineChange({
   name: 'save_topic',
@@ -26,12 +26,12 @@ export const saveTopicTool = defineChange({
       ),
     );
     return edit(editor, {
-      load: [...load, withTitles('topics', names)],
+      load: [...load, all('topics')],
       change: (copy) => {
         const { id, version, name, parentId } = change(copy);
         return withNotes(
           { id, version, name, parentId, url: urlOf({ origin, space }, PATHS.topic()) },
-          aboutTitles(copy, 'topics', names),
+          aboutTopics(copy, names),
         );
       },
     });

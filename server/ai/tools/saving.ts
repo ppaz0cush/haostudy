@@ -5,7 +5,7 @@ import { linksToOutside } from '../../documents/outside';
 import { newTextSchema, type NewText } from '../../documents/schema';
 import { toBlocks } from '../../documents/text';
 import { ApiError } from '../../http/errors';
-import { repeatedTitles } from '../../shared/same-title';
+import { repeatedTopics } from '../../shared/names';
 import { ofRecord, type RecordStep, type Step } from '../../shared/steps';
 
 export const MOST_AT_ONCE = 50;
@@ -59,10 +59,10 @@ export const aboutLinks = (linked: readonly string[], place?: string): string[] 
       `${place ? `${place}: ` : ''}${url} is a link in the text and is not shown there, because the app would ask that website each time that the user opens the text. To show an image, store it with upload_file and put the \`markdown\` of its answer into the text`,
   );
 
-export const aboutTitles = (...found: Parameters<typeof repeatedTitles>): string[] =>
-  repeatedTitles(...found).map(
-    ({ title, ids }) =>
-      `There are ${ids.length} with the title "${title}" now: ${ids.join(', ')}. Tell the user, who may want only one of them, and delete none without being asked`,
+export const aboutTopics = (...found: Parameters<typeof repeatedTopics>): string[] =>
+  repeatedTopics(...found).map(
+    ({ name, ids }) =>
+      `There are ${ids.length} with the name "${name}" now: ${ids.join(', ')}. Tell the user, who may want only one of them, and delete none without being asked`,
   );
 
 /** Nothing is no text, and not an empty one. */

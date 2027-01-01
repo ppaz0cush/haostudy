@@ -205,7 +205,7 @@ next day; your present data stays in use until it is complete. A full database s
 | Free at Cloudflare                   | HaoStudy                                                                                                                                                                                        |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 100,000 requests to the server a day | A few when it opens, then one for each save, image or pause while searching, and one every 10 seconds while it is visible: 3,000 in 8 hours. One each time that somebody opens a page of Render |
-| 100,000 rows written a day           | An ordinary change writes 3 to 16, with its history ([below](#rows-that-a-change-writes)): a long day of writing, about 5,000. Restoring invented content of 13,000 rows needs about 27,000     |
+| 100,000 rows written a day           | An ordinary change writes 3 to 17, with its history ([below](#rows-that-a-change-writes)): a long day of writing, about 5,000. Restoring invented content of 13,000 rows needs about 27,000     |
 | 5 million rows read a day            | With the same content: 17,000 for a new browser, up to 8,000 for a search in texts, so 600 searches. An AI that reads every concept of it once: about 300,000                                   |
 | 500 MB for the database              | The same content needs 6 MB                                                                                                                                                                     |
 | 10 GB for files and backups          | A backup of it needs 0.7 MB                                                                                                                                                                     |
@@ -218,7 +218,7 @@ Measured on 2027-01-01 with the local database, which counts as D1 does: indexes
 
 | In the app                                      | Rows | By a program or an AI                 | Rows  |
 | ----------------------------------------------- | ---- | ------------------------------------- | ----- |
-| The first pause while writing in a page         | 9    | A new concept with a page and a field | 16    |
+| The first pause while writing in a page         | 9    | A new concept with a page and a field | 17    |
 | Each pause after that, for ten minutes          | 3    | A field, such as the priority         | 8     |
 | The status or another field                     | 5    | A block of a page                     | 10–13 |
 | A result of practice                            | 8    | A result of practice                  | 12    |

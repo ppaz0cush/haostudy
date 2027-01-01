@@ -150,7 +150,7 @@ On the same day he decided to copy by hand what he wants, so nothing was convert
 | Main and Wiki; Draft                | Tech, where a wiki has the type "wiki"; Life                                                                |
 | Concept                             | Concept, type "idea"                                                                                        |
 | Question                            | Concept, type "question". The answer is the page, the note is "Missed", its concepts are lines "asks about" |
-| Board                               | A new concept with the drawing on its page, also when one with the same name exists                         |
+| Board                               | A new concept with the drawing on its page                                                                  |
 | Template                            | Concept, type "template"                                                                                    |
 | Connection                          | Line                                                                                                        |
 | Pages in the sidebar, saved views   | Folders, table views                                                                                        |

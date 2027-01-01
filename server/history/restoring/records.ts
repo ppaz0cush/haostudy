@@ -7,6 +7,7 @@ import {
   selectTrees,
   type State,
 } from '../../shared/neighbours';
+import { withNames } from '../../shared/names';
 import { all, none, type Selection } from '../../shared/selection';
 import { readEntryRecords } from '../trash';
 
@@ -45,5 +46,12 @@ export async function selectForReturn(
     ...selectTrees(records.map(({ collection }) => collection)),
     // Whether a value is a list depends on its field.
     all('fields'),
+    // Others can have their names by now.
+    withNames(
+      records.flatMap((it) =>
+        it.collection === 'concepts' && it.kind === 'delete' ? it.value.title : [],
+      ),
+      { numbered: true },
+    ),
   ];
 }

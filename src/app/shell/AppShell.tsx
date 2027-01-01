@@ -14,6 +14,7 @@ import { OverlayHost } from '@/shared/ui/OverlayHost';
 import { toastUndo } from '@/shared/ui/toast';
 import CommandPalette from '../command-palette/CommandPalette';
 import { useCommands, type Command } from './commands';
+import { NumberedNames } from './NumberedNames';
 import { PeekPanel } from './PeekPanel';
 import { SaveErrorBar } from './SaveIndicator';
 import { useDialogs } from './shell-store';
@@ -53,6 +54,7 @@ export function AppShell() {
         // The drawing that leads to a concept stays visible beside it.
         beside={<PeekPanel />}
       />
+      <NumberedNames />
       <NoteHost />
       <OverlayHost />
       <HistoryHost />

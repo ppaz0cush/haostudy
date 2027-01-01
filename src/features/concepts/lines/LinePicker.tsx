@@ -4,6 +4,8 @@ import {
   createConcept,
   createRelationship,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  isSameName,
+  onOneLine,
   updateRelationship,
   type Id,
   type Tx,
@@ -14,7 +16,6 @@ import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { OptionPicker } from '@/shared/ui/OptionPicker';
 import { openPopover } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { nameOf } from '../concept-name';
 
 /** The kind used last; the next line usually is of the same one. */
 const useLastLine = createPersistedStore('last-line-on-page', {
@@ -91,7 +92,7 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
             const own = topicIds.flatMap((topicId) => topics.get(topicId) ?? []);
             return {
               value: id,
-              label: nameOf({ title }),
+              label: onOneLine(title) || 'Untitled',
               ...(own[0] && { tone: own[0].color }),
               hint: own.map(({ name }) => name).join(', '),
             };
@@ -104,6 +105,7 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
             return createConcept(tx, { title, topicIds }).id;
           })
         }
+        canCreate={(title) => !isSameName(title, concepts.get(conceptId)?.title ?? '')}
         onDone={onDone}
       />
     </div>

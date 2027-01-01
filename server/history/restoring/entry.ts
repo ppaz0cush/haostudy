@@ -109,6 +109,7 @@ function bringBack(
       ...practice.map((it) => ({ ...describe(it), because: 'practice' as const })),
     ],
     unlinked: outcome.unlinked.map((it) => ({ ...describe(it), missing: it.missing })),
+    renamed: [...copy.numbered],
   };
 }
 

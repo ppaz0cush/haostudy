@@ -1,28 +1,33 @@
 import type { ContentTable, WireRecords } from '@/contract';
-import { adoptText, createId, DRAWING_BLOCK, IDEA_TYPE_ID, type Id } from '@/domain';
-import { newConcept } from '../../concepts/concepts';
+import { adoptText, createConcept, createId, DRAWING_BLOCK, IDEA_TYPE_ID, type Id } from '@/domain';
 import { loadShown, writeText } from '../../documents/text';
 import { ApiError } from '../../http/errors';
 import { edit, type Editor } from '../../shared/edit';
+import { withNames } from '../../shared/names';
 import { NAMES } from '../../shared/references';
 import { none, withIds } from '../../shared/selection';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { hasNoOwner, isShownNowhere, ownerlessBefore } from '../ownerless';
 import type { NewOwner } from './schema';
 
+const DRAWING = 'Restored drawing';
+
 /** Gives a text or drawing that nothing leads to a place where the user finds it, as the page "Trash" does. */
 export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
   edit(editor, async () => {
     const workspace = await findCurrentWorkspace(editor.db);
     const table = workspace && (await findOwnerless(editor.db, workspace.id, id));
-    const concept = newConcept({ title: 'Restored drawing' });
     const owner = id.replace(/^doc_/, '');
     return {
       since: workspace ?? undefined,
-      load:
-        table === 'drawings'
-          ? [...concept.load, none('documents'), ...loadShown({ fileIds: [], drawingIds: [id] })]
-          : [withIds('concepts', [owner]), withIds('choices', [IDEA_TYPE_ID])],
+      load: [
+        // There can be some from before, and the new one gets the next number.
+        withNames([DRAWING, 'Restored text'], { numbered: true }),
+        withIds('choices', [IDEA_TYPE_ID]),
+        ...(table === 'drawings'
+          ? [none('documents'), ...loadShown({ fileIds: [], drawingIds: [id] })]
+          : [withIds('concepts', [owner])]),
+      ],
       change: (copy) => {
         if (!table) {
           throw new ApiError(
@@ -31,7 +36,7 @@ export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
           );
         }
         if (table === 'drawings') {
-          const { id: conceptId, title } = concept.change(copy);
+          const { id: conceptId, title } = createConcept(copy, { title: DRAWING });
           const block = { id: createId('blk'), type: DRAWING_BLOCK, props: { drawingId: id } };
           const blocks = [{ ...block, children: [] }];
           writeText(copy, { owner: { table: 'concepts', id: conceptId }, blocks });
