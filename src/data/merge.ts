@@ -76,13 +76,7 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
 }
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
-const BOOKKEEPING = new Set([
-  'updatedAt',
-  'datesSetAt',
-  'order',
-  'previousRating',
-  ...SUMMARY,
-]);
+const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'order', 'previousRating', ...SUMMARY]);
 
 /**
  * Whether something that the user has written here is in neither version after merging. Then it is noted in the
@@ -98,9 +92,7 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
   ];
   return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
     (key) =>
-      !BOOKKEEPING.has(key) &&
-      !isSame(mine[key], before[key]) &&
-      !isSame(mine[key], result[key]),
+      !BOOKKEEPING.has(key) && !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]),
   );
 }
 

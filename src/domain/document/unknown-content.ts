@@ -34,7 +34,8 @@ export function unknownContent(blocks: readonly DocBlock[]): string[] {
     const { type, props, content, children } = block;
     check(Object.keys(BLOCK_KINDS), type);
     checkFields(PART_FIELDS.block, block);
-    if (Object.hasOwn(BLOCK_KINDS, type)) checkFields(Object.keys(propertiesOf(BLOCK_KINDS[type]!)), props);
+    if (Object.hasOwn(BLOCK_KINDS, type))
+      checkFields(Object.keys(propertiesOf(BLOCK_KINDS[type]!)), props);
     if (isTable(content)) {
       checkFields(PART_FIELDS.table, content);
       for (const row of content.rows) {

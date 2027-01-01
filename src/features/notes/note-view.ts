@@ -1,18 +1,8 @@
-import {
-  baseKeymap,
-  chainCommands,
-  toggleMark,
-} from '@tiptap/pm/commands';
+import { baseKeymap, chainCommands, toggleMark } from '@tiptap/pm/commands';
 import { history, redo, undo } from '@tiptap/pm/history';
 import { InputRule, inputRules, undoInputRule } from '@tiptap/pm/inputrules';
 import { keymap } from '@tiptap/pm/keymap';
-import {
-  Fragment,
-  Schema,
-  Slice,
-  type MarkType,
-  type Node,
-} from '@tiptap/pm/model';
+import { Fragment, Schema, Slice, type MarkType, type Node } from '@tiptap/pm/model';
 import { EditorState, Plugin, TextSelection, type Command } from '@tiptap/pm/state';
 import { EditorView } from '@tiptap/pm/view';
 import { readNote, writeNote, type DocInline, type DocLink, type NoteLine } from '@/domain';
@@ -175,7 +165,9 @@ const leaveList: Command = (state, dispatch) => {
 const listRule = (pattern: RegExp, kind: 'bullet' | 'number') =>
   new InputRule(pattern, ({ tr }, match, start, end) => {
     const number = Number(match[1] ?? 1);
-    return tr.delete(start, end).setNodeMarkup(tr.doc.resolve(start).before(), line, { kind, number });
+    return tr
+      .delete(start, end)
+      .setNodeMarkup(tr.doc.resolve(start).before(), line, { kind, number });
   });
 
 const markRule = (pattern: RegExp, type: MarkType) =>
@@ -183,9 +175,7 @@ const markRule = (pattern: RegExp, type: MarkType) =>
     const attrs = type === link ? { href } : null;
     if (type === link && !isLink(href ?? '')) return null;
     const marks = type.create(attrs).addToSet(state.doc.resolve(start).marks());
-    return state.tr
-      .replaceWith(start, end, schema.text(words, marks))
-      .removeStoredMark(type);
+    return state.tr.replaceWith(start, end, schema.text(words, marks)).removeStoredMark(type);
   });
 
 /** The numbers of a list follow each other, whatever is added and removed. */
@@ -207,7 +197,8 @@ const numbers = new Plugin({
 /** A paragraph in a point would be a line of its own, below an empty point. */
 function unwrapPoints(html: string): string {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
-  for (const inner of body.querySelectorAll('li > p, li > div')) inner.replaceWith(...inner.childNodes);
+  for (const inner of body.querySelectorAll('li > p, li > div'))
+    inner.replaceWith(...inner.childNodes);
   for (const pause of body.querySelectorAll('br')) pause.replaceWith('\n');
   return body.innerHTML;
 }
@@ -339,4 +330,3 @@ export function focusAtEnd(view: EditorView): void {
   view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
   view.focus();
 }
-

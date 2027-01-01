@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Mention, TableName } from '@/contract';
+import type { TableName } from '@/contract';
 import {
   conceptLinksIn,
   conceptsOnDrawing,
@@ -7,22 +7,11 @@ import {
   referencedDrawingIds,
   type Concept,
   type Drawing,
-  type Id,
   type RichDocument,
 } from '@/domain';
 import type { UnsavedChange } from './gateway/types';
-import { getGateway, persistence, useSaveStatus } from './persistence';
 
-export type { Mention } from '@/contract';
-
-/** The pages that lead to a concept. Only the server has all texts, so whatever was written has to be there first. */
-export async function findMentions(id: Id): Promise<Mention[]> {
-  // While saving fails, trying again would only take time.
-  if (useSaveStatus.getState().phase !== 'error') await persistence.flush();
-  return getGateway().findMentions(id);
-}
-
-/** Goes up when the links between texts may have changed, so that whoever shows them asks again. */
+/** Goes up when the links between pages may have changed, so that whoever shows them asks again. */
 export const useMentionsVersion = create<number>()(() => 0);
 const ask = () => useMentionsVersion.setState((version) => version + 1, true);
 

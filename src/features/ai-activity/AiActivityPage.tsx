@@ -102,11 +102,7 @@ function Activity({ filter }: { filter: JobFilter }) {
 
 /** Says that this is not everything, for those who came from a concept or from the settings. */
 function FilterNote({ filter: { actor, record } }: { filter: JobFilter }) {
-  const title = useEntities(
-    (state) =>
-      record &&
-      state.concepts.get(record)?.title,
-  );
+  const title = useEntities((state) => record && state.concepts.get(record)?.title);
   return (
     <p className="wrap-anywhere text-fg-muted">
       {actor && (

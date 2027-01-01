@@ -17,7 +17,6 @@ import {
 import { MessageSquareText } from 'lucide-react';
 import { createContext, use } from 'react';
 import { hrefOf } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { BlockTypeSelect } from './BlockTypeSelect';
 import { noteLabel, type EditorNotes } from './editor-notes';
@@ -38,8 +37,8 @@ const NotesContext = createContext<EditorNotes | null>(null);
 
 function Toolbar() {
   const blocks = useSelectedBlocks();
-  // Nothing in it applies to a drawing or diagram, and without a button it is a small empty ring above the picture.
-  if (blocks.every((block) => ['drawing', 'diagram'].includes(block.type))) return null;
+  // Nothing in it applies to a drawing, and without a button it is a small empty ring above the picture.
+  if (blocks.every((block) => block.type === 'drawing')) return null;
   return (
     <FormattingToolbar>
       {getFormattingToolbarItems().map((item) => {
@@ -77,7 +76,7 @@ export function LinkBar() {
     <LinkToolbarController
       linkToolbar={LinkButtons}
       // In Tech and Life, hovering shows notes and nothing else. The bar is there when the cursor is in the link.
-      {...(IS_NEW && { floatingUIOptions: { useHoverProps: { enabled: false } } })}
+      floatingUIOptions={{ useHoverProps: { enabled: false } }}
     />
   );
 }

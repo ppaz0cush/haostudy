@@ -3,7 +3,7 @@ import {
   changeMap,
   findBranch,
   fromOutline,
-  linkedItem,
+  conceptOfLink,
   readMindmap,
   toOutline,
   writeMindmap,
@@ -34,7 +34,7 @@ export function readPasted(data: DataTransfer): Branch[] {
     const map = changeMap(readMindmap(JSON.parse(own) as JsonValue), ({ root }) => {
       for (const branch of branchesIn(root)) {
         if (typeof branch.text !== 'string') throw new Error('Not written by this app');
-        if (typeof branch.link !== 'string' || !linkedItem(branch.link)) delete branch.link;
+        if (typeof branch.link !== 'string' || !conceptOfLink(branch.link)) delete branch.link;
       }
     });
     return [map.root];

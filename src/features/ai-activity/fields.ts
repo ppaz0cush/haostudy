@@ -17,12 +17,7 @@ import { capitalize, formatDateTime } from '@/shared/lib/format';
 
 const DATES = { createdAt: 'Created', updatedAt: 'Modified', datesSetAt: 'Dates' };
 /** What nobody changes, but what follows from something else. */
-type Following =
-  | 'id'
-  | 'lastResult'
-  | 'practicedAt'
-  | 'practiceCount'
-  | 'previousRating';
+type Following = 'id' | 'lastResult' | 'practicedAt' | 'practiceCount' | 'previousRating';
 type LabelsOf<T> = Record<Exclude<keyof T, Following | keyof typeof DATES>, string>;
 
 /** How the app calls what can be different. The compiler asks for the name of every new field. */

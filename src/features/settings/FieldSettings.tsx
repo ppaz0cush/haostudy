@@ -33,10 +33,7 @@ const moves = (
 
 /** The choices of a field, or the types. Those that the app needs can be renamed, and stay. */
 function Choices({ fieldId, level = 0 }: { fieldId: Id; level?: number }) {
-  const choices = choicesOf(
-    useEntities((state) => state.choices).values(),
-    fieldId,
-  );
+  const choices = choicesOf(useEntities((state) => state.choices).values(), fieldId);
   const ids = choices.map(({ id }) => id);
   const kind = fieldId === TYPE_FIELD_ID ? 'type' : 'choice';
   const drag = useRowDrag(ids, (next) => fieldActions.reorderChoices(fieldId, next));
@@ -83,11 +80,7 @@ function Choices({ fieldId, level = 0 }: { fieldId: Id; level?: number }) {
 }
 
 const describe = ({ holds, isMultiple }: Field): string | undefined =>
-  holds === 'choices'
-    ? isMultiple
-      ? 'Several choices'
-      : 'One choice'
-    : fieldKindOf(holds)?.label;
+  holds === 'choices' ? (isMultiple ? 'Several choices' : 'One choice') : fieldKindOf(holds)?.label;
 
 /** The types, and what the user wants to note about every concept. */
 export function FieldSettings() {
@@ -133,11 +126,7 @@ export function FieldSettings() {
             {field.holds === 'choices' && <Choices fieldId={field.id} level={1} />}
           </div>
         ))}
-        <Button
-          icon={Plus}
-          className="mt-3"
-          onClick={(event) => openNewField(event.currentTarget)}
-        >
+        <Button icon={Plus} className="mt-3" onClick={(event) => openNewField(event.currentTarget)}>
           Add field
         </Button>
       </SettingGroup>

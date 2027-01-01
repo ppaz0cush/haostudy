@@ -2,7 +2,7 @@ import { use, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Id } from '@/domain';
 import { DrawingView } from '@/features/drawings';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
-import { TextPlaceContext } from './open-diagram';
+import { TextPlaceContext } from './text-place';
 
 interface ResizablePictureProps {
   id: Id;

@@ -107,8 +107,7 @@ function waitFor(place: NotePlace, delay: number, show: () => void): void {
   };
   window.addEventListener('pointermove', move, true);
   // Whoever clicks or writes there does something else.
-  for (const type of ['pointerdown', 'keydown', 'wheel'])
-    window.addEventListener(type, stop, true);
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, stop, true);
 }
 
 /** From now on, it stays open until the user closes it. */

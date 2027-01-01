@@ -50,8 +50,7 @@ function TextEditor({
         onBlur={saving.flush}
         onKeyDown={(event) => {
           const isDone =
-            event.key === 'Escape' ||
-            (event.key === 'Enter' && (event.ctrlKey || event.metaKey));
+            event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey));
           if (!isDone || event.nativeEvent.isComposing) return;
           event.preventDefault();
           event.stopPropagation();

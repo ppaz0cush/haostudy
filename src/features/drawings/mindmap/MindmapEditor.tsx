@@ -27,7 +27,7 @@ import {
   branchesIn,
   changeMap,
   findBranch,
-  linkedItem,
+  conceptOfLink,
   makeConcept,
   wordsOnMindmap,
   writeMindmap,
@@ -243,7 +243,7 @@ function Canvas({
 
   const showWanted = useEffectEvent((id: string) => {
     const found = branchesIn(map.root).filter(
-      (branch) => branch.id === id || (branch.link && linkedItem(branch.link)?.id === id),
+      (branch) => branch.id === id || (branch.link && conceptOfLink(branch.link) === id),
     );
     const visible = placed.filter(({ branch }) => found.some((one) => one.id === branch.id));
     if (visible.length === 0) return;
@@ -291,10 +291,10 @@ function Canvas({
     if (onPage) onLink(link, NO_KEYS, id);
   };
   const isAlreadyThere = (link: string, except?: string): boolean => {
-    const item = linkedItem(link);
+    const conceptId = conceptOfLink(link);
     const { root } = editing.store.getState().map;
     const existing = branchesIn(root).find(
-      (branch) => branch.id !== except && branch.link && linkedItem(branch.link)?.id === item?.id,
+      (branch) => branch.id !== except && branch.link && conceptOfLink(branch.link) === conceptId,
     );
     if (!existing) return false;
     editing.reveal(existing.id);
@@ -435,7 +435,7 @@ function Canvas({
     editing.connectFrom(null);
     if (!from || !to || from === to) return;
     const [source, target] = [targetOf(from, knowledge), targetOf(to, knowledge)];
-    const isConcept = (one: typeof source) => one?.type === 'concept' && one.title !== null;
+    const isConcept = (one: typeof source) => one !== null && one.title !== null;
     const areConcepts = isConcept(source) && isConcept(target) && source?.id !== target?.id;
     if (!areConcepts || !source || !target || !mapSupport?.connect) {
       const line = editing.addLine(from.id, to.id);

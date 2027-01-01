@@ -63,13 +63,10 @@ export function describeEntry(entry: TrashEntry): string {
     return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
   }
 
-  const isLabel =
-    kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
+  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
   const links = partsOf(
     changed,
-    TABLES.filter(
-      (table) => !(table === 'topics' && kinds.has('topics')),
-    ),
+    TABLES.filter((table) => !(table === 'topics' && kinds.has('topics'))),
   );
   // They have moved one step up when it was deleted.
   const below = kinds.has('topics') ? (changed.topics ?? 0) : 0;
