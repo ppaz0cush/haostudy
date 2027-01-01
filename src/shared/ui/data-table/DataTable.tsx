@@ -48,6 +48,10 @@ interface DataTableProps<T extends { id: string }> extends RowControlProps<T> {
   /** Tables with the same key resume at the same scroll position. */
   scrollKey: string;
   empty: ReactNode;
+  /** Behind the last column. */
+  headerEnd?: ReactNode;
+  /** Below the last row. */
+  footer?: ReactNode;
 }
 
 const scrollPositions = new Map<string, number>();
@@ -70,6 +74,8 @@ export function DataTable<T extends { id: string }>({
   onRowKey,
   scrollKey,
   empty,
+  headerEnd,
+  footer,
 }: DataTableProps<T>) {
   // The virtualizer stays the same object while its rows change, so memoized rows would be outdated.
   'use no memo';
@@ -223,6 +229,7 @@ export function DataTable<T extends { id: string }>({
           onLayoutChange={onLayoutChange}
           selectionState={allSelected ? 'all' : selectedVisible > 0 ? 'some' : 'none'}
           onToggleAll={() => onSelectionChange(allSelected ? new Set() : new Set(orderedIds))}
+          end={headerEnd}
         />
         {items.length === 0 ? (
           empty
@@ -261,6 +268,7 @@ export function DataTable<T extends { id: string }>({
             })}
           </div>
         )}
+        {footer}
       </div>
     </div>
   );
