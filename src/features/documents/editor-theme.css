@@ -99,6 +99,22 @@ html .bn-root.bn-root {
   padding-left: 3.1rem;
 }
 
+/* The bar for chosen words is never wider than the text, so all of it stays in the window. Where its buttons do not fit into one row, it has two. */
+.doc-toolbar-place {
+  max-width: calc(100% - 3.1rem);
+}
+.bn-root .bn-toolbar.bn-formatting-toolbar {
+  flex-wrap: wrap;
+  gap: 1px;
+  border-color: var(--line-strong);
+
+  & > :is(button, span > button) {
+    height: 1.75rem;
+    min-width: 1.75rem;
+    padding-inline: 0.25rem;
+  }
+}
+
 /* What an empty text can start with, below its first line. */
 .doc-editor {
   --start-line: calc(var(--doc-font-size, 0.9375rem) * 2.05 + 0.25rem);

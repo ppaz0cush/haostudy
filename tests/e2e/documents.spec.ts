@@ -362,6 +362,28 @@ test.describe('documents', () => {
     await expect(shown).toHaveCSS('color', 'oklch(0.78 0.056 50)');
   });
 
+  test('the bar for chosen words is completely in the window, also in the side panel', async ({
+    page,
+  }) => {
+    await page.goto('/folders/fol_everything?peek=concept:cpt_raft');
+    const editor = page.getByRole('complementary', { name: 'Concept' }).locator('.bn-editor');
+    await editor.click();
+    await page.keyboard.type('1. Words of a list');
+    for (const width of [1000, 1440, 1750]) {
+      await page.setViewportSize({ width, height: 900 });
+      await editor.getByText('Words of a list').dblclick();
+      for (const button of ['Bold', 'Create link', 'Add note']) {
+        await expect(page.getByRole('button', { name: button })).toBeInViewport({ ratio: 1 });
+      }
+      await page.keyboard.press('Escape');
+    }
+    await editor.getByText('Words of a list').dblclick();
+    await page.getByRole('button', { name: 'Add note' }).click();
+    await page.keyboard.type('Something about it');
+    await page.keyboard.press('Escape');
+    await expect(editor.locator('[data-style-type="note"]')).toBeVisible();
+  });
+
   test('a pasted image is stored with the document', async ({ page }) => {
     const editor = await openEmptyDocument(page);
     await page.keyboard.type('Before the image');

@@ -15,6 +15,11 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **WHEN** the user types Markdown shortcuts such as "## " or "- ", or "/" for the block menu
 - **THEN** the corresponding block is created without touching the mouse
 
+#### Scenario: Chosen words
+
+- **WHEN** the user chooses words anywhere, also in the side panel, at the right edge or in a table
+- **THEN** the bar with everything that can be done with them is completely in the window, in two rows where one is not enough
+
 #### Scenario: Finding a block
 
 - **WHEN** the user types "/" and a word that people use for a block, such as "todo", "hint" or "divider"

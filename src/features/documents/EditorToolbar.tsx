@@ -24,7 +24,12 @@ import { fromEditor, type DocumentEditor } from './editor-schema';
 import { isStoredFile, saveStoredFile } from './stored-files';
 
 /** BlockNote's toolbar for the selection, with names for blocks as in the "/" menu and another way to download. */
-export const EditorToolbar = () => <FormattingToolbarController formattingToolbar={Toolbar} />;
+export const EditorToolbar = () => (
+  <FormattingToolbarController formattingToolbar={Toolbar} floatingUIOptions={PLACE} />
+);
+
+/** `editor-theme.css` keeps it in the window. The other number is BlockNote's own. */
+const PLACE = { elementProps: { className: 'doc-toolbar-place', style: { zIndex: 40 } } };
 
 function Toolbar() {
   const blocks = useSelectedBlocks();
@@ -54,7 +59,7 @@ function NoteButton() {
       label={label}
       mainTooltip={label}
       secondaryTooltip={formatShortcut(SHORTCUTS.addNote.keys)}
-      icon={<MessageSquareText size={18} />}
+      icon={<MessageSquareText size={16} />}
       isSelected={label === 'Open note'}
       onClick={() => notes.openSelected()}
     />
