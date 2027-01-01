@@ -45,7 +45,6 @@ import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { IS_NEW } from '@/shared/config/space';
 import { LinkBar } from '../LinkBar';
 import { showLineNote } from '../nodes/lines';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
@@ -311,10 +310,12 @@ function Canvas({
     if (!branch || !pageOf || !text) return;
     const note = given.note ?? branch.note ?? '';
     editing.both(() => {
-      const made = transact({ label: 'Make a concept' }, (tx) =>
-        makeConcept(tx, { text, note, pageOf }),
+      const made = transact({ label: 'Make a concept' }, (tx, contents) => {
+        const concept = makeConcept(tx, { text, note, pageOf });
+        if (concept.document) contents.addText(concept.document);
+        return concept;
+      },
       );
-      storePages([made.document]);
       return ({ root }) => {
         const copy = findBranch(root, id);
         if (!copy) return;

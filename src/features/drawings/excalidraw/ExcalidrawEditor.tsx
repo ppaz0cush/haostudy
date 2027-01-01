@@ -47,7 +47,6 @@ import type {
 import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
-import { storePages } from '../nodes/store-pages';
 import { showNoteOn } from '../nodes/note';
 import { keepPastedLinks } from '../pasted-links';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
@@ -326,10 +325,11 @@ function Canvas({
     const text = given.title ?? wordsOfElement(element, drawn);
     if (!text.trim()) return;
     const note = given.note ?? noteOfElement(element);
-    const made = transact({ label: 'Make a concept' }, (tx) =>
-      makeConcept(tx, { text, note, pageOf }),
-    );
-    storePages([made.document]);
+    const made = transact({ label: 'Make a concept' }, (tx, contents) => {
+      const concept = makeConcept(tx, { text, note, pageOf });
+      if (concept.document) contents.addText(concept.document);
+      return concept;
+    });
     // Its page begins with the note.
     change([id], (one) => withNote(pointElement(one, made.link), ''));
   };
