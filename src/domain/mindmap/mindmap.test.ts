@@ -41,7 +41,9 @@ describe('what is on a mindmap', () => {
       link: '/concepts/cpt_1',
       at: { x: 1.5, y: -2, side: 'right' },
     });
-    Object.assign(before, { isFree: true, lines: [{ id: 'l', from: 'a', to: 'c', text: '→' }] });
+    Object.assign(before.root.children[1]!, { note: '- **Nhanh** 🚀' });
+    const lines = [{ id: 'l', from: 'a', to: 'c', text: '→', note: 'Vì sao?' }];
+    Object.assign(before, { isFree: true, lines });
     expect(readMindmap(writeMindmap(before))).toEqual(before);
   });
 
@@ -79,10 +81,10 @@ describe('what is on a mindmap', () => {
     expect(conceptBranches(linked).get('cpt_redis')?.id).toBe('a');
   });
 
-  it('has all of its words for the search, also those that are folded away', () => {
-    const folded = map({ ...branch('a', branch('Bộ nhớ đệm 🚀')), isFolded: true });
+  it('has all of its words for the search, also those of notes and those that are folded away', () => {
+    const folded = map({ ...branch('a', branch('Bộ nhớ đệm 🚀')), isFolded: true, note: 'RAM' });
     folded.lines.push({ id: 'l', from: 'a', to: 'root', text: 'vì sao?' });
-    expect(wordsOnMindmap(folded)).toBe('root\na\nBộ nhớ đệm 🚀\nvì sao?');
+    expect(wordsOnMindmap(folded)).toBe('root\na\nRAM\nBộ nhớ đệm 🚀\nvì sao?');
   });
 });
 
@@ -147,10 +149,10 @@ describe('changing a mindmap', () => {
   });
 
   it('copies a branch as something new', () => {
-    const original = { ...branch('a', branch('b')), link: '/concepts/cpt_1' };
+    const original = { ...branch('a', branch('b')), link: '/concepts/cpt_1', note: 'RAM' };
     const copy = copyBranch(original);
     expect(toOutline(copy)).toBe(toOutline(original));
-    expect(copy.link).toBe(original.link);
+    expect(copy).toMatchObject({ link: original.link, note: 'RAM' });
     expect(branchesIn(copy).some(({ id }) => id === 'a' || id === 'b')).toBe(false);
   });
 });

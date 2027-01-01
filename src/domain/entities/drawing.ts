@@ -45,6 +45,15 @@ export const EMPTY_MINDMAP: DrawingContent = {
   formatVersion: 1,
 };
 
+/** A knowledge graph. Its scene is our own as well: `src/domain/graph`. Only Tech and Life have them. */
+export const GRAPH_FORMAT = 'graph';
+
+export const EMPTY_GRAPH: DrawingContent = {
+  ...EMPTY_DRAWING,
+  format: GRAPH_FORMAT,
+  formatVersion: 1,
+};
+
 /** What takes the place of a drawing that a board has lost, so that the board stays what it is. */
 export const emptyDrawingFor = ({ isMindmap }: { isMindmap: boolean }): DrawingContent =>
   isMindmap ? EMPTY_MINDMAP : EMPTY_DRAWING;

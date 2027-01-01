@@ -13,6 +13,8 @@ export interface Branch {
   link?: string;
   /** Shows the present title of what it leads to, because the user has written nothing of his own. */
   isNamed?: boolean;
+  /** Markdown with the few things that a note can have. Left out when there is none. */
+  note?: string;
   isFolded?: boolean;
   /** Of a main branch. */
   side?: Side;
@@ -30,6 +32,7 @@ export interface MapLine {
   from: string;
   to: string;
   text: string;
+  note?: string;
 }
 
 export interface Mindmap {
