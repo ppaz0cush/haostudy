@@ -93,8 +93,8 @@ has from the beginning there is in the migration and in `src/domain/starting-rec
 
 - **A new field of the user is no new column.** All values of a concept are in `concepts.field_values`, as JSON by the id of the field. An id in it can be that of a field or choice that was deleted, so it is no reference, and everything that reads it has to get along with that.
 - **Nothing in the database insists** on the topic or folder above, the type of a concept and the concept of a result: two computers can delete one end and change the other. The app and the server repair what is left over (`src/domain/operations/restoring.ts`).
-- **SQLite cannot compare texts without accents,** so the user's own texts are also in `search_texts.fields`, folded. A filter that asks for words needs `prepareTexts` before, and one that asks where something is used needs `bringUpToDate`:
-  `matchesTable` (`server/shared/table-filter.ts`) returns both.
+- **SQLite cannot compare texts without accents,** so the user's own texts are also in `search_texts.fields`, folded. `matchesTable` (`server/shared/table-filter.ts`) prepares them when a filter asks for words. When
+  one asks where something is used, it returns the statements that bring `uses` up to date, which have to stand in front in the same batch.
 
 ## Migrations of the database
 
