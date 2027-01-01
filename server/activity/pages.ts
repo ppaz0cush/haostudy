@@ -23,13 +23,20 @@ export async function takeBackPages(
   actor: string,
   isLast: boolean,
 ): Promise<{ changed: number; stays: Map<Note, Remainder> }> {
-  const { publicIds, linksOfOthers } = await readOthers(db, new Set(open.map(({ id }) => id)));
+  const { publicIds, usedIds, linksOfOthers } = await readOthers(
+    db,
+    new Set(open.map(({ id }) => id)),
+  );
   const found = new Map(open.map(({ id, now }) => [id, now as string | null]));
   const states = new Map([...found].map(([id, now]) => [id, parse(now)]));
   const fields = new Map<Note, string[]>();
   // Of each page, the latest first.
   for (const note of open) {
-    const taken = takeBackNote(note, states.get(note.id) ?? null, publicIds.has(note.id));
+    const taken = takeBackNote(note, states.get(note.id) ?? null, {
+      isPublic: publicIds.has(note.id),
+      // What came back with everything in it can go again: that stays stored, as when an AI deletes the page.
+      isUsed: !outline.isBringingBack && usedIds.has(note.id),
+    });
     states.set(note.id, taken.next);
     fields.set(note, taken.stays);
   }
@@ -75,22 +82,28 @@ export async function takeBackPages(
   return { changed: changes.length, stays };
 }
 
-/** Which pages everybody can open, and the links of those that the job has not touched. */
+/** Which pages everybody can open, which ones remember something that he has ticked or written there, and the links of those that the job has not touched. */
 async function readOthers(db: D1Database, ids: ReadonlySet<Id>) {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.link, EXISTS (SELECT 1 FROM public_links l WHERE l.kind = 'render' AND l.target_id = p.id) AS isPublic
+      `SELECT p.id, p.link, EXISTS (SELECT 1 FROM public_links l WHERE l.kind = 'render' AND l.target_id = p.id) AS isPublic,
+         EXISTS (SELECT 1 FROM render_memory m WHERE m.page_id = p.id AND m.texts <> '{}') AS isUsed
        FROM render_pages p`,
     )
-    .all<{ id: Id; link: string; isPublic: 0 | 1 }>();
+    .all<{ id: Id; link: string; isPublic: 0 | 1; isUsed: 0 | 1 }>();
   return {
     publicIds: new Set(results.flatMap(({ id, isPublic }) => (isPublic ? id : []))),
+    usedIds: new Set(results.flatMap(({ id, isUsed }) => (isUsed ? id : []))),
     linksOfOthers: results.flatMap(({ id, link }) => (ids.has(id) ? [] : link)),
   };
 }
 
 /** What becomes of a page, and which fields of it stay as they are. */
-function takeBackNote(note: Note, now: State, isPublic: boolean): { next: State; stays: string[] } {
+function takeBackNote(
+  note: Note,
+  now: State,
+  { isPublic, isUsed }: { isPublic: boolean; isUsed: boolean },
+): { next: State; stays: string[] } {
   const [before, after] = [parse(note.before), parse(note.after)];
   // What somebody else has deleted stays deleted, and what is there again is no work of this job.
   if (after === null) return { next: now ?? before, stays: [] };
@@ -99,6 +112,7 @@ function takeBackNote(note: Note, now: State, isPublic: boolean): { next: State;
     const stays = [
       ...FIELDS.filter((field) => now[field] !== after[field]),
       ...(isPublic ? ['isPublic'] : []),
+      ...(isUsed ? ['remembered'] : []),
     ];
     return { next: stays.length > 0 ? now : null, stays };
   }

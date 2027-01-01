@@ -199,7 +199,12 @@ Render SHALL be the third tab at the top left, beside Tech and Life, also with G
 #### Scenario: Taking back what an AI did
 
 - **WHEN** the user chooses "Undo all" for a job that has replaced HTML or deleted a page
-- **THEN** both are there again, private when the page was deleted, without what he had ticked on it
+- **THEN** both are there again, private when the page was deleted, with what he had ticked on it, however long ago
+
+#### Scenario: Undoing a page that he has used
+
+- **WHEN** the user chooses "Undo all" for a job that has added a page, and he has ticked or written something on it since
+- **THEN** the page stays with that, and the app says why
 
 ### Requirement: A page cannot reach the notes
 

@@ -134,6 +134,12 @@ describe('an AI', () => {
   });
 });
 
+/** As if he had ticked something there. */
+const tick = (id: string, on: string) =>
+  env.DB.prepare(`INSERT INTO render_memory VALUES (?1, '{"l:plan":"{}"}', 1, ?2)`)
+    .bind(id, on)
+    .run();
+
 describe('its job is taken back', () => {
   it('with every page as it was: HTML, name, and what was deleted, for the user alone', async () => {
     const [changed, deleted] = [
@@ -161,26 +167,42 @@ describe('its job is taken back', () => {
     expect((await pages()).map(({ title }) => title).toSorted()).toEqual(['Khác', 'Mới']);
   });
 
-  it('with what he has ticked there, when an AI has deleted the page', async () => {
+  it('with what he has ticked there, also long ago, when an AI has deleted the page', async () => {
     const page = await add();
-    await env.DB.prepare(
-      `INSERT INTO render_memory VALUES (?1, '{"l:plan":"{}"}', 1, '2027-01-02')`,
-    )
-      .bind(page.id)
-      .run();
+    const other = await add({ link: 'other' });
+    await tick(page.id, '2020-01-02');
     const { job } = await ai.use<{ job: string }>('delete_render_page', {
       id: page.id,
       job: 'Tidy up',
     });
-    expect(await pages()).toEqual([]);
-    await undo(job);
     expect(await pages()).toHaveLength(1);
+    // That tidies up what is left of pages that are gone.
+    await user.ask('POST', '/render/open', { link: other.link });
+    await undo(job);
+    expect(await pages()).toHaveLength(2);
     const count = () =>
       env.DB.prepare('SELECT count(*) AS count FROM render_memory').first('count');
     expect(await count()).toBe(1);
     // When he does it himself, in the app, it is gone for good.
     await user.ask('DELETE', `/render/pages/${page.id}`);
     expect(await count()).toBe(0);
+  });
+
+  it('without a page that he has used since, which can go again once it has come back', async () => {
+    const job = 'Roadmaps';
+    const used = await save({ title: 'Lộ trình', html: HTML }, job);
+    await save({ title: 'Never opened', html: 'x' }, job);
+    await tick(used.id, '2027-01-02');
+    const { stays } = await undo(used.job);
+    expect(stays).toMatchObject([
+      { title: 'Lộ trình', stays: { because: 'changed', fields: ['remembered'] } },
+    ]);
+    expect(await pages()).toMatchObject([{ id: used.id }]);
+
+    const gone = await ai.use('delete_render_page', { id: used.id, job: 'Delete' });
+    await undo(gone.job);
+    expect((await undo(gone.job, true)).stays).toEqual([]);
+    expect(await pages()).toEqual([]);
   });
 
   it('also when two pages have got the links of each other, or one is taken by now', async () => {

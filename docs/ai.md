@@ -57,7 +57,7 @@ What is in one is never found in the other. Only the kinds of line are the same 
 
 **Nothing of it is final.** You can undo everything that an AI has done for you, at once, on the page "AI activity". What it deletes is in the trash. Every page keeps its earlier versions. Before an AI can replace a part of a page, a note or a list, it has to read what is there, and if you have changed something since, it has to read it again.
 
-That goes for Render as well, although it has no trash: HTML that an AI has replaced and a page that it has deleted come back with "Undo all", for you alone. Only what you had ticked and filled in on a page that it has deleted is gone. What it did in Render stands in the "AI activity" of Tech.
+That goes for Render as well, although it has no trash: HTML that an AI has replaced and a page that it has deleted come back with "Undo all", for you alone, with what you had ticked and filled in. A page that it has added stays when you have ticked something on it since. What it did in Render stands in the "AI activity" of Tech.
 
 ## How it is connected
 

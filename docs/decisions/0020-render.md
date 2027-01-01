@@ -18,7 +18,7 @@ _Since 2027-01-02, a page is private until he makes it public: [0028](0028-priva
 - _Inside of HaoStudy, the HTML is only a file:_ the app downloads it like any other one, never as a page.
 - _Deleting and replacing are final,_ and ask first.
 - _An AI or a program with a key_ lists the pages, reads and changes them, when he asks for it (`server/render/programs.ts`). What it adds is private. It cannot make a page public or private, nor change the link of a public one, because others may have it. It replaces HTML only when it has read what is there, and its tools ask for his clear word.
-  Its job notes how each page was, so "Undo all" brings back also what would be final in the app: the HTML is still in the storage. Only what he had ticked on a page that it has deleted is gone.
+  Its job notes how each page was, so "Undo all" brings back also what would be final in the app: the HTML is still in the storage, and what he had ticked is kept as long as the job can be undone. A page that the job has added stays when he has ticked something on it or made it public since.
 
 **Considered.**
 

@@ -355,7 +355,7 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 
 - **WHEN** a job has changed, replaced or deleted pages of Render, and is undone
 - **THEN** they are as before, also their HTML, and what was deleted is there for the user alone
-- **AND** what he has done with a page since stays: a page that the job has made and he has made public is not deleted
+- **AND** what he has done with a page since stays: a page that the job has made is not deleted once he has ticked something on it or made it public
 
 #### Scenario: Something that an AI has brought back
 
