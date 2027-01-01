@@ -51,6 +51,7 @@ export const restorePage = (
       drawings.push({ then, drawnAt });
     }
     const ids = drawings.map(({ then }) => then.id);
+    const present = await readRevisions(db, workspaceId, ids);
     const text = textBack(editor, given, earlier?.blocks ?? null, seen);
     return {
       ...text,
@@ -59,12 +60,13 @@ export const restorePage = (
       change: (copy) => {
         const replaced = drawings.flatMap(({ then, drawnAt }) => {
           const { id } = then;
-          const present = copy.get('drawings', id) && copy.found('drawings', id);
-          if (!present) return [];
-          requireVersion(present.value.updatedAt, drawnAt);
+          const now = copy.get('drawings', id);
+          const replacedRevision = present.get(id);
+          if (!now || replacedRevision === undefined) return [];
+          requireVersion(now.updatedAt, drawnAt);
           if (!putDrawingBack(copy, then)) return [];
-          const { updatedAt } = copy.found('drawings', id).value;
-          return [{ id, revision: revisionOf(present.version), drawnAt: updatedAt }];
+          const { updatedAt } = copy.get('drawings', id)!;
+          return [{ id, revision: replacedRevision, drawnAt: updatedAt }];
         });
         const { restored, before } = text.change(copy);
         const isSame = before === null && replaced.length === 0;
@@ -81,8 +83,21 @@ export const restorePage = (
     };
   });
 
-/** A version begins with the revision that wrote it, which is also its name in the history. */
-const revisionOf = (version: string): number => Number.parseInt(version, 10);
+/** What the present states of these drawings will be called in the history. */
+async function readRevisions(
+  db: D1Database,
+  workspaceId: string,
+  ids: readonly Id[],
+): Promise<Map<Id, number>> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, revision FROM drawings
+       WHERE workspace_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
+    )
+    .bind(workspaceId, JSON.stringify(ids))
+    .all<{ id: Id; revision: number }>();
+  return new Map(results.map(({ id, revision }) => [id, revision]));
+}
 
 /** `before` is the version of the text that was replaced. Null when there was none, or the same. */
 function textBack(
@@ -118,7 +133,8 @@ function textBack(
       const { table, id: ownerId, title } = owner;
       return {
         restored: { id, version, owner: { type: NAMES[table], id: ownerId, title } },
-        before: present === undefined || present === version ? null : revisionOf(present),
+        // The version of a text begins with its revision.
+        before: present === undefined || present === version ? null : Number.parseInt(present, 10),
       };
     },
   };
