@@ -3,13 +3,13 @@
 ## Purpose
 
 Whatever was written, changed or deleted can be found again and brought back: earlier texts and drawings, earlier values of the other
-fields, and a trash for everything that was deleted.
+fields, and a trash for everything that was deleted. And deleting says beforehand what it would take along.
 
 ## Requirements
 
 ### Requirement: Earlier versions of a text
 
-The app SHALL keep earlier versions of the text of every concept, question, attempt and template, and show them by date with their author, their size and a preview, from the menu of what it belongs to. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before the first change of each job of a program and then about every ten minutes while it goes on with its own text, and before more than half of a text disappears.
+The app SHALL keep earlier versions of the page of every concept, and show them by date with their author, their size and a preview, from the menu of what it belongs to. A version SHALL be kept about every ten minutes while somebody writes, before somebody else writes, before the first change of each job of a program and then about every ten minutes while it goes on with its own text, and before more than half of a text disappears.
 
 #### Scenario: Look at an earlier version
 
@@ -35,23 +35,24 @@ Two days after a version was replaced, the app SHALL keep the text as it was at 
 - **WHEN** a program changes a text several times on the day on which the user has written it
 - **THEN** what the user had written last is still a version
 
-### Requirement: Versions of an answer
-
-The app SHALL treat the answer of a question like the text of a concept.
-
-#### Scenario: The answer of a question
-
-- **WHEN** the user opens "Version history…" of a question
-- **THEN** its answer is shown, because opening it counts as asking for it
-
 ### Requirement: Restoring an earlier version
 
-The app SHALL restore an earlier text as a normal change. The present text SHALL become a version before, also when it was typed a moment ago, and other tabs and computers SHALL take the restored text over. Nothing SHALL be replaced while the present text cannot be loaded or saved.
+The app SHALL restore an earlier page as a normal change, with its notes, and its drawings as they were at that time. The present text SHALL become a version before, also when it was typed a moment ago, and other tabs and computers SHALL take the restored text over. Nothing SHALL be replaced while the present text cannot be loaded or saved.
 
 #### Scenario: Restore and change one's mind
 
 - **WHEN** the user restores a version
-- **THEN** the text from before is a version itself, and Undo brings it back
+- **THEN** the text from before is a version itself, and Undo brings it back together with the drawings that were replaced
+
+#### Scenario: Something was written since
+
+- **WHEN** somebody has written or drawn on the page after it was restored, and the user chooses Undo
+- **THEN** nothing is changed, and a message says why and where the page from before is
+
+#### Scenario: A drawing of that time is not there
+
+- **WHEN** a drawing was not kept as it was at that time, or was deleted for good
+- **THEN** the preview says so in one sentence, with the date of the drawing that it shows instead
 
 #### Scenario: Something was typed just before
 
@@ -60,7 +61,7 @@ The app SHALL restore an earlier text as a normal change. The present text SHALL
 
 ### Requirement: Earlier versions of a drawing
 
-The app SHALL show and restore earlier versions of the drawings in a text, and of a board that is a drawing, in the same way. A drawing SHALL not be restored while it is open for drawing.
+The app SHALL also show and restore earlier versions of a single drawing. A drawing SHALL not be restored while it is open for drawing.
 
 #### Scenario: Several drawings
 
@@ -74,7 +75,7 @@ The app SHALL show and restore earlier versions of the drawings in a text, and o
 
 ### Requirement: Earlier values of the other fields
 
-The app SHALL show what the title, description, note, status, priority, confidence, topics, related knowledge and dates of a concept or question were before, when they were changed and by whom, and SHALL restore a single value.
+The app SHALL show what the name, type, topics, status, priority, "Missed", dates and the own fields of a concept were before, when they were changed and by whom, and SHALL restore a single value.
 
 #### Scenario: Overruled by another computer
 
@@ -86,13 +87,33 @@ The app SHALL show what the title, description, note, status, priority, confiden
 - **WHEN** the user restores topics of which one was deleted since
 - **THEN** the others are restored, and the app says which kind of thing is missing
 
+### Requirement: Deleting a concept with a drawing
+
+When a drawing on the page of a concept leads to other concepts, deleting it SHALL ask which of them go along. What is only used there SHALL be chosen, and what is used elsewhere SHALL not, with the reason.
+
+#### Scenario: Only used there
+
+- **WHEN** the user deletes a concept with a graph of ten concepts, of which seven appear nowhere else
+- **THEN** these seven are chosen, each of the others says where it is used, and he can change every choice
+- **AND** it says of each whether something is written on its page
+
+#### Scenario: Deeper
+
+- **WHEN** one of them has a graph of its own
+- **THEN** what is only used in that one is in the list as well
+
+#### Scenario: One step
+
+- **WHEN** the user deletes them
+- **THEN** it is one entry in the trash, and one Ctrl+Z brings all of it back
+
 ### Requirement: Trash
 
-The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, questions, boards with their frames, topics, pages, connections and their kinds, attempts, views and templates. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, commands, settings, and the address of something deleted. Messages about deleted knowledge SHALL mention it.
+The app SHALL list everything that was deleted, latest first, until the user deletes it for good: concepts, topics, lines and their kinds, fields and choices, folders and table views. What was deleted in one step SHALL be one entry that says what it was, what belonged to it, when it was deleted and by whom. The trash SHALL be reachable from the sidebar, commands, settings, and the address of something deleted. Messages about deleted knowledge SHALL mention it.
 
-#### Scenario: A concept with its connections
+#### Scenario: A concept with its lines
 
-- **WHEN** a concept with 14 connections and places on three boards was deleted
+- **WHEN** a concept with 14 lines was deleted
 - **THEN** the trash has one entry for all of it
 
 #### Scenario: Deleted before it was saved
@@ -100,9 +121,9 @@ The app SHALL list everything that was deleted, latest first, until the user del
 - **WHEN** something was written or changed without a connection and deleted before it could be saved
 - **THEN** the trash has it with the last words that were written
 
-#### Scenario: Removed from a board
+#### Scenario: Removed from a drawing
 
-- **WHEN** a concept is only removed from a board
+- **WHEN** a node that points to a concept is deleted in a drawing
 - **THEN** the trash has no entry, because the concept still exists
 
 #### Scenario: Thousands of entries
@@ -112,17 +133,12 @@ The app SHALL list everything that was deleted, latest first, until the user del
 
 ### Requirement: Restoring from the trash
 
-The app SHALL restore everything that was deleted in the same step, with the same addresses, connections, positions, reviews, texts and links, as far as it fits to what has changed since. The rules SHALL be those of Undo. It SHALL say what could not be restored, and that SHALL stay in the trash.
-
-#### Scenario: The board is deleted, too
-
-- **WHEN** a concept is restored while one of its boards is in the trash
-- **THEN** everything else is restored, the app says that one place on a board is still in the trash, and restoring the entry again after the board brings it back
+The app SHALL restore everything that was deleted in the same step, with the same addresses, lines, results, pages and links, as far as it fits to what has changed since. The rules SHALL be those of Undo. It SHALL say what could not be restored, and that SHALL stay in the trash.
 
 #### Scenario: Restore in another order
 
-- **WHEN** a question comes back without a link, because the concept is in the trash as well, and the user takes that back
-- **THEN** the question is in the trash with all of its links, and has them when it is restored after the concept
+- **WHEN** a line comes back without one of its concepts, because that is in the trash as well
+- **THEN** the app says so, and restoring the line again after the concept brings it back
 
 #### Scenario: Restored elsewhere
 
@@ -141,12 +157,12 @@ The app SHALL delete something for good only on request and after asking: one en
 #### Scenario: Undo in another tab
 
 - **WHEN** a concept is brought back with Undo in one tab after the trash was emptied in another one
-- **THEN** the concept, its connections and its places return, and its text is empty
+- **THEN** the concept and its lines return, and its page is empty
 - **AND** where Undo puts a drawing back that was deleted for good, the text says that it is no longer stored
 
 ### Requirement: Nothing hides
 
-The app SHALL list texts and drawings that belong to no concept and no question in the trash, once they are older than an hour, and give them a place again on request.
+The app SHALL list texts and drawings that belong to no concept in the trash, once they are older than an hour, and give them a place again on request.
 
 #### Scenario: Give a text a place
 

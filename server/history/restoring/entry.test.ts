@@ -1,19 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TrashPage } from '@/contract';
 import { startProgram, type Program } from '../../testing/program';
-import {
-  attempt,
-  board,
-  concept,
-  connection,
-  kind,
-  place,
-  question,
-  removal,
-  review,
-  text,
-  topic,
-} from '../../testing/records';
+import { concept, connection, kind, removal, result, text, topic } from '../../testing/records';
 import type { RestoredEntry } from './schema';
 
 let program: Program;
@@ -29,12 +17,17 @@ async function writeAll() {
     kind('rlt_uses'),
     topic('top_data'),
     text('doc_kafka', 'Phân vùng 🙂 <b>\n```'),
-    concept('cpt_kafka', { title: NAME, documentId: 'doc_kafka', topicIds: ['top_data'] }),
+    concept('cpt_kafka', {
+      title: NAME,
+      documentId: 'doc_kafka',
+      topicIds: ['top_data'],
+      lastResult: 'partly',
+      practicedAt: '2026-01-02T03:04:05.678Z',
+      practiceCount: 1,
+    }),
     concept('cpt_redis', { topicIds: ['top_data'] }),
     connection('rel_1', 'cpt_kafka', 'cpt_redis'),
-    board('brd_1'),
-    place('nod_1', 'brd_1', 'cpt_kafka'),
-    question('qst_1', { conceptIds: ['cpt_redis', 'cpt_kafka'] }),
+    result('res_1', 'cpt_kafka'),
   ]);
 }
 
@@ -42,9 +35,6 @@ const remove = async (path: string) => {
   const answer = await program.ask('DELETE', path);
   if (answer.error) throw new Error(answer.error.message);
 };
-/** The user takes away a line. */
-const removeConnection = (id: string) =>
-  program.store([removal('relationships', id, crypto.randomUUID())]);
 const list = () => program.ask<TrashPage>('GET', `/workspaces/${program.workspaceId}/trash`);
 /** The entries, the first deletion first. */
 const entries = async () => (await list()).entries.map(({ step }) => step).toReversed();
@@ -68,10 +58,10 @@ describe('an entry of the trash', () => {
     expect(answer).toMatchObject({
       restored: expect.arrayContaining([
         { type: 'concept', id: 'cpt_kafka' },
-        { type: 'connection', id: 'rel_1' },
-        { type: 'node', id: 'nod_1' },
+        { type: 'line', id: 'rel_1' },
+        { type: 'result', id: 'res_1' },
       ]),
-      changed: [{ type: 'question', id: 'qst_1' }],
+      changed: [],
       stays: [],
       unlinked: [],
     });
@@ -79,26 +69,11 @@ describe('an entry of the trash', () => {
     expect(await program.ask('GET', '/documents/cpt_kafka?format=text')).toMatchObject({
       text: 'Phân vùng 🙂 <b>\n```',
     });
-    expect(await program.ask('GET', '/questions/qst_1')).toMatchObject({
-      concepts: [{ id: 'cpt_redis' }, { id: 'cpt_kafka' }],
-    });
     expect((await list()).total).toBe(0);
   });
 
   it('that needs another one says so, and gets the rest when it is restored again', async () => {
     await writeAll();
-    await removeConnection('rel_1');
-    await remove('/concepts/cpt_kafka');
-    const [connectionStep, conceptStep] = await entries();
-
-    expect(await restore(connectionStep!)).toMatchObject({
-      error: { code: 'inconsistent', message: expect.stringContaining('concept "cpt_kafka"') },
-    });
-    await restore(conceptStep!);
-    expect(await restore(connectionStep!)).toMatchObject({
-      restored: [{ type: 'connection', id: 'rel_1' }],
-    });
-
     await remove('/concepts/cpt_kafka');
     await remove('/concepts/cpt_redis');
     const [kafka, redis] = await entries();
@@ -106,7 +81,7 @@ describe('an entry of the trash', () => {
       restored: expect.arrayContaining([{ type: 'concept', id: 'cpt_kafka' }]),
       stays: [
         {
-          type: 'connection',
+          type: 'line',
           id: 'rel_1',
           because: 'needs',
           needs: [{ type: 'concept', id: 'cpt_redis' }],
@@ -115,7 +90,7 @@ describe('an entry of the trash', () => {
     });
     await restore(redis!);
     expect(await restore(kafka!)).toMatchObject({
-      restored: [{ type: 'connection', id: 'rel_1' }],
+      restored: [{ type: 'line', id: 'rel_1' }],
       stays: [],
     });
   });
@@ -133,30 +108,31 @@ describe('an entry of the trash', () => {
 
   it('keeps what the user has changed since', async () => {
     await writeAll();
-    await remove('/concepts/cpt_kafka');
+    await remove('/topics/top_data');
     await program.store([
-      concept('cpt_new'),
-      question('qst_1', { title: 'Mới', conceptIds: ['cpt_new', 'cpt_redis'] }),
+      topic('top_new'),
+      concept('cpt_redis', { title: 'Mới', topicIds: ['top_new'] }),
     ]);
     const [step] = await entries();
     await restore(step!);
-    const { title, concepts } = await program.ask<{ title: string; concepts: { id: string }[] }>(
+    const { title, topicIds } = await program.ask<{ title: string; topicIds: string[] }>(
       'GET',
-      '/questions/qst_1',
+      '/concepts/cpt_redis',
     );
     expect(title).toBe('Mới');
-    expect(concepts.map(({ id }) => id).toSorted()).toEqual(['cpt_kafka', 'cpt_new', 'cpt_redis']);
+    expect(topicIds.toSorted()).toEqual(['top_data', 'top_new']);
   });
 
   it('is refused when the same exists again, or when nothing is there any more', async () => {
     await writeAll();
-    await removeConnection('rel_1');
-    await program.store([connection('rel_2', 'cpt_kafka', 'cpt_redis')]);
+    await program.store([removal('practiceResults', 'res_1', 'before')]);
+    await remove('/concepts/cpt_kafka');
     const [step] = await entries();
+    await program.store([concept('cpt_kafka'), connection('rel_2', 'cpt_kafka', 'cpt_redis')]);
     expect(await restore(step!)).toMatchObject({
       error: { code: 'inconsistent', message: expect.stringContaining('created again') },
     });
-    await removeConnection('rel_2');
+    await program.store([removal('relationships', 'rel_2', 'later')]);
     await restore(step!);
     for (const gone of [step!, 'nonsense'])
       expect(await restore(gone)).toMatchObject({ error: { code: 'not_found' } });
@@ -173,42 +149,6 @@ describe('an entry of the trash', () => {
     const [again] = await entries();
     expect(again).not.toBe(step);
     expect(await restore(again!)).toMatchObject({ restored: { length: 3 } });
-  });
-});
-
-describe('practice', () => {
-  const withPractice = () =>
-    program.store([
-      question('qst_1', { reviewCount: 1, lastReviewedAt: '2026-01-03T00:00:00.000Z' }),
-      review('rev_1', 'qst_1'),
-      text('doc_atm', 'Bài làm của tôi'),
-      attempt('atm_1', { questionId: 'qst_1', documentId: 'doc_atm', reviewId: 'rev_1' }),
-    ]);
-
-  it('comes back together with its question', async () => {
-    await withPractice();
-    await remove('/questions/qst_1');
-    const [step] = await entries();
-    expect(await restore(step!)).toMatchObject({ restored: { length: 3 }, stays: [] });
-    expect(await program.ask('GET', '/questions/qst_1')).toMatchObject({ reviewCount: 1 });
-  });
-
-  it('does not come back alone', async () => {
-    await withPractice();
-    await program.store([removal('attempts', 'atm_1', 's')]);
-    expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
-    expect((await list()).total).toBe(1);
-  });
-
-  it('stays in the trash when it was deleted at the same moment as something else', async () => {
-    await withPractice();
-    await program.store([concept('cpt_1')]);
-    await program.store([removal('attempts', 'atm_1', 's'), removal('concepts', 'cpt_1', 's')]);
-    expect(await restore('s')).toMatchObject({
-      restored: [{ type: 'concept', id: 'cpt_1' }],
-      stays: [{ type: 'attempt', id: 'atm_1', because: 'practice' }],
-    });
-    expect(await restore('s')).toMatchObject({ error: { code: 'forbidden' } });
   });
 });
 

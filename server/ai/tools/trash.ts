@@ -4,7 +4,7 @@ import { readOwnerless } from '../../history/ownerless';
 import { readEntry, readTrash } from '../../history/trash';
 import { NAMES } from '../../shared/references';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
-import { isTold, nameInApi } from '../names';
+import { isTold } from '../names';
 import { fitting, MAX_ANSWER, withShortTexts } from '../size';
 import { defineTool } from '../tool';
 
@@ -48,7 +48,7 @@ const describeEntry = ({
 function describeRecord({ table, id, kind, value, dataVersion }: TrashedRecord) {
   const record = migrateRecord(table, value, dataVersion);
   const fields = Object.entries(record).flatMap(([name, part]) =>
-    isTold(table, name) && name !== 'id' ? [[nameInApi(name), part]] : [],
+    isTold(table, name) && name !== 'id' ? [[name, part]] : [],
   );
   return {
     type: NAMES[table],
@@ -61,9 +61,9 @@ function describeRecord({ table, id, kind, value, dataVersion }: TrashedRecord) 
 export const listTrashTool = defineTool({
   name: 'list_trash',
   title: 'Trash',
-  description: `What was deleted, the latest first. Everything that was deleted in one step is one entry: \`items\` are what was deleted on purpose (the first five of \`itemCount\`), \`deleted\` counts them and everything that went with them, such as the connections of a concept, and \`changed\` what has only lost a reference. restore brings back an entry, as the user can on the page /trash, and nothing leaves the trash by itself.
+  description: `What was deleted, the latest first. Everything that was deleted in one step is one entry: \`items\` are what was deleted on purpose (the first five of \`itemCount\`), \`deleted\` counts them and everything that went with them, such as the lines of a concept, and \`changed\` what has only lost a reference. restore brings back an entry, as the user can on the page /trash, and nothing leaves the trash by itself.
 
-With \`entry\` you see everything in one of them, as it was. To read a deleted text, use get_history with the id of the concept or question that it belonged to.`,
+With \`entry\` you see everything in one of them, as it was. To read a deleted text, use get_history with the id of the concept that it belonged to.`,
   effect: 'reads',
   input: z.strictObject({
     entry: z.string().optional().meta({ description: 'Shows everything in this entry' }),

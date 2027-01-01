@@ -1,8 +1,11 @@
 import { memo } from 'react';
 import type { ColorName, Mindmap } from '@/domain';
 import { edgeGeometry } from '@/shared/lib/edge-geometry';
-import type { Colors } from './colors';
-import { connectionsOn, type Drawn, type Knowledge } from './knowledge';
+import type { Colors } from '../colors';
+import type { LivePictureProps } from '../engine';
+import { SignShapes } from '../nodes/SignShapes';
+import type { Knowledge } from '../knowledge';
+import { connectionsOn, type Drawn } from './knowledge';
 import { curveBetween, type PlacedBranch } from './layout';
 
 const DASHES = { solid: undefined, dashed: '6 5', dotted: '1.5 5' } as const;
@@ -19,6 +22,7 @@ interface MapLinesProps {
   activeId?: string | null;
   chosenId?: string | null;
   onChoose?: (id: string, at: { x: number; y: number }) => void;
+  onNote?: LivePictureProps['onNote'];
 }
 
 /** The lines of all branches, and the connections between them. Goes into an SVG. */
@@ -30,6 +34,7 @@ export function MapLines({
   activeId = null,
   chosenId = null,
   onChoose,
+  onNote,
 }: MapLinesProps) {
   const byId = new Map(placed.map((item) => [item.branch.id, item]));
   const { drawn, labels, behindLabels } = connectionsOn(map, knowledge);
@@ -56,6 +61,23 @@ export function MapLines({
             isActive={isActive}
             colors={colors}
             onChoose={onChoose}
+          />
+        );
+      })}
+      {drawn.map(({ id, from, to, bend, text, note }) => {
+        const [start, end] = [byId.get(from), byId.get(to)];
+        if (!start || !end || !note) return null;
+        const { label } = edgeGeometry(asBox(start), asBox(end), bend, false);
+        return (
+          <SignShapes
+            key={id}
+            x={label.x + 8}
+            y={label.y + (text ? 15 : 0)}
+            name={text || 'this line'}
+            note={note}
+            conceptId={null}
+            colors={colors}
+            {...(onNote && { onNote: (anchor, isWriting) => onNote(id, anchor, isWriting) })}
           />
         );
       })}
@@ -94,7 +116,7 @@ export function ActiveLabels({
   colors,
   activeId,
   chosenId,
-}: Required<Omit<MapLinesProps, 'onChoose'>>) {
+}: Required<Omit<MapLinesProps, 'onChoose' | 'onNote'>>) {
   const byId = new Map(placed.map((item) => [item.branch.id, item]));
   return connectionsOn(map, knowledge).drawn.map(({ id, from, to, text, bend, tone }) => {
     const [start, end] = [byId.get(from), byId.get(to)];

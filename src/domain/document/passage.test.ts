@@ -56,6 +56,7 @@ describe('the passage of a document', () => {
       blockId: 'picture',
       text: 'API Gateway',
       isDrawn: true,
+      drawingId: 'drw_1',
     });
   });
 

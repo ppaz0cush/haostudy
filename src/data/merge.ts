@@ -7,11 +7,16 @@ import {
 import {
   applyListChange,
   documentToPlainText,
+  gatherRecord,
   isSame,
+  isSameName,
+  joinDrawings,
   mergeBlocks,
+  ownNamesIn,
+  spreadValues,
+  SUMMARY,
+  type Concept,
   type Drawing,
-  type Id,
-  type Question,
   type RichDocument,
 } from '@/domain';
 import type { FoundChange, UnsavedChange } from './gateway/types';
@@ -33,7 +38,7 @@ export const recognizeOwn = (
 /**
  * What must be stored after a change that was made while the stored record may have changed, too.
  * Fields changed on one side only are taken from that side; when both changed a field, the later
- * change wins. Documents are merged block by block, and drawings keep both versions. Returns null when
+ * change wins. Other names are merged one by one, documents block by block, drawings thing by thing, or they keep both versions. Returns null when
  * the record is gone.
  */
 export function resolveChange(change: UnsavedChange, stored: Row | undefined | null): Row | null {
@@ -55,30 +60,42 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   }
   if (!base) return isNewer ? value : stored;
 
-  const before = base as Fields;
-  const mine = value as unknown as Fields;
-  const theirs = stored as unknown as Fields;
+  // Each field of the user is merged on its own, also one that was emptied here and is only in the version before.
+  const [before, mine, theirs] = [base, value, stored].map(spreadValues) as [
+    Fields,
+    Fields,
+    Fields,
+  ];
   const merged: Fields = { ...theirs };
-  for (const key of Object.keys(mine)) {
-    if (COMBINED.has(key)) {
-      merged[key] = applyListChange(before[key] as Id[], mine[key] as Id[], theirs[key] as Id[]);
-      continue;
-    }
+  for (const key of new Set([...Object.keys(mine), ...ownNamesIn(before)])) {
     const changedHere = !isSame(mine[key], before[key]);
     const changedThere = !isSame(theirs[key], before[key]);
     if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
   }
-  if (table === 'questions') {
-    Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
+  if (table === 'concepts') {
+    const sides = [base as Concept, value, stored as Concept] as const;
+    Object.assign(merged, mergeResults(...sides));
+    merged[OTHER_NAMES] = mergeOtherNames(...sides, merged['title'] as string);
   }
-  return isSame(merged, mine) ? value : (merged as unknown as Row);
+  return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
 }
 
-/** Lists of which both changes are kept: a concept that was put on different pages in two places is on both of them. */
-const COMBINED = new Set(['subpageIds']);
+/** Each of them stands for itself: one that was added here stays beside one that was added elsewhere. */
+const OTHER_NAMES = 'otherNames' satisfies keyof Concept;
+const otherNamesIn = (fields: Fields) => (fields[OTHER_NAMES] ?? []) as Concept['otherNames'];
+
+function mergeOtherNames(before: Concept, mine: Concept, theirs: Concept, title: string): string[] {
+  const [old, here, there] = [before.otherNames, mine.otherNames, theirs.otherNames];
+  const names = isSame(there, old) ? [...here] : applyListChange(old, here, there);
+  // Who renames “Kubernetes” to “K8s” gives up that other name. It is one again if the other side has found another name.
+  const overruled = [mine.title, theirs.title].filter((one) => one !== title);
+  const isLost = (name: string) =>
+    overruled.some((one) => isSameName(one, name)) && !names.some((one) => isSameName(one, name));
+  return [...names, ...old.filter(isLost)];
+}
 
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
-const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'order']);
+const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'order', 'previousRating', ...SUMMARY]);
 
 /**
  * Whether something that the user has written here is in neither version after merging. Then it is noted in the
@@ -87,15 +104,19 @@ const BOOKKEEPING = new Set(['updatedAt', 'datesSetAt', 'reviewCount', 'lastRevi
 export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row | null): boolean {
   if (!value || isContentTable(table) || table === 'attachments') return false;
   if (!resolved) return true;
-  const before = (base ?? {}) as Fields;
-  const mine = value as unknown as Fields;
-  const result = resolved as unknown as Fields;
-  return Object.keys(mine).some(
-    (key) =>
-      !BOOKKEEPING.has(key) &&
-      !COMBINED.has(key) &&
-      !isSame(mine[key], before[key]) &&
-      !isSame(mine[key], result[key]),
+  const [before, mine, result] = [base ?? {}, value, resolved].map(spreadValues) as [
+    Fields,
+    Fields,
+    Fields,
+  ];
+  const isLost = (key: string) => {
+    if (key !== OTHER_NAMES)
+      return !isSame(mine[key], before[key]) && !isSame(mine[key], result[key]);
+    const [old, here, left] = [before, mine, result].map(otherNamesIn);
+    return here!.some((name) => !old!.includes(name) && !left!.includes(name));
+  };
+  return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
+    (key) => !BOOKKEEPING.has(key) && isLost(key),
   );
 }
 
@@ -183,7 +204,7 @@ function mergeDocuments(
   };
 }
 
-/** Two versions of a drawing cannot be combined, so the older one is put aside for the user. */
+/** What was drawn on both sides goes together. Where both have changed the same thing, the later change is shown, and the other version is put aside for the user. */
 function mergeDrawings(
   base: Drawing | undefined,
   mine: Drawing,
@@ -194,14 +215,19 @@ function mergeDrawings(
     list.some((other) => isSame(other, item));
   const changedHere = !isSame(mine.content, base?.content);
   const changedThere = !isSame(theirs.content, base?.content);
-  const [winner, loser] =
+  const [later, earlier] =
     changedHere && (!changedThere || isNewer) ? [mine, theirs] : [theirs, mine];
+  const joined =
+    base && changedHere && changedThere
+      ? joinDrawings(base.content, later.content, earlier.content)
+      : null;
+  const winner = joined ? { ...later, content: joined.content } : later;
   const before = base?.conflicts ?? [];
   // In the order of this side, because the user may be about to decide about the first one.
   const candidates = [
     ...mine.conflicts.filter((item) => !includes(before, item) || includes(theirs.conflicts, item)),
     ...theirs.conflicts.filter((item) => !includes(before, item)),
-    ...(changedHere && changedThere ? [loser.content] : []),
+    ...(changedHere && changedThere && !joined?.isComplete ? [earlier.content] : []),
   ];
   const conflicts = candidates.filter(
     (item, index) => !isSame(item, winner.content) && !includes(candidates.slice(0, index), item),
@@ -215,15 +241,15 @@ function mergeDrawings(
   return isSame(merged, mine) ? mine : merged;
 }
 
-/** Reviews made on both sides all count, and the latest one determines the confidence. */
-function mergeReviews(base: Question, mine: Question, theirs: Question): Partial<Question> {
-  if (mine.reviewCount === base.reviewCount || theirs.reviewCount === base.reviewCount) return {};
-  const latest = (mine.lastReviewedAt ?? '') > (theirs.lastReviewedAt ?? '') ? mine : theirs;
-  return {
-    confidence: latest.confidence,
-    lastReviewedAt: latest.lastReviewedAt,
-    reviewCount: theirs.reviewCount + mine.reviewCount - base.reviewCount,
-  };
+/** Results from both sides all count, and the latest one is the last. Once both sides have all of them, `summarizeResults` counts them anyway. */
+function mergeResults(base: Concept, mine: Concept, theirs: Concept): Partial<Concept> {
+  if (mine.practiceCount === base.practiceCount || theirs.practiceCount === base.practiceCount) {
+    return {};
+  }
+  const { lastResult, practicedAt } =
+    (mine.practicedAt ?? '') > (theirs.practicedAt ?? '') ? mine : theirs;
+  const practiceCount = theirs.practiceCount + mine.practiceCount - base.practiceCount;
+  return { lastResult, practicedAt, practiceCount };
 }
 
 /**

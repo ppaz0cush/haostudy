@@ -3,6 +3,7 @@ import {
   isContentTable,
   migrateRecord,
   type ContentTable,
+  type DrawingThen,
   type RecordHistory,
   type TableName,
   type WireRecords,
@@ -14,6 +15,7 @@ import {
   type DocBlock,
   type Id,
 } from '@/domain';
+import { findDrawingsThen } from '../../history/drawings-then';
 import { readEarlier, readHistory, readVersions } from '../../history/records';
 import { ApiError } from '../../http/errors';
 import { readRecord } from '../../shared/read';
@@ -24,7 +26,7 @@ import { readAddress } from '../pages';
 import { fitting, MAX_ANSWER, partOf, withShortTexts } from '../size';
 import { tableOf } from '../things';
 import { changesOf, type Values } from '../things/changes';
-import { describeDrawing } from '../things/drawn';
+import { describeDrawing } from '../../drawings/describe';
 import { hasText } from '../things/thing';
 import { defineTool } from '../tool';
 
@@ -50,24 +52,32 @@ interface Content {
 function contentOf(table: TableName, id: Id, record: Values): Content | null {
   if (isContentTable(table)) return { table, id };
   if (!hasText(table)) return null;
-  const named = (record['documentId'] ?? record['answerDocumentId']) as Id | undefined;
+  const named = record['documentId'] as Id | undefined;
   return { table: 'documents', id: named ?? documentIdFor(id) };
 }
 
+/** With the drawings that were on the page then, as `restore` brings them back. */
 async function readText(
   db: D1Database,
   workspaceId: string,
   { table, id }: Content,
   revision: number,
-): Promise<string> {
+): Promise<{ text: string; drawings: readonly DrawingThen[] }> {
   const { current } = await readVersions(db, workspaceId, table, id);
+  const isPresent = current?.revision === revision;
   // The text of something deleted stays where it was. No page shows it any more, so this is the only way to it.
-  const record =
-    current?.revision === revision
-      ? (await readRecord(db, table, id)).value
-      : await readEarlier(db, workspaceId, table, id, revision);
-  if (table === 'drawings') return describeDrawing(db, (record as WireRecords['drawings']).content);
-  return blocksToMarkdown(JSON.parse((record as WireRecords['documents']).blocks) as DocBlock[]);
+  const record = isPresent
+    ? (await readRecord(db, table, id)).value
+    : await readEarlier(db, workspaceId, table, id, revision);
+  if (table === 'drawings') {
+    const { content } = record as WireRecords['drawings'];
+    return { text: await describeDrawing(db, content), drawings: [] };
+  }
+  const blocks = JSON.parse((record as WireRecords['documents']).blocks) as DocBlock[];
+  return {
+    text: blocksToMarkdown(blocks),
+    drawings: isPresent ? [] : await findDrawingsThen(db, workspaceId, id, revision),
+  };
 }
 
 /** One page. `before` belongs to the page before, and says how things were after the first change on this one. */
@@ -91,13 +101,14 @@ async function readChanges(
 }
 
 const ROOM_FOR_VERSIONS = 12_000;
+const ROOM_FOR_DRAWINGS = 4_000;
 
 export const getHistoryTool = defineTool({
   name: 'get_history',
   title: 'History',
   description: `How something was before, when it was changed, and by whom: a browser of the user ("Chrome on Windows"), an AI ("AI: ChatGPT"), or a program with a key ("key: Backup"). It also knows what was deleted.
 
-\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. Connections, reviews and places on a board have a history of their own: ask with their ids. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields, and needs the present \`version\` for that: of \`current\`, or the one beside \`changes\`.`,
+\`changes\` are the changes of its fields, the latest first, with the values before and after. "overruled" is an edit from one computer that a later one from another computer has replaced. \`versions\` are those of its text, or of the drawing; to read one of them, call this again with its \`revision\`. That is also how to read the text of something deleted: \`current\` is how it was at last. \`drawings\` are then those that were on the page, each with the \`revision\` that comes back with it; null: it is as it was, or gone for good if \`writtenAt\` is null as well. Lines and drawings have a history of their own: ask with their ids. A field of the user is called "field:" and its id. To find out what was deleted, begin with list_trash. restore brings back a version or the values of single fields, and needs the present \`version\` for that: of \`current\`, or the one beside \`changes\`.`,
   effect: 'reads',
   input: z.strictObject({
     id: z.string().trim().min(1).max(2_000).meta({
@@ -117,6 +128,7 @@ export const getHistoryTool = defineTool({
     'GET /workspaces/{id}/records/{table}/{recordId}/history',
     'GET /workspaces/{id}/records/{table}/{recordId}/versions',
     'GET /workspaces/{id}/records/{table}/{recordId}/versions/{revision}',
+    'GET /workspaces/{id}/records/documents/{recordId}/versions/{revision}/drawings',
   ],
   async run({ env: { DB: db }, origin }, { id: given, revision, from, before }) {
     const id = readAddress(given, origin)?.id ?? given;
@@ -140,9 +152,15 @@ export const getHistoryTool = defineTool({
 
     if (revision !== undefined) {
       if (!content) throw new ApiError('bad_request', 'revision: this has no text with versions');
-      const text = await readText(db, workspace.id, content, revision);
-      const { part, next } = partOf(text, MAX_ANSWER - 500, from);
-      return { ...known, revision, text: part, next };
+      const { text, drawings } = await readText(db, workspace.id, content, revision);
+      const { part, next } = partOf(text, MAX_ANSWER - ROOM_FOR_DRAWINGS, from);
+      return {
+        ...known,
+        revision,
+        text: part,
+        next,
+        ...(drawings.length > 0 && { drawings: fitting(drawings, ROOM_FOR_DRAWINGS - 500) }),
+      };
     }
 
     const versions = content && (await readVersions(db, workspace.id, content.table, content.id));

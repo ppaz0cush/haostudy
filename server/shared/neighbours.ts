@@ -8,6 +8,7 @@ import {
   type Id,
 } from '@/domain';
 import {
+  all,
   allOf,
   belongsTo,
   isOneOf,
@@ -42,6 +43,14 @@ export async function readStates(
   );
 }
 
+/** What can be in each other is only right as a whole. */
+export const selectTrees = (tables: Iterable<string>): Selection[] => {
+  const changed = new Set(tables);
+  return (['topics', 'folders'] as const)
+    .filter((table) => changed.has(table))
+    .map((table) => all(table));
+};
+
 /** What these records refer to, and everything that could be in the way of their return. */
 export function selectNeighbours(states: readonly State[]): Selection[] {
   const linked = states.flatMap(([collection, record]) =>
@@ -52,31 +61,11 @@ export function selectNeighbours(states: readonly State[]): Selection[] {
   const ends = states.flatMap(([collection, it]) =>
     collection === 'relationships' ? [it.sourceId, it.targetId] : [],
   );
-  const nodes = states.flatMap(([collection, it]) => (collection === 'boardNodes' ? [it] : []));
-  const boardsOfFrames = states.flatMap(([collection, it]) =>
-    collection === 'boardFrames' ? it.boardId : [],
-  );
   return [
-    // A frame that returns takes in what is inside.
-    select('boardNodes', belongsTo(boardsOfFrames, 'board_nodes_once_per_board')),
-    select('boardFrames', belongsTo(boardsOfFrames, 'board_frames_by_board')),
     ...selectAll([...linked, { table: 'relationshipTypes', id: FALLBACK_RELATIONSHIP_TYPE_ID }]),
     select(
       'relationships',
       allOf([belongsTo(ends, 'relationships_by_source'), isOneOf('t.target_id', ends)]),
-    ),
-    select(
-      'boardNodes',
-      allOf([
-        belongsTo(
-          nodes.map(({ boardId }) => boardId),
-          'board_nodes_once_per_board',
-        ),
-        isOneOf(
-          't.concept_id',
-          nodes.map(({ conceptId }) => conceptId),
-        ),
-      ]),
     ),
   ];
 }

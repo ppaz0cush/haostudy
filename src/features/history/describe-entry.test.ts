@@ -39,23 +39,22 @@ describe('an entry of the trash', () => {
     expect(
       describeEntry(
         entry([['concepts', 'Kafka']], {
-          deleted: { concepts: 1, relationships: 3, boardNodes: 1 },
-          changed: { questions: 2, boards: 1 },
+          deleted: { concepts: 1, relationships: 3, practiceResults: 1 },
           texts: 1,
         }),
       ),
-    ).toBe('Concept, with its text, 3 connections and 1 place on a board, linked from 2 questions');
+    ).toBe('Concept, with its page, 3 lines and 1 result');
     expect(
       describeEntry(
         entry([['topics', 'Databases']], {
           deleted: { topics: 1 },
-          changed: { concepts: 14, boards: 1 },
+          changed: { concepts: 14, topics: 2 },
         }),
       ),
-    ).toBe('Topic, used by 14 concepts and 1 board');
+    ).toBe('Topic, with 2 topics below it, which stayed, used by 14 concepts');
     expect(
-      describeEntry(entry([['boards', 'Messaging']], { deleted: { boards: 1, boardNodes: 41 } })),
-    ).toBe('Board, with the places of 41 concepts');
+      describeEntry(entry([['folders', 'Kafka']], { deleted: { folders: 1, tableViews: 4 } })),
+    ).toBe('Folder, with 4 table views');
     expect(
       describeEntry(
         entry(
@@ -66,15 +65,15 @@ describe('an entry of the trash', () => {
           { deleted: { relationships: 2 } },
         ),
       ),
-    ).toBe('2 connections');
+    ).toBe('2 lines');
   });
 
   it('says what is missing when it exists again', () => {
     expect(
       describeEntry(
-        entry([['concepts', 'Kafka', true]], { deleted: { relationships: 1, boardNodes: 2 } }),
+        entry([['concepts', 'Kafka', true]], { deleted: { relationships: 1, practiceResults: 2 } }),
       ),
-    ).toBe('Exists again, still missing: 1 connection and 2 places on boards');
+    ).toBe('Exists again, still missing: 1 line and 2 results');
   });
 });
 
@@ -85,7 +84,7 @@ describe('describeProblems', () => {
 
   it('says what is not back and what to do', () => {
     expect(describeProblems({ incomplete: { relationships: 1 }, replaced: {}, lostLinks: 2 })).toBe(
-      'Still in the trash: 1 connection, because it belongs to something that is still deleted. Restore that, and then this entry again. 2 links to something that is still deleted are missing. To keep them, undo this and first restore what was deleted later.',
+      'Still in the trash: 1 line, because it belongs to something that is still deleted. Restore that, and then this entry again. 2 links to something that is still deleted are missing. To keep them, undo this and first restore what was deleted later.',
     );
   });
 });

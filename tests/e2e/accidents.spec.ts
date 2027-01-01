@@ -9,7 +9,7 @@ import { readStored } from './stored';
  * What only a real browser does: tabs and browsers that end without a chance to say goodbye, no space left, and two
  * browsers that know nothing of each other. The random histories in `src/data/simulation` cover the combinations.
  */
-const CONCEPT = 'cpt_redis-functions';
+const CONCEPT = 'cpt_raft';
 const editor = (page: Page) => page.locator('.bn-editor');
 
 async function write(page: Page, text: string): Promise<void> {
@@ -100,10 +100,10 @@ test.describe('a tab that ends', () => {
 test('says so when a newer version has left something that this one cannot read', async ({
   page,
 }) => {
-  await page.goto('/boards');
-  await expect(page.getByRole('button', { name: 'New board' })).toBeVisible();
+  await page.goto('/folders/fol_everything');
+  await expect(page.getByRole('grid')).toBeVisible();
   const newer = JSON.stringify({ version: 999, workspaceId: 'x', entries: [], lost: [] });
-  await page.evaluate((text) => localStorage.setItem('haostudy:journal:newer', text), newer);
+  await page.evaluate((text) => localStorage.setItem('haostudy:changes:newer', text), newer);
   await page.reload();
   const message = page.getByRole('dialog', {
     name: '1 unsaved change in this browser could not be read',
@@ -112,7 +112,7 @@ test('says so when a newer version has left something that this one cannot read'
   const download = page.waitForEvent('download');
   await message.getByRole('button', { name: 'Download' }).click();
   expect((await download).suggestedFilename()).toContain('unsaved-changes');
-  expect(await page.evaluate(() => localStorage.getItem('haostudy:journal:newer'))).toBe(newer);
+  expect(await page.evaluate(() => localStorage.getItem('haostudy:changes:newer'))).toBe(newer);
 });
 
 test('a browser that is killed while somebody types keeps what was saved, and goes on', async ({
@@ -177,7 +177,7 @@ test('two browsers that write at the same time end up with everything from both'
     write(page, 'From the desk: servers restart, and the functions are still there.'),
     write(other, 'From the sofa: a function has a name and belongs to a library.'),
   ]);
-  await page.getByRole('textbox', { name: 'Title' }).fill('Redis Functions and Libraries');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Raft and Libraries');
   await Promise.all(pages.map(waitUntilSaved));
 
   // Nobody has to do anything: a visible page asks for the changes of others.
@@ -185,7 +185,7 @@ test('two browsers that write at the same time end up with everything from both'
     await each.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(editor(each)).toContainText('servers restart, and the functions are still there.');
     await expect(editor(each)).toContainText('a function has a name and belongs to a library.');
-    await expect(each.getByRole('textbox', { name: 'Title' })).toHaveValue(/and Libraries$/);
+    await expect(each.getByRole('textbox', { name: 'Name' })).toHaveText(/and Libraries$/);
   }
   const { documentId } = await readStored(server, 'concepts', CONCEPT);
   const { blocks } = await readStored(server, 'documents', String(documentId));

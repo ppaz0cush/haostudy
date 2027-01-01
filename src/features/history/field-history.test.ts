@@ -6,10 +6,10 @@ type State = Parameters<typeof findChanges>[0][number];
 
 const PRESENT: Details = {
   title: 'Redis',
-  note: '',
+  missed: '',
   status: 'solid',
-  confidence: 3,
-  reviewCount: 1,
+  lastResult: 'good',
+  practiceCount: 1,
   topicIds: ['a', 'b'],
 };
 
@@ -46,11 +46,12 @@ describe('findChanges', () => {
     ]);
   });
 
-  it('leaves out what only the app has changed, such as the modification date or a review', () => {
+  it('leaves out what only the app has changed, such as the modification date or a result', () => {
     expect(
-      listed(states({ updatedAt: '2025-01-01T00:00:00.000Z' }, { confidence: 1, reviewCount: 0 })),
+      listed(
+        states({ updatedAt: '2025-01-01T00:00:00.000Z' }, { lastResult: 'no', practiceCount: 0 }),
+      ),
     ).toEqual([]);
-    expect(listed(states({ confidence: 1 }))).toEqual([['update', ['confidence', 1]]]);
   });
 
   it('shows of an overruled edit only what is nowhere else', () => {
@@ -73,19 +74,19 @@ describe('findChanges', () => {
     ]);
   });
 
-  it('leaves out a note that was only continued, and shows one of which something is missing', () => {
-    const present = { ...PRESENT, note: 'Forgot the time to live, and eviction' };
+  it('leaves out what was missed that was only continued, and shows it when something of it is gone', () => {
+    const present = { ...PRESENT, missed: 'Forgot the time to live, and eviction' };
     expect(
       listed(
         states(
-          { note: 'Forgot the time to live' },
-          { note: 'Forgot the live' },
-          { note: 'Forgot the leader' },
-          { note: 'Forgot' },
+          { missed: 'Forgot the time to live' },
+          { missed: 'Forgot the live' },
+          { missed: 'Forgot the leader' },
+          { missed: 'Forgot' },
         ),
         present,
       ),
-    ).toEqual([['update', ['note', 'Forgot the leader']]]);
+    ).toEqual([['update', ['missed', 'Forgot the leader']]]);
   });
 });
 
@@ -98,6 +99,6 @@ describe('describeValue', () => {
   it('names what is still there and says what is not', () => {
     expect(describeValue('topicIds', PRESENT, names)).toBe('Databases, a deleted topic');
     expect(describeValue('status', PRESENT, names)).toBe('Solid');
-    expect(describeValue('note', PRESENT, names)).toBe('');
+    expect(describeValue('missed', PRESENT, names)).toBe('');
   });
 });

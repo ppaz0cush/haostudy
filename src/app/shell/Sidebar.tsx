@@ -1,9 +1,9 @@
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { NavLink } from 'react-router';
-import { DraftActions } from '@/features/draft';
-import { TemplateLinks } from '@/features/knowledge';
-import { BackupReminder, UpdateNotice } from '@/features/settings';
-import { IS_WIKI, SPACE } from '@/shared/config/space';
+import { RunningPracticeLink } from '@/features/practice';
+import { BackupReminder } from '@/features/settings';
+import { FolderSection } from '@/features/tables';
+import { IS_PRACTICED } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -11,16 +11,13 @@ import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { MAIN_PAGES, OTHER_PAGES, type AppPage } from './pages';
+import { FOLDERS, OTHER_PAGES, type AppPage } from './pages';
 import { SaveIndicator } from './SaveIndicator';
-import { SubpageLinks } from './SubpageLinks';
 import { toggleSidebar, useDialogs, useShell } from './shell-store';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 const ITEM =
   'flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg';
-const itemClass = ({ isActive }: { isActive: boolean }) =>
-  cn(ITEM, isActive && 'bg-active font-medium text-fg');
 
 export function Sidebar() {
   const { sidebarCollapsed, sidebarWidth } = useShell();
@@ -53,14 +50,10 @@ export function Sidebar() {
           shortcut={SHORTCUTS.search.keys}
           onClick={openSearch}
         />
-        {MAIN_PAGES.map((page) => (
-          <IconLink key={page.path} page={page} side="right" />
-        ))}
-        {SPACE === 'draft' && <DraftActions iconOnly />}
+        <IconLink page={FOLDERS} side="right" />
         <div className="mt-auto flex flex-col items-center gap-1">
-          <UpdateNotice iconOnly />
-          {/* Each workspace has backups of its own. The app only reminds of those of the main one. */}
-          {SPACE === 'main' && <BackupReminder iconOnly />}
+          {IS_PRACTICED && <RunningPracticeLink iconOnly />}
+          <BackupReminder iconOnly />
           <span className="flex h-7 items-center">
             <SaveIndicator iconOnly />
           </span>
@@ -100,21 +93,10 @@ export function Sidebar() {
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-3">
-        {MAIN_PAGES.map((page) => {
-          const { path, label, icon: Icon, scope } = page;
-          if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
-          return (
-            <NavLink key={path} to={path} className={itemClass}>
-              <Icon size={15} aria-hidden />
-              {label}
-            </NavLink>
-          );
-        })}
-        {SPACE === 'draft' && <DraftActions />}
-        {IS_WIKI && <TemplateLinks />}
+        <FolderSection />
       </div>
-      <UpdateNotice />
-      {SPACE === 'main' && <BackupReminder />}
+      {IS_PRACTICED && <RunningPracticeLink />}
+      <BackupReminder />
       <div className="flex h-10 shrink-0 items-center border-t border-line pr-1.5 pl-3.5">
         <span className="flex-1 whitespace-nowrap">
           <SaveIndicator />

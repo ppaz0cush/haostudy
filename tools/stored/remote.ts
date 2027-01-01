@@ -5,9 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createConnection, RequestError, type Connection } from '@/data/server/connection';
 import { OutdatedAppError, ServerFailureError, SignedOutError } from '@/data/gateway/types';
 import type { TablePage, Value } from '../../server/maintenance/tables.ts';
-import { tellApp } from '../backup/last-backup.ts';
 import { Refusal, tell } from '../command.ts';
-import { dataFolderAt, userData } from '../data/folder.ts';
 import { sourceFrom, temporaryFolder, type Source } from './source.ts';
 import { NOT_COPIED_TABLES, quoteName, readTables } from './tables.ts';
 
@@ -20,7 +18,7 @@ const ATTEMPTS = 3;
 export const isAddress = (place: string): boolean => /^https?:\/\//.test(place);
 
 /** The part of an address that names a server. */
-export function serverAt(address: string): string {
+function serverAt(address: string): string {
   const { origin, protocol, hostname } = new URL(address);
   if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname)) {
     throw new Refusal(
@@ -29,10 +27,6 @@ export function serverAt(address: string): string {
   }
   return origin;
 }
-
-/** Where the tools keep what belongs to a server, next to the data on this computer. */
-export const homeOf = (server: string): string =>
-  join(userData().path, 'servers', new URL(server).host.replace(':', '-'));
 
 /** Everything that a server has stored, copied into a database of this command. */
 export async function openRemote(address: string): Promise<Source> {
@@ -68,12 +62,7 @@ export async function openRemote(address: string): Promise<Source> {
     },
     listFiles: async () => null,
   };
-  const source = sourceFrom(server, file, files, async () => temporary.remove());
-  return {
-    ...source,
-    home: dataFolderAt(homeOf(server)).path,
-    tellApp: (at) => tellApp(connection, at),
-  };
+  return sourceFrom(server, file, files, async () => temporary.remove());
 }
 
 /** The user may be working meanwhile. Everything has to be from one moment, so it begins again then. */

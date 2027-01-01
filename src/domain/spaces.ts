@@ -1,27 +1,29 @@
+import { QUESTION_TYPE_ID } from './entities/field';
+import { ASKS_ABOUT_ID } from './entities/relationship';
+import type { CollectionName } from './transaction';
+
 /**
- * There are three workspaces: the main one, Draft for ideas in life, of which only some stay, and the Wiki for system design and the like. They share everything
- * that the app can do, and no data: nothing of one is ever found, counted or linked in another. Only the main one is practiced, so the others have no questions,
- * and the Wiki has nothing but texts with their diagrams: a wiki is what is called a concept elsewhere. Why: docs/decisions/0018-draft.md, 0022-wiki-and-diagrams.md
+ * There are two workspaces: Tech, which is practiced, and Life. They share everything that the app can do, and of the data only the kinds of line: nothing else of one is ever
+ * found, counted or linked in the other (docs/model.md).
  */
-export const SPACES = ['main', 'draft', 'wiki'] as const;
+export const SPACES = ['tech', 'life'] as const;
 export type Space = (typeof SPACES)[number];
 
-/**
- * What comes before the paths of a workspace: before those of its pages, and before those of its API. The API of the main one is at the root for
- * ever, because programs and connected AIs know it there. Why: docs/decisions/0019-main-has-an-address.md
- */
+/** Which workspace somebody means who names none, such as a program. */
+export const FIRST_SPACE: Space = 'tech';
+
+/** What comes before the paths of a workspace: before those of its pages, and before those of its API. */
 export const BASES: Readonly<Record<Space, { pages: string; api: string }>> = {
-  main: { pages: '/main', api: '' },
-  draft: { pages: '/draft', api: '/draft' },
-  wiki: { pages: '/wiki', api: '/wiki' },
+  tech: { pages: '/tech', api: '' },
+  life: { pages: '/life', api: '/life' },
 };
 
-/**
- * Which workspace a path names, and what follows. It names none when it is an address from before the main workspace had one, or a path inside of a workspace,
- * which is what texts and drawings contain: "/concepts/cpt_1".
- */
+/** The beginning of a path that names a workspace. */
+const NAMED = new RegExp(`^/(${SPACES.join('|')})(?=[/?#]|$)`);
+
+/** Which workspace a path names, and what follows. It names none when it is a path inside of a workspace, which is what texts and drawings contain: "/concepts/cpt_1". */
 export function splitPath(path: string): { space: Space | null; inside: string } {
-  const [base = '', space] = /^\/(main|draft|wiki)(?=[/?#]|$)/.exec(path) ?? [];
+  const [base = '', space] = NAMED.exec(path) ?? [];
   const inside = path.slice(base.length);
   return {
     space: (space as Space | undefined) ?? null,
@@ -29,29 +31,25 @@ export function splitPath(path: string): { space: Space | null; inside: string }
   };
 }
 
+/** The workspaces until January 2027, and which one has taken the place of each. Their addresses are in bookmarks. */
+const FORMER: Readonly<Record<string, Space>> = { main: 'tech', wiki: 'tech', draft: 'life' };
+export const formerSpaceAt = (path: string): Space | undefined =>
+  FORMER[path.split(/[/?#]/)[1] ?? ''];
+
 /** Which workspace a path of this website belongs to. */
-export const spaceAt = (path: string): Space => splitPath(path).space ?? 'main';
+export const spaceAt = (path: string): Space =>
+  splitPath(path).space ?? formerSpaceAt(path) ?? FIRST_SPACE;
 
 /** Where the website has something that is at this path inside of a workspace. */
 export const pathIn = (space: Space, inside: string): string =>
   BASES[space][inside.startsWith('/api/') ? 'api' : 'pages'] + inside;
 
-const ONLY_IN_MAIN: readonly string[] = ['questions', 'questionReviews', 'attempts'];
-const NEVER_IN_WIKI: readonly string[] = [
-  ...ONLY_IN_MAIN,
-  'boards',
-  'boardFrames',
-  'boardNodes',
-  'relationships',
-  'relationshipTypes',
-];
+/** Those that are about practice, which Life does not have. */
+const PRACTICE: readonly CollectionName[] = ['practiceResults'];
 
-/** Whether a record can only be in the main workspace: questions with all practice, and the pages and views that show them. */
-export const isAboutQuestions = (table: string, record: object | null): boolean =>
-  ONLY_IN_MAIN.includes(table) ||
-  (record !== null && 'scope' in record && record.scope === 'questions');
-
-/** Whether a record can never be in the Wiki, which has nothing but texts: questions, boards, connections, and the pages and views that show them. */
-export const isNeverInWiki = (table: string, record: object | null): boolean =>
-  NEVER_IN_WIKI.includes(table) ||
-  (record !== null && 'scope' in record && record.scope !== 'concepts');
+/** Whether a record can never be in Life, because nothing is practiced there: results, the type "question", concepts of that type, and the kind of line "asks about". */
+export const isAboutPractice = (table: string, record: object | null): boolean =>
+  (PRACTICE as readonly string[]).includes(table) ||
+  (record !== null &&
+    (('id' in record && (record.id === QUESTION_TYPE_ID || record.id === ASKS_ABOUT_ID)) ||
+      ('typeId' in record && record.typeId === QUESTION_TYPE_ID)));

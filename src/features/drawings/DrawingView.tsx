@@ -1,8 +1,14 @@
-import { Network, PenTool } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { hasCurrentPreview, retryDrawing, useDrawing } from '@/data';
-import { MINDMAP_FORMAT, type Drawing, type DrawingPreview, type Id } from '@/domain';
-import { useLoaded } from '@/shared/hooks/use-loaded';
+import { PenTool } from 'lucide-react';
+import { use, useEffect, useState, type ReactNode } from 'react';
+import { hasCurrentPreview, retryDrawing, transact, useDrawing } from '@/data';
+import {
+  arrowsIn,
+  changeNote,
+  nodesIn,
+  type Drawing,
+  type DrawingPreview,
+  type Id,
+} from '@/domain';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { useResolvedTheme } from '@/shared/preferences';
@@ -10,24 +16,31 @@ import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { Loading } from '@/shared/ui/feedback';
 import { openDrawing, useOpenDrawing } from './drawing-session';
-import { canDraw } from './engines';
-import { PAGE_COLORS } from './mindmap/colors';
-import { loadFont, useKnowledge } from './mindmap/knowledge';
-import { MapPicture } from './mindmap/MapPicture';
+import type { DrawingKind, LivePictureProps } from './engine';
+import { kindOf } from './engines';
+import { showLineNote } from './nodes/lines';
+import { showNoteOn } from './nodes/note';
+import { Signs } from './nodes/Signs';
 import { pictureUrl, updatePicture } from './picture';
+import type { ShownPicture } from './picture-address';
+import { StepInTextContext } from './step-in-text';
 import { Unavailable } from './Unavailable';
+import { useFont } from './use-font';
 
 interface DrawingViewProps {
   id: Id;
   caption: string;
   /** Unset for the natural size of the drawing. */
   width?: number | undefined;
-  /** Instead of opening the canvas on top of the page. */
-  onOpen?: () => void;
+  /** The concept on whose page it is. */
+  pageOf?: Id | null | undefined;
+  /** Where it can only be looked at, its notes as well. */
+  isReadOnly?: boolean;
 }
 
-/** The picture of a drawing. Clicking it opens the canvas. */
-export function DrawingView({ id, caption, width, onOpen }: DrawingViewProps) {
+/** The picture of a drawing. Clicking it opens the canvas, and its signs can be used at once. */
+export function DrawingView(props: DrawingViewProps) {
+  const { id } = props;
   const entry = useDrawing(id);
   switch (entry.status) {
     case 'loading':
@@ -42,20 +55,27 @@ export function DrawingView({ id, caption, width, onOpen }: DrawingViewProps) {
           </Button>
         </Unavailable>
       );
-    default:
+    default: {
+      const kind = kindOf(entry.value.content.format);
       return (
         <ErrorBoundary
           renderInstead={(reason) => (
             <Unavailable message={`This drawing could not be shown. ${reason}`} />
           )}
         >
-          {entry.value.content.format === MINDMAP_FORMAT ? (
-            <MindmapView drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
+          {kind?.Picture ? (
+            <LivePicture {...props} drawing={entry.value} kind={kind} Picture={kind.Picture} />
           ) : (
-            <Picture drawing={entry.value} caption={caption} width={width} onOpen={onOpen} />
+            <StoredPicture {...props} drawing={entry.value} kind={kind} />
+          )}
+          {entry.value.conflicts.length > 0 && (
+            <p role="status" className="mt-2 text-xs text-fg-muted">
+              The same thing was changed in two places. Open the drawing to see the other version.
+            </p>
           )}
         </ErrorBoundary>
       );
+    }
   }
 }
 
@@ -66,29 +86,30 @@ const TRY_AGAIN = 5_000;
  * The picture of the drawing as it is now. An old one is never shown, not even for a moment, because after a change
  * by an AI it would be wrong. `last` is only good for its size.
  */
-function usePicture(drawing: Drawing) {
+function usePicture(drawing: Drawing, isKnownKind: boolean) {
   const { id, content } = drawing;
   const theme = useResolvedTheme();
   const isBeingEdited = useOpenDrawing((state) => state.id === id);
-  // Only a later version of the app can tell whether the picture of its own kind of drawing is current.
-  const isUsable = hasCurrentPreview(drawing) || !canDraw(content.format);
+  // Only a version of the app that has this kind of drawing can tell whether its picture is current.
+  const isUsable = hasCurrentPreview(drawing) || !isKnownKind;
   const preview = isUsable ? drawing.preview : null;
   const [last, setLast] = useState<
-    (DrawingPreview & { url: string; theme: 'light' | 'dark' }) | null
+    (DrawingPreview & ShownPicture & { theme: 'light' | 'dark' }) | null
   >(null);
   const [problem, setProblem] = useState<string | null>(null);
   const isCurrent = last?.attachmentId === preview?.attachmentId;
   const picture = isCurrent ? last : null;
-  const isDone = content.scene === null || isBeingEdited || picture?.theme === theme;
+  const canBeMade = isKnownKind || preview !== null;
+  const isDone = content.scene === null || isBeingEdited || picture?.theme === theme || !canBeMade;
 
   useEffect(() => {
     if (isDone) return;
     let isWanted = true;
     const show = async () => {
       if (!preview) return updatePicture(id);
-      const url = await pictureUrl(preview, theme).catch(() => null);
-      if (url === null) return updatePicture(id, { isLost: true });
-      if (isWanted) setLast({ ...preview, url, theme });
+      const shown = await pictureUrl(preview, theme).catch(() => null);
+      if (shown === null) return updatePicture(id, { isLost: true });
+      if (isWanted) setLast({ ...preview, ...shown, theme });
     };
     const attempt = () => {
       show().then(
@@ -104,46 +125,161 @@ function usePicture(drawing: Drawing) {
     };
   }, [id, preview, theme, isDone]);
 
-  return { picture, last, problem, isBeingMade: !preview };
+  return { picture, last, problem, isBeingMade: !preview, canBeMade };
 }
 
-function Picture({
-  drawing,
-  caption,
+interface PictureProps extends DrawingViewProps {
+  drawing: Drawing;
+  kind: DrawingKind | undefined;
+}
+
+const describe = ({ caption, drawing: { content } }: PictureProps): string =>
+  caption || content.plainText.replaceAll('\n', ', ').slice(0, 200);
+
+/** Shows and changes notes on a page, without opening the drawing. */
+function useNotes({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['onNote'] {
+  const addStep = use(StepInTextContext);
+  const { content } = drawing;
+  return (drawnId, anchor, isWriting) => {
+    const drawn = [...nodesIn(content), ...arrowsIn(content)].find((one) => one.id === drawnId);
+    if (!drawn) {
+      return showLineNote(drawnId, anchor, isWriting, {
+        readOnly: isReadOnly ?? false,
+        onChanged: addStep,
+      });
+    }
+    showNoteOn(drawn.text, {
+      anchor,
+      value: drawn.note,
+      // Nobody writes over what is being drawn at the moment.
+      ...(isReadOnly || useOpenDrawing.getState().id === id
+        ? { readOnly: true }
+        : {
+            isWriting,
+            onChange: (note) => {
+              transact({ label: 'Change note', mergeKey: `note ${id} ${drawnId}` }, (_, contents) =>
+                contents.draw(id, (now) => changeNote(now, drawnId, note)),
+              );
+              addStep();
+            },
+          }),
+    });
+  };
+}
+
+/** The signs lie on the button, because one button cannot be in another. */
+function OpenButton({
+  label,
+  className,
+  children,
+  onTop,
   width,
-  onOpen,
-}: Omit<DrawingViewProps, 'id'> & { drawing: Drawing }) {
-  const { id, content, preview } = drawing;
-  const { picture, last, problem, isBeingMade } = usePicture(drawing);
-  const isEmpty = content.scene === null;
-  const description = caption || content.plainText.replaceAll('\n', ', ').slice(0, 200);
-  const size = isEmpty ? null : (preview ?? last);
+  ...props
+}: PictureProps & {
+  label: string;
+  className?: string;
+  width: number | undefined;
+  children: ReactNode;
+  onTop?: ReactNode;
+}) {
+  const { id, drawing, pageOf } = props;
+  const description = describe(props);
+  const look = cn(
+    'block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent',
+    className,
+  );
+  const button = {
+    type: 'button' as const,
+    onClick: () => openDrawing(id, pageOf),
+    'data-picture-of': id,
+    'aria-label': description ? `Open ${label}: ${description}` : `Open ${label}`,
+  };
+  if (drawing.content.scene === null) {
+    return (
+      <button {...button} className={look} style={{ width }}>
+        {children}
+      </button>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={onOpen ?? (() => openDrawing(id))}
-      data-picture-of={id}
-      aria-label={description ? `Open drawing: ${description}` : 'Open drawing'}
-      className="block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"
-      style={{ width: size ? (width ?? size.width) : undefined }}
+    <div className="relative w-fit max-w-full" style={{ width }}>
+      <button {...button} className={cn(look, 'absolute inset-0 size-full')} />
+      <div className="drawing-picture relative">
+        {children}
+        {onTop}
+      </div>
+    </div>
+  );
+}
+
+function Empty({ kind }: { kind: DrawingKind | undefined }) {
+  const Icon = kind?.icon ?? PenTool;
+  const isMindmap = kind?.Picture !== undefined;
+  const name = kind?.label.toLowerCase() ?? 'drawing';
+  return (
+    <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
+      <Icon size={16} aria-hidden /> Empty {name}. Click to {isMindmap ? 'begin' : 'draw'}.
+    </span>
+  );
+}
+
+function StoredPicture(props: PictureProps) {
+  const { drawing, width, kind } = props;
+  const { content, preview } = drawing;
+  const { picture, last, problem, isBeingMade, canBeMade } = usePicture(
+    drawing,
+    kind !== undefined,
+  );
+  const isEmpty = content.scene === null;
+  const size = isEmpty ? null : (preview ?? last);
+  const onNote = useNotes(props);
+  const origin = picture?.origin;
+  return (
+    <OpenButton
+      {...props}
+      label="drawing"
+      width={size ? (width ?? size.width) : undefined}
+      onTop={
+        picture &&
+        origin && (
+          <svg
+            viewBox={`${origin.x} ${origin.y} ${picture.width} ${picture.height}`}
+            className="absolute inset-0 size-full overflow-visible"
+          >
+            {kind?.signsOn?.(content).map(({ id, ...signs }) => (
+              <Signs
+                key={id}
+                {...signs}
+                {...(onNote && {
+                  onNote: (anchor, isWriting) => onNote(id, anchor, isWriting),
+                })}
+              />
+            ))}
+          </svg>
+        )
+      }
     >
       {isEmpty ? (
-        <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
-          <PenTool size={16} aria-hidden /> Empty drawing. Click to draw.
-        </span>
+        <Empty kind={kind} />
       ) : picture ? (
         <img
           // The browser would show the old one until it has read the new one.
           key={picture.attachmentId}
           src={picture.url}
-          alt={description}
+          alt={describe(props)}
           width={picture.width}
           height={picture.height}
           draggable={false}
           className="h-auto w-full"
         />
-      ) : problem ? (
-        <Unavailable message={`The picture could not be shown. ${problem}`} />
+      ) : problem || !canBeMade ? (
+        <Unavailable
+          message={
+            problem
+              ? `The picture could not be shown. ${problem}`
+              : 'This version of HaoStudy does not have this kind of drawing, and no picture of it'
+          }
+        />
       ) : (
         <div
           className={cn(
@@ -156,7 +292,7 @@ function Picture({
           {isBeingMade && <Loading label="Making the picture…" />}
         </div>
       )}
-    </button>
+    </OpenButton>
   );
 }
 
@@ -164,23 +300,17 @@ function Picture({
 const STORE_PICTURE_AFTER = 5_000;
 
 /**
- * A mindmap is drawn anew whenever it is shown, because it depends on more than what is stored with it: what its concepts are called
+ * Drawn anew whenever it is shown, because it depends on more than what is stored with it: what its concepts are called
  * now, and how they are connected.
  */
-function MindmapView({
-  drawing,
-  caption,
-  width,
-  onOpen,
-}: Omit<DrawingViewProps, 'id'> & { drawing: Drawing }) {
+function LivePicture({
+  Picture,
+  ...props
+}: PictureProps & { Picture: NonNullable<DrawingKind['Picture']> }) {
+  const { drawing, width, kind } = props;
   const { id, content } = drawing;
-  const knowledge = useKnowledge();
-  const { value: hasFont } = useLoaded(null, () =>
-    loadFont().then(
-      () => true,
-      () => true,
-    ),
-  );
+  const onNote = useNotes(props);
+  const hasFont = useFont();
   const isBeingEdited = useOpenDrawing((state) => state.id === id);
   const isEmpty = content.scene === null;
   const isOutdated = !isEmpty && !isBeingEdited && !hasCurrentPreview(drawing);
@@ -189,25 +319,19 @@ function MindmapView({
     const timer = setTimeout(() => void updatePicture(id).catch(console.warn), STORE_PICTURE_AFTER);
     return () => clearTimeout(timer);
   }, [id, isOutdated]);
-  const description = caption || content.plainText.replaceAll('\n', ', ').slice(0, 200);
   return (
-    <button
-      type="button"
-      onClick={onOpen ?? (() => openDrawing(id))}
-      data-picture-of={id}
-      aria-label={description ? `Open mindmap: ${description}` : 'Open mindmap'}
-      className="mindmap-picture block max-w-full cursor-pointer rounded-md text-left outline-none hover:ring-1 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"
-      style={{ width: isEmpty ? undefined : width }}
+    <OpenButton
+      {...props}
+      label={kind?.label.toLowerCase() ?? 'drawing'}
+      width={isEmpty ? undefined : width}
     >
       {isEmpty ? (
-        <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
-          <Network size={16} aria-hidden /> Empty mindmap. Click to begin.
-        </span>
+        <Empty kind={kind} />
       ) : hasFont ? (
-        <MapPicture content={content} knowledge={knowledge} colors={PAGE_COLORS} />
+        <Picture content={content} onNote={onNote} />
       ) : (
         <div className="h-40 w-80 max-w-full rounded-md bg-hover" />
       )}
-    </button>
+    </OpenButton>
   );
 }

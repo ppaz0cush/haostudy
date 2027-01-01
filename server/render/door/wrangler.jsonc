@@ -7,8 +7,9 @@
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
   "preview_urls": false,
-  // Only the icon that browsers ask for on their own. Files cost no request of the free plan.
-  "assets": { "directory": "./public" },
+  // The script, style and fonts of the page for a concept that is shared, which `npm run build` puts there (`readerPlugin` in vite.config.ts), and the icon that browsers ask for on
+  // their own. Files cost no request of the free plan. What is missing here, such as right after a release, HaoStudy has as well.
+  "assets": { "directory": "../../../dist/door" },
   "services": [{ "binding": "PAGES", "service": "haostudy", "entrypoint": "Pages" }],
   // As for HaoStudy: no list of what was asked for.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },

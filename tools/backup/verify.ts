@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { tell } from '../command.ts';
-import { readDatabase } from '../data/check.ts';
+import { readDatabase } from '../data/database.ts';
 import { databaseIn, dataFolderAt, type DataFolder } from '../data/folder.ts';
 import { applyMigrations, readMigrations } from '../data/migrations.ts';
 import { compare, type Comparison } from '../stored/compare.ts';
@@ -9,9 +9,17 @@ import { checkIntegrity, type Finding } from '../stored/integrity.ts';
 import { openLocal } from '../stored/local.ts';
 import { temporaryFolder, type Source } from '../stored/source.ts';
 import { countAll } from '../stored/tables.ts';
-import { DATA_PATH, DUMP_PATH, openContents, type Contents } from './contents.ts';
+import {
+  DATA_PATH,
+  dataPathOf,
+  DUMP_PATH,
+  lostSpaces,
+  openContents,
+  spacesIn,
+  type Contents,
+} from './contents.ts';
 import { checkFiles, readManifest, type Manifest } from './manifest.ts';
-import { openComplete, openPresent, packAgain } from './open-backup.ts';
+import { openComplete, openPresent } from './open-backup.ts';
 import { build } from './restore.ts';
 import type { Imported } from './import.ts';
 
@@ -32,6 +40,8 @@ export interface Verification {
 export async function verify(path: string): Promise<Verification> {
   const contents = await openContents(path);
   const manifest = await readManifest(contents);
+  // Says what is wrong with something else before anything is tried.
+  if (!manifest) await spacesIn(contents);
   const result: Verification = { manifest, passed: [], problems: [], notes: [], findings: [] };
   const temporary = temporaryFolder();
   try {
@@ -70,7 +80,10 @@ const checkPresent = ({ path, contents }: Backup, result: Verification): Promise
     withPresent(path, contents, async (present) => {
       result.notes.push(...present.repairs);
       result.findings = await checkIntegrity(present);
-      return present.missingFiles.map((name) => `the file “${name}” is missing`);
+      return [
+        ...lostSpaces(contents).map((space) => `${dataPathOf(space)} is missing`),
+        ...present.missingFiles.map((name) => `the file “${name}” is missing`),
+      ];
     }),
   );
 
@@ -112,7 +125,7 @@ async function restoreDump({
   manifest,
   folder,
 }: Backup & { manifest: Manifest }): Promise<string[]> {
-  const source = await openComplete(path, contents, manifest);
+  const source = await openComplete(path, contents, manifest.files);
   try {
     const { missingFiles, comparison } = await build(source, folder);
     const known = manifest.missingFiles.map(({ sha256 }) => sha256);
@@ -146,7 +159,7 @@ async function withPresent(
   contents: Contents,
   work: (present: Source & Imported) => Promise<string[]>,
 ): Promise<string[]> {
-  const present = await openPresent(path, await packAgain(path, contents));
+  const present = await openPresent(path, contents);
   try {
     return await work(present);
   } finally {

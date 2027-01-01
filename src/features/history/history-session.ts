@@ -1,12 +1,8 @@
 import { create } from 'zustand';
-import type { TextOwner } from '@/data';
 import type { Id } from '@/domain';
 
-/** What has a text, or a board that is a drawing. */
-export type HistoryOwner = TextOwner | { collection: 'boards'; id: Id };
+/** The concept whose history covers the app at the moment. */
+export const useOpenHistory = create<{ conceptId: Id | null }>()(() => ({ conceptId: null }));
 
-/** That whose history covers the app at the moment. */
-export const useOpenHistory = create<{ owner: HistoryOwner | null }>()(() => ({ owner: null }));
-
-export const openHistory = (owner: HistoryOwner): void => useOpenHistory.setState({ owner });
-export const closeHistory = (): void => useOpenHistory.setState({ owner: null });
+export const openHistory = (conceptId: Id): void => useOpenHistory.setState({ conceptId });
+export const closeHistory = (): void => useOpenHistory.setState({ conceptId: null });

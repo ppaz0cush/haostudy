@@ -7,7 +7,7 @@ import { collectFiles } from './collect-files';
 import type { DrawingDraft } from './engine';
 
 /** Saves a drawing while it is being drawn, and says what the canvas has to show when it was changed somewhere else. */
-export function useSavedDrawing({ id, content }: Drawing, onSaved?: () => void) {
+export function useSavedDrawing({ id, content }: Drawing) {
   const [shown, setShown] = useState(content);
   /** What the canvas and the stored drawing last had in common. */
   const synced = useRef(content);
@@ -22,7 +22,6 @@ export function useSavedDrawing({ id, content }: Drawing, onSaved?: () => void) 
     if (isSame(next, synced.current)) return;
     saveDrawing(id, next, { basedOn: synced.current, newFiles });
     synced.current = next;
-    onSaved?.();
   }, UI.drawingSaveDelay);
 
   /** Whoever leaves an open text writes it over what has arrived meanwhile, or nowhere if it was deleted elsewhere. */

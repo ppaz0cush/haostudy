@@ -2,8 +2,9 @@
   "name": "haostudy",
   "private": true,
   "version": "0.1.0",
+  "license": "GPL-3.0-only",
   "type": "module",
-  "description": "Personal knowledge management and interview revision workspace.",
+  "description": "A personal knowledge base, and practice for technical interviews.",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
   },
@@ -32,6 +33,7 @@
     "test:perf": "playwright test --project=perf",
     "specs": "npx -y @fission-ai/openspec@2.4.1 validate --specs --strict",
     "check:docs": "npm run format:check && npm run test -- tests/docs tests/build/node-version.test.ts",
+    "check:quick": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries && npm run unused && npm run test -- --project=!tools",
     "prepare": "test ! -e .git || git config core.hooksPath .githooks || true"
   },
@@ -40,6 +42,7 @@
     "@blocknote/core": "0.58.0",
     "@blocknote/react": "0.58.0",
     "@blocknote/shadcn": "0.58.0",
+    "@blocknote/xl-multi-column": "0.58.0",
     "@dagrejs/dagre": "3.1.5",
     "@excalidraw/excalidraw": "0.18.1",
     "@fontsource-variable/inter": "5.3.2",

@@ -1,27 +1,26 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RecordChange, TrashPage, WireRecords } from '@/contract';
-import { BASES } from '@/domain';
+import { BASES, STARTING_RECORDS } from '@/domain';
 import { writeRecords } from '../records/write';
-import { startWriter } from '../testing/ai-writer';
 import { signedInClient } from '../testing/client';
 import { startProgram, type Program } from '../testing/program';
-import { board, concept, connection, kind, removal } from '../testing/records';
-import { inSpace } from './spaces';
+import { concept, connection, kind, removal } from '../testing/records';
 import { saveChanges } from './save';
+import { inSpace } from './spaces';
 import { findCurrentWorkspace } from './workspaces';
 
 type Kind = WireRecords['relationshipTypes'];
 type Side = Pick<Program, 'ask' | 'workspaceId' | 'store'>;
 
-let main: Program;
-let draft: Side;
+let tech: Program;
+let life: Side;
 beforeEach(async () => {
-  main = await startProgram();
-  draft = await main.startDraft();
+  tech = await startProgram();
+  life = await tech.startLife();
 });
 
-const recordsIn = async <K extends 'relationshipTypes' | 'relationships' | 'boards'>(
+const recordsIn = async <K extends 'relationshipTypes' | 'relationships'>(
   { ask, workspaceId }: Side,
   table: K,
 ) => {
@@ -52,41 +51,50 @@ const named = (id: string, name: string, patch: Partial<Kind> = {}): RecordChang
   const change = kind(id);
   return { ...change, value: { ...(change.value as Kind), name, ...patch } };
 };
-/** As a version from before does it, which does not know that the kinds are shared. */
+/** As it was for a day, when the kinds were separate, and as a backup does it. */
 const storeAlone = ({ workspaceId }: Side, changes: readonly RecordChange[]) =>
   env.DB.batch(writeRecords({ db: env.DB, workspaceId, revision: 1, actor: 'Chrome' }, changes));
 /** The user opens the app. */
-const open = async (base: string = BASES.main.api) =>
+const open = async (base: string = BASES.tech.api) =>
   (await signedInClient({ base })).ask('GET', '/workspace');
+/** He brings back a deleted kind in the app, which knows nothing of the other workspace. */
+const bringBack = async (side: Side, id: string, lineIds: readonly string[] = []) => {
+  const lines = (await recordsIn(side, 'relationships')).filter((line) =>
+    lineIds.includes(line.id),
+  );
+  await side.store([
+    kind(id),
+    ...lines.map((line) => ({
+      table: 'relationships' as const,
+      id: line.id,
+      value: { ...line, typeId: id },
+    })),
+  ]);
+};
 
-const FROM_BEGINNING = '2026-12-30T00:00:00.000Z';
-const untouched = { createdAt: FROM_BEGINNING, updatedAt: FROM_BEGINNING };
-
-describe('a kind of connection', () => {
-  it('is created and changed in both workspaces, wherever that happens', async () => {
-    const sides = [main, draft] as const;
+describe('a kind of line', () => {
+  it('is created, changed and deleted in both workspaces, wherever that happens', async () => {
+    const sides = [tech, life] as const;
     for (const [here, there] of [sides, sides.toReversed() as [Side, Side]]) {
-      const { id } = await here.ask<{ id: string }>('POST', '/connection-kinds', {
-        name: 'dựa trên 🙂',
-      });
+      await here.store([named('rlt_1', 'dựa trên 🙂')]);
       expect(await namesIn(there)).toEqual(['dựa trên 🙂']);
-      await there.ask('PATCH', `/connection-kinds/${id}`, { name: 'builds on', color: 'red' });
+      await there.store([named('rlt_1', 'builds on', { color: 'red', line: 'dashed', order: 7 })]);
       expect(await recordsIn(here, 'relationshipTypes')).toEqual(
         await recordsIn(there, 'relationshipTypes'),
       );
       expect(await namesIn(here)).toEqual(['builds on']);
-      await here.ask('DELETE', `/connection-kinds/${id}`);
+      await here.store([removal('relationshipTypes', 'rlt_1')]);
       expect(await namesIn(there)).toEqual([]);
     }
   });
 
   it('reaches open tabs of the other workspace like any other change', async () => {
-    const { revision, head } = (await findCurrentWorkspace(inSpace(env, 'draft').DB))!;
-    await main.store([kind('rlt_uses')]);
+    const { revision, head } = (await findCurrentWorkspace(inSpace(env, 'life').DB))!;
+    await tech.store([kind('rlt_uses')]);
     expect(
-      await draft.ask(
+      await life.ask(
         'GET',
-        `/workspaces/${draft.workspaceId}/changes?revision=${revision}&head=${head}`,
+        `/workspaces/${life.workspaceId}/changes?revision=${revision}&head=${head}`,
       ),
     ).toMatchObject({
       revision: revision + 1,
@@ -95,91 +103,116 @@ describe('a kind of connection', () => {
   });
 
   it('leaves the other workspace alone when nothing about kinds has changed', async () => {
-    const before = await revisionOf(draft);
-    await main.store([concept('cpt_1'), concept('cpt_2')]);
-    expect(await revisionOf(draft)).toBe(before);
+    const before = await revisionOf(life);
+    await tech.store([concept('cpt_1'), concept('cpt_2')]);
+    expect(await revisionOf(life)).toBe(before);
+  });
+
+  it('is only in Tech when it is about questions', async () => {
+    const before = await revisionOf(life);
+    await tech.store([named('rlt_asks-about', 'asks about')]);
+    await open();
+    expect(await namesIn(tech)).toEqual(['asks about']);
+    expect(await namesIn(life)).toEqual([]);
+    await expect(life.store([named('rlt_asks-about', 'asks about')])).rejects.toThrow(
+      'nothing in it is practiced',
+    );
+    expect(await revisionOf(life)).toBe(before);
   });
 });
 
 describe('a kind that is deleted', () => {
+  const before = { rel_uses: 'rlt_uses', rel_needs: 'rlt_needs', rel_other: 'rlt_uses' };
   beforeEach(async () => {
-    await main.store([kind('rlt_uses'), kind('rlt_needs')]);
-    await draft.store([
+    await tech.store([kind('rlt_uses'), kind('rlt_needs')]);
+    await life.store([
       concept('cpt_a'),
       concept('cpt_b'),
       concept('cpt_c'),
       connection('rel_uses', 'cpt_a', 'cpt_b', 'rlt_uses'),
       connection('rel_needs', 'cpt_a', 'cpt_b', 'rlt_needs'),
       connection('rel_other', 'cpt_b', 'cpt_c', 'rlt_uses'),
-      board('brd_1'),
-    ]);
-    const [stored] = await recordsIn(draft, 'boards');
-    const hiddenRelationshipIds = ['rel_uses', 'rel_needs'];
-    await draft.store([
-      { table: 'boards', id: 'brd_1', value: { ...stored!, hiddenRelationshipIds } },
     ]);
   });
-  const before = { rel_uses: 'rlt_uses', rel_needs: 'rlt_needs', rel_other: 'rlt_uses' };
-  const hidden = async () => (await recordsIn(draft, 'boards'))[0]!.hiddenRelationshipIds;
 
-  it('makes connections in the other workspace "related to", until it is restored in either', async () => {
-    for (const where of [main, draft]) {
-      await main.ask('DELETE', '/connection-kinds/rlt_uses');
-      expect(await typesIn(draft)).toEqual({
+  it('makes lines in the other workspace "related to", until it is brought back in either', async () => {
+    for (const where of [tech, life]) {
+      await tech.store([removal('relationshipTypes', 'rlt_uses')]);
+      expect(await typesIn(life)).toEqual({
         ...before,
         rel_uses: 'rlt_related',
         rel_other: 'rlt_related',
       });
-      const [entry] = await trashOf(where);
-      expect(entry).toMatchObject({ items: [{ id: 'rlt_uses' }] });
-      await where.ask('POST', `/trash/${entry!.step}/restore`);
-      expect(await typesIn(draft)).toEqual(before);
-      expect(await namesIn(main)).toEqual(['rlt_needs', 'rlt_uses']);
-      expect([await trashOf(main), await trashOf(draft)]).toEqual([[], []]);
+      for (const side of [tech, life]) {
+        expect(await trashOf(side)).toMatchObject([{ items: [{ id: 'rlt_uses' }] }]);
+      }
+      await bringBack(where, 'rlt_uses', where === life ? ['rel_uses', 'rel_other'] : []);
+      expect(await typesIn(life)).toEqual(before);
+      expect(await namesIn(tech)).toEqual(['rlt_needs', 'rlt_uses']);
+      expect([await trashOf(tech), await trashOf(life)]).toEqual([[], []]);
     }
   });
 
-  it('can go together with another one, although both concern the same board', async () => {
-    await main.store([
+  it('can go together with another one, although lines say the same then', async () => {
+    await tech.store([
       removal('relationshipTypes', 'rlt_uses', 'both'),
       removal('relationshipTypes', 'rlt_needs', 'both'),
     ]);
-    // Both say the same now, so one of them is enough.
-    expect(Object.keys(await typesIn(draft))).toHaveLength(2);
-    expect(await trashOf(draft)).toMatchObject([{ step: 'both', itemCount: 2 }]);
-    await main.ask('POST', '/trash/both/restore');
-    expect(await typesIn(draft)).toEqual(before);
-    expect((await hidden()).toSorted()).toEqual(['rel_needs', 'rel_uses']);
+    // One of the two between the same concepts is enough now.
+    expect(Object.keys(await typesIn(life))).toHaveLength(2);
+    expect(await trashOf(life)).toMatchObject([{ step: 'both', itemCount: 2 }]);
+    await tech.store([kind('rlt_uses'), kind('rlt_needs')]);
+    expect(await typesIn(life)).toEqual(before);
   });
 
   it('comes back with its present wording, and leaves alone what was changed since', async () => {
-    await main.store([removal('relationshipTypes', 'rlt_uses', 's')]);
-    const [changed] = (await recordsIn(draft, 'relationships')).filter(
-      ({ id }) => id === 'rel_other',
-    );
-    await draft.store([
-      { table: 'relationships', id: 'rel_other', value: { ...changed!, typeId: 'rlt_needs' } },
+    await tech.store([removal('relationshipTypes', 'rlt_uses', 's')]);
+    const changed = (await recordsIn(life, 'relationships')).find(({ id }) => id === 'rel_other')!;
+    await life.store([
+      { table: 'relationships', id: 'rel_other', value: { ...changed, typeId: 'rlt_needs' } },
     ]);
-    await main.store([named('rlt_uses', 'uses again')]);
-    expect(await typesIn(draft)).toEqual({ ...before, rel_other: 'rlt_needs' });
-    expect(await namesIn(draft)).toEqual(['rlt_needs', 'uses again']);
+    await tech.store([named('rlt_uses', 'uses again')]);
+    expect(await typesIn(life)).toEqual({ ...before, rel_other: 'rlt_needs' });
+    expect(await namesIn(life)).toEqual(['rlt_needs', 'uses again']);
+  });
+
+  it('takes no words away that he has written on a line', async () => {
+    const line = (await recordsIn(life, 'relationships')).find(({ id }) => id === 'rel_other')!;
+    const words = { label: 'cần để chạy 🏃', note: 'Only at **night**' };
+    await life.store([{ table: 'relationships', id: 'rel_other', value: { ...line, ...words } }]);
+    const now = async () =>
+      (await recordsIn(life, 'relationships')).find(({ id }) => id === 'rel_other');
+    await tech.store([removal('relationshipTypes', 'rlt_uses')]);
+    expect(await now()).toMatchObject({ ...words, typeId: 'rlt_related' });
+    await tech.store([kind('rlt_uses')]);
+    expect(await now()).toMatchObject({ ...words, typeId: 'rlt_uses' });
   });
 });
 
 it('changes that meet each other in both workspaces are all stored', async () => {
   const names = Array.from({ length: 4 }, (_, index) => `kind ${index}`);
-  const answers = await Promise.all(
+  const untilStored = async (side: Side, change: RecordChange) => {
+    for (;;) {
+      const error: unknown = await side.store([change]).then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      if (!error) return;
+      // The app merges then, and sends it again.
+      expect(error).toMatchObject({ code: 'behind' });
+    }
+  };
+  await Promise.all(
     names.flatMap((name, index) => {
-      const side = index % 2 === 0 ? main : draft;
+      const side = index % 2 === 0 ? tech : life;
       return [
-        side.ask('POST', '/connection-kinds', { name }),
+        untilStored(side, named(`rlt_${index}`, name)),
         side.ask('POST', '/concepts', { title: name }),
       ];
     }),
   );
-  expect(answers.filter(({ error }) => error)).toEqual([]);
-  expect(await namesIn(main)).toEqual(names);
-  expect(await namesIn(draft)).toEqual(names);
+  expect(await namesIn(tech)).toEqual(names);
+  expect(await namesIn(life)).toEqual(names);
 });
 
 it('what is saved late, into data that was put aside, stays there', async () => {
@@ -189,7 +222,7 @@ it('what is saved late, into data that was put aside, stays there', async () => 
   await browser.ask('POST', `/workspaces/${id}/activate`, { counts: {} });
   await saveChanges(
     env.DB,
-    main.workspaceId,
+    tech.workspaceId,
     {
       since: { revision, head },
       batch: 'late',
@@ -199,127 +232,87 @@ it('what is saved late, into data that was put aside, stays there', async () => 
     },
     'browser',
   );
-  expect(await namesIn(main)).toEqual(['rlt_late']);
-  expect(await namesIn(draft)).toEqual([]);
+  expect(await namesIn(tech)).toEqual(['rlt_late']);
+  expect(await namesIn(life)).toEqual([]);
 });
 
 describe('kinds that are not the same in both workspaces', () => {
   it('come to the other one when the app is opened, in either of them', async () => {
-    await storeAlone(main, [named('rlt_1', 'only in main')]);
-    await storeAlone(draft, [named('rlt_2', 'only in Draft')]);
-    await open(BASES.draft.api);
-    for (const side of [main, draft]) {
-      expect(await namesIn(side)).toEqual(['only in Draft', 'only in main']);
+    await storeAlone(tech, [named('rlt_1', 'only in Tech')]);
+    await storeAlone(life, [named('rlt_2', 'only in Life')]);
+    await open(BASES.life.api);
+    for (const side of [tech, life]) {
+      expect(await namesIn(side)).toEqual(['only in Life', 'only in Tech']);
     }
-    const revisions = [await revisionOf(main), await revisionOf(draft)];
+    const revisions = [await revisionOf(tech), await revisionOf(life)];
     await open();
-    expect([await revisionOf(main), await revisionOf(draft)]).toEqual(revisions);
+    expect([await revisionOf(tech), await revisionOf(life)]).toEqual(revisions);
   });
 
   it('get the wording that was changed last, and the other one is kept for good', async () => {
     const later = { updatedAt: '2026-12-30T10:00:00.000Z' };
-    await storeAlone(main, [named('rlt_1', 'from main', later), named('rlt_2', 'old')]);
-    await storeAlone(draft, [named('rlt_1', 'older'), named('rlt_2', 'from Draft', later)]);
+    await storeAlone(tech, [named('rlt_1', 'from Tech', later), named('rlt_2', 'old')]);
+    await storeAlone(life, [named('rlt_1', 'older'), named('rlt_2', 'from Life', later)]);
     await open();
-    for (const side of [main, draft]) {
-      expect(await namesIn(side)).toEqual(['from Draft', 'from main']);
+    for (const side of [tech, life]) {
+      expect(await namesIn(side)).toEqual(['from Life', 'from Tech']);
     }
     const { results } = await env.DB.prepare(
       "SELECT workspace_id AS id, before->>'$.name' AS name FROM changes WHERE kind = 'lost' ORDER BY name",
     ).all();
     expect(results).toEqual([
-      { id: main.workspaceId, name: 'old' },
-      { id: draft.workspaceId, name: 'older' },
+      { id: tech.workspaceId, name: 'old' },
+      { id: life.workspaceId, name: 'older' },
     ]);
   });
 
-  it('ignore what Draft has had from the beginning, unless a connection needs it', async () => {
-    await storeAlone(main, [named('rlt_uses', 'dùng', { updatedAt: '2026-12-05T00:00:00.000Z' })]);
-    await storeAlone(draft, [
-      named('rlt_uses', 'uses', untouched),
-      named('rlt_deleted', 'deleted in main', untouched),
-      named('rlt_needed', 'needed in Draft', untouched),
-      concept('cpt_a'),
-      concept('cpt_b'),
-      connection('rel_1', 'cpt_a', 'cpt_b', 'rlt_needed'),
-    ]);
+  it('keep what he has changed, and not what was there from the beginning', async () => {
+    const uses = STARTING_RECORDS.tech.relationshipTypes.find(({ id }) => id === 'rlt_uses')!;
+    await storeAlone(tech, [{ table: 'relationshipTypes', id: uses.id, value: uses }]);
+    // Before the date that all of those have.
+    await storeAlone(life, [named('rlt_uses', 'dùng')]);
     await open();
-    for (const side of [main, draft]) {
-      expect(await namesIn(side)).toEqual(['dùng', 'needed in Draft']);
-    }
-    expect(await typesIn(draft)).toEqual({ rel_1: 'rlt_needed' });
+    for (const side of [tech, life]) expect(await namesIn(side)).toEqual(['dùng']);
   });
 
-  it('are made the same before an AI can change one of them', async () => {
-    await storeAlone(main, [named('rlt_uses', 'dùng')]);
-    await storeAlone(draft, [named('rlt_uses', 'uses', untouched)]);
-    await draft.ask('PATCH', '/connection-kinds/rlt_uses', { color: 'red' });
-    for (const side of [main, draft]) {
+  it('get the order that was chosen last, although the date of a kind does not say that', async () => {
+    await tech.store([named('rlt_1', 'one', { order: 1 })]);
+    await life.store([named('rlt_1', 'one', { order: 5 })]);
+    await storeAlone(tech, [named('rlt_1', 'one', { order: 1 })]);
+    await env.DB.prepare('DELETE FROM changes WHERE workspace_id = ?1')
+      .bind(tech.workspaceId)
+      .run();
+    await open();
+    for (const side of [tech, life]) {
       const stored = await recordsIn(side, 'relationshipTypes');
-      expect(stored.find(({ id }) => id === 'rlt_uses')).toMatchObject({
-        name: 'dùng',
-        color: 'red',
-      });
+      expect(stored.find(({ id }) => id === 'rlt_1')).toMatchObject({ order: 5 });
     }
   });
 
-  it('give connections their kind back when a version from before has restored it', async () => {
-    await main.store([kind('rlt_uses')]);
-    await draft.store([
+  it('are made the same before one of them is changed, so that nothing unseen is replaced', async () => {
+    await storeAlone(tech, [named('rlt_uses', 'dùng', { updatedAt: '2026-12-30T10:00:00.000Z' })]);
+    await storeAlone(life, [named('rlt_uses', 'uses')]);
+    const red = named('rlt_uses', 'uses', { color: 'red' });
+    await expect(life.store([red])).rejects.toMatchObject({ code: 'behind' });
+    for (const side of [tech, life]) expect(await namesIn(side)).toEqual(['dùng']);
+  });
+
+  it('give lines their kind back when a backup of the other one brings it', async () => {
+    await tech.store([kind('rlt_uses')]);
+    await life.store([
       concept('cpt_a'),
       concept('cpt_b'),
       connection('rel_1', 'cpt_a', 'cpt_b', 'rlt_uses'),
     ]);
-    await main.store([removal('relationshipTypes', 'rlt_uses', 's')]);
-    await storeAlone(main, [kind('rlt_uses')]);
+    await tech.store([removal('relationshipTypes', 'rlt_uses', 's')]);
+    await storeAlone(tech, [kind('rlt_uses')]);
     await open();
-    expect(await typesIn(draft)).toEqual({ rel_1: 'rlt_uses' });
-  });
-
-  it('have nothing to do with the Wiki, even when the database finds it first', async () => {
-    const { workspaceId } = await main.startWiki();
-    const id = '00000000-0000-4000-8000-000000000000';
-    await env.DB.prepare('UPDATE workspaces SET id = ?1 WHERE id = ?2').bind(id, workspaceId).run();
-    const revision = await revisionOf({ workspaceId: id });
-    await storeAlone(main, [named('rlt_uses', 'uses')]);
-    await storeAlone(draft, [named('rlt_needs', 'needs')]);
-    await open(BASES.wiki.api);
-    expect(await namesIn(main)).toEqual(['uses']);
-    await open();
-    expect(await namesIn(main)).toEqual(['needs', 'uses']);
-    expect(await namesIn(draft)).toEqual(['needs', 'uses']);
-    await main.ask('DELETE', '/connection-kinds/rlt_needs');
-    expect(await namesIn(draft)).toEqual(['uses']);
-    expect(await revisionOf({ workspaceId: id })).toBe(revision);
+    expect(await typesIn(life)).toEqual({ rel_1: 'rlt_uses' });
   });
 
   it('do not matter to a program that only reads', async () => {
-    await storeAlone(main, [kind('rlt_1')]);
-    await main.ask('GET', '/workspace');
-    expect(await namesIn(draft)).toEqual([]);
-  });
-});
-
-it('a kind that an AI has made stays when only the other workspace uses it', async () => {
-  const ai = await startWriter();
-  const kinds = await Promise.all(
-    ['used', 'unused'].map((name) => ai.use<{ id: string }>('save_connection_kind', { name })),
-  );
-  await draft.store([
-    concept('cpt_a'),
-    concept('cpt_b'),
-    connection('rel_1', 'cpt_a', 'cpt_b', kinds[0]!.id),
-  ]);
-  const { items } = await main.ask<{ items: { id: string }[] }>('GET', '/ai-activity');
-  await ai.use('undo_ai_job', { job: items[0]!.id });
-  expect(await namesIn(main)).toEqual(['used']);
-  expect(await typesIn(draft)).toEqual({ rel_1: kinds[0]!.id });
-  const detail = await main.ask<{ items: { title: string; stays: object | null }[] }>(
-    'GET',
-    `/ai-activity/${items[0]!.id}`,
-  );
-  expect(detail.items.find(({ title }) => title === 'used')?.stays).toMatchObject({
-    because: 'needed',
-    neededBy: null,
+    await storeAlone(tech, [kind('rlt_1')]);
+    await tech.ask('GET', '/workspace');
+    expect(await namesIn(life)).toEqual([]);
   });
 });

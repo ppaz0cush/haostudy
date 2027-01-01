@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronUp, ExternalLink, Maximize2, X } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router';
-import { ConceptPanel } from '@/features/knowledge';
 import {
   openTab,
   peekHref,
@@ -18,11 +17,11 @@ import { Loading } from '@/shared/ui/feedback';
 import { ResizeHandle } from '@/shared/ui/ResizeHandle';
 import { useShell } from './shell-store';
 
-const QuestionPanel = lazy(() =>
-  import('@/features/questions').then((module) => ({ default: module.QuestionPanel })),
+const ConceptPanel = lazy(() =>
+  import('@/features/concepts/pages').then((module) => ({ default: module.ConceptPanel })),
 );
 
-/** Shows a concept or question next to the current page, which keeps its state. */
+/** Shows a concept next to the current page, which keeps its state. */
 export function PeekPanel() {
   const { target, passage } = usePeek();
   return target && <OpenPanel target={target} passage={passage} />;
@@ -47,7 +46,7 @@ function OpenPanel({ target, passage }: { target: PeekTarget; passage: PassageTa
   return (
     <aside
       data-panel
-      aria-label={target.type === 'concept' ? 'Concept' : 'Question'}
+      aria-label="Concept"
       style={{ width }}
       className="relative flex max-w-[70vw] shrink-0 flex-col border-l border-line bg-bg"
     >
@@ -105,11 +104,7 @@ function OpenPanel({ target, passage }: { target: PeekTarget; passage: PassageTa
       <div key={`${target.type}:${target.id}`} className="min-h-0 flex-1 overflow-y-auto pt-1">
         <ErrorBoundary onClose={close}>
           <Suspense fallback={<Loading />}>
-            {target.type === 'concept' ? (
-              <ConceptPanel conceptId={target.id} passage={passage} />
-            ) : (
-              <QuestionPanel questionId={target.id} passage={passage} />
-            )}
+            <ConceptPanel conceptId={target.id} passage={passage} />
           </Suspense>
         </ErrorBoundary>
       </div>

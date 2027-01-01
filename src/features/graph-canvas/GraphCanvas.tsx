@@ -1,6 +1,8 @@
 import './canvas.css';
 import {
   Background,
+  type Edge,
+  type Node,
   ConnectionMode,
   MiniMap,
   ReactFlow,
@@ -8,40 +10,33 @@ import {
   useViewportStore,
   type ReactFlowProps,
 } from '@xyflow/react';
+import { useSameHandlers } from '@/shared/hooks/use-same-actions';
 import { cn } from '@/shared/lib/cn';
 import { usePreferences } from '@/shared/preferences';
-import { ConceptNodeView } from './ConceptNodeView';
 import { FIRST_VIEW } from './fit-view';
-import { FrameView } from './FrameView';
-import { RelationshipEdgeView } from './RelationshipEdgeView';
-import type { CanvasNode, RelationshipEdge } from './types';
-
-const nodeTypes = { concept: ConceptNodeView, frame: FrameView };
-const edgeTypes = { relationship: RelationshipEdgeView };
 
 const SNAP: [number, number] = [8, 8];
-/** Below this zoom, labels are too small to read and only shown for the selected concept. */
+/** Below this zoom, labels are too small to read and only shown for what is selected. */
 const LABEL_ZOOM = 0.8;
 
-interface GraphCanvasProps<N extends CanvasNode> extends ReactFlowProps<N, RelationshipEdge> {
+interface GraphCanvasProps<N extends Node, E extends Edge> extends ReactFlowProps<N, E> {
   /** "hand" drags the canvas, "select" draws a selection. Shift+drag always selects. */
   tool?: 'hand' | 'select';
 }
 
-/** The canvas shared by boards and exploration: look, zoom and pan behavior, background. */
-export function GraphCanvas<N extends CanvasNode>({
+/** The canvas that knowledge graphs and exploring share: look, zoom and pan behavior, background. Whoever uses it says how nodes and arrows look. */
+export function GraphCanvas<N extends Node, E extends Edge>({
   tool = 'hand',
-  className,
   children,
   ...props
-}: GraphCanvasProps<N>) {
+}: GraphCanvasProps<N, E>) {
+  // Otherwise each node and arrow would be drawn again whenever whoever uses this is.
+  const same = useSameHandlers(props);
   const { boardGrid, boardSnap, boardMinimap } = usePreferences();
   const selecting = tool === 'select';
   const isFar = useViewportStore((state) => state.transform[2] < LABEL_ZOOM);
   return (
-    <ReactFlow<N, RelationshipEdge>
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
+    <ReactFlow<N, E>
       minZoom={0.1}
       maxZoom={3}
       fitViewOptions={FIRST_VIEW}
@@ -63,8 +58,8 @@ export function GraphCanvas<N extends CanvasNode>({
       elevateEdgesOnSelect={false}
       // Frames stay behind concepts, also when they are selected. The rest is in canvas.css.
       zIndexMode="manual"
-      className={cn('graph-canvas', selecting && 'tool-select', isFar && 'is-far', className)}
-      {...props}
+      className={cn('graph-canvas', selecting && 'tool-select', isFar && 'is-far')}
+      {...same}
     >
       {boardGrid && <Background gap={24} size={1.2} />}
       {boardMinimap && (

@@ -1,17 +1,5 @@
-import {
-  BookOpen,
-  BookText,
-  Bot,
-  GraduationCap,
-  MessageCircleQuestion,
-  Settings,
-  Trash2,
-  Workflow,
-  type LucideIcon,
-} from 'lucide-react';
-import type { Space, SubpageScope } from '@/domain';
+import { Bot, Folder, Settings, Trash2, type LucideIcon } from 'lucide-react';
 import { routes } from '@/navigation';
-import { SPACE } from '@/shared/config/space';
 import { SHORTCUTS } from '@/shared/shortcuts';
 
 export interface AppPage {
@@ -21,53 +9,15 @@ export interface AppPage {
   command: string;
   icon: LucideIcon;
   shortcut?: string;
-  /** What it lists, if the user can put pages into it. */
-  scope?: SubpageScope;
 }
 
-const KNOWLEDGE: AppPage = {
-  path: routes.knowledge,
-  scope: 'concepts',
-  label: 'Knowledge',
-  command: 'Go to Knowledge',
-  icon: BookOpen,
-  shortcut: SHORTCUTS.goKnowledge.keys,
+/** The folders of the user. The sidebar shows them by itself (`features/tables`), unless it is collapsed. */
+export const FOLDERS: AppPage = {
+  path: routes.start,
+  label: 'Folders',
+  command: 'Go to the last folder',
+  icon: Folder,
 };
-const QUESTIONS: AppPage = {
-  path: routes.questions,
-  scope: 'questions',
-  label: 'Questions',
-  command: 'Go to Questions',
-  icon: MessageCircleQuestion,
-  shortcut: SHORTCUTS.goQuestions.keys,
-};
-const BOARDS: AppPage = {
-  path: routes.boards,
-  scope: 'boards',
-  label: 'Boards',
-  command: 'Go to Boards',
-  icon: Workflow,
-  shortcut: SHORTCUTS.goBoards.keys,
-};
-const REVISION: AppPage = {
-  path: routes.revision,
-  label: 'Revision',
-  command: 'Start a revision session',
-  icon: GraduationCap,
-  shortcut: SHORTCUTS.goRevision.keys,
-};
-const WIKI: AppPage = { ...KNOWLEDGE, label: 'Wiki', command: 'Go to Wiki', icon: BookText };
-
-const PAGES: Readonly<Record<Space, readonly [AppPage, ...AppPage[]]>> = {
-  main: [KNOWLEDGE, QUESTIONS, BOARDS, REVISION],
-  // He mostly works with boards there.
-  draft: [BOARDS, KNOWLEDGE],
-  wiki: [WIKI],
-};
-/** What the sidebar, the command palette and the shortcuts lead to, in this order. */
-export const MAIN_PAGES = PAGES[SPACE];
-/** Where a workspace opens, unless this tab was somewhere in it already. */
-export const START_PAGE = MAIN_PAGES[0];
 
 /** At the bottom of the sidebar, as icons. */
 export const OTHER_PAGES: readonly AppPage[] = [

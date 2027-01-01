@@ -1,12 +1,15 @@
-import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
+import type { DocBlock, DocTable } from '../entities/document';
+import { MERMAID_BLOCK } from '../mermaid/kinds';
 import { CALLOUT_BLOCK, calloutKind } from './callouts';
-import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from './diagrams';
+import { COLUMN, COLUMN_LIST } from './columns';
 import { DRAWING_BLOCK, drawingUrl } from './drawings';
-import { cellContent, inlineContent, inlineToText, isTable } from './plain-text';
-import { isFoldable } from './vocabulary';
+import { longerThanIn, writeInline, writeNoteSign } from './inline-markdown';
+import { inlineToText } from './inline-text';
+import { cellContent, inlineContent, isTable } from './plain-text';
+import { BLOCK_KINDS, isFoldable } from './vocabulary';
 
 /**
- * Portable export. Formatting that Markdown cannot express (colors, sizes) is dropped. It knows nesting only within
+ * Portable export. Words with a note are `{==words==}{>>note<<}`. Formatting that Markdown cannot express (colors, sizes) is dropped. It knows nesting only within
  * lists, callouts and what can be folded: what is nested below any other block follows it.
  */
 export const blocksToMarkdown = (blocks: readonly DocBlock[]): string =>
@@ -34,8 +37,8 @@ function writeBlocks(blocks: readonly DocBlock[]): string[] {
 function writeWithChildren(block: DocBlock, number: number): string[] {
   const children = writeBlocks(block.children);
   if (block.type === CALLOUT_BLOCK) return writeCallout(block, children);
-  // A note of a diagram is a title with a text below it as well, and is one of many.
-  if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) return writeFoldable(block, children);
+  if (isFoldable(block)) return writeFoldable(block, children);
+  if (block.type === COLUMN_LIST || block.type === COLUMN) return writeColumns(block, children);
   const lines = writeBlock(block);
   // Without an empty line, a paragraph would continue the text above it.
   const isInnerList = isListItem(block) && isListItem(block.children[0]);
@@ -57,15 +60,35 @@ function writeCallout(block: DocBlock, children: string[]): string[] {
 
 /** As on GitHub, where Markdown has no signs of its own for this. */
 function writeFoldable(block: DocBlock, children: string[]): string[] {
-  const text = writeInline(inlineContent(block)).replace(/\n/g, ' ');
+  const words = writeInline(inlineContent(block)).replace(/\n/g, ' ');
+  const text = withNote(block, words ? [words] : []).join(' ');
   const heading = `h${Number(block.props.level ?? 1)}`;
   const title = block.type === 'heading' ? `<${heading}>${text}</${heading}>` : text;
   const inner = children.length > 0 ? ['', ...children, ''] : [];
   return ['<details>', `<summary>${title}</summary>`, ...inner, '</details>'];
 }
 
+/** Markdown has nothing for this. Where nobody knows these tags, what is in them stands below each other. */
+function writeColumns({ type, props }: DocBlock, children: string[]): string[] {
+  if (type === COLUMN_LIST) return ['<columns>', ...children, '</columns>'];
+  const { width = 1 } = props;
+  const inside = children.length > 0 ? ['', ...children, ''] : [];
+  return [width === 1 ? '<column>' : `<column width="${width}">`, ...inside, '</column>'];
+}
+
+/** The note of a block is the last thing in its text. What has no text, such as a table, has it in a line of its own. */
+function withNote({ type, props }: DocBlock, lines: string[]): string[] {
+  if (!props.note) return lines;
+  const note = writeNoteSign(String(props.note));
+  const isText = (BLOCK_KINDS[type]?.content ?? 'inline') === 'inline';
+  if (!isText || lines.length === 0) return [...lines, note];
+  return [...lines.slice(0, -1), `${lines.at(-1)} ${note}`.trimStart()];
+}
+
 /** Without the marker of a list. Nothing for a paragraph without text, which is only an empty line in the editor. */
-function writeBlock(block: DocBlock): string[] {
+const writeBlock = (block: DocBlock): string[] => withNote(block, writeOwn(block));
+
+function writeOwn(block: DocBlock): string[] {
   const { type, props, content } = block;
   if (isTable(content)) return writeTable(content);
   const inline = writeInline(inlineContent(block));
@@ -85,14 +108,12 @@ function writeBlock(block: DocBlock): string[] {
         inlineToText(inlineContent(block)),
         props.language === 'text' ? '' : String(props.language ?? ''),
       );
+    case MERMAID_BLOCK:
+      return writeMermaid(String(props.code ?? ''), String(props.name ?? ''));
     case 'image':
       return [`![${String(props.caption ?? props.name ?? '')}](${String(props.url ?? '')})`];
     case DRAWING_BLOCK:
       return [`![${String(props.caption ?? '')}](${drawingUrl(String(props.drawingId ?? ''))})`];
-    case DIAGRAM_BLOCK: {
-      const name = String(props.name ?? '').trim();
-      return name ? [writeInline([{ type: 'text', text: name, styles: { bold: true } }])] : [];
-    }
     case 'divider':
       return ['---'];
     case 'video':
@@ -104,13 +125,17 @@ function writeBlock(block: DocBlock): string[] {
   }
 }
 
-/** More backticks than the code has in a row, because as many would end it. */
-const longerThanIn = (code: string, atLeast: number): string =>
-  '`'.repeat(Math.max(atLeast, ...(code.match(/`+/g) ?? []).map((run) => run.length + 1)));
-
 function writeCode(code: string, language: string): string[] {
   const fence = longerThanIn(code, 3);
   return [fence + language, ...code.split('\n'), fence];
+}
+
+/** As on GitHub. The name stands where others have more about the code, and a backtick there would mean something else. */
+function writeMermaid(code: string, name: string): string[] {
+  const lines = writeCode(code, [MERMAID_BLOCK, name].filter(Boolean).join(' '));
+  return name.includes('`')
+    ? [`~~~~${lines[0]!.replace(/^`+/, '')}`, ...lines.slice(1, -1), '~~~~']
+    : lines;
 }
 
 /** Text such as "1. " or "# " at the start of a line would become a list or a heading. */
@@ -130,39 +155,4 @@ function writeTable(table: DocTable): string[] {
   const columns = table.rows[0]?.cells.length ?? 0;
   rows.splice(1, 0, `| ${Array.from({ length: columns }, () => '---').join(' | ')} |`);
   return rows;
-}
-
-const writeInline = (content: readonly DocInline[]): string =>
-  content
-    .map((item) =>
-      item.type === 'link' ? `[${writeInline(item.content)}](${item.href})` : writeText(item),
-    )
-    .join('');
-
-/** What somebody writes about these tags must not fold anything. */
-const FOLD_TAG = /<(?=\/?(?:details|summary|aside|h[1-6])\b)/gi;
-
-function writeText({ text, styles }: DocText): string {
-  if (!text) return '';
-  if (styles.code) return writeInlineCode(text);
-  const core = text.trim();
-  if (!core) return text;
-  // Spaces stay outside of the marks: Markdown ignores marks that have a space inside.
-  const start = text.indexOf(core);
-  const before = text.slice(0, start);
-  const after = text.slice(start + core.length);
-  // One "~" often stands for "about", and is only a mark together with another one.
-  const marks = styles.strike ? /[\\`*_[\]~]/g : /[\\`*_[\]]|~(?=~)/g;
-  let result = core.replace(marks, '\\$&').replace(FOLD_TAG, '\\$&');
-  if (styles.strike) result = `~~${result}~~`;
-  if (styles.italic) result = `*${result}*`;
-  if (styles.bold) result = `**${result}**`;
-  return before + result + after;
-}
-
-function writeInlineCode(code: string): string {
-  const marks = longerThanIn(code, 1);
-  // One space at each end belongs to the marks. Backticks need it, and spaces of the code would be taken for it.
-  const space = /^`|`$|^ .*[^ ].* $/.test(code) ? ' ' : '';
-  return marks + space + code + space + marks;
 }

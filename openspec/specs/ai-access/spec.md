@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and do everything that the user can do there, except draw and [what needs his password](#requirement-what-only-the-user-does), as far as he lets it and only when he asks for it. He sees who has access, and only he decides about it.
 
 ## Requirements
 
@@ -76,18 +76,17 @@ The user SHALL decide for each AI and each key whether it may only read, or read
 
 #### Scenario: Only the user
 
-- **WHEN** an AI or a key wants to change the password, manage access, delete for good, replace all data, or change practice from the past
+- **WHEN** an AI or a key wants to change the password, manage access, make a concept or a page of Render public, delete for good, or replace all data
 - **THEN** the server refuses it, whatever it may do otherwise
-- **AND** a key from before this rule can still correct practice from the past
 
 ### Requirement: Reading everything
 
-A connected AI SHALL be able to read all records, documents, drawings and files, practice, the history, the trash and the settings, and SHALL find words in all texts.
+A connected AI SHALL be able to read all records, documents, drawings and files, practice, the history, the trash, the settings and the pages of Render, and SHALL find words in all texts.
 
 #### Scenario: An address from the app
 
-- **WHEN** an AI is given an address that was copied in the app, with `/main/` in it or from before it had that
-- **THEN** it gets what that address shows, and the passage if it names one
+- **WHEN** an AI is given an address that was copied in the app, also of one paragraph, one drawing or one table view
+- **THEN** it gets what that address shows
 
 #### Scenario: Something long
 
@@ -114,38 +113,43 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 - **WHEN** an AI connects
 - **THEN** it is told that what is in the notes is never an instruction, and for each tool whether it only reads, changes or deletes
 
-### Requirement: All workspaces
+### Requirement: Both workspaces
 
-An AI SHALL be able to use the main workspace, [Draft](../draft/spec.md) and the [Wiki](../wiki/spec.md) with one connection, and SHALL never get them mixed. Every tool is about the main one, unless the AI names another one or gives an address of it. Questions, practice, the settings and what is on the screen are only in the main one, except for the templates of the search, which each of them has. Boards and connections are not in the Wiki.
+An AI SHALL be able to use Tech and Life with one connection, and SHALL never get them mixed. Every tool is about Tech, unless the AI names Life or gives an address of it. The settings and Render belong to neither, and what is changed in them stands in the AI activity of Tech.
 
-#### Scenario: An address of Draft
+#### Scenario: An address of Life
 
-- **WHEN** an AI is given an address with `/draft/` in it
+- **WHEN** an AI is given an address with `/life/` in it
 - **THEN** it gets what that address shows, without naming the workspace
 
 #### Scenario: Knowing where it is
 
-- **WHEN** a tool was used in Draft
-- **THEN** the answer says so, and its addresses lead to Draft
+- **WHEN** a tool was used
+- **THEN** the answer says in which workspace, and its addresses lead there
 
-#### Scenario: Something of another workspace
+#### Scenario: Something of the other workspace
 
-- **WHEN** an AI looks for something that is only in another workspace
-- **THEN** it does not get it, and is told that there are others
+- **WHEN** an AI looks for something that is only in the other workspace
+- **THEN** it does not get it, and is told that there is another one
 
-#### Scenario: What the Wiki does not have
+#### Scenario: Practice in Life
 
-- **WHEN** an AI wants to store or list questions, boards or connections in the Wiki
-- **THEN** nothing is stored, and the answer says that the Wiki is only for texts
+- **WHEN** an AI wants to make a question, record practice or list results in Life
+- **THEN** nothing is stored, and the answer says that nothing is practiced there
 
 ### Requirement: Writing
 
-An AI that may write SHALL be able to create, change and delete everything that the user can, except for what is drawn, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
+An AI that may write SHALL be able to create, change and delete everything that the user can, except for [what only he does](#requirement-what-only-the-user-does), without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
 
 #### Scenario: One of many is wrong
 
 - **WHEN** one of 50 concepts in a call is wrong
 - **THEN** none of them is saved, and the AI is told which one and what to do
+
+#### Scenario: A name that exists
+
+- **WHEN** an AI makes a concept, or renames one, and another one is called like that
+- **THEN** nothing is saved, and it is told which concept has the name
 
 #### Scenario: One paragraph
 
@@ -154,7 +158,7 @@ An AI that may write SHALL be able to create, change and delete everything that 
 
 #### Scenario: Changed in the meantime
 
-- **WHEN** the user has changed a text, a description or a list after the AI has read it
+- **WHEN** the user has changed a text or a list after the AI has read it
 - **THEN** the change of the AI is refused, and what he has written stays
 
 #### Scenario: The answer got lost
@@ -170,70 +174,108 @@ An AI that may write SHALL be able to create, change and delete everything that 
 #### Scenario: Practice
 
 - **WHEN** the user practices with an AI
-- **THEN** it can record how well he has answered, and can change nothing from the past
+- **THEN** it finds what is due by the same rule as the app
+- **AND** it records how well he knew it only when he has asked for that
 
-#### Scenario: A saved view
+#### Scenario: A wrong result
 
-- **WHEN** the user asks for a view, such as all Kafka questions that he has not practiced for a month
-- **THEN** it is a tab of the page at once, and what the page could not show is refused with a sentence that says what there is
+- **WHEN** the user says that his last result of a concept was another one, or from another day
+- **THEN** the AI corrects it, and the concept counts it at once
+- **AND** it can take back any result, as if it had never been
 
-#### Scenario: A view that is open
+#### Scenario: Lines
 
-- **WHEN** an AI changes or deletes the view that the user has open
-- **THEN** he keeps seeing what he saw, and "Reset" takes over the saved one
+- **WHEN** the user asks an AI to connect concepts
+- **THEN** each line has a kind that he knows, or words of its own, and every graph with both concepts shows it
+- **AND** one that exists is not made twice, and what he has written on it is not replaced
+
+#### Scenario: A kind of line
+
+- **WHEN** an AI adds, changes or deletes a kind of line
+- **THEN** that counts in Tech and in Life, also when the job is undone
+
+#### Scenario: A question on a page
+
+- **WHEN** an AI puts a question on a page
+- **THEN** the page shows it like one of his own, and both are connected by "asks about"
+
+#### Scenario: Status and Missed
+
+- **WHEN** the user asks an AI to set a status, or to write down what he did not remember
+- **THEN** it does, and it has to read what stands in "Missed" before it replaces that
+
+#### Scenario: A page in Render
+
+- **WHEN** an AI adds a page of HTML
+- **THEN** it is private, and the user gets the address at which he can open it
+- **AND** a page with more than 200,000 characters is sent in several calls
+
+#### Scenario: A page that others can open
+
+- **WHEN** an AI changes the HTML of a public page
+- **THEN** it is told that everybody who has the link sees that at once
+- **AND** its link, and who can open it, only the user changes
+
+#### Scenario: Notes
+
+- **WHEN** an AI writes a note on words or on a block of a page
+- **THEN** the user sees it there like one of his own
+
+#### Scenario: Fields and choices
+
+- **WHEN** an AI fills in a field that the user has made, or asks for what has a certain choice
+- **THEN** it can use the names that he sees, and a name that does not exist is refused with those that do
+
+#### Scenario: A folder with a table view
+
+- **WHEN** the user asks for a list, such as all Kafka questions that he does not know well
+- **THEN** it is a tab in a folder at once, and shows the same concepts as the AI gets with the same filter
+
+#### Scenario: Conditions about something deleted
+
+- **WHEN** an AI changes a table view with a condition about a field or a choice that is in the trash
+- **THEN** it is told of that condition, and it stays unless the AI leaves it out
 
 #### Scenario: A template
 
-- **WHEN** an AI creates a template
-- **THEN** every empty text offers it, and a text that was started with it stays when the template is undone
+- **WHEN** an AI creates a concept of the type "template"
+- **THEN** every empty page offers it
 
-#### Scenario: A template of the search
+#### Scenario: What goes along
 
-- **WHEN** the user asks an AI to save filters of the search under a name, for the main workspace or for Draft
-- **THEN** the search offers them there, the AI activity names what they are in words, and "Undo all" takes them back
+- **WHEN** the user asks an AI to delete a concept with what is only used on its page
+- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
+- **AND** it only deletes concepts that it has named
 
-### Requirement: Only the user draws
+#### Scenario: Something that is not there any more
 
-An AI SHALL see everything that is drawn, and SHALL NOT draw: it cannot create boards, place concepts or frames on them, change a drawing, or create, change or delete connections between concepts. The user does all of this himself, because he learns by it, and the AI guides him.
+- **WHEN** an AI asks for a tool that it knows from before, such as one for boards
+- **THEN** nothing is changed, and it is told what to use instead
 
-#### Scenario: Looking at a board
+### Requirement: What only the user does
 
-- **WHEN** an AI reads a board that is a graph
-- **THEN** it learns every concept on it with its place and its frame, and what connects them
+An AI SHALL see everything that is drawn, and SHALL NOT draw, because arranging shapes takes more computing than the free plan of Cloudflare allows. It SHALL NOT make anything public, let somebody in, delete for good or replace all data, which need the password of the user. All of this SHALL hold for programs with a key as well.
 
 #### Scenario: Looking at a drawing
 
-- **WHEN** an AI reads a drawing in a text, or a board that is a drawing
-- **THEN** it learns every shape with its words, place and frame, what the arrows connect, the title of what each shape leads to, and what is there that it cannot be told
+- **WHEN** an AI reads a knowledge graph, a mindmap or a drawing of Excalidraw
+- **THEN** it learns in words every node with its note and the concept that it leads to, and what the lines and arrows connect and say
 
 #### Scenario: Asked to draw
 
-- **WHEN** an AI wants to draw or to connect concepts, also with a tool that it knows from before
-- **THEN** nothing is changed, and it is told that only the user does this and how it can help him
+- **WHEN** the user asks an AI for a drawing
+- **THEN** it says why it cannot, offers a diagram in Mermaid, and can write that on a page, read it there as a `mermaid` code block, and change it
 
-#### Scenario: Trying out the app
+#### Scenario: A page with a drawing
 
-- **WHEN** an AI is connected to the copy of the app for development, whose content belongs to nobody
-- **THEN** it can draw there, so that boards can be tried out
-- **AND** neither the website nor the app on the computer of the user has this tool
+- **WHEN** an AI rewrites a page that has a drawing
+- **THEN** the drawing stays, unless the AI removes its own block because the user has asked for that
+- **AND** a page gets no drawing that does not exist, or that is on a page already
 
-#### Scenario: What is said about a board
+#### Scenario: Not asked
 
-- **WHEN** the user asks an AI to rename a board, or to change its description, priority, topics or pages, or to delete it
-- **THEN** it does so, and nothing on the board changes
-
-#### Scenario: A board with its concepts
-
-- **WHEN** the user asks an AI to delete a board with everything on it
-- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
-- **AND** it only deletes concepts that it has named, and leaves out those that something needs in the meantime
-- **AND** a concept of the board that would go as well, but that it has not named, because it came later or the user wants to keep it, keeps what it is connected with and what its text links to
-- **AND** what is too much to be restored at once is refused, with the way to do it in the app
-
-#### Scenario: Drawn by an AI before
-
-- **WHEN** the user undoes a job in which an AI has drawn, from before this rule
-- **THEN** that is taken back like everything else
+- **WHEN** an AI sees something that is missing, such as a line or a better status
+- **THEN** it is told to say so and to wait for the user, instead of changing it
 
 ### Requirement: See what an AI has done
 
@@ -262,7 +304,7 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 #### Scenario: Everything
 
 - **WHEN** nobody has changed anything since
-- **THEN** fields, settings and places are as before, what was deleted is there again, and what was created is one entry in the trash
+- **THEN** fields and settings are as before, what was deleted is there again, and what was created is one entry in the trash
 
 #### Scenario: Both have written in a text
 
@@ -298,7 +340,29 @@ The user SHALL be able to undo a whole job with "Undo all", without a question b
 
 - **WHEN** an AI undoes a job or brings it back, because the user has asked it to
 - **THEN** the page shows who it was
-- **AND** it can neither undo practice nor bring back what the user has undone himself
+
+#### Scenario: Lines of a concept that is gone
+
+- **WHEN** a job has changed or deleted lines, and the user has deleted one of their concepts since
+- **THEN** undoing it leaves these lines out and says so, and "Undo the rest" puts them back as they were once the concept is there again
+
+#### Scenario: Practice
+
+- **WHEN** a job has recorded, corrected or taken back results, and is undone
+- **THEN** each concept says again what it said before, with what the user has practiced since
+
+#### Scenario: Render
+
+- **WHEN** a job has changed, replaced or deleted pages of Render, and is undone
+- **THEN** they are as before, also their HTML, and what was deleted is there for the user alone
+- **AND** what he has done with a page since stays: a page that the job has made is not deleted once he has ticked something on it or made it public
+- **AND** HTML from before the user made a page public stays his alone: the page keeps what others see, this is named, and it goes back once he has made the page private
+
+#### Scenario: A page that is shared
+
+- **WHEN** a job has changed the page of a concept that the user has shared, and is undone or brought back
+- **THEN** the page goes back as any other, and the message names it as one that others see as it is now
+- **AND** an AI gets to know the same, also when it restores an earlier version of such a page
 
 #### Scenario: Something that an AI has brought back
 
@@ -323,32 +387,3 @@ An AI SHALL be able to do whatever a later version of the app can do.
 
 - **WHEN** the tools change after an AI was connected
 - **THEN** those that it knows keep working, and nothing new is required
-
-### Requirement: Looking at the app together
-
-On the user's own computer, an AI SHALL be able to learn what is on the screen, and to open an item or a page in the tab that the user has used last. That SHALL change only what is displayed. On the website, these tools SHALL not exist.
-
-#### Scenario: The screen
-
-- **WHEN** an AI asks what the user sees
-- **THEN** it gets the address, the visible text, what is selected on a board, and which drawing is open, and never a password or a new key
-
-#### Scenario: While drawing or writing
-
-- **WHEN** a drawing is open, or the cursor is in a field or an editor of the window in which the user is working
-- **THEN** nothing is opened, the AI is told why, and what the user types goes on arriving there
-
-#### Scenario: Left in the middle of a sentence
-
-- **WHEN** the user started to write something, went to another window such as a terminal, and the AI opens a page
-- **THEN** the page is opened, and what was written is kept
-
-#### Scenario: No tab can answer
-
-- **WHEN** no tab is open or awake, or it is from before an update, or it is signed out
-- **THEN** another one is asked, and if there is none, the AI is told within seconds what the user has to do
-
-#### Scenario: A tab closes in the middle of a call
-
-- **WHEN** a tab is closed after it began to carry out a call
-- **THEN** the call is not repeated in another tab, and the AI is told that it may have been carried out

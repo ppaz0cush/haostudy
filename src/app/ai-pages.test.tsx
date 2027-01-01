@@ -1,9 +1,11 @@
 import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { peekHref, routes, type PeekTarget, type SettingsSection } from '@/navigation';
-import { PATHS } from '../../server/ai/addresses';
+import { SPACES } from '@/domain';
+import { peekHref, routes, type SettingsSection } from '@/navigation';
+import { toRenderPage } from '@/shared/config/space';
+import { addressOfRenderPage, PATHS, renderPageAt } from '../../server/ai/addresses';
 import { PAGES, readAddress, SETTINGS } from '../../server/ai/pages';
-import { router } from './router';
+import { pagesOf } from './router';
 
 /** Whatever the user can open, an AI knows: he can copy the address, and give it to an AI. */
 
@@ -15,23 +17,15 @@ const SECTIONS: Record<SettingsSection, { title: string }> = SETTINGS;
 
 /** An address of each kind. The compiler asks for a new one here as well. */
 const ADDRESSES: Record<keyof typeof routes, string> = {
-  knowledge: routes.knowledge,
-  questions: routes.questions,
-  boards: routes.boards,
-  revision: routes.revision,
+  start: routes.start,
+  folder: routes.folder(ID),
   practice: routes.practice,
+  concept: routes.concept(ID, 'b:1'),
+  explore: routes.explore(ID, { depth: 2, labels: ['ví dụ'] }),
   trash: routes.trash,
   aiActivity: routes.aiActivity({ actor: 'AI: Claude' }),
   aiJob: routes.aiJob(ID),
   settings: routes.settings(),
-  subpage: routes.subpage({ scope: 'boards', id: ID }),
-  concept: routes.concept(ID, 'b:1'),
-  question: routes.question(ID, 'b:1'),
-  attempt: routes.attempt('qst_1', ID),
-  board: routes.board(ID, 'cpt_1'),
-  explore: routes.explore(ID, { depth: 2, labels: ['ví dụ'] }),
-  topic: routes.topic(ID, 'graph'),
-  template: routes.template(ID, 'b:1'),
 };
 
 const pathsIn = (all: readonly RouteObject[]): string[] =>
@@ -39,15 +33,17 @@ const pathsIn = (all: readonly RouteObject[]): string[] =>
 
 describe('an AI', () => {
   it('knows every page', () => {
+    const known = Object.keys(PAGES);
+    const pages = new Set(SPACES.flatMap((space) => pathsIn(pagesOf(space))));
     expect(
-      Object.keys(PAGES).toSorted(),
+      known.filter((path) => !pages.has(path)),
+      'These pages do not exist any more. Take them away in PAGES (server/ai/pages.ts)',
+    ).toEqual([]);
+    expect(
+      [...pages].filter((path) => !known.includes(path)),
       `Say in PAGES (server/ai/pages.ts) what each page shows, and which tool has the same.
 If no tool has it, make one first: an AI can do whatever the user can do. server/ai/README.md says how`,
-    ).toEqual(
-      pathsIn(router.routes)
-        .filter((path) => path !== '*')
-        .toSorted(),
-    );
+    ).toEqual([]);
   });
 
   it('understands every address that the user can copy', () => {
@@ -58,58 +54,64 @@ If no tool has it, make one first: an AI can do whatever the user can do. server
         page: { path: address.split(/[?#]/)[0] },
       });
     }
+    // What he looks at is the drawing or the table view, not the page around it.
+    for (const address of [
+      routes.concept('cpt_1', undefined, { drawingId: ID }),
+      routes.folder('fol_1', ID),
+      peekHref({ type: 'concept', id: ID }),
+    ]) {
+      expect(readAddress(ORIGIN + address, ORIGIN)?.id, address).toBe(ID);
+    }
     for (const [section, { title }] of Object.entries(SECTIONS)) {
       const address = routes.settings(section as SettingsSection);
       expect(readAddress(address, ORIGIN)?.page?.title).toBe(title);
-    }
-    for (const type of ['concept', 'question'] satisfies PeekTarget['type'][]) {
-      expect(readAddress(`/boards?peek=${type}:${ID}:b:1`, ORIGIN)).toMatchObject({
-        id: ID,
-        blockId: 'b:1',
-      });
     }
   });
 
   it('gives the user addresses that exist', () => {
     expect([
       PATHS.concept(ID),
-      PATHS.question(ID),
-      PATHS.attempt('qst_1', ID),
-      PATHS.board(ID),
-      PATHS.template(ID),
-      PATHS.subpage('questions', ID),
-      PATHS.main('concepts'),
-      `${PATHS.topic(ID)}/fundamentals`,
+      PATHS.drawing('cpt_1', ID),
+      PATHS.folder(ID),
+      PATHS.tableView({ folderId: 'fol_1', id: ID }),
+      PATHS.topic(),
+      PATHS.field(),
+      PATHS.lineKind(),
+      PATHS.trash,
     ]).toEqual([
-      peekHref({ type: 'concept', id: ID }),
-      peekHref({ type: 'question', id: ID }),
-      routes.attempt('qst_1', ID),
-      routes.board(ID),
-      routes.template(ID),
-      routes.subpage({ scope: 'questions', id: ID }),
-      routes.knowledge,
-      routes.topic(ID),
+      routes.concept(ID),
+      routes.concept('cpt_1', undefined, { drawingId: ID }),
+      routes.folder(ID),
+      routes.folder('fol_1', ID),
+      routes.settings('topics'),
+      routes.settings('fields'),
+      routes.settings('relationships'),
+      routes.trash,
     ]);
+    expect(addressOfRenderPage(ORIGIN, 'kafka-ack')).toBe(ORIGIN + toRenderPage('kafka-ack'));
+  });
+
+  it('finds a page of Render by whatever he has copied', () => {
+    const copied = [
+      'pag_0a1b2c3d4e5f',
+      'kafka-ack',
+      'https://render.example.workers.dev/kafka-ack.html#part',
+      ORIGIN + toRenderPage('kafka-ack#part'),
+    ];
+    expect(copied.map(renderPageAt)).toEqual([copied[0], 'kafka-ack', 'kafka-ack', 'kafka-ack']);
   });
 });
 
 /** What a browser remembers on its own, so that no server and no AI knows it. */
 const ONLY_IN_THIS_BROWSER: Readonly<Record<string, string>> = {
   shell: 'How wide the sidebar is, and what is open in it',
-  simulation: 'For trying out what happens without a connection',
-  'board-viewports': 'Where the user has scrolled to on each board',
-  'last-connection': 'What the form for a new connection begins with',
-  'concept-panel': 'Which tab of a concept was open the last time',
-  'attempt-clock': 'The clock of an answer that he is writing',
-  'practice-session': 'Which question of today comes next. What he has rated is on the server',
-  'practice-options': 'What the form for a new practice begins with',
-  'new-record-defaults':
-    'What new records begin with. The user decided to keep it in the browser; AIs say what they want',
-  reader: 'How a text is laid out on its page, and what is folded in it',
-  'copied-notes': 'What the boxes are about that he has copied, until he pastes them',
-  'diagram-figures': 'Which layer of a diagram he looks at within a text, and which are folded',
-  'layer-views': 'Where the user has scrolled to on each layer of a diagram',
-  'table-${name}': 'What he is just looking for in a table. A view that he saves is on the server',
+  folders: 'Which folders are open, and which table view was open last in each',
+  'folded-sections': 'Which parts of a page he has folded',
+  'drawing-viewports': 'Where the user has scrolled to in each drawing',
+  'last-line': 'What the next line in a drawing begins with',
+  'last-line-on-page': 'What the next line on the page of a concept begins with',
+  practice: 'Which concept comes next. What he has rated is on the server',
+  reader: 'What stands beside a text, and where he has divided the page',
 };
 
 it('what only one browser knows is nothing that an AI would need', () => {
@@ -124,7 +126,7 @@ it('what only one browser knows is nothing that an AI would need', () => {
     [...text.matchAll(/= createPersistedStore\b.*?\(\s*(['`])(.+?)\1/gs)].map((call) => call[2]!),
   );
   // Those are on the server, and get_settings has them.
-  const shared = ['preferences', 'last-backup', 'search-templates'];
+  const shared = ['preferences', 'backup'];
   expect(
     stores.toSorted(),
     `The app remembers something new in this browser only. If it is a choice of the user, make it a preference (src/domain/preferences.ts): then it is the same on all his computers, and AIs know it.

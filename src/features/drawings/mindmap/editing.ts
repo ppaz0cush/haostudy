@@ -4,11 +4,17 @@ import {
   addSibling,
   branchesIn,
   changeMap,
+  colorBelow,
+  colorBranch,
   copyBranch,
   createBranch,
   detachBranch,
   findBranch,
+  isSame,
+  lookLike,
   moveBranch,
+  noteOnMap,
+  pointTo,
   readMindmap,
   removeBranch,
   type Branch,
@@ -16,7 +22,8 @@ import {
   type JsonValue,
   type Mindmap,
 } from '@/domain';
-import { findRoom, freeze, layout, shiftBranch, sortMap, type Look } from './layout';
+import { createUndo, NO_STEPS, turnOf, type GeneralHistory, type Steps } from '../steps';
+import { findRoom, freeze, shiftBranch, sortMap, type Look } from './layout';
 
 type Place = 'child' | 'sibling';
 
@@ -27,31 +34,13 @@ interface Writing {
   added?: { to: string; as: Place } | { at: { x: number; y: number } };
 }
 
-interface Step {
+interface EditingState extends Steps<Mindmap> {
   map: Mindmap;
-  /** Its place among the steps that change the knowledge. */
-  turn: number;
-}
-
-interface EditingState {
-  map: Mindmap;
-  past: readonly Step[];
-  future: readonly Step[];
-  /** The turn of what was changed here last. */
-  changedAt: number;
   writing: Writing | null;
   selectedId: string | null;
   /** The connection or line that is selected. */
   chosenId: string | null;
   connectingFrom: string | null;
-}
-
-/** The history of what is no part of the map, such as a connection between two concepts. */
-interface GeneralHistory {
-  takeTurn: () => number;
-  turns: () => { undo: number; redo: number; changedAt: number };
-  undo: () => void;
-  redo: () => void;
 }
 
 /** What is around the map at the moment. */
@@ -63,7 +52,6 @@ interface Surroundings {
   onWriting: (isWriting: boolean) => void;
 }
 
-const MOST_STEPS = 200;
 const NOTHING = { writing: null, selectedId: null, chosenId: null, connectingFrom: null };
 
 /** What an open text changes, as if it was finished. */
@@ -93,20 +81,38 @@ export type MapEditing = ReturnType<typeof createEditing>;
  * and he cannot see what they were.
  */
 export function createEditing(scene: JsonValue, presentTurn: number) {
-  let openedAt = presentTurn;
   let around: Surroundings;
   const look = (map: Mindmap) => around.look(map);
   const onChange = (map: Mindmap) => around.onChange(map);
   const onWriting = (isWriting: boolean) => around.onWriting(isWriting);
   const store = createStore<EditingState>()(() => ({
     map: readMindmap(scene),
-    past: [],
-    future: [],
-    changedAt: 0,
+    ...NO_STEPS,
     ...NOTHING,
   }));
   const { getState: get, setState: set } = store;
+  /** What he has made or selected here, the latest at the end. Some of it can be gone. */
+  const recent = new Set<string>();
+  store.subscribe(({ selectedId }, before) => {
+    if (!selectedId || selectedId === before.selectedId) return;
+    recent.delete(selectedId);
+    recent.add(selectedId);
+  });
+  /** The branch before a new one: the one from which it is added. He is on none on an empty place, or when nothing is selected. */
+  const branchBefore = (from?: string): string => {
+    const { map, selectedId } = get();
+    const { root } = map;
+    if (from && (selectedId || from !== root.id)) return from;
+    return [...recent].findLast((id) => findBranch(root, id)) ?? root.id;
+  };
+  const steps = createUndo<Mindmap>(presentTurn, {
+    history: () => around.history,
+    get: () => ({ ...get(), present: get().map }),
+    put: (map, next) => set({ map, ...next }),
+  });
 
+  /** The note that was written last, and the step that this was. */
+  let noted: { id: string; changedAt: number } | null = null;
   /** Whether something of the open text was reported, which has to be taken back when it is given up. */
   let isReported = false;
   /** What could be redone before something new was added, for when nothing is written on it. */
@@ -118,16 +124,9 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
   const place = (copy: Mindmap, id: string) => {
     if (copy.isFree) findRoom(copy, id, look(copy));
   };
-  const step = (edit: (copy: Mindmap) => void): Mindmap => {
-    const { map, past } = get();
-    const next = changeMap(map, edit);
-    const turn = around.history.takeTurn();
-    set({
-      map: next,
-      past: [...past, { map, turn }].slice(-MOST_STEPS),
-      future: [],
-      changedAt: turn,
-    });
+  const step = (edit: (copy: Mindmap) => void, along?: number): Mindmap => {
+    const next = changeMap(get().map, edit);
+    steps.step(next, along);
     return next;
   };
   const commit = (edit: (copy: Mindmap) => void) => onChange(step(edit));
@@ -153,9 +152,10 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function add(id: string, as: Place): void {
     finish();
-    const branch = createBranch();
+    const [branch, before] = [createBranch(), branchBefore(id)];
     noteRedo();
     step((copy) => {
+      lookLike(copy, branch, before);
       if (as === 'child') addChild(copy, id, branch);
       else addSibling(copy, id, branch);
       place(copy, branch.id);
@@ -165,9 +165,12 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function addLoose(point: { x: number; y: number }): void {
     finish();
-    const branch = createBranch();
+    const [branch, before] = [createBranch(), branchBefore()];
     noteRedo();
-    step((copy) => putLoose(copy, branch, point));
+    step((copy) => {
+      lookLike(copy, branch, before);
+      putLoose(copy, branch, point);
+    });
     open({ id: branch.id, text: '', added: { at: point } });
   }
   function putLoose(copy: Mindmap, branch: Branch, { x, y }: { x: number; y: number }): void {
@@ -199,7 +202,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   const takeOutNew = () => {
     const { past } = get();
-    const before = past.at(-1)!.map;
+    const before = past.at(-1)!.state;
     set({ map: before, past: past.slice(0, -1), ...beforeAdding });
     takeBackWriting(before);
   };
@@ -225,7 +228,7 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
       onChange(named);
     } else if (text && text !== before) {
       commit((copy) => setWords(findBranch(copy.root, id)!, text));
-    } else if (!text && branch?.link) {
+    } else if (!text && branch?.link && !branch.isNamed) {
       commit((copy) => {
         findBranch(copy.root, id)!.isNamed = true;
       });
@@ -259,36 +262,37 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function undo(): void {
     finish();
-    const { past, future, map } = get();
-    const own = past.at(-1);
-    const { undo: general } = around.history.turns();
-    if (general > Math.max(openedAt, own?.turn ?? 0)) return around.history.undo();
-    if (!own) return;
-    set({ past: past.slice(0, -1), future: [...future, { map, turn: around.history.takeTurn() }] });
-    show(own.map);
-    onChange(own.map);
+    showStep(steps.undo());
   }
 
   function redo(): void {
     finish();
-    const { past, future, map, changedAt } = get();
-    const own = future.at(-1);
-    const general = around.history.turns();
-    if (!own || own.turn < Math.max(general.redo, general.changedAt)) {
-      if (general.redo > Math.max(openedAt, changedAt)) around.history.redo();
-      return;
-    }
-    set({ future: future.slice(0, -1), past: [...past, { map, turn: around.history.takeTurn() }] });
-    show(own.map);
-    onChange(own.map);
+    showStep(steps.redo());
+  }
+  function showStep(map: Mindmap | null): void {
+    noted = null;
+    if (!map) return;
+    show(map);
+    onChange(map);
   }
 
-  /** What it is called now is shown when nothing else was written, or the same. */
-  const setLink = (branch: Branch, link: string, title: string) => {
-    const isNamed = branch.isNamed || !branch.text.trim() || branch.text.trim() === title.trim();
-    branch.link = link;
-    if (isNamed) Object.assign(branch, { text: title, isNamed });
-    else delete branch.isNamed;
+  /** Puts one that says something already where a new one was just about to be written. */
+  function put(branch: Branch, where: NonNullable<Writing['added']>): void {
+    const before = branchBefore('to' in where ? where.to : undefined);
+    commit((copy) => {
+      lookLike(copy, branch, before);
+      if ('at' in where) return putLoose(copy, branch, where.at);
+      if (where.as === 'child') addChild(copy, where.to, branch);
+      else addSibling(copy, where.to, branch);
+      place(copy, branch.id);
+    });
+    set({ selectedId: branch.id, chosenId: null });
+  }
+
+  /** Choosing the color that is there already is no step. */
+  const recolor = (edit: (copy: Mindmap) => void) => {
+    const { map } = get();
+    if (!isSame(changeMap(map, edit), map)) commit(edit);
   };
 
   return {
@@ -311,7 +315,8 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     /** From another tab or computer. Undo would bring back what was there before, without a word. */
     receive(next: JsonValue): void {
       const isWriting = get().writing !== null;
-      openedAt = around.history.takeTurn();
+      steps.forget();
+      noted = null;
       set({ past: [], future: [], writing: null });
       show(readMindmap(next));
       if (isWriting) onWriting(false);
@@ -319,8 +324,33 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     link(id: string, link: string, title: string): void {
       commit((copy) => {
         const branch = findBranch(copy.root, id);
-        if (branch) setLink(branch, link, title);
+        if (branch) pointTo(branch, link, title);
       });
+    },
+    /** Changes the knowledge and the map in one step. What `work` returns says what the map becomes. */
+    both(work: () => (copy: Mindmap) => void): void {
+      finish();
+      let edit: (copy: Mindmap) => void = () => {};
+      const along = turnOf(around.history, () => {
+        edit = work();
+      });
+      onChange(step(edit, along));
+    },
+    /** On a branch or a line. An empty one takes it away. */
+    setNote(id: string, note: string): void {
+      const edit = (copy: Mindmap) => noteOnMap(copy, id, note);
+      const { map, changedAt } = get();
+      // It is called while somebody writes, and all of that is one step.
+      const isGoingOn =
+        noted?.id === id &&
+        noted.changedAt === changedAt &&
+        around.history.turns().changedAt < changedAt;
+      if (isGoingOn) {
+        const next = changeMap(map, edit);
+        steps.extend(next);
+        onChange(next);
+      } else commit(edit);
+      noted = { id, changedAt: get().changedAt };
     },
     unlink(id: string): void {
       commit((copy) => {
@@ -340,22 +370,21 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     /** A branch that leads to something, below another one or wherever something new was just about to be written. */
     addLinked(where: NonNullable<Writing['added']>, link: string, title: string): void {
       const branch = createBranch();
-      setLink(branch, link, title);
-      commit((copy) => {
-        if ('at' in where) return putLoose(copy, branch, where.at);
-        if (where.as === 'child') addChild(copy, where.to, branch);
-        else addSibling(copy, where.to, branch);
-        place(copy, branch.id);
-      });
-      set({ selectedId: branch.id, chosenId: null });
+      pointTo(branch, link, title);
+      put(branch, where);
     },
-    /** Below the selected one, or in the middle of what is visible when there is none. */
+    /** A branch with these words, wherever something new was just about to be written. */
+    addNamed: (where: NonNullable<Writing['added']>, text: string) =>
+      put(createBranch(text), where),
+    /** Below the selected one, or in the middle of what is visible when there is none. What comes from a mindmap says how it looks. */
     paste(branches: readonly Branch[], point: { x: number; y: number }): void {
       const { selectedId } = get();
       const copies = branches.map(copyBranch);
       if (copies.length === 0) return;
+      const before = branchBefore(selectedId ?? undefined);
       commit((copy) => {
         for (const [index, branch] of copies.entries()) {
+          if (!branch.tone) lookLike(copy, branch, before);
           if (selectedId) {
             addChild(copy, selectedId, branch);
             place(copy, branch.id);
@@ -389,18 +418,12 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     detach(id: string): void {
       commit((copy) => {
         freeze(copy, look(copy));
-        const placed = layout(copy, look(copy)).find((item) => item.branch.id === id);
-        detachBranch(copy, id, placed?.tone ?? 'gray');
+        detachBranch(copy, id);
       });
     },
-    setTone(id: string, tone: ColorName | null): void {
-      commit((copy) => {
-        const branch = findBranch(copy.root, id);
-        if (!branch) return;
-        if (tone) branch.tone = tone;
-        else delete branch.tone;
-      });
-    },
+    /** Null: like the one above it. */
+    color: (id: string, tone: ColorName | null) => recolor((copy) => colorBranch(copy, id, tone)),
+    colorBelow: (id: string) => recolor((copy) => colorBelow(copy, id)),
     drop(
       id: string,
       by: { dx: number; dy: number },

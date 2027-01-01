@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findBranch, toOutline, writeMindmap, type JsonValue, type Mindmap } from '@/domain';
+import {
+  findBranch,
+  fromOutline,
+  toOutline,
+  writeMindmap,
+  type JsonValue,
+  type Mindmap,
+} from '@/domain';
 import { createEditing } from './editing';
 import type { Look } from './layout';
 
 const look: Look = {
   measure: (text, size) => text.length * size * 0.55,
   wordsOf: ({ text }) => text,
-  isMarked: () => false,
   labels: new Map(),
 };
 
@@ -28,8 +34,8 @@ function fakeHistory() {
     change: () => Object.assign(general, { undo: ++turn, changedAt: turn, redo: 0 }),
     takeTurn: () => ++turn,
     turns: () => general,
-    undo: vi.fn(() => Object.assign(general, { undo: 0, redo: ++turn })),
-    redo: vi.fn(() => Object.assign(general, { redo: 0, undo: ++turn })),
+    undo: vi.fn(() => Boolean(Object.assign(general, { undo: 0, redo: ++turn }))),
+    redo: vi.fn(() => Boolean(Object.assign(general, { redo: 0, undo: ++turn }))),
   };
 }
 
@@ -240,6 +246,52 @@ describe('undo', () => {
     expect(words()).toBe('- From elsewhere');
     expect(saved).toEqual([]);
   });
+});
+
+it('makes every new branch like the one before it, wherever it comes', () => {
+  const write = (text: string) => {
+    editing.change(text);
+    editing.finish();
+    return state().selectedId!;
+  };
+  const lookOf = (id: string) => {
+    const { tone, isBoxed } = findBranch(state().map.root, id)!;
+    return isBoxed ? `${tone} box` : tone;
+  };
+  start({ branches: [{ id: 'root', text: 'Cache' }], lines: [] });
+  editing.add('root', 'child');
+  const first = write('Redis');
+  expect(lookOf(first)).toBe('blue');
+  editing.add(first, 'child');
+  const below = write('Sets');
+  expect(lookOf(below)).toBe('blue');
+
+  editing.color(below, 'purple');
+  expect([lookOf(first), lookOf(below)]).toEqual(['blue', 'purple box']);
+  editing.add(below, 'sibling');
+  expect(lookOf(write('Hashes'))).toBe('purple box');
+  // On an empty place, also after one that was given up, and with nothing selected.
+  editing.addLoose({ x: 500, y: 0 });
+  editing.cancel();
+  editing.select(null);
+  editing.addLoose({ x: 500, y: 300 });
+  const alone = write('Loose');
+  expect(lookOf(alone)).toBe('purple');
+  editing.color('root', 'amber');
+  editing.select(null);
+  editing.add('root', 'child');
+  expect(lookOf(write('Main'))).toBe('purple');
+
+  editing.select(first);
+  editing.paste(fromOutline('- TTL\n  - LRU'), { x: 0, y: 0 });
+  expect(findBranch(state().map.root, state().selectedId)).toMatchObject({
+    tone: 'blue',
+    children: [{ tone: 'blue' }],
+  });
+  editing.colorBelow(first);
+  expect([lookOf(below), lookOf(alone)]).toEqual(['blue box', 'purple']);
+  editing.undo();
+  expect(lookOf(below)).toBe('purple box');
 });
 
 it('draws one line between two branches, and none that says the same', () => {

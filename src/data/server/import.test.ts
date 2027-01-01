@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkspaceSnapshot } from '@/contract';
-import { generateMockWorkspace } from '@/mock-data/generate';
+import { generate, manyTimes } from '../testing-demo';
 import { connect, runSql } from '../testing-server';
 import { openTab, resetBrowser } from '../testing-tabs';
 
 beforeEach(resetBrowser);
+
+/** Enough for several requests of each kind. */
+const complete = manyTimes(generate('demo'), 7);
 
 it('an import asks for less at once when the server cannot manage it', async () => {
   const { createConnection, createServerGateway } = await openTab();
@@ -22,18 +25,17 @@ it('an import asks for less at once when the server cannot manage it', async () 
       },
     };
   });
-  const snapshot = generateMockWorkspace();
+  const snapshot = complete;
   const gateway = createServerGateway(connection);
   await gateway.replaceAll(snapshot);
   expect(Math.max(...failed)).toBe(250);
   const { collections, documents } = await gateway.exportAll();
-  expect(collections.questions).toHaveLength(snapshot.collections.questions.length);
+  expect(collections.concepts).toHaveLength(snapshot.collections.concepts.length);
   expect(collections.relationships).toHaveLength(snapshot.collections.relationships.length);
   expect(documents).toHaveLength(snapshot.documents.length);
 });
 
 describe('an import that was interrupted', () => {
-  const NOW = Date.parse('2026-12-01T12:00:00.000Z');
   const source = 'backup:2026-12-01T12:00:00.000Z';
   const image = (index: number) => ({
     id: `att_${index}`,
@@ -43,8 +45,7 @@ describe('an import that was interrupted', () => {
     blob: new Blob([String(index)], { type: 'image/png' }),
     createdAt: '2026-11-01T12:00:00.000Z',
   });
-  const complete = generateMockWorkspace(NOW);
-  /** A copy every time, as if the user had chosen the file again. Arranging the boards anew would take most of the time. */
+  /** A copy every time, as if the user had chosen the file again. */
   const backup = (): WorkspaceSnapshot => ({
     ...structuredClone(complete),
     attachments: Array.from({ length: 6 }, (_, index) => image(index)),
@@ -101,7 +102,7 @@ describe('an import that was interrupted', () => {
   const statuses = async () =>
     (await runSql('SELECT status, source FROM workspaces ORDER BY created_at, status')).flatMap(
       ({ status, source: from }) =>
-        /draft|wiki/.test(String(status)) ? [] : [`${String(status)} ${String(from)}`],
+        String(status).endsWith('-life') ? [] : [`${String(status)} ${String(from)}`],
     );
 
   async function expectStored(
@@ -113,7 +114,6 @@ describe('an import that was interrupted', () => {
       records.toSorted((a, b) => (a.id < b.id ? -1 : 1));
     for (const [name, records] of Object.entries(collections)) {
       const found = stored.collections[name as keyof typeof collections];
-      // The board has positions of -0, which are 0 on the way.
       expect(sorted(found)).toEqual(JSON.parse(JSON.stringify(sorted(records))));
     }
     expect(sorted(stored.documents)).toEqual(sorted(documents));
@@ -202,7 +202,9 @@ describe('an import that was interrupted', () => {
     await first.gateway.replaceAll(backup(), { source }).catch(() => {});
     const other = { ...backup(), attachments: [], documents: [] };
     other.collections = first.emptySnapshot({
-      topics: [{ ...backup().collections.topics[0]!, fundamentalConceptIds: [] }],
+      // Life has them as well, so they would come back.
+      relationshipTypes: backup().collections.relationshipTypes,
+      topics: [{ ...backup().collections.topics[0]!, parentId: null }],
     }).collections;
     const between = await openImporter();
     await between.gateway.replaceAll(other, { source: 'backup:other' });
@@ -235,7 +237,7 @@ describe('an import that was interrupted', () => {
       ...topic,
       name: `${topic.name} (new)`,
     }));
-    changed.collections.savedViews = [];
+    changed.collections.tableViews = [];
     const next = await openImporter();
     await next.gateway.replaceAll(changed, { source });
     await expectStored(next.gateway, changed);

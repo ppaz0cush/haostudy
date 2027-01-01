@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Id } from '@/domain';
 import type { WorkspaceSnapshot } from '@/contract';
+import { tell } from '../../command.ts';
 import { createAddresses } from './addresses.ts';
 import { buildPages } from './build-pages.ts';
 import { pageToHtml, STYLE_PATH } from './html.ts';
@@ -37,8 +38,9 @@ export function writePages(
 function orWithoutDocument(page: Page, toText: (page: Page) => string): string {
   try {
     return toText(page);
-  } catch {
-    const note = 'The document cannot be shown here. It is complete in data.json.';
+  } catch (error) {
+    tell(`The page of “${page.title}” cannot be written: ${(error as Error).message}`);
+    const note = 'The text cannot be shown here. It is complete in data.json.';
     return toText({ ...page, text: [page.text, note].filter(Boolean).join('\n\n'), blocks: [] });
   }
 }

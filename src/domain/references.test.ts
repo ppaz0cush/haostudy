@@ -3,54 +3,53 @@ import { createRecordingTx, replaceEntities, useEntities } from '@/data/entity-s
 import { emptySnapshot } from '@/data/snapshot';
 import {
   COLLECTION_NAMES,
-  deleteAttempts,
-  deleteBoard,
+  deleteChoice,
   deleteConcepts,
-  deleteFrames,
-  deleteQuestions,
+  deleteField,
+  deleteFolder,
   deleteRelationships,
   deleteRelationshipType,
-  deleteSavedView,
-  deleteSubpage,
-  deleteTemplate,
+  deleteTableView,
   deleteTopic,
   ensureFallbackRelationshipType,
   idsIn,
   idsInUse,
   linkFieldsOf,
-  removeNodesFromBoard,
-  removeReview,
   repairReferences,
+  takeBackResult,
+  TYPE_FIELD_ID,
   type CollectionName,
   type Id,
   type Tx,
 } from '.';
 
-/** One record of every kind, linked with the others. A review also needs what it says. */
+/** One record of every kind, which needs all the others that it can need. */
 const linked = Object.fromEntries(
   COLLECTION_NAMES.map((collection) => {
     const links = linkFieldsOf(collection).map(([field, target]) => [
       field,
       field.endsWith('Ids') ? [target] : target,
     ]);
-    return [collection, [{ id: collection, confidence: 3, ...Object.fromEntries(links) }]];
+    return [collection, [{ id: collection, ...Object.fromEntries(links) }]];
   }),
 );
+// The type of a concept is a choice of this field, which nobody can delete.
+linked['fields']!.push({ id: TYPE_FIELD_ID });
+linked['choices'] = [
+  { id: 'choices', fieldId: TYPE_FIELD_ID },
+  { id: 'another', fieldId: 'fields' },
+];
 
 const DELETE: Record<CollectionName, (tx: Tx, id: Id) => void> = {
   topics: deleteTopic,
-  subpages: deleteSubpage,
   concepts: (tx, id) => deleteConcepts(tx, [id]),
   relationshipTypes: deleteRelationshipType,
   relationships: (tx, id) => deleteRelationships(tx, [id]),
-  boards: deleteBoard,
-  boardFrames: (tx, id) => deleteFrames(tx, 'boards', [id]),
-  boardNodes: (tx, id) => removeNodesFromBoard(tx, 'boards', [id]),
-  questions: (tx, id) => deleteQuestions(tx, [id]),
-  questionReviews: removeReview,
-  attempts: (tx, id) => deleteAttempts(tx, [id]),
-  savedViews: deleteSavedView,
-  templates: deleteTemplate,
+  fields: deleteField,
+  choices: deleteChoice,
+  folders: deleteFolder,
+  tableViews: deleteTableView,
+  practiceResults: takeBackResult,
 };
 
 const findBroken = (tx: Tx): string[] =>
@@ -88,7 +87,7 @@ describe('nothing refers to something that does not exist', () => {
     tx.remove(collection, collection);
     repairReferences(
       tx,
-      COLLECTION_NAMES.map((name) => ({ collection: name, id: name })),
+      COLLECTION_NAMES.flatMap((name) => tx.list(name).map(({ id }) => ({ collection: name, id }))),
     );
     expect(findBroken(tx)).toEqual([]);
   });
@@ -97,13 +96,13 @@ describe('nothing refers to something that does not exist', () => {
 describe('undo does not take away what a record needs', () => {
   const needed = COLLECTION_NAMES.flatMap((collection) =>
     linkFieldsOf(collection).map(([field, target]) => ({ collection, field, target })),
-  ).filter(({ field }) => field !== 'hiddenRelationshipIds');
+  );
 
   it.each(needed)('$collection.$field', ({ collection, field, target }) => {
     const record = { id: collection, [field]: field.endsWith('Ids') ? [target] : target };
     replaceEntities({ ...emptySnapshot().collections, [collection]: [record] });
     const tx = createRecordingTx(useEntities.getState());
-    expect(idsInUse(tx, new Set())).toContain(target);
-    expect(idsInUse(tx, new Set([collection]))).not.toContain(target);
+    expect(idsInUse(tx, new Set(), false)).toContain(target);
+    expect(idsInUse(tx, new Set([collection]), false)).not.toContain(target);
   });
 });

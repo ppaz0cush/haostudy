@@ -8,6 +8,8 @@ import { readTrash } from '../history/trash';
 import { explainDatabaseError } from '../http/errors';
 import { changeSettings } from '../settings/settings';
 import { edit } from '../shared/edit';
+import { withNames } from '../shared/names';
+import { all } from '../shared/selection';
 import { changeAs } from '../testing/jobs';
 import { concept, removal, text } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
@@ -200,7 +202,10 @@ it('a change that was on its way while the user has undone the job is refused, a
     repeatable: null,
   };
   const add = (title: string) =>
-    edit(editor, { load: [], change: (copy) => createConcept(copy, { title }) });
+    edit(editor, {
+      load: [all('choices'), withNames([title])],
+      change: (copy) => createConcept(copy, { title }),
+    });
   await add('Trước 🙂');
   await takeBack(env.DB, editor.job.id, false, 'browser');
   const [concepts, settings] = await Promise.allSettled([

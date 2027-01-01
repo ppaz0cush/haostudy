@@ -2,20 +2,27 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addParagraph, pageEditor, panelEditor } from './editors';
 import { expect, reload, test } from './fixtures';
 
-/** Opens the document about rate limiting in a second tab, too. */
-async function openTwice(page: Page, context: BrowserContext): Promise<Page> {
+/** Opens a page in a second tab, too. */
+async function openTwice(
+  page: Page,
+  context: BrowserContext,
+  [id, text]: [id: string, text: string] = ['cpt_rate-limiter', 'Allows each user'],
+): Promise<Page> {
   const other = await context.newPage();
   for (const tab of [page, other]) {
-    await tab.goto('/concepts/cpt_rate-limiting');
-    await expect(pageEditor(tab)).toContainText('A limit is a policy');
+    await tab.goto(`/concepts/${id}`);
+    await expect(pageEditor(tab)).toContainText(text);
   }
   await page.bringToFront();
   return other;
 }
 
 test.describe('a document that is open in several places', () => {
+  // One scenario is about a server that does not answer.
+  test.use({ allowErrors: /net::ERR_FAILED/ });
+
   test('the page and the side panel keep what is written in both', async ({ page }) => {
-    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await page.goto('/concepts/cpt_rate-limiter?peek=concept:cpt_rate-limiter');
     await addParagraph(page, pageEditor(page), 'Written on the page.');
     await expect(panelEditor(page)).toContainText('Written on the page.');
     await addParagraph(page, panelEditor(page), 'Written in the panel.');
@@ -36,7 +43,7 @@ test.describe('a document that is open in several places', () => {
     page,
   }) => {
     // From one concept to another, so that the page is there before the panel has saved.
-    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_rate-limiting');
+    await page.goto('/concepts/cpt_raft?peek=concept:cpt_rate-limiter');
     await addParagraph(page, panelEditor(page), 'The last words.');
     await page.keyboard.press('Control+Shift+E');
     await expect(pageEditor(page)).toContainText('The last words.');
@@ -65,14 +72,14 @@ test.describe('a document that is open in several places', () => {
     for (let count = 0; count < 5; count++) await page.keyboard.press('Control+z');
     await expect(pageEditor(page)).not.toContainText('From this tab.');
     await expect(pageEditor(page)).toContainText('From the other tab.');
-    await expect(pageEditor(page)).toContainText('A limit is a policy');
+    await expect(pageEditor(page)).toContainText('Allows each user');
     await reload(page);
     await expect(pageEditor(page)).toContainText('From the other tab.');
     await expect(pageEditor(page)).not.toContainText('From this tab.');
   });
 
   test('undoing a move leaves what was written elsewhere in the moved block', async ({ page }) => {
-    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await page.goto('/concepts/cpt_rate-limiter?peek=concept:cpt_rate-limiter');
     await addParagraph(page, pageEditor(page), 'To be moved.');
     const last = (editor: Locator) => editor.locator('.bn-block-content').last();
     const moved = (editor: Locator) =>
@@ -97,7 +104,7 @@ test.describe('a document that is open in several places', () => {
   test('a block that is moved in both places is there once after undoing one move', async ({
     page,
   }) => {
-    await page.goto('/concepts/cpt_rate-limiting?peek=concept:cpt_rate-limiting');
+    await page.goto('/concepts/cpt_rate-limiter?peek=concept:cpt_rate-limiter');
     await addParagraph(page, pageEditor(page), 'To be moved.');
     const moved = (editor: Locator) =>
       editor.locator('.bn-block-content', { hasText: 'To be moved.' });
@@ -131,29 +138,29 @@ test.describe('a document that is open in several places', () => {
     page,
     context,
   }) => {
-    const other = await openTwice(page, context);
+    const other = await openTwice(page, context, ['cpt_isolation-levels', 'Serializable']);
     const cell = (tab: Page, text: string) => pageEditor(tab).locator('td, th', { hasText: text });
-    await cell(page, 'More state').click();
+    await cell(page, 'Read committed').click();
     await page.keyboard.press('End');
     await page.keyboard.type(' to keep');
-    await expect(cell(other, 'More state to keep')).toBeVisible();
+    await expect(cell(other, 'Read committed to keep')).toBeVisible();
 
     await other.bringToFront();
-    for (const text of ['Burst behavior', 'Queue management']) {
+    for (const text of ['Repeatable read', 'Serializable']) {
       await cell(other, text).click();
       await other.keyboard.press('End');
       await other.keyboard.type(' (new)');
     }
-    await expect(cell(page, 'Queue management (new)')).toBeVisible();
-    await expect(cell(page, 'Burst behavior (new)')).toBeVisible();
+    await expect(cell(page, 'Serializable (new)')).toBeVisible();
+    await expect(cell(page, 'Repeatable read (new)')).toBeVisible();
 
     await page.bringToFront();
     await page.keyboard.type(' for each key');
-    await expect(cell(other, 'More state')).toHaveText('More state to keep for each key');
+    await expect(cell(other, 'Read committed')).toHaveText('Read committed to keep for each key');
   });
 
   test('typing goes on when somebody else writes the first words', async ({ page, context }) => {
-    const address = '/concepts/cpt_redis-functions';
+    const address = '/concepts/cpt_raft';
     await page.goto(address);
     await pageEditor(page).click();
     const other = await context.newPage();
@@ -178,7 +185,7 @@ test.describe('a document that is open in several places', () => {
   });
 
   test('the first words on the page leave the cursor in the side panel', async ({ page }) => {
-    await page.goto('/concepts/cpt_redis-functions?peek=concept:cpt_redis-functions');
+    await page.goto('/concepts/cpt_raft?peek=concept:cpt_raft');
     await pageEditor(page).click();
     await page.keyboard.type('Written first.');
     // Leaving the page's editor saves its text, just when the panel gets the cursor.
@@ -197,16 +204,17 @@ test.describe('a document that is open in several places', () => {
     page,
     context,
   }) => {
-    await page.goto('/settings/developer');
-    await page.getByRole('switch', { name: 'Loading fails' }).click();
-    const address = '/concepts/cpt_redis-functions';
+    await page.route('**/records/documents/**', (route) =>
+      route.request().method() === 'GET' ? route.abort() : route.fallback(),
+    );
+    const address = '/concepts/cpt_raft';
     await page.goto(address);
     await pageEditor(page).click();
     const other = await context.newPage();
     await other.goto(address);
     await pageEditor(other).click();
     await other.keyboard.type('Written first.');
-    await expect(page.getByText('The document could not be loaded')).toBeVisible();
+    await expect(page.getByText('could not be loaded')).toBeVisible();
 
     await page.bringToFront();
     await page.keyboard.type('Such words go on for a while.');
@@ -215,6 +223,6 @@ test.describe('a document that is open in several places', () => {
       await expect(pageEditor(tab)).toContainText('Written first.');
       await expect(pageEditor(tab)).toContainText('Such words go on for a while.');
     }
-    await expect(page.getByText('The document could not be loaded')).toHaveCount(0);
+    await expect(page.getByText('could not be loaded')).toHaveCount(0);
   });
 });

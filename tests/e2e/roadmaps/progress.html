@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kubernetes in 4 weeks</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      .bar {
+        height: 14px;
+        background: #ddd;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .fill {
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, #22c55e, #16a34a);
+        transition: width 0.3s;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kubernetes in 4 weeks</h1>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <p><span id="count">0</span> of <span id="total"></span> done</p>
+    <h3>Week 1</h3>
+    <ul class="checklist">
+      <li>
+        <label><input type="checkbox" class="task" /> Pods and Deployments</label>
+      </li>
+      <li>
+        <label><input type="checkbox" class="task" /> Services and Ingress</label>
+      </li>
+    </ul>
+    <h3>Week 2</h3>
+    <ul class="checklist">
+      <li>
+        <label><input type="checkbox" class="task" /> ConfigMaps and Secrets</label>
+      </li>
+      <li>
+        <label><input type="checkbox" class="task" /> Probes</label>
+      </li>
+    </ul>
+    <button id="reset" type="button">Reset</button>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const tasks = document.querySelectorAll('.task');
+        document.getElementById('total').textContent = tasks.length;
+        function updateProgress() {
+          const done = document.querySelectorAll('.task:checked').length;
+          document.getElementById('count').textContent = done;
+          document.getElementById('fill').style.width = (done / tasks.length) * 100 + '%';
+          if (done === tasks.length) alert('🎉 Congratulations, you finished!');
+        }
+        tasks.forEach((task) => task.addEventListener('change', updateProgress));
+        document.getElementById('reset').addEventListener('click', () => {
+          tasks.forEach((task) => (task.checked = false));
+          updateProgress();
+        });
+      });
+    </script>
+  </body>
+</html>

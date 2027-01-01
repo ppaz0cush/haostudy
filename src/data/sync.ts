@@ -1,24 +1,24 @@
 import {
   COLLECTION_NAMES,
-  drawingOf,
-  emptyDrawingFor,
+  fitNames,
   idsIn,
   isSame,
+  namesOf,
   repairReferences,
-  summarizeReviews,
+  summarizeResults,
   textFieldsOf,
-  type Board,
   type CollectionName,
+  type Concept,
   type EntityChange,
   type Id,
-  type QuestionReview,
+  type PracticeResult,
 } from '@/domain';
 import { currentSchemaVersion, type Position } from '@/contract';
 import { API_BASE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { keepBelongings, mentions } from './belongings';
 import { isDocumentKnown, receiveDocument } from './documents';
-import { isDrawingKnown, receiveDrawing, replaceLostDrawing } from './drawings';
+import { isDrawingKnown, receiveDrawing } from './drawings';
 import { applyEntityChanges, createRecordingTx, useEntities } from './entity-store';
 import {
   WorkspaceReplacedError,
@@ -29,10 +29,13 @@ import {
   type StorageChange,
   type UnsavedChange,
 } from './gateway/types';
+import { noteContact } from './leads';
 import { noteReceived, noteSaved } from './mentions';
 import { recognizeOwn, reconcile } from './merge';
 import { connectHandlers, getGateway, persistence } from './persistence';
+import { tellNumbered } from './numbered-names';
 import { publish } from './publish';
+import { renameInHistory } from './transactions';
 import { keyOf } from './record-key';
 
 /**
@@ -200,6 +203,7 @@ async function catchUp(delta: RemoteDelta | null): Promise<void> {
   if (!isAlone) fitTogether([...persistence.pending(), ...found]);
   ({ position } = delta);
   noteReceived(delta.changes);
+  noteContact();
 }
 
 /** Documents and drawings that this tab shows or has changed. The others are loaded when they are opened. */
@@ -269,12 +273,31 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   );
   const tx = createRecordingTx();
   repairReferences(tx, refs);
-  for (const id of findRated(refs)) summarizeReviews(tx, id);
+  fitNames(tx, findNamedHere(refs));
+  summarizeResults(tx, [...findPracticed(refs)]);
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   for (const [cause, group] of Map.groupBy(changes, ({ before }) => findCause(before))) {
     publish(group, cause);
   }
+  renameInHistory(tx.numbered);
+  tellNumbered(tx.numbered);
 }
+
+/**
+ * Concepts that have got a name here, as they are stored: nobody else knows it yet, and another computer may have given the same one in the meantime. What is stored never gives way: whoever saves
+ * knows everything that is, so all computers arrive at the same names.
+ */
+const findNamedHere = (
+  refs: readonly { collection: CollectionName; id: Id }[],
+): Map<Id, Concept | undefined> =>
+  new Map(
+    refs.flatMap(({ collection, id }) => {
+      const unsaved = collection === 'concepts' ? persistence.get('concepts', id) : undefined;
+      if (!unsaved?.value) return [];
+      const [stored, now] = [unsaved.base, unsaved.value] as [Concept | undefined, Concept];
+      return stored && isSame(namesOf(stored), namesOf(now)) ? [] : [[id, stored] as const];
+    }),
+  );
 
 /** The deletion that waits here and takes away what the record needs. Both have to return from the trash together. */
 const findCause = (record: object | undefined): string | undefined =>
@@ -283,17 +306,16 @@ const findCause = (record: object | undefined): string | undefined =>
     .find(({ id, value, step }) => !value && step && mentions(record, new Set([id])))?.step;
 
 /**
- * Questions whose reviews have to be counted again, because both versions of them may count the same review. A
- * question can also be as it is stored although one of its reviews is not: the review was taken back, or came back,
- * while an answer of the server was lost.
+ * Concepts whose results have to be counted again, because both versions of them may count the same result. A concept can also be as it is stored although one of its results is
+ * not: the result was taken back, or came back, while an answer of the server was lost.
  */
-function findRated(refs: readonly { collection: CollectionName; id: Id }[]): Set<Id> {
+function findPracticed(refs: readonly { collection: CollectionName; id: Id }[]): Set<Id> {
   const ids = refs.flatMap(({ collection, id }) => {
     const unsaved = persistence.get(collection, id);
-    if (unsaved?.table === 'questions') return [id];
-    if (unsaved?.table !== 'questionReviews') return [];
-    const review = unsaved.value ?? unsaved.last ?? unsaved.base;
-    return (review as QuestionReview | undefined)?.questionId ?? [];
+    if (unsaved?.table === 'concepts') return [id];
+    if (unsaved?.table !== 'practiceResults') return [];
+    const result = unsaved.value ?? unsaved.last ?? unsaved.base;
+    return (result as PracticeResult | undefined)?.conceptId ?? [];
   });
   return new Set(ids);
 }
@@ -309,10 +331,9 @@ function startOver(): void {
   window.location.reload();
 }
 
-/** Undo can bring back a concept or board whose text or drawing was deleted for good in the meantime. */
+/** Undo can bring back a concept whose page was deleted for good in the meantime. */
 async function repair({ table, id, value }: UnsavedChange): Promise<StorageChange['value'] | null> {
   if (!isCollection(table) || !value) return null;
-  if (table === 'boards') return (await replaceDrawing(value)) ? value : null;
   const lost: string[] = [];
   for (const field of textFieldsOf(table)) {
     const [documentId] = idsIn(value, field);
@@ -325,13 +346,4 @@ async function repair({ table, id, value }: UnsavedChange): Promise<StorageChang
   const repaired = { ...value, ...without } as StorageChange['value'];
   show([{ table, id, value: repaired } as StorageChange]);
   return repaired;
-}
-
-/** Returns whether it was necessary. */
-async function replaceDrawing(board: Board): Promise<boolean> {
-  const id = drawingOf(board);
-  if (!id || persistence.get('drawings', id)?.value) return false;
-  if (await getGateway().getContent('drawings', id)) return false;
-  replaceLostDrawing(id, emptyDrawingFor(board));
-  return true;
 }

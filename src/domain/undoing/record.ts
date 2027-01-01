@@ -1,23 +1,14 @@
+import { gatherValues, spreadValues } from '../field-values';
 import { isSame } from '../same';
 import { textFieldsOf } from '../references';
 import type { CollectionName, Collections } from '../transaction';
-import { isIdList, NO_DATES, revertedFields } from './fields';
+import { NO_DATES, revertedProperties, SUMMARY, type IsList } from './fields';
 
 type AnyRecord = Collections[CollectionName];
 type Fields = Record<string, unknown>;
 
 /** They change with something else, so they tell nothing about somebody having worked on the record itself. */
-const UNSEEN = [
-  ...Object.keys(NO_DATES),
-  'order',
-  'reviewCount',
-  'lastReviewedAt',
-  'previousConfidence',
-];
-/** They go back together with the reviews that they come from. */
-const RATED = ['confidence', 'reviewCount', 'lastReviewedAt'];
-const PLACE = ['x', 'y', 'frameId'];
-const LOOK = [...PLACE, 'width', 'height', 'shape', 'color'];
+const UNSEEN = [...Object.keys(NO_DATES), 'order', 'previousRating', ...SUMMARY];
 
 interface Change {
   before: AnyRecord;
@@ -34,40 +25,39 @@ export function takeBackFields(
   collection: CollectionName,
   { before, after, only }: Change,
   current: AnyRecord,
+  isList: IsList,
 ): { patch: Partial<AnyRecord>; stayed: string[] } {
-  const [old, left, now] = [before, after, current].map((record): Fields => ({ ...record }));
-  const isAt = (place: Fields) => PLACE.every((field) => isSame(now![field], place[field]));
-  const separate = [...RATED, ...textFieldsOf(collection)];
+  const [old, left, now] = [before, after, current].map(spreadValues);
+  // A summary goes back together with the results that it comes from.
+  const separate = [...SUMMARY, ...textFieldsOf(collection)];
   const changed = Object.keys({ ...old, ...left }).filter(
     (field) =>
       !isSame(old![field], left![field]) &&
       !separate.includes(field) &&
       (!only || only.includes(field) || field === 'updatedAt'),
   );
-  // A place is one value: what somebody has moved up since does not jump to the left, or into another frame.
-  const returning = changed.filter((field) => !PLACE.includes(field) || isAt(left!));
   const restoresDates = !only && !isSame(old!.datesSetAt, left!.datesSetAt);
-  const target = { ...left, ...Object.fromEntries(returning.map((it) => [it, old![it]])) };
-  const patch: Fields = revertedFields(target as Fields & AnyRecord, after, current, restoresDates);
+  const target = { ...left, ...Object.fromEntries(changed.map((it) => [it, old![it]])) };
+  const patch: Fields = revertedProperties(target, left!, now!, restoresDates, isList);
   const isSeen = (field: string) => (restoresDates ? field !== 'datesSetAt' : !(field in NO_DATES));
   const hasEffect = Object.keys(patch).some((it) => isSeen(it) && !isSame(patch[it], now![it]));
   const isChangedSince = (field: string) =>
-    PLACE.includes(field)
-      ? !isAt(left!) && !isAt(old!)
-      : !isSame(now![field], left![field]) && !isSame(now![field], old![field]);
+    !isSame(now![field], left![field]) && !isSame(now![field], old![field]);
   return {
-    patch: hasEffect ? patch : {},
+    patch: hasEffect ? gatherValues(current, patch) : {},
     stayed: changed.filter(
-      (field) => !UNSEEN.includes(field) && !isIdList(old![field]) && isChangedSince(field),
+      (field) =>
+        !UNSEEN.includes(field) &&
+        !isList(field, old![field], left![field], now![field]) &&
+        isChangedSince(field),
     ),
   };
 }
 
-/** The fields in which somebody has worked on a record. How it is arranged on a board can be left out. */
-export function workedOnFields(left: AnyRecord, found: AnyRecord, isArranging = false): string[] {
-  const [had, has] = [left, found].map((record): Fields => ({ ...record }));
-  const ignored = [...UNSEEN, ...(isArranging ? [...LOOK, 'hiddenRelationshipIds'] : [])];
+/** The fields in which somebody has worked on a record. */
+export function workedOnFields(left: AnyRecord, found: AnyRecord): string[] {
+  const [had, has] = [left, found].map(spreadValues);
   return Object.keys({ ...had, ...has }).filter(
-    (field) => !ignored.includes(field) && !isSame(had![field], has![field]),
+    (field) => !UNSEEN.includes(field) && !isSame(had![field], has![field]),
   );
 }

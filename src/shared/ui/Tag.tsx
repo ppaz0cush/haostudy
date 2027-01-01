@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ColorName } from '@/domain';
+import type { ColorName, TextColorName } from '@/domain';
 import { cn } from '../lib/cn';
 
 /** Small colored label for topics, statuses and similar values. */
@@ -14,7 +14,7 @@ export function Tag({ tone, children }: { tone: ColorName; children: ReactNode }
   );
 }
 
-export function Dot({ tone, className }: { tone: ColorName; className?: string }) {
+export function Dot({ tone, className }: { tone: TextColorName; className?: string }) {
   return (
     <span
       data-tone={tone}

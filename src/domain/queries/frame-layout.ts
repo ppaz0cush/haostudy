@@ -1,9 +1,8 @@
-import type { BoardFrame, BoardNode } from '../entities/board';
 import type { Id } from '../entities/common';
 import { FRAME_PADDING, FRAME_TITLE_HEIGHT, frameAround } from './frames';
 
-type Point = Pick<BoardNode, 'x' | 'y'>;
-type Frame = Pick<BoardFrame, 'id' | 'x' | 'y' | 'width' | 'height'>;
+type Point = { x: number; y: number };
+type Frame = Point & Box;
 type Places = ReadonlyMap<string, Point>;
 
 interface Box {
@@ -34,12 +33,12 @@ export interface Arrangement {
 }
 
 /**
- * Arranges a board with frames: first what is in each of them, then the frames and everything else as if each frame was one
+ * Arranges a graph with frames: first what is in each of them, then the frames and everything else as if each frame was one
  * large node. Which layout does it is up to the caller, and one of them loads its code first. So this is done in three steps:
  *
  * 1. lay out every part of `inside`
  * 2. lay out what `outside` makes of the results
- * 3. `arranged` puts both together. The top left corner of the board stays where it was.
+ * 3. `arranged` puts both together. The top left corner of the drawing stays where it was.
  */
 export function planArrangement<L extends Link>(
   nodes: readonly Member[],
@@ -149,7 +148,7 @@ const cornerOf = (points: readonly Point[]): Point => ({
 });
 
 /** How far the new places have to move so that they begin where the old ones did. */
-export function shiftBetween(before: readonly Point[], after: readonly Point[]): Point {
+function shiftBetween(before: readonly Point[], after: readonly Point[]): Point {
   const [from, to] = [cornerOf(after), cornerOf(before)];
   return { x: to.x - from.x, y: to.y - from.y };
 }

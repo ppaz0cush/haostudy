@@ -1,5 +1,7 @@
 # 0004 React Flow and our own layout
 
+_Since January 2027 there are no boards: a graph is a drawing on a page ([0025](0025-everything-is-a-concept.md)). Canvas and layout are still these._
+
 **Context.** Boards with up to 100 nodes must feel like Excalidraw. Exploration has to add nodes without moving the ones that
 are visible.
 

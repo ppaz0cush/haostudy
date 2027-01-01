@@ -1,21 +1,23 @@
 import type { MouseEvent } from 'react';
-import { readVersion, textIdOf, useDocument, type TextOwner } from '@/data';
-import { referencedDrawingIds, type Id } from '@/domain';
+import { readDrawingsThen, readVersion, textIdOf, useDocument, type DrawingThen } from '@/data';
+import type { Id } from '@/domain';
 import { DocumentReader, StoredReader } from '@/features/documents';
 import { useLoaded } from '@/shared/hooks/use-loaded';
+import { formatDateTime, plural } from '@/shared/lib/format';
 import { Loading, LoadProblem } from '@/shared/ui/feedback';
-import { restoreTextVersion } from './version-actions';
+import { EarlierDrawing } from './DrawingHistory';
+import { restorePageVersion } from './version-actions';
 import { VersionBrowser } from './VersionBrowser';
 
-/** The earlier texts of a concept or question. */
+/** The earlier texts of a concept, with their drawings as they were. */
 export function TextHistory({
-  owner,
+  conceptId,
   onOpenDrawing,
 }: {
-  owner: TextOwner;
+  conceptId: Id;
   onOpenDrawing: (id: Id) => void;
 }) {
-  const id = textIdOf(owner);
+  const id = textIdOf(conceptId);
   const present = useDocument(id);
   const writtenAt = present.status === 'ready' ? present.value.updatedAt : present.status;
 
@@ -32,14 +34,14 @@ export function TextHistory({
       table="documents"
       id={id}
       trigger={`${id} ${writtenAt}`}
-      onRestore={(revision) => restoreTextVersion(owner, revision)}
+      onRestore={(revision) => restorePageVersion(conceptId, revision)}
     >
       {(revision) => (
         <div onClickCapture={openDrawing}>
           {revision === null ? (
             <StoredReader documentId={id} showsEverything />
           ) : (
-            <EarlierText key={revision} id={id} revision={revision} />
+            <EarlierPage key={revision} conceptId={conceptId} revision={revision} />
           )}
         </div>
       )}
@@ -47,20 +49,51 @@ export function TextHistory({
   );
 }
 
-function EarlierText({ id, revision }: { id: Id; revision: number }) {
-  const { value, problem, reload } = useLoaded(revision, () =>
-    readVersion('documents', id, revision),
-  );
+function EarlierPage({ conceptId, revision }: { conceptId: Id; revision: number }) {
+  const { value, problem, reload } = useLoaded(revision, async () => {
+    const [text, drawings] = await Promise.all([
+      readVersion('documents', textIdOf(conceptId), revision),
+      readDrawingsThen(conceptId, revision),
+    ]);
+    return { text, drawings };
+  });
   if (problem) return <LoadProblem reason={problem} onRetry={reload} />;
   if (!value) return <Loading />;
+  const { text, drawings } = value;
+  const different = sayWhatIsDifferent(drawings);
   return (
     <>
-      {referencedDrawingIds(value.blocks).length > 0 && (
-        <p className="mb-3 text-xs text-fg-faint">
-          Drawings are shown as they are now. Click one to see its own versions.
-        </p>
-      )}
-      <DocumentReader blocks={value.blocks} showsEverything />
+      {different && <p className="mb-3 text-xs text-fg-faint">{different}</p>}
+      <DocumentReader
+        blocks={text.blocks}
+        showsEverything
+        renderDrawing={(id) => {
+          const then = drawings.find((drawing) => drawing.id === id);
+          return typeof then?.revision !== 'number' ? undefined : (
+            <button
+              type="button"
+              data-picture-of={id}
+              aria-label="Show the versions of this drawing"
+              className="block max-w-full cursor-pointer rounded-md hover:ring-1 hover:ring-line-strong"
+            >
+              <EarlierDrawing id={id} revision={then.revision} />
+            </button>
+          );
+        }}
+      />
     </>
   );
+}
+
+/** What of the page is not as it was at that time. Undefined when everything is. */
+function sayWhatIsDifferent(drawings: readonly DrawingThen[]): string | undefined {
+  const gone = drawings.filter(({ writtenAt }) => writtenAt === null);
+  const others = drawings.flatMap(({ isExact, writtenAt }) => (isExact ? [] : (writtenAt ?? [])));
+  const sentences = [
+    others.length > 0 &&
+      `${plural(others.length, 'drawing')} of that time ${others.length === 1 ? 'was' : 'were'} not kept, so you see how ${others.length === 1 ? 'it' : 'they'} looked on ${others.map(formatDateTime).join(', ')}.`,
+    gone.length > 0 &&
+      `${plural(gone.length, 'drawing')} ${gone.length === 1 ? 'was' : 'were'} deleted for good and cannot come back.`,
+  ].filter(Boolean);
+  return sentences.join(' ') || undefined;
 }

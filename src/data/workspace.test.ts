@@ -10,7 +10,12 @@ import { openApp, openTab, resetBrowser, type App } from './testing-tabs';
 
 beforeEach(resetBrowser);
 
-const journals = () => JSON.stringify(Object.entries(localStorage));
+const journals = () =>
+  JSON.stringify(
+    Object.entries(localStorage as unknown as Record<string, string>).filter(([key]) =>
+      key.startsWith('haostudy:changes:'),
+    ),
+  );
 const titles = (app: App) =>
   [...app.useEntities.getState().concepts.values()].map(({ title }) => title).toSorted();
 const kept = (app: App) => app.useKeptWorkspaces.getState().kept;
@@ -247,7 +252,7 @@ describe('importing', () => {
   it('repairs what no database can store, half an emoji and characters that end a text, and nothing else', async () => {
     const app = await openApp();
     const cut = 'Cut in the middle of 😀'.slice(0, -1);
-    const pasted = { description: 'From a\0 terminal\0' };
+    const pasted = { missed: 'From a\0 terminal\0' };
     const redis = { ...app.addConcept('Redis'), ...pasted, title: cut, documentId: 'doc_1' };
     const snapshot = {
       ...app.emptySnapshot({ concepts: [redis] }),
@@ -256,7 +261,7 @@ describe('importing', () => {
     await app.gateway.replaceAll(snapshot);
     const { documents, collections } = await app.gateway.exportAll();
     expect(collections.concepts[0]?.title).toBe('Cut in the middle of \uFFFD');
-    expect(collections.concepts[0]?.description).toBe('From a terminal');
+    expect(collections.concepts[0]?.missed).toBe('From a terminal');
     expect(documents[0]?.blocks).toEqual(snapshot.documents[0]?.blocks);
   });
 

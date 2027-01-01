@@ -1,191 +1,176 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  addConceptToBoard,
-  createBoard,
+  changeRelationshipType,
+  correctPracticedAt,
+  correctResult,
+  createChoice,
   createConcept,
-  createQuestion,
+  createField,
+  createFolder,
   createRelationship,
   createRelationshipType,
+  createTableView,
   createTopic,
-  deleteBoard,
   deleteConcepts,
-  ensureFallbackRelationshipType,
-  recordReview,
-  removeNodesFromBoard,
-  removeReview,
+  deleteField,
+  deleteFolder,
+  deleteRelationships,
+  deleteRelationshipType,
+  deleteTopic,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  markdownToBlocks,
+  moveTableView,
+  recordResult,
   setDates,
-  updateBoard,
-  updateBoardNodes,
+  setValue,
+  STARTING_RECORDS,
+  takeBackResult,
   updateConcepts,
-  updateQuestions,
-  updateTopic,
+  updateRelationship,
+  updateTableView,
+  type Concept,
+  type Id,
+  type Rating,
   type Tx,
 } from '@/domain';
 import { replaceEntities, useEntities } from './entity-store';
+import { useLeads } from './leads';
 import { emptySnapshot } from './snapshot';
-import { addConcept, addQuestion } from './testing';
+import { addConcept } from './testing';
 import {
-  APP_SCOPE,
-  boardScope,
+  changeText,
   clearHistory,
+  historyTurns,
   redo,
+  takeTurn,
   transact,
   undo,
   undoHandle,
-  type UndoResult,
 } from './transactions';
+import { createDocument, getCachedDocument, saveDocument } from './documents';
 
 const state = () => useEntities.getState();
-const concept = (id: string) => state().concepts.get(id);
-const rename = (id: string, title: string, scope?: string) =>
-  transact({ label: 'Rename', scope }, (tx) => updateConcepts(tx, [id], { title }));
+const concept = (id: Id) => state().concepts.get(id);
+const lines = () => [...state().relationships.values()];
+const rename = (id: Id, title: string) =>
+  transact({ label: 'Rename' }, (tx) => updateConcepts(tx, [id], { title }));
+/** Runs a step and returns the "Undo" of its message, which can be used after later steps. */
+function step(operation: (tx: Tx) => unknown) {
+  transact({ label: 'Step' }, operation);
+  return undoHandle();
+}
+/** As another tab or computer does it, which is no step here. */
+const elsewhere = (operation: (tx: Tx) => unknown) =>
+  transact({ label: 'Elsewhere', undoable: false }, operation);
 
 beforeEach(() => {
-  replaceEntities(emptySnapshot().collections);
-  transact({ label: 'setup' }, ensureFallbackRelationshipType);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const { relationshipTypes, fields, choices } = STARTING_RECORDS.tech;
+  replaceEntities(
+    emptySnapshot({
+      relationshipTypes: [...relationshipTypes],
+      fields: [...fields],
+      choices: [...choices],
+    }).collections,
+  );
+  useLeads.setState({ texts: new Map(), drawings: new Map(), position: null });
   clearHistory();
 });
+afterEach(() => void vi.useRealTimers());
 
-describe('transact', () => {
-  it('publishes one update for the whole operation', () => {
+describe('a step', () => {
+  it('changes the screen once, and nothing at all when it fails in the middle', () => {
     let updates = 0;
     const stop = useEntities.subscribe(() => updates++);
-    transact({ label: 'Add two' }, (tx) => {
-      createConcept(tx, { title: 'A' });
-      createConcept(tx, { title: 'B' });
-    });
-    stop();
-    expect(updates).toBe(1);
-    expect(state().concepts.size).toBe(2);
-  });
-
-  it('changes nothing when the operation throws', () => {
+    const redis = addConcept('Redis');
+    saveDocument('doc_1', markdownToBlocks('Before'));
     expect(() =>
-      transact({ label: 'Broken' }, (tx) => {
+      transact({ label: 'Broken' }, (tx, contents) => {
         createConcept(tx, { title: 'A' });
+        updateConcepts(tx, [redis.id], { missed: 'x' });
+        contents.write('doc_1', () => markdownToBlocks('After'));
         throw new Error('stop');
       }),
     ).toThrow('stop');
-    expect(state().concepts.size).toBe(0);
-    expect(undo()).toBeNull();
-  });
-});
-
-describe('undo and redo', () => {
-  it('restores a deleted concept with its nodes, connections and question links', () => {
-    const redis = addConcept('Redis');
-    const lua = addConcept('Lua');
-    const question = addQuestion('Why?', { conceptIds: [redis.id] });
-    transact({ label: 'Connect' }, (tx) => {
-      const board = createBoard(tx, { name: 'Board' });
-      addConceptToBoard(tx, board.id, redis.id, { x: 1, y: 2 });
-      createRelationship(tx, { sourceId: redis.id, targetId: lua.id });
-    });
-    transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, [redis.id]));
-    expect(undo()).toEqual({ label: 'Delete concept', done: true });
-    expect(concept(redis.id)?.title).toBe('Redis');
-    expect(state().boardNodes.size).toBe(1);
-    expect(state().relationships.size).toBe(1);
-    expect(state().questions.get(question.id)?.conceptIds).toEqual([redis.id]);
-    expect(redo()).toEqual({ label: 'Delete concept', done: true });
-    expect(concept(redis.id)).toBeUndefined();
-    expect(state().relationships.size).toBe(0);
+    stop();
+    expect(updates).toBe(1);
+    expect([...state().concepts.values()]).toEqual([redis]);
+    expect(getCachedDocument('doc_1')?.plainText).toBe('Before');
   });
 
-  it('keeps separate histories per board', () => {
-    const redis = addConcept('Redis');
-    rename(redis.id, 'Redis on board', boardScope('one'));
-    addConcept('Kafka');
-    expect(undo(boardScope('two'))).toBeNull();
-    expect(undo(boardScope('one'))).toEqual({ label: 'Rename', done: true });
-    expect(concept(redis.id)?.title).toBe('Redis');
-    expect(state().concepts.size).toBe(2);
+  it('brings back a deleted concept with its lines and results, and takes them away again', () => {
+    const [redis, lua] = [addConcept('Redis'), addConcept('Lua')];
+    step((tx) => createRelationship(tx, { sourceId: redis.id, targetId: lua.id, note: 'ghi chú' }));
+    step((tx) => recordResult(tx, redis.id, 'good'));
+    const before = state();
+    transact({ label: 'Delete' }, (tx) => deleteConcepts(tx, [redis.id]));
+    expect([lines(), state().practiceResults.size]).toEqual([[], 0]);
+    expect(undo()).toEqual({ label: 'Delete', done: true });
+    expect([concept(redis.id), lines(), [...state().practiceResults.values()]]).toEqual([
+      before.concepts.get(redis.id),
+      [...before.relationships.values()],
+      [...before.practiceResults.values()],
+    ]);
+    redo();
+    expect([concept(redis.id), lines()]).toEqual([undefined, []]);
   });
 
-  it('does not overwrite a later edit of the same field', () => {
+  it('can be taken back from its message after others, which stay', () => {
     const redis = addConcept('Redis');
-    rename(redis.id, 'Renamed on board', boardScope('one'));
-    rename(redis.id, 'Renamed in panel');
-    const renamed = concept(redis.id);
-    expect(undo(boardScope('one'))).toEqual({ label: 'Rename', done: false });
-    expect(concept(redis.id)).toBe(renamed);
-    // What was not taken back cannot be done again.
-    expect(redo(boardScope('one'))).toBeNull();
-  });
-
-  it('goes on with the step before after "Undo" in a message has taken back the latest one', () => {
-    const redis = addConcept('Redis');
-    rename(redis.id, 'Redis 7');
+    const undoFirst = step((tx) => updateConcepts(tx, [redis.id], { missed: 'TTL' }));
     rename(redis.id, 'Redis 8');
-    expect(undoHandle()()).toEqual({ label: 'Rename', done: true });
-    expect(concept(redis.id)?.title).toBe('Redis 7');
-    expect(undo()).toEqual({ label: 'Rename', done: true });
+    expect(undoFirst()?.done).toBe(true);
+    expect(concept(redis.id)).toMatchObject({ title: 'Redis 8', missed: '' });
+    expect(undoFirst()).toBeNull();
+    undo();
     expect(concept(redis.id)?.title).toBe('Redis');
   });
 
-  it('keeps list items that were added after the undone change', () => {
-    const [a, b, c] = transact({ label: 'Add topics' }, (tx) =>
-      (['A', 'B', 'C'] as const).map((name) => createTopic(tx, { name }).id),
-    ) as [string, string, string];
+  it('leaves alone what was edited since, and cannot be done again then', () => {
+    const redis = addConcept('Redis');
+    const undoFirst = step((tx) => updateConcepts(tx, [redis.id], { title: 'Here' }));
+    elsewhere((tx) => updateConcepts(tx, [redis.id], { title: 'There' }));
+    expect(undoFirst()?.done).toBe(false);
+    expect(undo()).toEqual({ label: 'Step', done: false });
+    expect(redo()).toBeNull();
+    expect(concept(redis.id)?.title).toBe('There');
+  });
+
+  it('keeps what was added to a list after it', () => {
+    const [a, b, c] = step2Topics();
     const redis = addConcept('Redis', { topicIds: [a, b] });
-    transact({ label: 'Remove topic' }, (tx) => updateConcepts(tx, [redis.id], { topicIds: [b] }));
-    const undoRemoval = undoHandle();
-    transact({ label: 'Add topic' }, (tx) => updateConcepts(tx, [redis.id], { topicIds: [b, c] }));
+    const undoRemoval = step((tx) => updateConcepts(tx, [redis.id], { topicIds: [b] }));
+    step((tx) => updateConcepts(tx, [redis.id], { topicIds: [b, c] }));
     undoRemoval();
     expect(concept(redis.id)?.topicIds).toEqual([b, c, a]);
   });
+  const step2Topics = () =>
+    transact({ label: 'Topics' }, (tx) =>
+      (['A', 'B', 'C'] as const).map((name) => createTopic(tx, { name }).id),
+    ) as [Id, Id, Id];
 
-  it('takes back nothing for an action that changed nothing', () => {
+  it('is none when nothing but dates would be different, and its message takes nothing else back', () => {
     const redis = addConcept('Redis');
     rename(redis.id, 'Redis 8');
-    // For example adding a concept to a board that contains it already.
-    transact({ label: 'Add to board' }, () => null);
-    expect(undoHandle()()).toBeNull();
-    expect(concept(redis.id)?.title).toBe('Redis 8');
-    expect(undo()).toEqual({ label: 'Rename', done: true });
-  });
-
-  it('leaves out an action that would only set new dates', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const redis = addConcept('Redis');
-    const { board, node } = transact({ label: 'Board' }, (tx) => {
-      const created = createBoard(tx, { name: 'Board' });
-      return { board: created, node: addConceptToBoard(tx, created.id, redis.id, { x: 5, y: 5 })! };
-    });
-    const scope = boardScope(board.id);
     vi.advanceTimersByTime(60_000);
-    // For example arranging what has been arranged already.
-    transact({ label: 'Arrange', scope }, (tx) =>
-      updateBoardNodes(tx, board.id, [{ id: node.id, x: 5, y: 5 }]),
-    );
-    expect(undo(scope)).toBeNull();
-    expect(state().boardNodes.get(node.id)).toEqual(node);
-    expect(state().boards.get(board.id)?.updatedAt).toBe(node.updatedAt);
-
-    // Writing in a document only dates its owner.
-    transact({ label: 'Edit document', undoable: false }, (tx) =>
-      updateConcepts(tx, [redis.id], {}),
-    );
-    expect(concept(redis.id)!.updatedAt > redis.updatedAt).toBe(true);
-    vi.useRealTimers();
+    const undoNothing = step((tx) => updateConcepts(tx, [redis.id], { title: 'Redis 8' }));
+    expect(undoNothing()).toBeNull();
+    expect(undo()).toEqual({ label: 'Rename', done: true });
   });
 
   it('brings back the dates from before they were set by hand, unless edited since', () => {
     const created = addConcept('Redis');
     const chosen = { createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-02-01T00:00:00.000Z' };
     const setByHand = () => {
-      transact({ label: 'Change dates', restoresDates: true }, (tx) =>
+      transact({ label: 'Dates', restoresDates: true }, (tx) =>
         setDates(tx, 'concepts', created.id, chosen),
       );
       return undoHandle();
     };
     setByHand();
-    expect(concept(created.id)).toMatchObject(chosen);
     undo();
-    expect(concept(created.id)).toMatchObject({
-      createdAt: created.createdAt,
-      updatedAt: created.updatedAt,
-    });
+    const { createdAt, updatedAt } = created;
+    expect(concept(created.id)).toMatchObject({ createdAt, updatedAt });
     // For the storage this is a new change, whatever the dates say.
     expect(concept(created.id)?.datesSetAt).not.toBeNull();
     redo();
@@ -197,314 +182,367 @@ describe('undo and redo', () => {
     undoDates();
     expect(concept(created.id)?.updatedAt).toBe(edited.updatedAt);
   });
+});
 
-  it('merges a continuous interaction into one step', () => {
-    const redis = addConcept('Redis');
-    const { board, node } = transact({ label: 'Board' }, (tx) => {
-      const created = createBoard(tx, { name: 'Board' });
-      return { board: created, node: addConceptToBoard(tx, created.id, redis.id, { x: 0, y: 0 })! };
-    });
-    const scope = boardScope(board.id);
-    for (const x of [10, 20, 30]) {
-      transact({ label: 'Move', scope, mergeKey: 'nudge' }, (tx) =>
-        updateBoardNodes(tx, board.id, [{ id: node.id, x }]),
-      );
-    }
-    undo(scope);
-    expect(state().boardNodes.get(node.id)?.x).toBe(0);
-    redo(scope);
-    expect(state().boardNodes.get(node.id)?.x).toBe(30);
+describe('typing', () => {
+  const type = (id: Id, missed: string) =>
+    transact({ label: 'Edit', mergeKey: 'missed' }, (tx) => updateConcepts(tx, [id], { missed }));
 
-    // To the right and back again leaves nothing to undo but the step before.
-    for (const x of [40, 30]) {
-      transact({ label: 'Move', scope, mergeKey: 'back' }, (tx) =>
-        updateBoardNodes(tx, board.id, [{ id: node.id, x }]),
-      );
+  it('is one step until there is a pause, however long it lasts', () => {
+    const { id } = addConcept('Redis');
+    for (const missed of ['T', 'TT', 'TTL', 'TTL 🕐']) {
+      vi.advanceTimersByTime(800);
+      type(id, missed);
     }
-    undo(scope);
-    expect(state().boardNodes.get(node.id)?.x).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    type(id, 'TTL 🕐 và LRU');
+    undo();
+    expect(concept(id)?.missed).toBe('TTL 🕐');
+    undo();
+    expect(concept(id)?.missed).toBe('');
   });
 
-  it('ends an interaction with a pause, however long it lasts', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const redis = addConcept('Redis');
-    const type = (title: string, afterSeconds: number) => {
-      vi.advanceTimersByTime(afterSeconds * 1000);
-      transact({ label: 'Rename', mergeKey: 'title' }, (tx) =>
-        updateConcepts(tx, [redis.id], { title }),
-      );
-    };
-    for (const title of ['Redis C', 'Redis Cl', 'Redis Clu', 'Redis Cluster']) type(title, 0.8);
-    type('Redis Cluster 8', 60);
-    undo();
-    expect(concept(redis.id)?.title).toBe('Redis Cluster');
-    undo();
-    expect(concept(redis.id)?.title).toBe('Redis');
-    vi.useRealTimers();
-  });
-
-  it('does not merge over a change in between that is no step', () => {
-    const { id } = addQuestion('Why?');
-    const typeNote = (note: string) =>
-      transact({ label: 'Edit note', mergeKey: 'note' }, (tx) =>
-        updateQuestions(tx, [id], { note }),
-      );
-    typeNote('First');
-    typeNote('First thought');
-    transact({ label: 'Write answer', undoable: false }, (tx) =>
-      updateQuestions(tx, [id], { answerDocumentId: 'doc_1' }),
-    );
-    typeNote('Second thought');
-    undo();
-    expect(state().questions.get(id)).toMatchObject({
-      note: 'First thought',
-      answerDocumentId: 'doc_1',
-    });
-    undo();
-    expect(state().questions.get(id)).toMatchObject({ note: '', answerDocumentId: 'doc_1' });
-  });
-
-  it('does not merge over a step of another history', () => {
-    const [redis, kafka] = [addConcept('Redis'), addConcept('Kafka')];
-    const { board, nodes } = transact({ label: 'Board' }, (tx) => {
-      const created = createBoard(tx, { name: 'Board' });
-      const add = (id: string) => addConceptToBoard(tx, created.id, id, { x: 0, y: 0 })!;
-      return { board: created, nodes: [add(redis.id), add(kafka.id)] };
-    });
-    const scope = boardScope(board.id);
-    const nudge = (id: string) =>
-      transact({ label: 'Move', scope, mergeKey: 'nudge' }, (tx) =>
-        updateBoardNodes(tx, board.id, [{ id, x: 8 }]),
-      );
-    nudge(nodes[0]!.id);
-    transact({ label: 'Delete concept' }, (tx) => deleteConcepts(tx, [redis.id]));
-    nudge(nodes[1]!.id);
-    for (const label of ['Move', 'Delete concept', 'Move']) {
-      expect(undo([APP_SCOPE, scope])).toEqual({ label, done: true });
+  it('does not go on over something that has happened in between, here or elsewhere', () => {
+    const [a, b] = [addConcept('A'), addConcept('B')];
+    type(a.id, 'First');
+    elsewhere((tx) => updateConcepts(tx, [a.id], { documentId: 'doc_1' }));
+    type(a.id, 'Second');
+    step((tx) => deleteConcepts(tx, [b.id]));
+    type(a.id, 'Third');
+    for (const missed of ['Second', 'Second', 'First', '']) {
+      undo();
+      expect(concept(a.id)).toMatchObject({ missed, documentId: 'doc_1' });
     }
-    expect(nodes.map(({ id }) => state().boardNodes.get(id)?.x)).toEqual([0, 0]);
+    expect(concept(b.id)?.title).toBe('B');
   });
 });
 
-describe('undoing that something was created', () => {
-  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
-  afterEach(() => void vi.useRealTimers());
+it('what is not stored, such as hiding while exploring, has its place among the steps', () => {
+  addConcept('A');
+  const hidden = takeTurn();
+  expect(historyTurns().undo).toBeLessThan(hidden);
+  addConcept('B');
+  expect(historyTurns().undo).toBeGreaterThan(hidden);
+  undo();
+  expect(historyTurns().redo).toBeGreaterThan(historyTurns().undo);
+  addConcept('C');
+  expect(historyTurns().redo).toBe(0);
+});
 
-  const BOARD = boardScope('open');
-  /** Runs a step a minute after the one before, so that every edit has a date of its own. */
-  function step<T>(label: string, operation: (tx: Tx) => T, scope?: string): T {
-    vi.advanceTimersByTime(60_000);
-    return transact({ label, scope }, operation);
-  }
-  const boardWithTwo = () =>
-    step('Create board', (tx) => {
-      const ids = ['A', 'B'].map((title) => createConcept(tx, { title }).id);
-      return createBoard(tx, { name: 'Board' }, new Map(ids.map((id, x) => [id, { x, y: 0 }])));
-    });
-  const nodesOf = (boardId: string) =>
-    [...state().boardNodes.values()].filter((node) => node.boardId === boardId);
-
-  it('is possible after the later steps have been undone one by one', () => {
-    const topic = step('Create topic', (tx) => createTopic(tx, { name: 'Redis' }));
-    const created = step('Create concept', (tx) => createConcept(tx, { title: 'New' }));
-    step('Rename', (tx) => updateConcepts(tx, [created.id], { title: 'Lua' }));
-    step('Set topics', (tx) => updateConcepts(tx, [created.id], { topicIds: [topic.id] }));
-    const undone = [undo(), undo(), undo(), undo()];
-    expect(undone.map((result) => result?.done)).toEqual([true, true, true, true]);
-    expect([state().concepts.size, state().topics.size]).toEqual([0, 0]);
-  });
-
-  it('keeps a question whose answer was written since, and says so', () => {
-    const question = step('Add question', (tx) => createQuestion(tx, { title: 'Why?' }));
-    transact({ label: 'Write answer', undoable: false }, (tx) =>
-      updateQuestions(tx, [question.id], { answerDocumentId: 'doc_1' }),
-    );
-    expect(undoHandle()()).toEqual({ label: 'Add question', done: false });
-    expect(undo()).toEqual({ label: 'Add question', done: false });
-    expect(state().questions.get(question.id)?.answerDocumentId).toBe('doc_1');
-    // It does not stand in the way of older steps.
-    expect(undo()).toBeNull();
-  });
-
-  const conceptIn = (use: (tx: Tx, id: string) => unknown) => ({
+describe('undoing that something was made', () => {
+  const made = (id: Id) =>
+    Object.values(state()).some((records) => (records as ReadonlyMap<Id, unknown>).has(id));
+  const conceptThen = (use: (tx: Tx, id: Id) => unknown) => ({
     create: (tx: Tx) => createConcept(tx, { title: 'New' }).id,
     use,
   });
-  const topicOf = (use: (tx: Tx, topicIds: string[]) => unknown) => ({
-    create: (tx: Tx) => createTopic(tx, { name: 'New' }).id,
-    use: (tx: Tx, id: string) => use(tx, [id]),
-  });
-  it.each([
+  it.each<[string, { create: (tx: Tx) => Id; use: (tx: Tx, id: Id) => unknown }]>([
     [
-      'a concept on a board',
-      conceptIn((tx, id) => createBoard(tx, { name: 'B' }, new Map([[id, { x: 0, y: 0 }]]))),
-    ],
-    [
-      'a connected concept',
-      conceptIn((tx, sourceId) =>
-        createRelationship(tx, { sourceId, targetId: createConcept(tx, { title: 'Other' }).id }),
+      'a concept with a line',
+      conceptThen((tx, sourceId) =>
+        createRelationship(tx, { sourceId, targetId: createConcept(tx, { title: 'B' }).id }),
       ),
     ],
+    ['a concept that was practiced', conceptThen((tx, id) => recordResult(tx, id, 'good'))],
     [
-      'a concept that a question is about',
-      conceptIn((tx, id) => createQuestion(tx, { title: 'Why?', conceptIds: [id] })),
-    ],
-    [
-      'a fundamental of a topic',
-      conceptIn((tx, id) =>
-        updateTopic(tx, createTopic(tx, { name: 'Redis' }).id, { fundamentalConceptIds: [id] }),
-      ),
+      'a concept with a value in a field',
+      conceptThen((tx, id) => {
+        const field = createField(tx, { name: 'Source', holds: 'text' });
+        setValue(tx, [id], field.id, 'https://kafka.apache.org');
+      }),
     ],
     [
       'the topic of a concept',
-      topicOf((tx, topicIds) => createConcept(tx, { title: 'A', topicIds })),
-    ],
-    [
-      'the topic of a question',
-      topicOf((tx, topicIds) => createQuestion(tx, { title: 'Why?', topicIds })),
-    ],
-    ['the topic of a board', topicOf((tx, topicIds) => createBoard(tx, { name: 'B', topicIds }))],
-    [
-      'a kind that a connection has',
       {
-        create: (tx: Tx) => createRelationshipType(tx, { name: 'New' }).id,
-        use: (tx: Tx, typeId: string) => {
+        create: (tx) => createTopic(tx, { name: 'New' }).id,
+        use: (tx, id) => createConcept(tx, { title: 'A', topicIds: [id] }),
+      },
+    ],
+    [
+      'the topic above another one',
+      {
+        create: (tx) => createTopic(tx, { name: 'New' }).id,
+        use: (tx, parentId) => createTopic(tx, { name: 'Below', parentId }),
+      },
+    ],
+    [
+      'a folder in which there is a table view',
+      {
+        create: (tx) => createFolder(tx, { name: 'New' })!.id,
+        use: (tx, folderId) => createTableView(tx, { folderId, name: 'Hard ones' }),
+      },
+    ],
+    [
+      'the kind that a line has',
+      {
+        create: (tx) => createRelationshipType(tx, { name: 'New' }).id,
+        use: (tx, typeId) => {
           const [sourceId, targetId] = ['A', 'B'].map((title) => createConcept(tx, { title }).id);
           createRelationship(tx, { sourceId: sourceId!, targetId: targetId!, typeId });
         },
       },
     ],
     [
-      'a question that was rated',
+      'the type of a concept',
       {
-        create: (tx: Tx) => createQuestion(tx, { title: 'Why?' }).id,
-        use: (tx: Tx, id: string) => recordReview(tx, id, 4),
+        create: (tx) => createChoice(tx, { fieldId: 'fld_type', name: 'paper' })!.id,
+        use: (tx, typeId) => createConcept(tx, { title: 'A', typeId }),
       },
     ],
-  ])('keeps %s', (_, { create, use }) => {
-    const id = step('Create', create);
+    [
+      'a field in which a concept has a value',
+      {
+        create: (tx) => createField(tx, { name: 'Pages', holds: 'number' }).id,
+        use: (tx, field) => setValue(tx, [createConcept(tx, { title: 'A' }).id], field, 320),
+      },
+    ],
+  ])('keeps %s, until that is undone as well', (_, { create, use }) => {
+    const id = transact({ label: 'Create' }, create);
     const undoCreate = undoHandle();
-    step('Use', (tx) => use(tx, id));
+    vi.advanceTimersByTime(60_000);
+    step((tx) => use(tx, id));
     const before = state();
     expect(undoCreate()).toEqual({ label: 'Create', done: false });
     expect(state()).toEqual(before);
-
     undo();
     expect(undo()).toEqual({ label: 'Create', done: true });
-    const collections = Object.values(state()) as ReadonlyMap<string, unknown>[];
-    expect(collections.some((records) => records.has(id))).toBe(false);
+    expect(made(id)).toBe(false);
   });
 
-  it('takes back a rating although another tab has taken back the one before it', () => {
-    const { id } = addQuestion('Why?');
-    const earlier = step('Rate', (tx) => recordReview(tx, id, 2)!);
-    step('Rate', (tx) => recordReview(tx, id, 4));
-    transact({ label: 'From another tab', undoable: false }, (tx) => removeReview(tx, earlier));
-    expect(undo()).toEqual({ label: 'Rate', done: true });
-    expect(state().questions.get(id)).toMatchObject({ confidence: null, reviewCount: 0 });
+  it('keeps a concept about which something was written since', () => {
+    const { id } = addConcept('New');
+    const undoCreate = undoHandle();
+    const documentId = createDocument(id, markdownToBlocks('Một trang về Redis'));
+    elsewhere((tx) => updateConcepts(tx, [id], { documentId }));
+    expect(undoCreate()?.done).toBe(false);
+    expect(undo()?.done).toBe(false);
+    expect(concept(id)?.documentId).toBe(documentId);
   });
 
-  it.each([
-    [
-      'rearranged',
-      (tx: Tx, boardId: string, nodeId: string) =>
-        updateBoardNodes(tx, boardId, [{ id: nodeId, x: 999 }]),
-    ],
-    [
-      'reduced',
-      (tx: Tx, boardId: string, nodeId: string) => removeNodesFromBoard(tx, boardId, [nodeId]),
-    ],
-    [
-      'extended',
-      (tx: Tx, boardId: string) =>
-        addConceptToBoard(tx, boardId, createConcept(tx, { title: 'C' }).id, { x: 0, y: 99 }),
-    ],
-  ])('keeps a board that was %s since, with everything on it', (_, change) => {
-    const board = boardWithTwo();
-    step('Change', (tx) => change(tx, board.id, nodesOf(board.id)[0]!.id), BOARD);
-    const before = nodesOf(board.id);
-    expect(undoHandle()()).toEqual({ label: 'Create board', done: false });
-    expect(state().boards.has(board.id)).toBe(true);
-    expect(nodesOf(board.id)).toEqual(before);
+  it('keeps a concept to which a link or a node leads by now', () => {
+    const page = addConcept('Page', { documentId: 'doc_page' });
+    for (const way of ['link', 'node'] as const) {
+      const { id } = addConcept('New');
+      const undoCreate = undoHandle();
+      const [conceptIds, drawingIds] = way === 'link' ? [[id], []] : [[], ['drw_1']];
+      useLeads.setState({
+        texts: new Map([['doc_page', { conceptIds, drawingIds }]]),
+        drawings: new Map([['drw_1', { conceptIds: [id], format: 'graph' }]]),
+      });
+      expect(undoCreate()?.done, way).toBe(false);
+      useLeads.setState({ texts: new Map(), drawings: new Map() });
+      expect(undoCreate()?.done, way).toBe(true);
+    }
+    expect([...state().concepts.keys()]).toEqual([page.id]);
+  });
 
-    undo(BOARD);
-    expect(undo()).toEqual({ label: 'Create board', done: true });
-    expect([state().boards.size, state().boardNodes.size]).toEqual([0, 0]);
+  it('works for everything that was made one after the other', () => {
+    const topic = transact({ label: 'Topic' }, (tx) => createTopic(tx, { name: 'Redis' }));
+    const { id } = addConcept('New');
+    rename(id, 'Lua');
+    step((tx) => updateConcepts(tx, [id], { topicIds: [topic.id] }));
+    expect([undo(), undo(), undo(), undo()].map((result) => result?.done)).toEqual(
+      Array.from({ length: 4 }, () => true),
+    );
+    expect([state().concepts.size, state().topics.size]).toEqual([0, 0]);
+    for (let count = 0; count < 4; count++) redo();
+    expect(concept(id)).toMatchObject({ title: 'Lua', topicIds: [topic.id] });
   });
 });
 
-describe('undo over several histories', () => {
-  const ONE = boardScope('one');
-  const TWO = boardScope('two');
-  const BOTH = [ONE, APP_SCOPE];
-  // Everything happens within the same millisecond, so the clock cannot tell what came first.
-  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
-  afterEach(() => void vi.useRealTimers());
+describe('a line', () => {
+  let a: Concept;
+  let b: Concept;
+  beforeEach(() => {
+    [a, b] = [addConcept('A'), addConcept('B')];
+    clearHistory();
+  });
+  const connect = (typeId?: Id) => (tx: Tx) =>
+    createRelationship(tx, { sourceId: a.id, targetId: b.id, typeId })!;
 
-  /** One concept per step, named like its label, so that the state shows what is undone. */
-  const add = (label: string, scope?: string) =>
-    transact({ label, scope }, (tx) => createConcept(tx, { title: label }));
-  const labels = (results: (UndoResult | null)[]) => results.map((result) => result?.label);
-  const titles = () => [...state().concepts.values()].map(({ title }) => title).toSorted();
+  it('does not return when its concept is gone, nor beside one that was drawn again', () => {
+    const { id } = transact({ label: 'Connect' }, connect());
+    const undoDisconnect = step((tx) => deleteRelationships(tx, [id]));
+    const again = transact({ label: 'Connect' }, connect());
+    expect(undoDisconnect()?.done).toBe(false);
+    expect(lines()).toEqual([again]);
+    const undoAgain = step((tx) => deleteRelationships(tx, [again.id]));
+    step((tx) => deleteConcepts(tx, [a.id]));
+    expect(undoAgain()?.done).toBe(false);
+    expect(lines()).toEqual([]);
+  });
 
-  it('takes the newest step, and redoes the one that was undone last', () => {
-    add('1 board', ONE);
-    add('2 app');
-    add('3 other board', TWO);
-    add('4 board', ONE);
-    add('5 app');
-    expect(labels([undo(BOTH), undo(BOTH), undo(BOTH)])).toEqual(['5 app', '4 board', '2 app']);
-    expect(titles()).toEqual(['1 board', '3 other board']);
-    expect(labels([redo(BOTH), redo(BOTH)])).toEqual(['2 app', '4 board']);
-    expect(labels([undo(BOTH), undo(BOTH), undo(BOTH), undo(BOTH)])).toEqual([
-      '4 board',
-      '2 app',
-      '1 board',
-      undefined,
+  it('gets the general kind when its own was deleted meanwhile, and keeps his words', () => {
+    const { id } = transact({ label: 'Connect' }, connect('rlt_uses'));
+    step((tx) => updateRelationship(tx, id, { label: 'để lưu tạm', note: 'TTL!' }));
+    const undoDisconnect = step((tx) => deleteRelationships(tx, [id]));
+    step((tx) => deleteRelationshipType(tx, 'rlt_uses'));
+    expect(undoDisconnect()?.done).toBe(true);
+    expect(lines()).toMatchObject([
+      { id, typeId: FALLBACK_RELATIONSHIP_TYPE_ID, label: 'để lưu tạm', note: 'TTL!' },
     ]);
-    expect(labels([undo(TWO)])).toEqual(['3 other board']);
   });
 
-  it.each([
-    ['board', 'app', ONE, APP_SCOPE],
-    ['app', 'board', APP_SCOPE, ONE],
-  ])('redoes nothing of the %s after something new in the %s', (_, __, undone, changed) => {
-    add('Undone', undone);
-    undo(BOTH);
-    add('New', changed);
-    expect(redo(BOTH)).toBeNull();
-    expect(titles()).toEqual(['New']);
-    // What is new can still be undone and redone.
-    expect(labels([undo(BOTH), redo(BOTH), redo(BOTH)])).toEqual(['New', 'New', undefined]);
+  it('keeps its kind when the two are connected with the former one again', () => {
+    const { id } = transact({ label: 'Connect' }, connect('rlt_uses'));
+    const undoKind = step((tx) => changeRelationshipType(tx, id, 'rlt_part-of'));
+    transact({ label: 'Connect' }, connect('rlt_uses'));
+    expect(undoKind()?.done).toBe(false);
+    expect(
+      lines()
+        .map(({ typeId }) => typeId)
+        .toSorted(),
+    ).toEqual(['rlt_part-of', 'rlt_uses']);
   });
 
-  it('ends redo of the general history on every page, but not on other boards', () => {
-    add('General');
-    add('Other board', TWO);
-    undo(BOTH);
-    undo(TWO);
-    add('New', ONE);
-    expect(redo()).toBeNull();
-    expect(titles()).toEqual(['New']);
-    expect(labels([redo(TWO)])).toEqual(['Other board']);
+  it('gets its words back even if two tabs have drawn it twice', () => {
+    const { id } = transact({ label: 'Connect' }, connect());
+    step((tx) => tx.put('relationships', { ...tx.get('relationships', id)!, id: 'rel_twin' }));
+    const undoLabel = step((tx) => updateRelationship(tx, id, { label: 'as a cache' }));
+    expect(undoLabel()?.done).toBe(true);
+    expect(lines().map(({ label }) => label)).toEqual(['', '']);
   });
+});
 
-  it('never removes the board that is open', () => {
-    add('Before');
-    const board = transact({ label: 'Create board' }, (tx) => createBoard(tx, { name: 'Board' }));
-    const scopes = [boardScope(board.id), APP_SCOPE];
-    transact({ label: 'Rename board', scope: scopes[0] }, (tx) =>
-      updateBoard(tx, board.id, { name: 'Renamed' }),
+describe('a record that returns', () => {
+  it('does not refer to anything that was deleted in the meantime, and its views stay with it', () => {
+    const { topic, type, folder } = transact({ label: 'Add' }, (tx) => ({
+      topic: createTopic(tx, { name: 'Deleted later' }),
+      type: createChoice(tx, { fieldId: 'fld_type', name: 'paper' })!,
+      folder: createFolder(tx, { name: 'Interview' })!,
+    }));
+    const view = transact({ label: 'Add' }, (tx) =>
+      createTableView(tx, { folderId: folder.id, name: 'Hard ones' })!,
     );
-    expect(labels([undo(scopes, board.id), undo(scopes, board.id)])).toEqual([
-      'Rename board',
-      undefined,
-    ]);
-    expect(titles()).toEqual(['Before']);
+    const { id } = addConcept('C', { topicIds: [topic.id], typeId: type.id });
+    const undoDeletion = step((tx) => {
+      deleteFolder(tx, folder.id);
+      deleteConcepts(tx, [id]);
+    });
+    step((tx) => {
+      deleteTopic(tx, topic.id);
+      tx.remove('choices', type.id);
+    });
+    expect(undoDeletion()?.done).toBe(true);
+    expect(concept(id)).toMatchObject({ topicIds: [], typeId: null });
+    expect(state().tableViews.get(view.id)).toEqual(view);
+  });
 
-    transact({ label: 'Delete board' }, (tx) => deleteBoard(tx, board.id));
-    undo();
-    expect(redo(scopes, board.id)).toBeNull();
-    expect(labels([redo()])).toEqual(['Delete board']);
+  it('stays where it is when it cannot go back to where it was', () => {
+    const [from, to] = transact({ label: 'Add' }, (tx) =>
+      (['From', 'To'] as const).map((name) => createFolder(tx, { name })!),
+    );
+    const view = transact({ label: 'Add' }, (tx) =>
+      createTableView(tx, { folderId: from!.id, name: 'Khó 🔥' }),
+    )!;
+    const undoMove = step((tx) => {
+      moveTableView(tx, view.id, to!.id);
+      updateTableView(tx, view.id, { name: 'Moved' });
+    });
+    elsewhere((tx) => deleteFolder(tx, from!.id));
+    undoMove();
+    expect(state().tableViews.get(view.id)).toMatchObject({ folderId: to!.id, name: 'Khó 🔥' });
+  });
+
+  it('has the values again that it had in a field that was deleted', () => {
+    const field = transact({ label: 'Add' }, (tx) =>
+      createField(tx, { name: 'Company', holds: 'choices', isMultiple: true }),
+    );
+    const choice = transact({ label: 'Add' }, (tx) =>
+      createChoice(tx, { fieldId: field.id, name: 'Grab 🚕' })!,
+    );
+    const { id } = addConcept('C');
+    step((tx) => setValue(tx, [id], field.id, [choice.id]));
+    const before = concept(id);
+    step((tx) => deleteField(tx, field.id));
+    expect(undo()?.done).toBe(true);
+    expect([concept(id), state().choices.get(choice.id)]).toEqual([before, choice]);
+  });
+});
+
+describe('a result of practice', () => {
+  let id: Id;
+  beforeEach(() => void ({ id } = addConcept('Why?')));
+  const rate = (rating: Rating): Id => {
+    vi.advanceTimersByTime(60_000);
+    return transact({ label: 'Rate' }, (tx) => recordResult(tx, id, rating))!;
+  };
+  /** What each of them says, and what the concept had before it. */
+  const results = () =>
+    [...state().practiceResults.values()]
+      .toSorted((one, other) => one.practicedAt.localeCompare(other.practicedAt))
+      .map(({ previousRating, rating }) => [previousRating, rating]);
+
+  it('is taken back with its concept as it was, although another tab took back the one before', () => {
+    const first = rate('no');
+    rate('good');
+    elsewhere((tx) => takeBackResult(tx, first));
+    expect(undo()?.done).toBe(true);
+    expect(concept(id)).toMatchObject({ lastResult: null, practicedAt: null, practiceCount: 0 });
+  });
+
+  it('goes back when its correction is undone, and the one after it knows', () => {
+    const first = rate('no');
+    const undoCorrection = step((tx) => correctResult(tx, first, 'good'));
+    rate('partly');
+    expect(results()).toEqual([
+      [null, 'good'],
+      ['good', 'partly'],
+    ]);
+    undoCorrection();
+    expect(results()).toEqual([
+      [null, 'no'],
+      ['no', 'partly'],
+    ]);
+    expect(concept(id)?.lastResult).toBe('partly');
+  });
+
+  it('does not overtake a later one when its corrected date goes back', () => {
+    const only = rate('no');
+    const undoDate = step((tx) => correctPracticedAt(tx, only, '2026-06-01T00:00:00.000Z'));
+    elsewhere((tx) => {
+      const other = {
+        ...tx.get('practiceResults', only)!,
+        id: 'res_other',
+        rating: 'good' as const,
+      };
+      tx.put('practiceResults', { ...other, practicedAt: '2026-07-01T00:00:00.000Z' });
+    });
+    undoDate();
+    expect(state().practiceResults.get(only)?.practicedAt).toBe('2026-06-01T00:00:00.000Z');
+  });
+});
+
+describe('a text that is changed from outside of its editor', () => {
+  it('goes back, and what was written into it since stays', () => {
+    saveDocument('doc_1', markdownToBlocks('Một\n\nHai'));
+    changeText('Point to a concept', 'doc_1', (blocks) =>
+      blocks.map((block, index) =>
+        index === 0
+          ? { ...block, content: [{ type: 'text', text: 'Changed', styles: {} }] }
+          : block,
+      ),
+    );
+    const { blocks } = getCachedDocument('doc_1')!;
+    saveDocument('doc_1', [...blocks, ...markdownToBlocks('Viết sau đó', 'later')]);
+    expect(undo()).toEqual({ label: 'Point to a concept', done: true });
+    expect(getCachedDocument('doc_1')?.plainText).toBe('Một\nHai\nViết sau đó');
+    expect(redo()?.done).toBe(true);
+    expect(getCachedDocument('doc_1')?.plainText).toBe('Changed\nHai\nViết sau đó');
+  });
+
+  it('goes back together with what was made for it, or not at all', () => {
+    saveDocument('doc_1', markdownToBlocks('Redis'));
+    const { id } = transact({ label: 'Make a concept' }, (tx, contents) => {
+      const made = createConcept(tx, { title: 'Redis', documentId: 'doc_new' });
+      contents.addText({ id: 'doc_new', blocks: markdownToBlocks('The note', 'n') });
+      contents.write('doc_1', () => markdownToBlocks(`[Redis](/concepts/${made.id})`));
+      return made;
+    });
+    const now = getCachedDocument('doc_new')!;
+    saveDocument('doc_new', [...now.blocks, ...markdownToBlocks('More about it', 'm')]);
+    expect(undo()?.done).toBe(false);
+    expect(concept(id)?.title).toBe('Redis');
+    expect(getCachedDocument('doc_1')?.blocks[0]?.content).toMatchObject([{ type: 'link' }]);
   });
 });

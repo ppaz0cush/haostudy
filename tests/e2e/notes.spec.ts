@@ -4,7 +4,7 @@ import { pageEditor } from './editors';
 import { expect, reload, test, waitUntilSaved } from './fixtures';
 import type { TestServer } from './server';
 
-/** Long notes: boxes for hints, folded parts, the headings at the side, and pages that come from elsewhere. */
+/** Long texts: boxes for hints, folded parts, and pages that come from elsewhere. */
 
 const EXAMPLES = 'src/features/documents/pasted-examples';
 
@@ -136,68 +136,6 @@ test('Backspace never moves a line into a part that is closed', async ({ page, s
   await expect(editor.getByText('Inside.After')).toBeVisible();
 });
 
-test('a template with a closed part opens where writing begins', async ({ page, server }) => {
-  const source = await writeConcept(server, '## Great\n\nA queue in front.\n');
-  const editor = await open(page, source);
-  await editor.getByText('Great').dblclick();
-  await turnInto(page, 'Toggle heading 2');
-  await waitUntilSaved(page);
-  await page.getByRole('button', { name: 'Concept actions' }).click();
-  await page.getByRole('menuitem', { name: 'Save as template…' }).click();
-  await page.keyboard.type('Solutions');
-  await page.getByText('Only the headings').click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved the template “Solutions”')).toBeVisible();
-
-  await open(page, await writeConcept(server));
-  await page.keyboard.type('/solutions');
-  await page.getByRole('option', { name: 'Solutions' }).click();
-  await expect(editor.getByText('Great')).toBeVisible();
-  await page.keyboard.type('A queue of my own');
-  await expect(editor.getByText('A queue of my own')).toBeVisible();
-});
-
-test('the headings of a long answer appear with it, and lead to their section', async ({
-  page,
-  server,
-}) => {
-  const section = (title: string) =>
-    [
-      `## ${title}`,
-      ...Array.from(
-        { length: 16 },
-        (_, i) => `Line ${i} about ${title}, which goes on for a while.`,
-      ),
-    ].join('\n\n');
-  const names = ['Requirements', 'Core entities', 'Deep dives'];
-  const { id } = await server.request<{ id: string }>('POST', '/questions', {
-    title: 'Design a shop for tickets',
-    answer: { markdown: names.map(section).join('\n\n') },
-  });
-  await page.goto('/questions');
-  await page.goto(`/questions/${id}`);
-  const headings = page.getByRole('navigation', { name: 'On this page' });
-  await expect(page.getByRole('button', { name: /Reveal answer/ })).toBeVisible();
-  await expect(headings).toHaveCount(0);
-  await page.getByRole('button', { name: /Reveal answer/ }).click();
-  await expect(headings.getByRole('button')).toHaveText(names);
-
-  await headings.getByRole('button', { name: 'Core entities' }).click();
-  await expect(pageEditor(page).getByText('Core entities', { exact: true })).toBeInViewport();
-  await expect(headings.locator('[aria-current]')).toHaveText('Core entities');
-  await expect(page).toHaveURL(`/main/questions/${id}`);
-  // To the end, where the last section cannot come up to the top any more.
-  await page.mouse.move(400, 400);
-  await page.mouse.wheel(0, 5000);
-  await expect(headings.locator('[aria-current]')).toHaveText('Deep dives');
-});
-
-test('a short text has no list of its headings', async ({ page, server }) => {
-  const editor = await open(page, await writeConcept(server, '# A\n\n# B\n\n# C\n\nShort.\n'));
-  await expect(editor.getByText('Short.')).toBeVisible();
-  await expect(page.getByText('On this page')).toHaveCount(0);
-});
-
 test.describe('a page from elsewhere looks the same after pasting', () => {
   async function paste(editor: Locator, content: Record<string, string>): Promise<void> {
     await editor.evaluate((element, types) => {
@@ -278,4 +216,35 @@ test.describe('a page from elsewhere looks the same after pasting', () => {
     await paste(editor, { 'text/html': example('hello-interview-closed.html') });
     await expect(page.getByText('2 folded parts came without their text')).toBeVisible();
   });
+});
+
+test('a note on a word is kept when the page closes in the middle of it, while another tab writes in the same line', async ({
+  page,
+  context,
+  server,
+}) => {
+  const id = await writeConcept(server, 'The lock expires after ten minutes.');
+  const editor = await open(page, id);
+  const other = await context.newPage();
+  const elsewhere = await open(other, id);
+
+  await editor.getByText('The lock expires').dblclick({ position: { x: 45, y: 10 } });
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.keyboard.type('Khoá tự hết hạn 🔒, cho');
+  await elsewhere.click();
+  await other.keyboard.press('Control+Home');
+  await other.keyboard.type('Remember: ');
+  await waitUntilSaved(other);
+  await page.keyboard.type('i/o chậm');
+  const closed = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await closed;
+
+  await expect.poll(() => readMarkdown(server, id)).toContain('Khoá tự hết hạn');
+  // Somebody who comes back to a tab sees what has happened elsewhere.
+  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(elsewhere.locator('[data-style-type="note"]')).toHaveText('lock');
+  await expect(elsewhere).toHaveText('Remember: The lock expires after ten minutes.');
+  await elsewhere.locator('[data-style-type="note"]').hover();
+  await expect(other.getByRole('dialog')).toHaveText('Khoá tự hết hạn 🔒, choi/o chậm');
 });

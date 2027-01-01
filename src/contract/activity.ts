@@ -1,24 +1,21 @@
-import type { Id, IsoDateTime } from '@/domain';
+import type { Id, IsoDateTime, NumberedName } from '@/domain';
 
 /** Everything that an AI can have changed, as programs call it. */
 export const ACTIVITY_TYPES = [
   'concept',
-  'question',
   'topic',
-  'subpage',
-  'board',
-  'connection',
-  'connection kind',
-  'frame',
-  'node',
-  'review',
-  'attempt',
-  'view',
-  'template',
+  'line',
+  'kind of line',
+  'field',
+  'choice',
+  'folder',
+  'table view',
+  'result',
   'document',
   'drawing',
   'file',
   'setting',
+  'page of Render',
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
@@ -33,7 +30,7 @@ interface Named {
 
 /** Something that an AI has changed. */
 export interface ActivityThing extends Named {
-  /** What has no page of its own is found here: a text at its concept, a node on its board. */
+  /** What has no page of its own is found here: a text at its concept, a table view at its folder. */
   of: Named | null;
 }
 
@@ -134,5 +131,7 @@ export interface UndoProgress {
   /** What this request has left as it is, and why: the first of `stayCount`. */
   stays: (ActivityThing & { stays: ActivityStay })[];
   stayCount: number;
+  /** Concepts whose name another one has by now, so they got a number behind it. */
+  renamed: NumberedName[];
   job: AiJob;
 }

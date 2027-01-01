@@ -1,36 +1,33 @@
 import type { ContentTable, WireRecords } from '@/contract';
-import { adoptText, DRAWING_BLOCK, type Id } from '@/domain';
-import { newConcept } from '../../concepts/concepts';
+import { adoptText, createConcept, createId, DRAWING_BLOCK, IDEA_TYPE_ID, type Id } from '@/domain';
+import { loadShown, writeText } from '../../documents/text';
 import { ApiError } from '../../http/errors';
 import { edit, type Editor } from '../../shared/edit';
+import { withNames } from '../../shared/names';
 import { NAMES } from '../../shared/references';
-import { withIds } from '../../shared/selection';
+import { none, withIds } from '../../shared/selection';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
 import { hasNoOwner, isShownNowhere, ownerlessBefore } from '../ownerless';
 import type { NewOwner } from './schema';
+
+const DRAWING = 'Restored drawing';
 
 /** Gives a text or drawing that nothing leads to a place where the user finds it, as the page "Trash" does. */
 export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
   edit(editor, async () => {
     const workspace = await findCurrentWorkspace(editor.db);
     const table = workspace && (await findOwnerless(editor.db, workspace.id, id));
-    const drawing = newConcept({
-      title: 'Restored drawing',
-      topicIds: [],
-      subpageIds: [],
-      document: { blocks: [{ type: DRAWING_BLOCK, props: { drawingId: id } }] },
-    });
     const owner = id.replace(/^doc_/, '');
     return {
       since: workspace ?? undefined,
-      load:
-        table === 'drawings'
-          ? drawing.load
-          : [
-              withIds('concepts', [owner]),
-              withIds('questions', [owner]),
-              withIds('attempts', [owner]),
-            ],
+      load: [
+        // There can be some from before, and the new one gets the next number.
+        withNames([DRAWING, 'Restored text'], { numbered: true }),
+        withIds('choices', [IDEA_TYPE_ID]),
+        ...(table === 'drawings'
+          ? [none('documents'), ...loadShown({ fileIds: [], drawingIds: [id] })]
+          : [withIds('concepts', [owner])]),
+      ],
       change: (copy) => {
         if (!table) {
           throw new ApiError(
@@ -39,16 +36,13 @@ export const restoreOwnerless = (editor: Editor, id: Id): Promise<NewOwner> =>
           );
         }
         if (table === 'drawings') {
-          const concept = drawing.change(copy);
-          return { type: NAMES.concepts, id: concept.id, title: concept.title };
+          const { id: conceptId, title } = createConcept(copy, { title: DRAWING });
+          const block = { id: createId('blk'), type: DRAWING_BLOCK, props: { drawingId: id } };
+          const blocks = [{ ...block, children: [] }];
+          writeText(copy, { owner: { table: 'concepts', id: conceptId }, blocks });
+          return { type: NAMES.concepts, id: conceptId, title };
         }
         const adopted = adoptText(copy, id);
-        if (adopted.collection === 'attempts') {
-          throw new ApiError(
-            'forbidden',
-            'This is what the user has written while he practiced a question. Only he can bring it back, in the app on the page "Trash"',
-          );
-        }
         const { title } = copy.get(adopted.collection, adopted.id) as WireRecords['concepts'];
         return { type: NAMES[adopted.collection], id: adopted.id, title };
       },

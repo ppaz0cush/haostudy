@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { expect, sidebar, test, visit, workspaceButton, workspaceLink } from './fixtures';
 import { cookieNameAt } from './server';
+import { conceptWith, createElsewhere, DATES } from './stored';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -50,9 +51,22 @@ async function linkOf(page: Page, title: string): Promise<string> {
 /** Somebody who has got a link, and has never signed in here. */
 const openStranger = async (browser: Browser) => (await browser.newContext()).newPage();
 
-test('dropped files are public at once, and strangers find nothing else there', async ({
+async function makePublic(page: Page, title: string): Promise<void> {
+  await choose(page, title, 'Make public');
+  await expect(row(page, title)).toContainText('Public');
+}
+
+/** What he sees after a click that opens a tab. */
+async function openedBy(page: Page, click: () => Promise<void>): Promise<Page> {
+  const opening = page.context().waitForEvent('page');
+  await click();
+  const opened = await opening;
+  await opened.waitForURL(/^http:\/\/render\.localhost/);
+  return opened;
+}
+
+test('dropped files are private: only he opens them, until he makes them public', async ({
   page,
-  context,
   browser,
 }) => {
   await openRender(page);
@@ -61,36 +75,107 @@ test('dropped files are public at once, and strangers find nothing else there', 
     'index.html': html('Đồng bộ dữ liệu 🎯'),
     'notes.txt': 'only for me',
   });
-  await expect(row(page, 'How Kafka ACK works')).toContainText('/kafka-ack');
+  const ack = row(page, 'How Kafka ACK works');
+  await expect(ack).toContainText('/kafka-ack');
+  await expect(ack).toContainText('Private');
   await expect(row(page, 'Đồng bộ dữ liệu 🎯')).toContainText('/dong-bo-du-lieu');
   await expect(dialog(page, '1 file not added')).toContainText('Only .html files can be added');
 
-  // In a tab of its own, which knows nothing of this one.
-  const opening = context.waitForEvent('page');
-  await row(page, 'How Kafka ACK works').getByRole('link').click();
-  const opened = await opening;
+  // In a tab of its own, which knows nothing of this one. Nothing in its address opens it for somebody else.
+  const opened = await openedBy(page, () => ack.getByRole('link').click());
   await expect(opened.getByRole('heading')).toHaveText('How Kafka ACK works');
+  await expect(opened).toHaveURL(/^http:\/\/render\.localhost:\d+\/kafka-ack$/);
   expect(await opened.evaluate(() => window.opener)).toBeNull();
+  const link = opened.url();
+  await opened.reload();
+  await expect(opened.getByRole('heading')).toHaveText('How Kafka ACK works');
+  await opened.close();
 
-  const link = await linkOf(page, 'How Kafka ACK works');
-  expect(link).toBe(opened.url());
+  await button(page, 'Copy link of “How Kafka ACK works”').click();
+  await expect(dialog(page, 'Link copied')).toContainText('Only you can open it, in HaoStudy.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   const stranger = await openStranger(browser);
-  await stranger.goto(link);
-  await expect(stranger.getByRole('heading')).toHaveText('How Kafka ACK works');
-  for (const path of ['/', '/render', '/index.html', '/api/v1/health', '/mcp', '/kafka-ac']) {
+  const sees = async (path: string) => {
     const answer = await stranger.goto(new URL(path, link).href);
-    expect(answer!.status(), path).toBe(404);
-    await expect(stranger.locator('body')).toHaveText('There is no page at this address.');
+    return [answer!.status(), await stranger.locator('body').innerText()];
+  };
+  const nothing = [404, 'There is no page at this address.'];
+  for (const path of ['/kafka-ack', '/', '/render', '/index.html', '/api/v1/health', '/mcp']) {
+    expect(await sees(path), path).toEqual(nothing);
   }
-  await stranger.context().close();
+
+  // Both at once.
+  await page.getByRole('checkbox', { name: 'Select all' }).click();
+  await page.getByRole('toolbar').getByRole('button', { name: 'Make public' }).click();
+  await expect(dialog(page, '2 pages are public now')).toBeVisible();
+  expect(await sees('/kafka-ack')).toEqual([200, 'How Kafka ACK works']);
+  expect((await sees('/dong-bo-du-lieu'))[0]).toBe(200);
+  await page.keyboard.press('Escape');
+  await choose(page, 'Đồng bộ dữ liệu 🎯', 'Make private');
+  await expect(row(page, 'Đồng bộ dữ liệu 🎯')).toContainText('Private');
+  expect(await sees('/dong-bo-du-lieu')).toEqual(nothing);
+  const access = page.getByRole('radiogroup', { name: 'Who can open them' });
+  await access.getByText('Private').click();
+  await expect(page.getByRole('row')).toHaveCount(2);
+  await access.getByText('Public').click();
+  await expect(ack).toBeVisible();
 
   await page.reload();
-  await expect(row(page, 'How Kafka ACK works')).toBeVisible();
+  await expect(ack).toContainText('Public');
+  const again = await openedBy(page, () => ack.getByRole('link').click());
+  await expect(again.getByRole('heading')).toHaveText('How Kafka ACK works');
+  await stranger.context().close();
+});
+
+test('a link to a private page opens it from a text and from a note, with every button of the mouse', async ({
+  page,
+  server,
+}) => {
+  await openRender(page);
+  await drop(page, { 'kafka.html': html('Kafka', '<h1 id="ack">Only mine</h1>') });
+  const link = await linkOf(page, 'Kafka');
+  const text = (words: string, styles = {}) => ({ type: 'text', text: words, styles });
+  await createElsewhere(server, 'documents', {
+    id: 'doc_cpt_mine',
+    format: 'blocks',
+    formatVersion: 1,
+    plainText: '',
+    ...DATES,
+    blocks: JSON.stringify([
+      {
+        id: 'b_1',
+        type: 'paragraph',
+        props: {},
+        children: [],
+        content: [
+          { type: 'link', href: `${link}#ack`, content: [text('My page')] },
+          text(' and '),
+          text('a note', { note: `See [it](${link})` }),
+        ],
+      },
+    ]),
+  });
+  await createElsewhere(server, 'concepts', conceptWith('cpt_mine', 'Mine'));
+  await visit(page, '/tech/concepts/cpt_mine');
+  const inText = page.getByRole('link', { name: 'My page' });
+  for (const mouse of ['left', 'middle'] as const) {
+    const opened = await openedBy(page, () => inText.click({ button: mouse }));
+    await expect(opened.getByRole('heading')).toHaveText('Only mine');
+    await expect(opened).toHaveURL(`${link}#ack`);
+    await opened.close();
+  }
+  await page.getByText('a note').hover();
+  const inNote = page.getByRole('dialog', { name: 'Note on “a note”' });
+  const opened = await openedBy(page, () => inNote.getByRole('link', { name: 'it' }).click());
+  await expect(opened.getByRole('heading')).toHaveText('Only mine');
+  // Whoever copies the link from there has the address of the page.
+  await expect(inText).toHaveAttribute('href', `${link}#ack`);
 });
 
 test('new HTML takes the place of a page only when he says so', async ({ page, browser }) => {
   await openRender(page);
   await drop(page, { 'kafka.html': html('Kafka', 'first') });
+  await makePublic(page, 'Kafka');
   const link = await linkOf(page, 'Kafka');
   const taken = dialog(page, 'There is a page with this link');
 
@@ -131,7 +216,7 @@ test('nothing that was dropped is lost, whatever happens in between', async ({ p
   // Meanwhile, the page was deleted on another computer.
   await server.db.prepare("DELETE FROM render_pages WHERE link = 'redis'").run();
   await taken.getByRole('button', { name: 'Replace' }).click();
-  const waiting = page.getByRole('list', { name: 'Not public yet' });
+  const waiting = page.getByRole('list', { name: 'Not saved yet' });
   await expect(waiting).toContainText('This page does not exist any more');
   await waiting.getByRole('button', { name: 'Try again' }).click();
   await expect(row(page, 'New Redis')).toContainText('/redis');
@@ -144,6 +229,7 @@ test('a page gets another name and link, stays public in the archive, and is gon
 }) => {
   await openRender(page);
   await drop(page, { 'kafka.html': html('Kafka') });
+  await makePublic(page, 'Kafka');
   const earlier = await linkOf(page, 'Kafka');
   await page.getByRole('grid').focus();
   await page.keyboard.press('ArrowDown');
@@ -231,7 +317,7 @@ test.describe('what goes wrong', () => {
 
     await context.setOffline(true);
     await drop(page, { 'kafka.html': html('Kafka') });
-    const waiting = page.getByRole('list', { name: 'Not public yet' });
+    const waiting = page.getByRole('list', { name: 'Not saved yet' });
     await expect(waiting).toContainText('The server is not reachable');
     await context.setOffline(false);
     await waiting.getByRole('button', { name: 'Try again' }).click();
@@ -279,6 +365,7 @@ test.describe('what goes wrong', () => {
     await openRender(page);
     const script = `<script>(${attack.toString()})(${JSON.stringify(baseURL)})</script>`;
     await drop(page, { 'hostile.html': html('Hostile', script) });
+    await makePublic(page, 'Hostile');
     const link = await linkOf(page, 'Hostile');
 
     const hostile = await context.newPage();
@@ -309,8 +396,76 @@ test.describe('what goes wrong', () => {
   });
 });
 
-test('Render lies beside Main and Draft, and each of them keeps its place', async ({ page }) => {
-  await visit(page, '/main/knowledge?peek=concept:cpt_redis');
+test.describe('a hostile page and a private one', () => {
+  // It is refused, and the browser says so.
+  test.use({ allowErrors: /status of 404|Blocked a frame|SecurityError|CORS|ERR_FAILED/ });
+
+  test('it reads nothing of it, although this browser can open it', async ({ page, context }) => {
+    /** Runs in the page. Returns everything that it gets of the other one, in every way that there is. */
+    const attack = async (path: string) => {
+      const until = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
+      const read = (given: Window | null) => given?.document.body.innerText;
+      const attempts: Record<string, () => Promise<unknown>> = {
+        fetch: async () => (await fetch(path, { credentials: 'include' })).text(),
+        cache: async () => (await fetch(path, { cache: 'force-cache' })).text(),
+        request: async () => {
+          const request = new XMLHttpRequest();
+          request.open('GET', path, false);
+          request.send();
+          return request.responseText;
+        },
+        frame: async () => {
+          const frame = document.body.appendChild(document.createElement('iframe'));
+          frame.src = path;
+          await until(700);
+          return read(frame.contentWindow);
+        },
+        window: async () => {
+          const opened = window.open(path);
+          await until(1_200);
+          return read(opened);
+        },
+      };
+      const got: Record<string, unknown> = {};
+      for (const [name, attempt] of Object.entries(attempts)) {
+        got[name] = await attempt().catch((error: Error) => error.name);
+      }
+      return JSON.stringify(got);
+    };
+    await openRender(page);
+    await drop(page, {
+      'salary.html': html('Salary', 'SECRET'),
+      'hostile.html': html('Hostile', '<p>public</p>'),
+      'other.html': html('Other', '<p>private</p>'),
+    });
+    await makePublic(page, 'Hostile');
+    const open = async (title: string) =>
+      openedBy(page, () => row(page, title).getByRole('link').click());
+    const secret = await open('Salary');
+    await expect(secret.getByText('SECRET')).toBeVisible();
+
+    for (const title of ['Hostile', 'Other']) {
+      const hostile = await open(title);
+      const got = await hostile.evaluate(attack, '/salary');
+      expect(got, title).not.toContain('SECRET');
+      expect(got, title).toMatch(/"window":"SecurityError"/);
+    }
+    // He did open it in the window that the page has opened: nobody but he can see that.
+    await expect(context.pages().at(-1)!.getByText('SECRET')).toBeVisible();
+    const cookies = await context.cookies(secret.url());
+    expect(cookies.map(({ path, httpOnly }) => [path, httpOnly])).toEqual([['/salary', true]]);
+  });
+
+  test('a link to a page that is gone says so, and leads to the list', async ({ page }) => {
+    await page.goto('/render#open=kafka');
+    await expect(page.getByText('There is no page with this link any more')).toBeVisible();
+    await page.getByRole('link', { name: 'See all pages' }).click();
+    await expect(page.getByText('No pages yet')).toBeVisible();
+  });
+});
+
+test('Render lies beside Tech and Life, and each of them keeps its place', async ({ page }) => {
+  await visit(page, '/tech/folders/fol_everything?peek=concept:cpt_cache');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
   await expect(page).toHaveURL('/render');
@@ -319,21 +474,21 @@ test('Render lies beside Main and Draft, and each of them keeps its place', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
-  await expect(page).toHaveURL('/main/knowledge?peek=concept:cpt_redis');
+  await expect(page).toHaveURL('/tech/folders/fol_everything?peek=concept:cpt_cache');
   await expect(sidebar(page)).toBeVisible();
 
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Search' }).fill('render');
   await page.getByRole('option', { name: 'Go to Render' }).click();
   await expect(page).toHaveURL('/render#archived');
-  await (await workspaceLink(page, 'Draft')).click();
-  await expect(page).toHaveURL('/draft/boards');
+  await (await workspaceLink(page, 'Life')).click();
+  await expect(page).toHaveURL(/\/life/);
   await (await workspaceLink(page, 'Render')).click();
   await expect(page.getByText('Nothing is archived')).toBeVisible();
 });
 
 test.describe('without a session', () => {
-  test.use({ startWith: 'nothing', allowErrors: /status of 401/ });
+  test.use({ startWith: 'nothing', allowErrors: /status of 401|Asked http:\/\/render\.localhost/ });
 
   test('nobody sees the list before the password', async ({ page, server }) => {
     await page.goto('/render');
@@ -343,5 +498,16 @@ test.describe('without a session', () => {
     await page.getByRole('textbox', { name: 'Password' }).fill('correct horse battery');
     await page.keyboard.press('Enter');
     await expect(page.getByText('No pages yet')).toBeVisible();
+
+    // A link to a private page waits for the password as well.
+    await drop(page, { 'kafka.html': html('Kafka') });
+    await expect(row(page, 'Kafka')).toBeVisible();
+    await page.context().clearCookies();
+    await page.goto('about:blank');
+    await page.goto('/render#open=kafka');
+    await page.getByRole('textbox', { name: 'Password' }).fill('correct horse battery');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading')).toHaveText('Kafka');
+    await expect(page).toHaveURL(/\/kafka$/);
   });
 });

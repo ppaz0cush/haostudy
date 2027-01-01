@@ -65,6 +65,7 @@ const DATABASE_ERRORS: readonly [part: string, code: ErrorCode, message: string]
   ],
   ['FOREIGN KEY constraint', 'inconsistent', 'It refers to something that does not exist'],
   ['UNIQUE constraint failed: render_pages.link', 'link_taken', 'Another page has this link'],
+  ['UNIQUE constraint failed: public_links.link', 'link_taken', 'Another page has this link'],
   ['UNIQUE constraint', 'inconsistent', 'It exists already'],
   // `goOn` in activity/notes.ts
   [

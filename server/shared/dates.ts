@@ -28,20 +28,6 @@ export function textOfDates(filter: DateFilter): string | undefined {
   return filter.type === 'between' ? `${filter.from ?? ''}..${filter.to ?? ''}` : undefined;
 }
 
-const dateField = (what: string) =>
-  z
-    .string()
-    .transform((text, context): DateFilter => {
-      const filter = dateFilterFrom(text.trim());
-      if (filter) return filter;
-      context.addIssue({ code: 'custom', message: FORM_OF_DATES });
-      return z.NEVER;
-    })
-    .optional()
-    .openapi({
-      description: `Only what was ${what} on certain days. 7: within the last 7 days, of which today is the last. 2027-01-01..2027-01-31: from one day to another, both included; one of them can be missing, as in 2027-01-01..`,
-    });
-
 function isTimeZone(name: string): boolean {
   try {
     return Boolean(new Intl.DateTimeFormat('en', { timeZone: name }));
@@ -50,25 +36,21 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-export const datesFilter = {
-  updated: dateField('edited last'),
-  created: dateField('created'),
-  timeZone: z
-    .string()
-    .refine(isTimeZone, 'has to be the name of a time zone, such as Asia/Tokyo')
-    .default('UTC')
-    .meta({
-      description:
-        'Where the user is, such as Asia/Tokyo: `updated` and `created` take the days as they begin and end there. Without it, those of UTC',
-    }),
-};
+export const timeZoneField = z
+  .string()
+  .refine(isTimeZone, 'has to be the name of a time zone, such as Asia/Tokyo')
+  .default('UTC')
+  .meta({
+    description:
+      'Where the user is, such as Asia/Tokyo: every filter with days takes them as they begin and end there. Without it, those of UTC',
+  });
 
 const DAY = 86_400_000;
 /** The database compares dates as texts, and a year with five digits would come first. */
 const LAST_MOMENT = Date.parse('9999-12-31T23:59:59.999Z');
 
 /** In Sweden, a date is written as here: "2027-01-31". */
-const dayAt = (moment: number, timeZone: string) =>
+export const dayAt = (moment: number, timeZone: string) =>
   new Date(moment).toLocaleDateString('sv', { timeZone });
 
 /** How much later the clocks there are than those of UTC. */
@@ -106,16 +88,3 @@ export function isWithin(
       : []),
   ];
 }
-
-export const hasDates = ({
-  updated,
-  created,
-  timeZone,
-}: {
-  updated?: DateFilter | undefined;
-  created?: DateFilter | undefined;
-  timeZone: string;
-}): Condition[] => [
-  ...isWithin('t.updated_at', updated, timeZone),
-  ...isWithin('t.created_at', created, timeZone),
-];

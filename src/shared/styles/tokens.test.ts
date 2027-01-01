@@ -1,13 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { COLORS, FORMER_TEXT_COLORS } from '@/domain';
 
 type Rgb = readonly [number, number, number];
 
 const css = readFileSync(new URL('tokens.css', import.meta.url), 'utf8');
 
-function tokensOf(selector: string): (name: string) => { rgb: Rgb; alpha: number } {
+const blockOf = (selector: string): string => {
   const start = css.indexOf(`${selector} {`);
-  const block = css.slice(start, css.indexOf('}', start));
+  return css.slice(start, css.indexOf('}', start));
+};
+
+function tokensOf(selector: string): (name: string) => { rgb: Rgb; alpha: number } {
+  const block = blockOf(selector);
   return (name) => {
     const value = new RegExp(`--${name}: oklch\\(([^)]+)\\)`).exec(block)?.[1];
     const [lightness, chroma, hue, percent = 100] = (value ?? '').match(/[\d.]+/g)!.map(Number);
@@ -50,6 +55,22 @@ function contrast(one: Rgb, other: Rgb): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
+const TEXT_COLORS = [...COLORS, ...FORMER_TEXT_COLORS];
+
+/** A color that can be chosen, as letters (`word`) or behind them (`bg`). */
+function colorsOf(selector: string): (name: string, part: 'word' | 'bg') => Rgb {
+  const block = blockOf(selector);
+  const numberIn = (text: string, before: string) =>
+    Number(new RegExp(`${before}([\\d.]+)`).exec(text)?.[1]);
+  return (name, part) => {
+    const [, chroma, hue] = new RegExp(`--${name}: oklch\\([\\d.]+ ([\\d.]+) ([\\d.]+)\\)`).exec(
+      css,
+    )!;
+    const strength = numberIn(block, `--tone-${part}-c: `);
+    return toRgb(numberIn(block, `--tone-${part}-l: `), Number(chroma) * strength, Number(hue));
+  };
+}
+
 describe.each([
   ['light', ':root'],
   ['dark', "[data-theme='dark']"],
@@ -73,4 +94,55 @@ describe.each([
     expect(tooWeak('accent', ['hover', 'accent-soft'])).toEqual([]);
     expect(tooWeak('danger', ['active', 'danger-soft'])).toEqual([]);
   });
+
+  it('can words of a page be read in every color, on every color, in boxes and in tables', () => {
+    const color = colorsOf(selector);
+    const page = token('bg').rgb;
+    const backgrounds: [string, Rgb][] = [
+      ['the page', page],
+      ['the head of a table', mix(token('hover'), page)],
+      ...TEXT_COLORS.map((name): [string, Rgb] => [name, color(name, 'bg')]),
+      // As `.doc-callout` in document.css.
+      ...TEXT_COLORS.map((name): [string, Rgb] => [
+        `a box in ${name}`,
+        mix({ rgb: color(name, 'bg'), alpha: 0.65 }, page),
+      ]),
+    ];
+    const letters: [string, Rgb][] = [
+      ...['fg', 'fg-muted', 'accent'].map((name): [string, Rgb] => [name, token(name).rgb]),
+      ...TEXT_COLORS.map((name): [string, Rgb] => [name, color(name, 'word')]),
+    ];
+    const weak = letters.flatMap(([text, rgb]) =>
+      backgrounds.flatMap(([background, behind]) => {
+        const ratio = contrast(rgb, behind);
+        return ratio >= 4.5 ? [] : [`${text} on ${background}: ${ratio.toFixed(2)}`];
+      }),
+    );
+    expect(weak).toEqual([]);
+  });
+});
+
+it('has every color wherever the words of a page are shown', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const places = {
+    'document.css': [read('../../features/documents/document.css'), '--doc-text-', '--doc-mark-'],
+    'editor-theme.css': [
+      read('../../features/documents/editor-theme.css'),
+      'var(--doc-text-',
+      'var(--doc-mark-',
+    ],
+    'tools/backup/pages/style.css': [
+      read('../../../tools/backup/pages/style.css'),
+      '--text-',
+      '--mark-',
+    ],
+  };
+  const missing = Object.entries(places).flatMap(([place, [text, ...beginnings]]) =>
+    beginnings.flatMap((beginning) =>
+      TEXT_COLORS.filter((name) => !text!.includes(`${beginning}${name}`)).map(
+        (name) => `${place}: ${beginning}${name}`,
+      ),
+    ),
+  );
+  expect(missing).toEqual([]);
 });

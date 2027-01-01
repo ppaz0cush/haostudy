@@ -1,5 +1,5 @@
 import type { RestoreResult, TrashEntry } from '@/data';
-import type { CollectionName } from '@/domain';
+import { onOneLine, type CollectionName } from '@/domain';
 import { capitalize, plural } from '@/shared/lib/format';
 
 type Counts = Partial<Record<CollectionName, number>>;
@@ -7,28 +7,22 @@ type Counts = Partial<Record<CollectionName, number>>;
 /** Singular and plural, in the order in which they are named. */
 export const NOUNS: Record<CollectionName, [string, string]> = {
   concepts: ['concept', 'concepts'],
-  questions: ['question', 'questions'],
-  boards: ['board', 'boards'],
   topics: ['topic', 'topics'],
-  subpages: ['page', 'pages'],
-  relationshipTypes: ['kind of connection', 'kinds of connection'],
-  savedViews: ['view', 'views'],
-  templates: ['template', 'templates'],
-  relationships: ['connection', 'connections'],
-  boardFrames: ['frame', 'frames'],
-  boardNodes: ['place on a board', 'places on boards'],
-  questionReviews: ['review', 'reviews'],
-  attempts: ['attempt', 'attempts'],
+  relationshipTypes: ['kind of line', 'kinds of line'],
+  relationships: ['line', 'lines'],
+  fields: ['field', 'fields'],
+  choices: ['choice', 'choices'],
+  folders: ['folder', 'folders'],
+  tableViews: ['table view', 'table views'],
+  practiceResults: ['result', 'results'],
 };
 const TABLES = Object.keys(NOUNS) as CollectionName[];
-/** What belongs to something else. Connections, attempts, frames and views can also be deleted on their own. */
+/** What belongs to something else. Most of it can also be deleted on its own. */
 const BELONGINGS: readonly CollectionName[] = [
   'relationships',
-  'boardFrames',
-  'boardNodes',
-  'questionReviews',
-  'attempts',
-  'savedViews',
+  'choices',
+  'tableViews',
+  'practiceResults',
 ];
 
 /** For example "a, b and c". */
@@ -43,7 +37,7 @@ const partsOf = (counts: Counts, tables = TABLES): string[] =>
 
 /** For example “Kafka”, “Redis” and 3 more. */
 export function entryTitle({ items, itemCount }: Pick<TrashEntry, 'items' | 'itemCount'>): string {
-  const names = items.map(({ name }) => `“${name || 'Untitled'}”`);
+  const names = items.map(({ name }) => `“${onOneLine(name) || 'Untitled'}”`);
   const more = itemCount - items.length;
   return sayAll(more > 0 ? [...names, `${more.toLocaleString('en')} more`] : names);
 }
@@ -57,14 +51,11 @@ export function describeEntry(entry: TrashEntry): string {
     kind && BELONGINGS.includes(kind) ? table === kind : !BELONGINGS.includes(table);
 
   const own = partsOf(deleted, TABLES.filter(isOwn));
-  const places = deleted.boardNodes ?? 0;
-  const isBoard = kinds.has('boards') && places > 0;
   const belongings = [
-    ...(texts > 0 ? [texts === 1 ? 'its text' : plural(texts, 'text')] : []),
-    ...(isBoard ? [`the places of ${plural(places, 'concept')}`] : []),
+    ...(texts > 0 ? [texts === 1 ? 'its page' : plural(texts, 'page')] : []),
     ...partsOf(
       deleted,
-      TABLES.filter((table) => !isOwn(table) && !(isBoard && table === 'boardNodes')),
+      TABLES.filter((table) => !isOwn(table)),
     ),
   ];
   if (items.some(({ isBack }) => isBack)) {
@@ -72,18 +63,19 @@ export function describeEntry(entry: TrashEntry): string {
     return `${what}, still missing: ${sayAll([...own, ...belongings])}`;
   }
 
-  const isPage = kinds.has('subpages');
-  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes');
-  // That a connection was hidden on a board is not worth mentioning, unlike the topic or the page of a board.
+  const isLabel = kinds.has('topics') || kinds.has('relationshipTypes') || kinds.has('choices');
   const links = partsOf(
     changed,
-    TABLES.filter((table) => table !== 'boards' || isLabel || isPage),
+    TABLES.filter((table) => !(table === 'topics' && kinds.has('topics'))),
   );
-  const verb = isLabel ? 'used by' : isPage ? 'for' : 'linked from';
+  // They have moved one step up when it was deleted.
+  const below = kinds.has('topics') ? (changed.topics ?? 0) : 0;
+  const verb = isLabel ? 'used by' : 'linked from';
   return capitalize(
     [
       itemCount === 1 && kind ? NOUNS[kind][0] : sayAll(own),
       ...(belongings.length > 0 ? [`with ${sayAll(belongings)}`] : []),
+      ...(below > 0 ? [`with ${plural(below, 'topic')} below it, which stayed`] : []),
       ...(links.length > 0 ? [`${verb} ${sayAll(links)}`] : []),
     ].join(', '),
   );

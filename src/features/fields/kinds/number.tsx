@@ -1,0 +1,21 @@
+import { Hash } from 'lucide-react';
+import type { FieldKind } from '../field-kind';
+import { openValueInput } from '../ValueInput';
+
+export const NUMBER: FieldKind = {
+  holds: 'number',
+  label: 'Number',
+  icon: Hash,
+  Value: ({ value }) => (
+    <span className="truncate tabular-nums">
+      {Number(value).toLocaleString('en', { maximumFractionDigits: 20 })}
+    </span>
+  ),
+  edit: (anchor, { field, value, onChange }) =>
+    openValueInput(anchor, {
+      type: 'number',
+      label: field.name,
+      value: String(value.get() ?? ''),
+      onChange: (text) => onChange(text === '' ? undefined : Number(text)),
+    }),
+};

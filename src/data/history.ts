@@ -1,41 +1,22 @@
-import type { ContentTable, ContentVersions, StoredRecords } from '@/contract';
-import {
-  documentIdFor,
-  updateAttempt,
-  updateConcepts,
-  updateQuestions,
-  updateTemplate,
-  type CollectionName,
-  type DrawingContent,
-  type Id,
-  type TextCollection,
-} from '@/domain';
-import { getCachedDocument, loadDocument, replaceDocument, saveDocument } from './documents';
+import type {
+  ContentTable,
+  ContentVersions,
+  DrawingThen,
+  PageChoice,
+  StoredRecords,
+} from '@/contract';
+import { documentIdFor, type CollectionName, type DrawingContent, type Id } from '@/domain';
 import { getCachedDrawing, reserveDrawing, restoreDrawing } from './drawings';
 import { useEntities } from './entity-store';
 import type { RecordStates } from './gateway/history';
 import { getGateway, persistence } from './persistence';
-import { readContent } from './read-content';
 import { checkNow } from './sync';
-import { transact } from './transactions';
 
 const history = () => getGateway().history;
 
-/** What has a text of its own. */
-export type TextOwner = {
-  collection: TextCollection;
-  id: Id;
-};
-
-/** The text of a concept, question, attempt or template. The id follows from the owner, even when it does not know its text any more. */
-export function textIdOf({ collection, id }: TextOwner): Id {
-  const state = useEntities.getState();
-  const known =
-    collection === 'questions'
-      ? state.questions.get(id)?.answerDocumentId
-      : state[collection].get(id)?.documentId;
-  return known ?? documentIdFor(id);
-}
+/** The page of a concept. The id follows from the concept, even when it does not know its page any more. */
+export const textIdOf = (conceptId: Id): Id =>
+  useEntities.getState().concepts.get(conceptId)?.documentId ?? documentIdFor(conceptId);
 
 /** The versions of a text or drawing. What this tab has just written is the present one. */
 export async function readVersions(table: ContentTable, id: Id): Promise<ContentVersions> {
@@ -59,24 +40,53 @@ export async function readHistory<K extends CollectionName>(
   return history().readHistory(collection, id, before);
 }
 
+/** How the drawings of a page were when it had this earlier text. */
+export const readDrawingsThen = (conceptId: Id, revision: number): Promise<DrawingThen[]> =>
+  history().readDrawingsThen(textIdOf(conceptId), revision);
+
 /**
- * Puts an earlier text in the place of the present one, which becomes a version itself. Fails when the present text
- * cannot be loaded or saved, because then there would be no way back. Returns how to undo it.
+ * Brings back an earlier text with its drawings as they were at that time. The server does it in one step, and what was there becomes a version. Fails when something of it is not saved yet, or while
+ * somebody has one of the drawings open, because a drawing is only saved as a whole. Returns how to undo it, which fails when the page was changed since; undefined when nothing was replaced.
  */
-export async function restoreText(owner: TextOwner, revision: number): Promise<() => void> {
-  const id = textIdOf(owner);
-  const { blocks } = await readVersion('documents', id, revision);
-  await secure('documents', id);
-  const stored = await readContent('documents', id);
-  await loadDocument(id);
-  const present = getCachedDocument(id);
-  if (stored && !present) throw new Error('The present text could not be loaded.');
-  replaceDocument(id, blocks);
-  link(owner, id);
-  return () => saveDocument(id, present?.blocks ?? [], blocks);
+export async function restorePage(
+  conceptId: Id,
+  revision: number,
+): Promise<(() => Promise<void>) | undefined> {
+  const goTo = (choice: PageChoice, drawingIds: readonly Id[]) =>
+    withReserved(drawingIds, async () => {
+      await secure('documents', textIdOf(conceptId));
+      for (const id of drawingIds) await secure('drawings', id);
+      const { undo } = await history().restorePage(conceptId, choice);
+      await checkNow();
+      return undo;
+    });
+  const then = await readDrawingsThen(conceptId, revision);
+  const changing = then.flatMap((drawing) => (drawing.revision === null ? [] : drawing.id));
+  const undo = await goTo({ revision }, changing);
+  if (!undo) return undefined;
+  return async () => {
+    await goTo(undo, undo.drawings?.map(({ id }) => id) ?? []);
+  };
 }
 
-/** Like `restoreText`. Fails also while somebody has the drawing open, because a drawing is only saved as a whole. */
+/** Runs something while nobody can draw in these. */
+async function withReserved<T>(ids: readonly Id[], run: () => Promise<T>): Promise<T> {
+  const releases: (() => void)[] = [];
+  try {
+    for (const id of ids) {
+      const release = await reserveDrawing(id);
+      if (!release) throw new Error(OPEN_ELSEWHERE);
+      releases.push(release);
+    }
+    return await run();
+  } finally {
+    for (const release of releases) release();
+  }
+}
+
+const OPEN_ELSEWHERE = 'One of its drawings is open in another tab. Close it there first.';
+
+/** The same for a single drawing. */
 export async function restoreDrawingVersion(
   id: Id,
   revision: number,
@@ -110,31 +120,6 @@ async function secure(table: ContentTable, id: Id): Promise<void> {
   if (persistence.get(table, id)) {
     throw new Error(
       'Your latest changes are not saved yet and would be lost. Try again when they are.',
-    );
-  }
-}
-
-/** A concept that lost its text, for example because its last undo came too late, gets it back this way. */
-function link({ collection, id }: TextOwner, documentId: Id): void {
-  const { attempts, concepts, questions, templates } = useEntities.getState();
-  if (collection === 'concepts' && concepts.get(id)?.documentId === null) {
-    transact({ label: 'Write document', undoable: false }, (tx) =>
-      updateConcepts(tx, [id], { documentId }),
-    );
-  }
-  if (collection === 'questions' && questions.get(id)?.answerDocumentId === null) {
-    transact({ label: 'Write answer', undoable: false }, (tx) =>
-      updateQuestions(tx, [id], { answerDocumentId: documentId }),
-    );
-  }
-  if (collection === 'attempts' && attempts.get(id)?.documentId === null) {
-    transact({ label: 'Write attempt', undoable: false }, (tx) =>
-      updateAttempt(tx, id, { documentId }),
-    );
-  }
-  if (collection === 'templates' && templates.get(id)?.documentId === null) {
-    transact({ label: 'Write template', undoable: false }, (tx) =>
-      updateTemplate(tx, id, { documentId }),
     );
   }
 }

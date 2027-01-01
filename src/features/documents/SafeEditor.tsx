@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { unknownContent } from '@/domain';
 import { BlockEditor, type BlockEditorProps } from './BlockEditor';
 import { DocumentReader } from './DocumentReader';
+import { findMissingBlocks } from './page-blocks';
 
 const names = new Intl.ListFormat('en-GB');
 
@@ -12,7 +13,7 @@ const names = new Intl.ListFormat('en-GB');
  */
 export default function SafeEditor(props: BlockEditorProps) {
   const blocks = props.stored ?? [];
-  const unknown = unknownContent(blocks);
+  const unknown = [...unknownContent(blocks), ...findMissingBlocks(blocks)];
   if (unknown.length === 0) return <BlockEditor {...props} />;
   return (
     <>

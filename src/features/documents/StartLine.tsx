@@ -1,13 +1,13 @@
 import { useEditorState } from '@blocknote/react';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
-import { useNavigate } from 'react-router';
-import { selectTemplates, useEntities } from '@/data';
-import type { Template } from '@/domain';
-import { routes } from '@/navigation';
+import { useEntities } from '@/data';
+import type { Id, Tx } from '@/domain';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate, isUntouched } from './insert-template';
+import { selectStartingTexts, type StartingText } from './starting-texts';
+import type { TextSteps } from './text-steps';
 
 /** As many as are read at a glance. The others are in the menu. */
 const MAX_SHOWN = 5;
@@ -20,22 +20,27 @@ const BUTTON = 'min-w-0 truncate rounded px-1 hover:bg-hover hover:text-fg';
  */
 export function StartLine({
   editor,
+  steps,
+  pageOf,
   onStart,
   ref,
 }: {
   editor: DocumentEditor;
-  onStart?: ((template: Template) => void) | undefined;
+  steps: TextSteps;
+  pageOf: Id;
+  onStart?: ((tx: Tx, template: StartingText) => void) | undefined;
   ref: Ref<HTMLDivElement>;
 }) {
-  const navigate = useNavigate();
-  const templates = useEntities(selectTemplates)
+  const templates = useEntities(selectStartingTexts)
     .filter(({ documentId }) => documentId !== null)
     .map((template) => ({
       id: template.id,
       name: template.name,
       onStart: () =>
-        void insertTemplate(editor, template).then((isDone) => {
-          if (isDone) onStart?.(template);
+        void insertTemplate(editor, template, {
+          steps,
+          pageOf,
+          also: (tx) => onStart?.(tx, template),
         }),
     }));
   const isShown = useEditorState({ editor, selector: () => isUntouched(editor), on: 'change' });
@@ -57,26 +62,25 @@ export function StartLine({
           </button>
         </Fragment>
       ))}
-      <button
-        type="button"
-        aria-label="More templates"
-        title="More templates"
-        className={BUTTON}
-        onClick={(event) =>
-          openMenu(event.currentTarget, [
-            ...templates.slice(MAX_SHOWN).map((template) => ({
-              label: template.name,
-              onSelect: template.onStart,
-            })),
-            {
-              label: 'Edit templates…',
-              onSelect: () => void navigate(routes.settings('templates')),
-            },
-          ])
-        }
-      >
-        <Ellipsis size={14} aria-hidden />
-      </button>
+      {templates.length > MAX_SHOWN && (
+        <button
+          type="button"
+          aria-label="More templates"
+          title="More templates"
+          className={BUTTON}
+          onClick={(event) =>
+            openMenu(
+              event.currentTarget,
+              templates.slice(MAX_SHOWN).map((template) => ({
+                label: template.name,
+                onSelect: template.onStart,
+              })),
+            )
+          }
+        >
+          <Ellipsis size={14} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

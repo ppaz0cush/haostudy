@@ -11,14 +11,7 @@
   // The files of the app do not go through the server. Whatever is no file does, see `sendPage` in server/app.ts.
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*",
-      "/draft/api/*",
-      "/wiki/api/*",
-      "/mcp",
-      "/oauth/*",
-      "/.well-known/*",
-    ],
+    "run_worker_first": ["/api/*", "/life/api/*", "/mcp", "/oauth/*", "/.well-known/*"],
   },
   "d1_databases": [
     {
@@ -26,9 +19,8 @@
       "database_name": "haostudy",
       // A release puts in the id of the real database, see tools/release/configuration.ts.
       "database_id": "00000000-0000-0000-0000-000000000000",
-      // Decides about the name of the file with the user's data on this computer. Another id is another, empty
-      // database, so this one never changes. tests/tools/start.test.ts knows it as well.
-      "preview_database_id": "00000000-0000-0000-0000-000000000000",
+      // Decides about the name of the file with the data on a computer. Another id is another, empty database.
+      "preview_database_id": "ee6a8dd6-8f40-4fe1-8a33-d15d81f4ed68",
       "migrations_dir": "server/migrations",
     },
   ],

@@ -19,7 +19,14 @@ export const wranglerWith =
         process.execPath,
         [PROGRAM, ...args, '--config', configuration],
         {
-          env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
+          env: {
+            ...process.env,
+            CI: 'true',
+            NO_COLOR: '1',
+            WRANGLER_SEND_METRICS: 'false',
+            // Otherwise, a file in the home folder has every answer, with what he has written and the hash of his password.
+            WRANGLER_WRITE_LOGS: 'false',
+          },
           maxBuffer: 64 * 1024 * 1024,
         },
       );

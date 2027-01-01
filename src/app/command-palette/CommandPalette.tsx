@@ -4,27 +4,22 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { createStore, useStore } from 'zustand';
-import {
-  readSearchDefault,
-  useEntities,
-  useItemsOnBoards,
-  useSearchDefault,
-  type ItemsOnBoards,
-} from '@/data';
+import { useEntities } from '@/data';
 import {
   EMPTY_SEARCH_FILTER,
-  isSameSearch,
   isSearchFiltered,
   narrowsSearch,
+  withAllBelow,
   type SearchFilter,
 } from '@/domain';
 import { plural } from '@/shared/lib/format';
-import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
+import { keyOf, SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Loading } from '@/shared/ui/feedback';
@@ -33,35 +28,45 @@ import { ResultRow, type Result } from './ResultRow';
 import { useTextResults, useTitleResults } from './results';
 import { useTextSearch, type TextSearch } from './text-search';
 
+/** What to do with a result, and whether in a tab of its own. */
+interface Choice {
+  what: 'run' | 'explore';
+  newTab: boolean;
+}
+
+/** With a topic, everything below it is meant as well. The same object until something changes, because the texts are asked for again when it does. */
+function useWholeTopics(filter: SearchFilter): SearchFilter {
+  const topics = useEntities((state) => state.topics);
+  return useMemo(
+    () =>
+      filter.topicIds.length > 0
+        ? { ...filter, topicIds: [...withAllBelow(topics.values(), filter.topicIds)] }
+        : filter,
+    [topics, filter],
+  );
+}
+
 /** Finds everything by name, then by what is written in it, and runs commands. Filters leave out what somebody does not look for. */
 export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const [input, setInput] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   // Closing the search forgets them.
-  const [filters] = useState(() =>
-    createStore<SearchFilter>(() => readSearchDefault()?.filters ?? EMPTY_SEARCH_FILTER),
-  );
-  const filter = useStore(filters);
-  const preset = useSearchDefault();
+  const [filters] = useState(() => createStore<SearchFilter>(() => EMPTY_SEARCH_FILTER));
+  const filter = useWholeTopics(useStore(filters));
   const listId = useId();
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // Typing stays responsive while results for a large workspace are ranked.
   const query = useDeferredValue(input.trim());
-  const onBoards = useItemsOnBoards(filter.boardIds);
   const { results: titles, total } = useTitleResults({
     query,
     filter,
-    onBoards: onBoards.ids,
-    // Whoever begins with a template every time has not left the commands out just now.
-    hasCommands:
-      !narrowsSearch(filter) || (preset !== null && isSameSearch(filter, preset.filters)),
+    hasCommands: !narrowsSearch(filter),
   });
   const texts = useTextSearch(query, filter);
   const inTexts = useTextResults(texts, titles);
-  // Those in texts arrive later, so they come last: nothing that somebody has seen already may move. For the same reason, there is
-  // nothing to see before it is known what is on the boards.
-  const results = onBoards.isLoading ? [] : [...titles, ...inTexts];
+  // Those in texts arrive later, so they come last: nothing that somebody has seen already may move.
+  const results = [...titles, ...inTexts];
   const index = Math.max(
     0,
     results.findIndex(({ id }) => id === activeId),
@@ -71,23 +76,24 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     list.current?.children[index]?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
-  const run = (result: Result | undefined, newTab: boolean) => {
-    if (!result) return;
+  const choose = (result: Result | undefined, { what, newTab }: Choice) => {
+    const action = result?.[what];
+    if (!action) return;
     onClose();
     // Let the dialog return the focus first; the action may move it again.
-    setTimeout(() => result.run(newTab));
+    setTimeout(() => action(newTab));
   };
 
-  const isCurrent = query === input.trim() && !onBoards.isLoading;
+  const isCurrent = query === input.trim();
   /**
    * Enter was pressed while the list was still that of the words before, or not there yet. The first one there is something else, such as a command. It
    * counts once, and only for what was asked for at that moment: otherwise, something would open much later without a key.
    */
-  const early = useRef<{ newTab: boolean }>(null);
+  const early = useRef<Choice>(null);
   const runEarly = useEffectEvent(() => {
-    const enter = early.current;
+    const choice = early.current;
     early.current = null;
-    if (enter) run(results[index], enter.newTab);
+    if (choice) choose(results[index], choice);
   });
   useEffect(() => {
     if (isCurrent) runEarly();
@@ -137,9 +143,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               setActiveId(next?.id ?? null);
             } else if (event.key === 'Enter') {
               event.preventDefault();
-              const newTab = event.ctrlKey || event.metaKey;
-              if (isCurrent) run(results[index], newTab);
-              else early.current = { newTab };
+              const isExplore = keyOf(event.nativeEvent) === SHORTCUTS.exploreResult.keys;
+              const choice: Choice = {
+                what: isExplore ? 'explore' : 'run',
+                newTab: event.ctrlKey || event.metaKey,
+              };
+              if (isCurrent) choose(results[index], choice);
+              else early.current = choice;
             }
           }}
           className="h-11 min-w-0 flex-1 bg-transparent text-lg outline-none"
@@ -163,13 +173,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
                 result={result}
                 isActive={position === index}
                 onActivate={() => setActiveId(result.id)}
-                onChoose={(newTab) => run(result, newTab)}
+                onChoose={(newTab) => choose(result, { what: 'run', newTab })}
+                onExplore={(newTab) => choose(result, { what: 'explore', newTab })}
               />
             </div>
           ))}
         </div>
-        {onBoards.isLoading && <Loading label="Loading what is on the board…" className="p-4" />}
-        {results.length === 0 && !onBoards.isLoading && onBoards.failed.length === 0 && (
+        {results.length === 0 && (
           <NothingFound
             query={query}
             texts={texts}
@@ -177,7 +187,6 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
           />
         )}
       </div>
-      <UnknownBoards {...onBoards} />
       {texts?.problem && <Status>Texts cannot be searched now. {texts.problem}</Status>}
       {total !== null && results.length > 0 && <Status>{plural(total, 'result')} in all</Status>}
     </Dialog>
@@ -206,23 +215,6 @@ function NothingFound({ query, texts, onSearchEverything }: NothingFoundProps) {
         Search everything
       </Button>
     </div>
-  );
-}
-
-/** Without a connection, nobody knows what is on a board that is a drawing. */
-function UnknownBoards({ failed, retry }: Pick<ItemsOnBoards, 'failed' | 'retry'>) {
-  const boards = useEntities((state) => state.boards);
-  if (failed.length === 0) return null;
-  const names = failed.map((id) => `“${boards.get(id)?.name}”`).join(', ');
-  return (
-    <Status>
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        What is on {names} could not be loaded, so it cannot be used as a filter now.
-      </span>
-      <Button size="sm" onClick={retry}>
-        Try again
-      </Button>
-    </Status>
   );
 }
 

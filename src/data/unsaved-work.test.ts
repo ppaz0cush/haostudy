@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createTopic,
   deleteConcepts,
-  deleteQuestions,
   deleteTopic,
   markdownToBlocks,
-  recordReview,
+  QUESTION_TYPE_ID,
+  recordResult,
   updateConcepts,
-  updateQuestions,
   type Concept,
   type Tx,
 } from '@/domain';
@@ -19,12 +18,12 @@ import { openZip } from './zip';
 beforeEach(resetBrowser);
 
 const act = <T>(app: App, change: (tx: Tx) => T): T => app.transact({ label: 'Change' }, change);
-const describeConcept = (app: App, id: string, description: string) =>
-  act(app, (tx) => updateConcepts(tx, [id], { description }));
+const describeConcept = (app: App, id: string, missed: string) =>
+  act(app, (tx) => updateConcepts(tx, [id], { missed }));
 
 /** Everything that the server or this browser still knows, with the history and the trash. */
 const isKnown = async (text: string): Promise<boolean> => {
-  const tables = ['concepts', 'questions', 'documents', 'changes'];
+  const tables = ['concepts', 'concepts', 'documents', 'changes'];
   const rows = await Promise.all(tables.map((table) => runSql(`SELECT * FROM ${table}`)));
   return JSON.stringify([rows, Object.entries(localStorage)]).includes(text);
 };
@@ -83,7 +82,7 @@ it('is not called safe when this browser has no space for it, and can be downloa
   app.control.isOffline = true;
   app.place.computer.storage.limit(1000);
   app.addConcept('Short');
-  const { id } = app.addConcept('Long', { description: 'Nowhere else. '.repeat(200) });
+  const { id } = app.addConcept('Long', { missed: 'Nowhere else. '.repeat(200) });
   const url = app.addAttachment(new File(['png'], 'diagram.png', { type: 'image/png' }));
   await app.persistence.flush();
   expect(app.useSaveStatus.getState()).toMatchObject({ phase: 'error', isSecured: false });
@@ -107,8 +106,8 @@ it('is announced when this version cannot read it', async () => {
   const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
   const at = new Date().toISOString();
   const newer = { version: 99, workspaceId, entries: [{ table: 'x', id: '1', at }], lost: [] };
-  localStorage.setItem('haostudy:journal:newer', JSON.stringify(newer));
-  localStorage.setItem('haostudy:journal:damaged', '{');
+  localStorage.setItem('haostudy:changes:newer', JSON.stringify(newer));
+  localStorage.setItem('haostudy:changes:damaged', '{');
   close(app);
   const next = await openApp();
   expect(next.useUnreadable.getState().count).toBe(2);
@@ -118,27 +117,30 @@ describe('something that is deleted before it was saved', () => {
   it('is in the trash', async () => {
     const app = await openApp();
     app.control.isOffline = true;
-    const { id } = app.addQuestion('How does ZGC work?', { note: 'An hour of notes' });
-    act(app, (tx) => recordReview(tx, id, 4));
-    act(app, (tx) => deleteQuestions(tx, [id]));
+    const { id } = app.addConcept('How does ZGC work?', {
+      typeId: QUESTION_TYPE_ID,
+      missed: 'An hour of notes',
+    });
+    act(app, (tx) => recordResult(tx, id, 'good'));
+    act(app, (tx) => deleteConcepts(tx, [id]));
     app.control.isOffline = false;
     await app.persistence.flush();
 
     const { entries } = await app.readTrash();
     expect(entries).toMatchObject([{ items: [{ name: 'How does ZGC work?' }] }]);
     await app.restoreFromTrash(entries[0]!.step, 'Restore');
-    const { questions, questionReviews } = app.useEntities.getState();
-    expect(questions.get(id)).toMatchObject({ note: 'An hour of notes', reviewCount: 1 });
-    expect(questionReviews.size).toBe(1);
+    const { concepts, practiceResults } = app.useEntities.getState();
+    expect(concepts.get(id)).toMatchObject({ missed: 'An hour of notes', practiceCount: 1 });
+    expect(practiceResults.size).toBe(1);
   });
 
   it('comes back with its latest edits, and the version before them stays in the history', async () => {
     const app = await openApp();
-    const { id } = app.addQuestion('ZGC', { note: 'First version' });
+    const { id } = app.addConcept('ZGC', { typeId: QUESTION_TYPE_ID, missed: 'First version' });
     await app.persistence.flush();
     app.control.isOffline = true;
-    act(app, (tx) => updateQuestions(tx, [id], { note: 'An hour of notes' }));
-    act(app, (tx) => deleteQuestions(tx, [id]));
+    act(app, (tx) => updateConcepts(tx, [id], { missed: 'An hour of notes' }));
+    act(app, (tx) => deleteConcepts(tx, [id]));
     close(app);
 
     // Also after the tab was closed.
@@ -146,7 +148,7 @@ describe('something that is deleted before it was saved', () => {
     await next.persistence.flush();
     const { entries } = await next.readTrash();
     await next.restoreFromTrash(entries[0]!.step, 'Restore');
-    expect(next.useEntities.getState().questions.get(id)?.note).toBe('An hour of notes');
+    expect(next.useEntities.getState().concepts.get(id)?.missed).toBe('An hour of notes');
     expect(await isKnown('First version')).toBe(true);
   });
 
@@ -165,7 +167,7 @@ describe('something that is deleted before it was saved', () => {
     const { entries } = await app.readTrash();
     const { step } = entries.find(({ items }) => items.some(({ name }) => name === 'ZGC'))!;
     await app.restoreFromTrash(step, 'Restore');
-    expect(app.useEntities.getState().concepts.get(id)?.description).toBe('An hour of notes');
+    expect(app.useEntities.getState().concepts.get(id)?.missed).toBe('An hour of notes');
   });
 
   it('comes back with what another tab had written into it', async () => {
@@ -183,7 +185,7 @@ describe('something that is deleted before it was saved', () => {
     await next.persistence.flush();
     const { entries } = await next.readTrash();
     await next.restoreFromTrash(entries[0]!.step, 'Restore');
-    expect(next.useEntities.getState().concepts.get(id)?.description).toBe('From the first tab');
+    expect(next.useEntities.getState().concepts.get(id)?.missed).toBe('From the first tab');
   });
 
   it('is told to other tabs like any other change, and none of them has to load everything again', async () => {
@@ -228,7 +230,7 @@ describe('an edit that is overruled', () => {
 
     const next = await openApp();
     await next.persistence.flush();
-    expect(next.useEntities.getState().concepts.get(id)?.description).toBe('From the second tab');
+    expect(next.useEntities.getState().concepts.get(id)?.missed).toBe('From the second tab');
     expect(await isKnown('From the first tab')).toBe(true);
   });
 
@@ -259,7 +261,7 @@ describe('an edit that is overruled', () => {
     describeConcept(a, concept.id, 'From the first tab');
     act(b, (tx) => updateConcepts(tx, [concept.id], { title: 'From the second tab' }));
     close(a, b);
-    await editElsewhere(a, concept, { title: 'Later', description: 'Later' });
+    await editElsewhere(a, concept, { title: 'Later', missed: 'Later' });
 
     const next = await openApp();
     await next.persistence.flush();
@@ -274,7 +276,7 @@ describe('an edit that is overruled', () => {
     await app.persistence.flush();
     app.control.isOffline = true;
     describeConcept(app, concept.id, 'Overruled');
-    await editElsewhere(app, concept, { description: 'Later' });
+    await editElsewhere(app, concept, { missed: 'Later' });
     app.control.isOffline = false;
     await app.checkNow();
     await runSql(
@@ -294,7 +296,7 @@ describe('an edit that is overruled', () => {
     await app.persistence.flush();
     app.control.isOffline = true;
     describeConcept(app, concept.id, 'Overruled');
-    await editElsewhere(app, concept, { description: 'Later' });
+    await editElsewhere(app, concept, { missed: 'Later' });
     app.control.isOffline = false;
     await app.checkNow();
     expect(app.persistence.pending()).toEqual([]);
@@ -372,12 +374,12 @@ describe('a deletion that waited in a closed tab', () => {
 
 it('a question that is restored has the review that another computer had added', async () => {
   const a = await openApp();
-  const { id } = a.addQuestion('What is Redis?');
+  const { id } = a.addConcept('What is Redis?', { typeId: QUESTION_TYPE_ID });
   await a.persistence.flush();
   const b = await openApp({ on: 2 });
   a.control.isOffline = true;
-  act(a, (tx) => deleteQuestions(tx, [id]));
-  act(b, (tx) => recordReview(tx, id, 4));
+  act(a, (tx) => deleteConcepts(tx, [id]));
+  act(b, (tx) => recordResult(tx, id, 'good'));
   await b.persistence.flush();
   a.control.isOffline = false;
   await a.persistence.flush();
@@ -385,9 +387,9 @@ it('a question that is restored has the review that another computer had added',
   const { entries } = await a.readTrash();
   expect(entries).toHaveLength(1);
   await a.restoreFromTrash(entries[0]!.step, 'Restore');
-  const { questions, questionReviews } = a.useEntities.getState();
-  expect(questionReviews.size).toBe(1);
-  expect(questions.get(id)?.reviewCount).toBe(1);
+  const { concepts, practiceResults } = a.useEntities.getState();
+  expect(practiceResults.size).toBe(1);
+  expect(concepts.get(id)?.practiceCount).toBe(1);
 });
 
 it('a tab asks before it loses what was typed a moment ago', async () => {
@@ -407,7 +409,7 @@ it('a tab asks before it loses what was typed a moment ago', async () => {
 
 it('a text stays although this browser had no space for the concept that it belongs to', async () => {
   const app = await openApp();
-  const { id } = app.addConcept('Redis', { description: 'A long description. '.repeat(200) });
+  const { id } = app.addConcept('Redis', { missed: 'A long description. '.repeat(200) });
   await app.persistence.flush();
   app.control.isOffline = true;
   app.place.computer.storage.limit(2000);
@@ -427,6 +429,8 @@ it('a text stays although this browser had no space for the concept that it belo
 it('an image that is added while the next tab is opening is recovered together with its text', async () => {
   const [closing, opening] = [await openApp(), await openApp()];
   closing.control.isOffline = true;
+  closing.addConcept('Before the picture');
+  closing.persistence.secure();
   // The first tab still has its journal, so the other one waits a moment for it.
   const taking = opening.journal.takeAbandoned();
   await new Promise((resolve) => setTimeout(resolve, 20));

@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
 import {
-  addConceptToBoard,
-  createBoard,
-  createRelationship,
   BASES,
+  createRelationship,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  STARTING_RECORDS,
   type Id,
   type Space,
 } from '@/domain';
@@ -17,24 +17,27 @@ import { createClient, type Client } from './client';
 import { startSpace, startWorkspace } from './database';
 import { changeAs } from './jobs';
 
-/** The kind that every workspace with connections has. The app creates it when it opens one for the first time. */
-const RELATED_TO: RecordChange = {
-  table: 'relationshipTypes',
-  id: 'rlt_related',
-  value: {
-    id: 'rlt_related',
-    name: 'related to',
-    inverseName: 'related to',
-    directed: false,
-    color: 'gray',
-    line: 'dotted',
-    order: 0,
-    createdAt: '2026-01-02T03:04:05.678Z',
-    updatedAt: '2026-01-02T03:04:05.678Z',
-  },
-};
+const RELATED_TO = FALLBACK_RELATIONSHIP_TYPE_ID;
 
-/** What a program can do in one of the workspaces, and what only the user does there. */
+/** Of what a workspace begins with, only what a test would not expect to have to make itself: one kind of line, and the types. */
+function startingRecords(space: Space): RecordChange[] {
+  const { relationshipTypes, fields, choices } = STARTING_RECORDS[space];
+  const change = (table: RecordChange['table'], value: { id: Id }) =>
+    ({
+      table,
+      id: value.id,
+      value: { ...value },
+    }) as RecordChange;
+  return [
+    ...relationshipTypes
+      .filter(({ id }) => id === RELATED_TO)
+      .map((one) => change('relationshipTypes', one)),
+    ...fields.map((one) => change('fields', one)),
+    ...choices.map((one) => change('choices', one)),
+  ];
+}
+
+/** What a program can do in one of the workspaces, and what the user does there in the app. */
 async function programIn(space: Space, workspaceId: Id, client: Client) {
   const db = inSpace(env, space).DB;
   /** Saves records like the app does, for what a program cannot create. */
@@ -52,8 +55,7 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
     };
     await saveChanges(db, workspaceId, request, 'browser');
   };
-  // The other workspace may have it already, and then it comes from there first.
-  if (space !== 'wiki') await untilSaved(() => store([RELATED_TO]));
+  await untilSaved(() => store(startingRecords(space)));
   return {
     ...client,
     workspaceId,
@@ -64,24 +66,9 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
       return answer.id;
     },
     store,
-    /** Only the user connects concepts and makes boards, in the app. Both say the id of what is new. */
-    connect: (sourceId: Id, targetId: Id, typeId = RELATED_TO.id): Promise<Id> =>
+    /** The user makes a line, in the app. Says its id. */
+    connect: (sourceId: Id, targetId: Id, typeId: Id = RELATED_TO): Promise<Id> =>
       changeAs(null, (copy) => createRelationship(copy, { sourceId, targetId, typeId })!.id, db),
-    makeBoard: (
-      board: Parameters<typeof createBoard>[1],
-      conceptIds: readonly Id[] = [],
-    ): Promise<Id> =>
-      changeAs(
-        null,
-        (copy) => {
-          const { id } = createBoard(copy, board);
-          conceptIds.forEach((conceptId, index) =>
-            addConceptToBoard(copy, id, conceptId, { x: index * 300, y: 0 }),
-          );
-          return id;
-        },
-        db,
-      ),
   };
 }
 
@@ -89,18 +76,13 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
 export async function startProgram(name = 'Copilot') {
   const { id } = await startWorkspace();
   const { token: key, session } = await createSession(env.DB, 'key', name);
-  // As if it was made before there was a choice, because these keys can do the most.
-  await env.DB.prepare("UPDATE sessions SET permission = 'before' WHERE id = ?1")
-    .bind(session.id)
-    .run();
   const startIn = async (space: Space) =>
     programIn(space, (await startSpace(space)).id, createClient({ key, base: BASES[space].api }));
   return {
-    ...(await programIn('main', id, createClient({ key }))),
+    ...(await programIn('tech', id, createClient({ key }))),
     session,
     /** The same program in another workspace, which has no content either. */
-    startDraft: () => startIn('draft'),
-    startWiki: () => startIn('wiki'),
+    startLife: () => startIn('life'),
   };
 }
 export type Program = Awaited<ReturnType<typeof startProgram>>;

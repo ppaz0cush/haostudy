@@ -3,7 +3,7 @@ import { z } from '@hono/zod-openapi';
 import { expect, it } from 'vitest';
 import { createSession } from '../auth/sessions';
 import { describeTool } from './describe';
-import { defineChange } from './tool';
+import { defineChange, type Answer } from './tool';
 
 it('whatever changes something belongs to a job, without that the tool has to think of it', async () => {
   const { session } = await createSession(env.DB, 'key', 'ChatGPT');
@@ -21,9 +21,11 @@ it('whatever changes something belongs to a job, without that the tool has to th
     inputSchema: { required: ['name', 'job'], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false },
   });
-  const context = { env, session, origin: 'http://localhost', space: 'main' } as const;
+  const context = { env, session, origin: 'http://localhost', space: 'tech' } as const;
   const input = { name: 'Kafka', job: 'Rename a topic' };
-  expect(await rename.run(context, input)).toEqual({
+  const { value } = (await rename.run(context, input)) as Answer;
+  expect(value).toEqual({
+    workspace: 'tech',
     input: { name: 'Kafka' },
     actor: 'key: ChatGPT',
     title: 'Rename a topic',

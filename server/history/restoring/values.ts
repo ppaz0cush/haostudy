@@ -2,19 +2,24 @@ import { migrateRecord, TABLE_NAMES } from '@/contract';
 import {
   contentFieldsOf,
   fitRestored,
+  gatherValues,
   idsIn,
   isSame,
   listsOf,
   nowIso,
+  ownFieldIn,
+  spreadValues,
+  SUMMARY,
   type CollectionName,
   type Id,
 } from '@/domain';
 import { ApiError } from '../../http/errors';
 import { edit, requireExpected, type Editor } from '../../shared/edit';
 import { changeDates } from '../../shared/fields';
-import { readStates, selectNeighbours, type State } from '../../shared/neighbours';
+import { requireFreeName, withNames } from '../../shared/names';
+import { readStates, selectNeighbours, selectTrees, type State } from '../../shared/neighbours';
 import { NAMES } from '../../shared/references';
-import { all, none, withIds } from '../../shared/selection';
+import { none, withIds } from '../../shared/selection';
 import { requireVersion } from '../../shared/steps';
 import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
@@ -23,11 +28,17 @@ import type { EarlierValues, RestoredValues } from './schema';
 type Values = Readonly<Record<string, unknown>>;
 
 /** They follow from something else, or say what the record is and never change. */
-const FIXED = ['id', 'updatedAt', 'datesSetAt', 'reviewCount', 'lastReviewedAt', 'scope'];
+const FIXED = [
+  'id',
+  'updatedAt',
+  'datesSetAt',
+  // Each field of the user has a name of its own instead.
+  'values',
+  ...SUMMARY,
+];
 const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
-  boardNodes: ['boardId', 'conceptId'],
-  // What is in it would have to move as well.
-  boardFrames: ['boardId', 'x', 'y', 'width', 'height'],
+  fields: ['holds', 'isMultiple'],
+  choices: ['fieldId'],
 };
 
 /** Gives some fields the values that they had before a change. `seen` is the present version that the caller has read. */
@@ -41,6 +52,7 @@ export const restoreValues = (
     const workspace = await findCurrentWorkspace(editor.db);
     const states = workspace ? await readStatesBefore(editor.db, workspace.id, id, revision) : [];
     const table = states[0]?.table ?? 'concepts';
+    if (table === 'practiceResults') throw new ApiError('bad_request', NO_VALUES_OF_RESULTS);
     const present = await readStates(editor.db, [{ table, id }]);
     return {
       since: workspace ?? undefined,
@@ -48,7 +60,10 @@ export const restoreValues = (
         ...TABLE_NAMES.map(none),
         withIds(table, [id]),
         ...selectNeighbours([...states.map(({ state }) => state), ...present]),
-        ...(table === 'subpages' ? [all('subpages')] : []),
+        ...selectTrees([table]),
+        ...(table === 'concepts'
+          ? [withNames(states.flatMap(({ earlier }) => namesIn(earlier, fields)))]
+          : []),
       ],
       change: (copy) => {
         const { earlier } = choose(states, overruled, `"${id}" with the revision ${revision}`);
@@ -61,11 +76,24 @@ export const restoreValues = (
         }
         requireExpected(editor, copy.found(table, id).version);
         requireVersion(copy.found(table, id).version, seen);
-        const missing = putBack(copy, { table, id }, earlier, withPartners(fields));
+        // A program can be asked for another name.
+        if (table === 'concepts') {
+          const own = copy.get('concepts', id);
+          for (const name of namesIn(earlier, fields)) {
+            requireFreeName(copy, name, { own, place: 'fields' });
+          }
+        }
+        const missing = putBack(copy, { table, id }, earlier, [...new Set(fields)]);
         return { type: NAMES[table], id, version: copy.found(table, id).version, missing };
       },
     };
   });
+
+/** What a concept would be called again with these fields. */
+const namesIn = (earlier: Values, fields: readonly string[]): string[] => [
+  ...(fields.includes('title') ? [String(earlier.title)] : []),
+  ...(fields.includes('otherNames') ? (earlier.otherNames as string[]) : []),
+];
 
 interface StateBefore {
   table: CollectionName;
@@ -116,27 +144,26 @@ function choose(
       `revision: the history has no change of ${name}. It lists all that are known`,
     );
   }
-  if (chosen.table === 'questionReviews' || chosen.table === 'attempts') {
-    throw new ApiError('forbidden', 'Past practice can be read, but only the user can change it');
-  }
   return chosen;
 }
 
-/** A connection was turned around, so half of that would connect a concept with itself. */
-const withPartners = (fields: readonly string[]): string[] =>
-  fields.some((field) => field === 'sourceId' || field === 'targetId')
-    ? [...new Set([...fields, 'sourceId', 'targetId'])]
-    : [...new Set(fields)];
+/** The last result decides what its concept says, and each begins from the one before. */
+const NO_VALUES_OF_RESULTS =
+  'A result of practice is corrected with its present rating or date, and only the last one of a concept: PATCH /results/{id}';
 
 /** Returns the ids that could not come back. */
 function putBack(
   copy: WorkingCopy,
   { table, id }: { table: CollectionName; id: Id },
-  earlier: Values,
+  before: Values,
   fields: readonly string[],
 ): Id[] {
+  const earlier = spreadValues(before);
   const fixed = [...FIXED, ...contentFieldsOf(table), ...(FIXED_IN[table] ?? [])];
-  const unknown = fields.find((field) => !(field in earlier) || fixed.includes(field));
+  // A field of the user that was empty then is not in it.
+  const isKnown = (field: string) =>
+    field in earlier || ('values' in before && ownFieldIn(field) !== null);
+  const unknown = fields.find((field) => !isKnown(field) || fixed.includes(field));
   if (unknown !== undefined) {
     throw new ApiError(
       'bad_request',
@@ -151,10 +178,11 @@ function putBack(
   const { createdAt, ...others } = wanted;
   if (Object.keys(others).length > 0) {
     const updatedAt = nowIso();
-    copy.update(table, id, { ...others, updatedAt });
+    copy.update(table, id, {
+      ...gatherValues(copy.get(table, id)!, others),
+      updatedAt,
+    });
     fitRestored(copy, copy.before, [{ collection: table, id }]);
-    const node = copy.get('boardNodes', id);
-    if (node) copy.update('boards', node.boardId, { updatedAt });
   }
   const lists = listsOf(table).map(([field]) => field);
   const fitted = pick(copy.get(table, id), fields);
@@ -173,11 +201,11 @@ function putBack(
       `fields: "${refused}" cannot have its earlier value. What it led to does not exist any more and may be in the trash, or something else has taken its place`,
     );
   }
-  if (createdAt && (table === 'concepts' || table === 'questions' || table === 'boards')) {
+  if (createdAt && table === 'concepts') {
     changeDates(copy, table, id, { createdAt: createdAt as string });
   }
   return lists.filter((field) => fields.includes(field)).flatMap(missingIn);
 }
 
 const pick = (record: object | undefined, fields: readonly string[]): Values =>
-  Object.fromEntries(fields.map((field) => [field, (record as Values | undefined)?.[field]]));
+  Object.fromEntries(fields.map((field) => [field, spreadValues(record ?? {})[field]]));

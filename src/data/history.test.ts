@@ -33,53 +33,53 @@ async function openWithText() {
   const other = await openApp({ on: 2 });
   await other.loadDocument(textId);
   await write(other, textId, 'Second');
-  return { app, other, textId, owner: { collection: 'concepts' as const, id } };
+  return { app, other, textId, conceptId: id };
 }
 
 describe('the versions of a text', () => {
   it('can be put back, and the present text becomes a version even if it was just written', async () => {
-    const { other: app, textId, owner } = await openWithText();
+    const { other: app, textId, conceptId } = await openWithText();
     await write(app, textId, 'Second, longer');
     const { current, earlier } = await app.readVersions('documents', textId);
     expect(current).toMatchObject({ writtenBy: 'Test' });
-    const undo = await app.restoreText(owner, earlier.at(-1)!.revision);
+    const undo = await app.restorePage(conceptId, earlier.at(-1)!.revision);
     expect(app.getCachedDocument(textId)?.plainText).toBe('First');
     await app.persistence.flush();
     expect(await storedText(app, textId)).toBe('First');
     expect(await earlierTexts(app, textId)).toContain('Second, longer');
 
-    undo();
+    await undo?.();
     await app.persistence.flush();
     expect(await storedText(app, textId)).toBe('Second, longer');
   });
 
   it('are combined with what somebody else has written since', async () => {
-    const { app, other, textId, owner } = await openWithText();
+    const { app, other, textId, conceptId } = await openWithText();
     await write(other, textId, 'Second\n\nAdded elsewhere');
     const { earlier } = await app.readVersions('documents', textId);
     app.saveDocument(textId, markdownToBlocks('Written here'));
-    await app.restoreText(owner, earlier.at(-1)!.revision);
+    await app.restorePage(conceptId, earlier.at(-1)!.revision);
     await app.persistence.flush();
     // What was here a moment ago is on the server, with what came from elsewhere.
     expect((await earlierTexts(app, textId))[0]).toContain('Written here');
   });
 
   it('are not put back while the present text could get lost', async () => {
-    const { other: app, textId, owner } = await openWithText();
+    const { other: app, textId, conceptId } = await openWithText();
     const { earlier } = await app.readVersions('documents', textId);
     app.control.fail = true;
     app.saveDocument(textId, markdownToBlocks('Only here'));
-    await expect(app.restoreText(owner, earlier[0]!.revision)).rejects.toThrow('not saved yet');
+    await expect(app.restorePage(conceptId, earlier[0]!.revision)).rejects.toThrow('not saved yet');
     expect(app.getCachedDocument(textId)?.plainText).toBe('Only here');
   });
 
   it('are found for a concept that does not know its text any more', async () => {
-    const { app, textId, owner } = await openWithText();
-    app.transact({ label: 'Edit' }, (tx) => updateConcepts(tx, [owner.id], { documentId: null }));
-    expect(app.textIdOf(owner)).toBe(textId);
+    const { app, textId, conceptId } = await openWithText();
+    app.transact({ label: 'Edit' }, (tx) => updateConcepts(tx, [conceptId], { documentId: null }));
+    expect(app.textIdOf(conceptId)).toBe(textId);
     const { earlier } = await app.readVersions('documents', textId);
-    await app.restoreText(owner, earlier[0]!.revision);
-    expect(app.useEntities.getState().concepts.get(owner.id)?.documentId).toBe(textId);
+    await app.restorePage(conceptId, earlier[0]!.revision);
+    expect(app.useEntities.getState().concepts.get(conceptId)?.documentId).toBe(textId);
   });
 });
 
@@ -115,7 +115,7 @@ describe('the versions of a drawing', () => {
     const undo = await app.restoreDrawingVersion(id, revision);
     expect(await drawn(app, id)).toEqual(['Boxes']);
     expect((await app.readVersions('drawings', id)).earlier).toHaveLength(2);
-    await undo();
+    await undo?.();
     expect(await drawn(app, id)).toEqual(['Circles']);
   });
 

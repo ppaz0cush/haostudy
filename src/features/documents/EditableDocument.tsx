@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
-import { isEmptyDocument, type DocBlock, type Id, type Template } from '@/domain';
+import { isEmptyDocument, type DocBlock, type Id, type Tx } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
 import type { BlockActions } from './BlockHandle';
-import { DocumentOutline } from './DocumentOutline';
 import { DocumentReader } from './DocumentReader';
 import { MissingText } from './MissingText';
-import { TextPlaceContext } from './open-diagram';
+import { TextPlaceContext } from './text-place';
 import type SafeEditor from './SafeEditor';
 import { useShownPassage } from './show-passage';
+import type { StartingText } from './starting-texts';
 import { useEarlyTyping } from './use-early-typing';
 
 let loadedEditor: typeof SafeEditor | null = null;
@@ -38,7 +38,7 @@ function useEditor() {
 }
 
 interface EditableDocumentProps {
-  /** The concept, question or template that the document belongs to. */
+  /** The concept whose text it is. */
   ownerId: Id;
   /** Null when nothing has been written yet. The document is created with the first edit. */
   documentId: Id | null;
@@ -50,12 +50,10 @@ interface EditableDocumentProps {
   placeholder?: string;
   /** Starts at the first letter, or behind the last one to go on with the text. */
   autoFocus?: boolean | 'end';
-  /** Nothing comes below it on the page, so the empty space there belongs to the text. */
-  isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
-  /** After the text was started with a template. */
-  onStart?: (template: Template) => void;
+  /** What else changes when the text is started with a template. */
+  onStart?: (tx: Tx, template: StartingText) => void;
   /** The heading of the only section that is shown. Everything without it. */
   onlySection?: Id | null;
   /** Shows the text in the same way, but it cannot be changed. */
@@ -64,8 +62,6 @@ interface EditableDocumentProps {
   blockActions?: BlockActions;
   /** Where to go in the text. */
   passage?: PassageTarget | null;
-  /** Shows a diagram beside the text. Without it, it opens on top of the page. */
-  onOpenDiagram?: (blockId: Id) => void;
 }
 
 /** Give it a `key` with the owner's id, because the editor keeps its own state. */
@@ -93,14 +89,12 @@ function OpenDocument({
   onOpenHistory,
   placeholder = 'Write something, or press “/” for blocks',
   autoFocus,
-  isLast,
   offersTemplates,
   onStart,
   onlySection,
   isReadOnly,
   blockActions,
   passage,
-  onOpenDiagram,
   takeTyped,
 }: EditableDocumentProps & { takeTyped: () => string }) {
   const entry = useDocument(documentId);
@@ -113,11 +107,18 @@ function OpenDocument({
   const { Editor, hasFailed, retry } = useEditor();
   const [text, setText] = useState<HTMLDivElement | null>(null);
 
-  const place = useMemo(
-    () => ({ ownerId, documentId, open: onOpenDiagram, onEdited }),
-    [ownerId, documentId, onOpenDiagram, onEdited],
-  );
-  useShownPassage(text, passage, stored, place);
+  const place = useMemo(() => ({ ownerId, documentId, onEdited }), [ownerId, documentId, onEdited]);
+  useShownPassage(text, passage, stored);
+  const store = (blocks: DocBlock[], basedOn: readonly DocBlock[]): Id => {
+    if (documentId) {
+      saveDocument(documentId, blocks, basedOn);
+      onEdited?.();
+      return documentId;
+    }
+    const created = createDocument(ownerId, blocks, basedOn);
+    onCreate(created);
+    return created;
+  };
 
   if (entry.status === 'loading' && !isOpen) return <Loading label="Loading document…" />;
   if (entry.status === 'missing' && documentId && !isOpen && !startsAgain) {
@@ -145,7 +146,6 @@ function OpenDocument({
     <TextPlaceContext value={place}>
       <div key={Editor ? 'editor' : 'reader'} ref={setText} className="contents">
         {failure}
-        {stored && <DocumentOutline text={text} blocks={stored} />}
         {hasFailed && (
           <EmptyState
             title="The editor could not be loaded"
@@ -159,20 +159,15 @@ function OpenDocument({
             stored={stored}
             placeholder={placeholder}
             autoFocus={autoFocus || startsAgain}
-            isLast={isLast}
             offersTemplates={offersTemplates}
             onStart={onStart}
             onlySection={onlySection}
             isReadOnly={isReadOnly}
             blockActions={blockActions}
+            onStore={store}
             takeTyped={takeTyped}
             onChange={(blocks, basedOn) => {
-              if (documentId) {
-                saveDocument(documentId, blocks, basedOn);
-                onEdited?.();
-              } else if (!isEmptyDocument(blocks)) {
-                onCreate(createDocument(ownerId, blocks, basedOn));
-              }
+              if (documentId || !isEmptyDocument(blocks)) store(blocks, basedOn);
             }}
           />
         ) : stored && (hasFailed || !onlySection) ? (
@@ -182,31 +177,5 @@ function OpenDocument({
         )}
       </div>
     </TextPlaceContext>
-  );
-}
-
-interface EditablePartProps {
-  /** The concept, question or template that the text belongs to. */
-  ownerId: Id;
-  blocks: readonly DocBlock[];
-  /** `basedOn` is what the change was made to. Others may have written something since. */
-  onChange: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => void;
-  isReadOnly: boolean;
-  placeholder: string;
-}
-
-/** A part of a stored text with an editor of its own, such as a note in a diagram. */
-export function EditablePart({ blocks, ...props }: EditablePartProps) {
-  const { Editor, hasFailed, retry } = useEditor();
-  if (Editor) return <Editor stored={blocks} takeTyped={() => ''} isLast {...props} />;
-  return (
-    <>
-      {hasFailed && (
-        <Button onClick={retry} className="mb-2">
-          Load the editor again
-        </Button>
-      )}
-      <DocumentReader blocks={blocks} className={hasFailed ? undefined : 'doc-pending'} />
-    </>
   );
 }

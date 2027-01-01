@@ -7,12 +7,7 @@ import {
   type WireRecords,
 } from '@/contract';
 import { fromWire } from '@/data/server/wire';
-import {
-  DEFINITIONS,
-  stillExists,
-  type Field,
-  type ListField,
-} from '../../server/records/definitions.ts';
+import { DEFINITIONS, type Field, type ListField } from '../../server/records/definitions.ts';
 import type { WorkspaceRow as StoredWorkspace } from '../../server/workspaces/workspaces.ts';
 import { quoteName } from './tables.ts';
 
@@ -39,7 +34,7 @@ export const readWorkspaces = (db: DatabaseSync): WorkspaceRow[] =>
 
 /**
  * The records are put together here and not by SQLite, as on the server, because SQLite in Node rounds numbers when
- * it writes them as JSON. A concept on a board would move by a trillionth of a pixel with every backup.
+ * it writes them as JSON.
  */
 export const readRecords = (db: DatabaseSync, workspaceId: string): WireTables =>
   Object.fromEntries(
@@ -72,7 +67,7 @@ function readerOf(db: DatabaseSync, workspaceId: string, field: Field): (row: Ro
 const readLists = (db: DatabaseSync, workspaceId: string, field: ListField): Row[] =>
   db
     .prepare(
-      `SELECT * FROM ${quoteName(field.table)} l WHERE workspace_id = ? AND ${stillExists(field)}
+      `SELECT * FROM ${quoteName(field.table)} WHERE workspace_id = ?
        ORDER BY ${quoteName(field.owner)}, position`,
     )
     .all(workspaceId);

@@ -1,87 +1,47 @@
 import type { Mention, MentionPage } from '@/contract';
-import {
-  DRAWING_BLOCK,
-  linksIn,
-  linksInDrawing,
-  MINDMAP_FORMAT,
-  type DocBlock,
-  type Id,
-} from '@/domain';
-import { prepareConceptOrQuestion, requireConceptOrQuestion } from '../shared/concept-or-question';
+import { conceptLinksIn, DRAWING_BLOCK, type DocBlock, type Id } from '@/domain';
 import { toPage } from '../shared/pages';
+import { notFound } from '../shared/references';
 import { CURRENT_WORKSPACE } from '../shared/selection';
+import { PLACES } from '../uses/places';
+import { bringUpToDate } from '../uses/table';
 import type { MentionRequest } from './schema';
 
 interface Row extends Omit<Mention, 'blockIds'> {
   blocks: string;
-  /** A mindmap in its text with the address. */
-  mindmapId: Id | null;
+  /** What has the link, if it is not the text itself. */
+  drawingId: Id | null;
 }
 
-/** Records with a text that contains the address `?2` somewhere, except the one that it belongs to. */
-const withAddress = (type: Mention['type'], table: string, textId: string) =>
-  `SELECT '${type}' AS type, t.id, t.title, t.archived_at AS archivedAt, d.blocks, NULL AS mindmapId
-   FROM ${table} t CROSS JOIN documents d ON d.workspace_id = t.workspace_id AND d.id = t.${textId}
-   WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND t.id <> ?1 AND instr(d.blocks, ?2) > 0`;
+const EXISTS = `SELECT 1 FROM concepts WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?1`;
 
-/**
- * Those with a mindmap that has the address. A drawing begins with its format, so nobody has to take a large one apart to know that it is none, and texts are only
- * read when there is such a mindmap.
- */
-const withMindmap = (type: Mention['type'], table: string, textId: string) =>
-  `SELECT '${type}', t.id, t.title, t.archived_at, d.blocks, m.id
-   FROM drawings m CROSS JOIN documents d ON d.workspace_id = m.workspace_id AND instr(d.blocks, '"' || m.id || '"') > 0
-   CROSS JOIN ${table} t ON t.workspace_id = m.workspace_id AND t.${textId} = d.id
-   WHERE m.workspace_id = ${CURRENT_WORKSPACE} AND t.id <> ?1
-     AND instr(substr(m.content, 1, 40), '"${MINDMAP_FORMAT}"') > 0 AND instr(m.content, ?2) > 0`;
+/** The pages that lead to a concept, by their text or by any drawing on them. */
+const LEADING = `SELECT c.id, c.title, d.blocks, p.drawing_id AS drawingId
+   FROM (${PLACES}) p CROSS JOIN concepts c ON c.workspace_id = ${CURRENT_WORKSPACE} AND c.id = p.page_id
+   CROSS JOIN documents d ON d.workspace_id = c.workspace_id AND d.id = c.document_id
+   WHERE p.concept_id = ?1 ORDER BY c.title COLLATE NOCASE, c.id`;
 
-/** The same of the boards that are drawings. */
-const BOARDS = `SELECT 'board' AS type, b.id, b.name AS title, NULL AS archivedAt, d.content AS blocks, NULL AS mindmapId
-   FROM board_drawings l CROSS JOIN boards b ON b.workspace_id = l.workspace_id AND b.id = l.board_id
-   CROSS JOIN drawings d ON d.workspace_id = l.workspace_id AND d.id = l.drawing_id
-   WHERE l.workspace_id = ${CURRENT_WORKSPACE} AND instr(d.content, ?2) > 0`;
-
-/**
- * Reads all texts, which takes a few milliseconds. The database only finds the address, which can also be the beginning of a
- * longer one or something that a text says. Whether it is a link is decided here, for the few that have it.
- */
+/** The database knows which pages lead to it (`uses/`), and which blocks these are is found here, for the few that do. */
 export async function findMentions(
   db: D1Database,
   { of, limit, offset }: MentionRequest,
 ): Promise<MentionPage> {
-  const [starts, found] = await db.batch([
-    prepareConceptOrQuestion(db, of),
-    db
-      .prepare(
-        `SELECT * FROM (
-           ${withAddress('question', 'questions', 'answer_document_id')}
-           UNION ALL
-           ${withAddress('concept', 'concepts', 'document_id')}
-           UNION ALL
-           ${withMindmap('question', 'questions', 'answer_document_id')}
-           UNION ALL
-           ${withMindmap('concept', 'concepts', 'document_id')}
-           UNION ALL
-           ${BOARDS}
-         ) ORDER BY type DESC, title COLLATE NOCASE, id`,
-      )
-      .bind(of, `s/${of}`),
+  const results = await db.batch([
+    db.prepare(EXISTS).bind(of),
+    ...bringUpToDate(db),
+    db.prepare(LEADING).bind(of),
   ]);
-  requireConceptOrQuestion(starts, of);
+  if (results[0]!.results.length === 0) throw notFound('concepts', of);
   const mentions = new Map<Id, Mention>();
-  for (const { blocks: stored, mindmapId, ...item } of (found?.results ?? []) as unknown as Row[]) {
-    if (item.type === 'board') {
-      if (linksInDrawing(stored).some(({ id }) => id === of)) {
-        mentions.set(item.id, { ...item, blockIds: [] });
-      }
-      continue;
-    }
+  for (const { blocks: stored, drawingId, ...item } of results.at(-1)!.results as Row[]) {
     const blocks = JSON.parse(stored) as DocBlock[];
-    const linking = mindmapId
-      ? blocksWith(blocks, mindmapId)
-      : linksIn(blocks).flatMap(({ id, blockId }) => (id === of ? [blockId] : []));
+    const linking = drawingId
+      ? blocksWith(blocks, drawingId)
+      : conceptLinksIn(blocks).flatMap(({ conceptId, blockId }) =>
+          conceptId === of ? [blockId] : [],
+        );
     if (linking.length === 0) continue;
-    // Its text can have several mindmaps with the link, and the link itself.
+    // Its text can have several drawings with the link, and the link itself.
     const all = new Set([...(mentions.get(item.id)?.blockIds ?? []), ...linking]);
     mentions.set(item.id, { ...item, blockIds: idsOf(blocks).filter((id) => all.has(id)) });
   }

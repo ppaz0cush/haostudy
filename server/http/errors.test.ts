@@ -33,9 +33,9 @@ it.each<[string, () => Promise<{ error?: { code: string; message: string } }>, s
   ],
   [
     'several mistakes',
-    () => program.ask('POST', '/concepts', { name: 'Cache', status: 'done' }),
+    () => program.ask('POST', '/concepts', { name: 'Cache', priority: 'urgent' }),
     'bad_request',
-    /body\.title.*body\.status: .*"learning".*body\.name: there is no such field/,
+    /body\.title.*body\.priority: .*"medium".*body\.name: there is no such field/,
   ],
   [
     'an address that does not exist',

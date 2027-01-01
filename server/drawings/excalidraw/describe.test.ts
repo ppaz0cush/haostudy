@@ -44,7 +44,7 @@ it('the elements of a drawing say what they are, what they connect and where the
   const content = sceneOf([
     { id: 'topic', type: 'frame', words: 'Topic "đơn hàng"', width: 400, height: 300 },
     { id: 'p0', words: 'Partition 0 🚀', inside: 'topic', colors: ['#1971c2', '#a5d8ff'] },
-    { id: 'why', type: 'ellipse', words: 'Vì sao?', x: 500, link: '/questions/qst_1' },
+    { id: 'why', type: 'ellipse', words: 'Vì sao?', x: 500, link: '/concepts/cpt_why' },
     { id: 'note', type: 'text', words: 'nothing behind it', x: 5, y: 6 },
     { id: 'reads', type: 'arrow', from: 'p0', to: 'why', words: 'đọc 📖' },
   ]);
@@ -52,7 +52,7 @@ it('the elements of a drawing say what they are, what they connect and where the
   expect(describeElements(content)).toEqual([
     { id: 'topic', kind: 'frame', words: 'Topic "đơn hàng"', x: 0, y: 0, width: 400, height: 300 },
     { id: 'p0', kind: 'box', words: 'Partition 0 🚀', inside: 'topic', color: 'blue', x: 0, y: 0, ...size }, // prettier-ignore
-    { id: 'why', kind: 'ellipse', words: 'Vì sao?', linkTo: 'qst_1', x: 500, y: 0, ...size },
+    { id: 'why', kind: 'ellipse', words: 'Vì sao?', linkTo: 'cpt_why', x: 500, y: 0, ...size },
     { id: 'note', kind: 'text', words: 'nothing behind it', x: 5, y: 6, width: 204, height: 27 },
     { id: 'reads', kind: 'arrow', words: 'đọc 📖', from: 'p0', to: 'why' },
   ]);

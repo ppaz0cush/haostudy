@@ -6,17 +6,17 @@ import {
 } from '@blocknote/react';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
-import { Plus } from 'lucide-react';
+import { Lightbulb, Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { createNewConcept, transact, useEntities } from '@/data';
+import { useEntities } from '@/data';
 import { onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
-import { CONCEPT_WORDS, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
+import { wordsAt } from './editor-notes';
 import type { DocumentEditor } from './editor-schema';
-import { ItemIcon } from './ItemIcon';
 import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
+import type { TextSteps } from './text-steps';
 
 const TRIGGER = '@';
 /** The editor refers to the list, and to its options, with these ids for screen readers. */
@@ -29,7 +29,7 @@ export const isMentioning = (editor: DocumentEditor): boolean => {
 };
 
 /** Before a link is inserted: undo brings the “@” back then, and leaves alone what was typed just before. */
-const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
+export const startUndoStep = (editor: Pick<DocumentEditor, 'transact'>): void =>
   editor.transact((tr) => void closeHistory(tr));
 
 /** Before the editor gets Enter. The open list, also the one for blocks, would take it even if nothing in it is chosen. */
@@ -48,8 +48,16 @@ export function startsWord({ selection }: Pick<Transaction, 'selection'>): boole
   return !isCode && !continuesWord(before?.text ?? '');
 }
 
-/** The list behind “@”, which links the text to a concept or question. */
-export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
+/** The list behind “@”, which links the text to a concept. */
+export function MentionMenu({
+  editor,
+  ownerId,
+  steps,
+}: {
+  editor: DocumentEditor;
+  ownerId: Id;
+  steps: TextSteps;
+}) {
   return (
     <SuggestionMenuController<(query: string) => Promise<MentionOption[]>>
       triggerCharacter={TRIGGER}
@@ -61,45 +69,40 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
         return options;
       }}
       onItemClick={(option) => {
-        if (option.type !== 'none') insertLink(editor, option, ownerId);
+        if (option.type === 'new') makeConceptOf(editor, option.title, steps);
+        else if (option.type === 'concept') insertLink(editor, option);
       }}
       suggestionMenuComponent={MentionOptions}
     />
   );
 }
 
-type Linkable = Exclude<MentionOption, { type: 'none' }>;
+/** First the words, and then the concept of them: so the words stay when that is taken back. */
+function makeConceptOf(editor: DocumentEditor, title: string, steps: TextSteps): void {
+  const { from } = editor.prosemirrorState.selection;
+  const text = onOneLine(title);
+  editor.insertInlineContent([{ type: 'text', text, styles: editor.getActiveStyles() }], {
+    updateSelection: true,
+  });
+  const words = wordsAt(editor.prosemirrorState.doc, { from, to: from + text.length });
+  if (words) steps.makeConcept(words, text, '');
+}
 
-function insertLink(editor: DocumentEditor, option: Linkable, ownerId: Id): void {
+type Linkable = Extract<MentionOption, { type: 'concept' }>;
+
+/** With the name by which he has found it, because that is what he was about to write. */
+function insertLink(editor: DocumentEditor, option: Linkable): void {
+  const text = onOneLine(option.otherName ?? option.title);
   editor.insertInlineContent(
     [
       {
         type: 'link',
-        href: hrefOfOption(option, ownerId),
-        content: [
-          { type: 'text', text: onOneLine(option.title), styles: editor.getActiveStyles() },
-        ],
+        href: peekHref(option),
+        content: [{ type: 'text', text, styles: editor.getActiveStyles() }],
       },
     ],
     { updateSelection: true },
   );
-}
-
-/** Where it leads. A new one is created for that. */
-const hrefOfOption = (option: Linkable, ownerId: Id): string =>
-  peekHref(
-    option.type === 'new'
-      ? { type: 'concept', id: createInSameTopics(option.title, ownerId) }
-      : option,
-  );
-
-function createInSameTopics(title: string, ownerId: Id): Id {
-  const { concepts, questions } = useEntities.getState();
-  const { topicIds, subpageIds } = concepts.get(ownerId) ?? questions.get(ownerId) ?? {};
-  return transact({ label: `Create ${CONCEPT_WORDS.one}` }, (tx) =>
-    // In the Wiki, one that a text mentions stays with it.
-    createNewConcept(tx, { title, topicIds, ...(IS_WIKI && { subpageIds }) }),
-  ).id;
 }
 
 function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionOption>) {
@@ -137,15 +140,16 @@ function MentionOptions({ items, selectedIndex, onItemClick }: SuggestionMenuPro
               <>
                 <Plus size={14} aria-hidden className="shrink-0 text-fg-muted" />
                 <span className="flex-1 truncate">
-                  Create “<strong className="font-medium">{option.title}</strong>”
+                  New concept “<strong className="font-medium">{option.title}</strong>”
                 </span>
                 {selectedIndex === 0 && index === 1 && items[0]?.type === 'none' && <Kbd>↓</Kbd>}
               </>
             ) : (
               <>
-                <ItemIcon type={option.type} />
+                <Lightbulb size={14} aria-hidden className="shrink-0 text-fg-faint" />
                 <span title={option.title} className="flex-1 truncate">
                   {option.title}
+                  {option.otherName && <span className="text-fg-muted"> · {option.otherName}</span>}
                 </span>
                 {option.hint && (
                   <span className="max-w-28 shrink-0 truncate text-xs text-fg-faint">

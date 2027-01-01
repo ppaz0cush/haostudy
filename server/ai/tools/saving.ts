@@ -5,7 +5,7 @@ import { linksToOutside } from '../../documents/outside';
 import { newTextSchema, type NewText } from '../../documents/schema';
 import { toBlocks } from '../../documents/text';
 import { ApiError } from '../../http/errors';
-import { repeatedTitles } from '../../shared/same-title';
+import { repeatedTopics } from '../../shared/names';
 import { ofRecord, type RecordStep, type Step } from '../../shared/steps';
 
 export const MOST_AT_ONCE = 50;
@@ -26,7 +26,7 @@ export const which = {
   id: z.string().optional().meta({ description: 'Of the one to change. None: it is a new one' }),
   version: z.string().optional().meta({
     description:
-      'Together with the id: the `version` from fetch, list_records or the last answer. Send it whenever you have it: if the user has changed something since then, nothing is saved. A description, a note or a list needs it',
+      'Together with the id: the `version` from fetch, list_records or the last answer. Send it whenever you have it: if the user has changed something since then, nothing is saved. A list needs it',
   }),
 };
 
@@ -46,7 +46,7 @@ const { markdown } = newTextSchema.shape;
 /** A text that something new comes with. The one of something that exists is protected by the rules of edit_text. */
 export const firstText = (what: string) =>
   markdown.meta({
-    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links and boxes for hints ("> [!NOTE]"), but no HTML. An image has to be stored first (upload_file). \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
+    description: `${what}, as Markdown, with code, commands and names from code in backticks. It can have headings, nested lists, tasks, tables, quotes, code blocks, links, boxes for hints ("> [!NOTE]") and notes ({==words==}{>>note<<}), but no HTML. An image has to be stored first (upload_file). \`markdown\` of edit_text says all that is possible. Only for a new one: for one that exists, use edit_text`,
   });
 
 /** What an AI has to know although everything was saved. */
@@ -59,10 +59,10 @@ export const aboutLinks = (linked: readonly string[], place?: string): string[] 
       `${place ? `${place}: ` : ''}${url} is a link in the text and is not shown there, because the app would ask that website each time that the user opens the text. To show an image, store it with upload_file and put the \`markdown\` of its answer into the text`,
   );
 
-export const aboutTitles = (...found: Parameters<typeof repeatedTitles>): string[] =>
-  repeatedTitles(...found).map(
-    ({ title, ids }) =>
-      `There are ${ids.length} with the title "${title}" now: ${ids.join(', ')}. Tell the user, who may want only one of them, and delete none without being asked`,
+export const aboutTopics = (...found: Parameters<typeof repeatedTopics>): string[] =>
+  repeatedTopics(...found).map(
+    ({ name, ids }) =>
+      `There are ${ids.length} with the name "${name}" now: ${ids.join(', ')}. Tell the user, who may want only one of them, and delete none without being asked`,
   );
 
 /** Nothing is no text, and not an empty one. */
@@ -103,7 +103,7 @@ export function saveOne<
 }
 
 /** The same for what an AI cannot create. */
-export function changeOne<K extends TableName, C extends z.ZodType, T extends { version: string }>(
+function changeOne<K extends TableName, C extends z.ZodType, T extends { version: string }>(
   { id, version, ...given }: { id: string; version?: string | undefined },
   { fields, step }: Fields<C, (id: Id, change: z.output<C>) => RecordStep<K, T>>,
 ): Step<Omit<T, 'version'> & { version: string | undefined }> {
@@ -117,17 +117,24 @@ export function changeOne<K extends TableName, C extends z.ZodType, T extends { 
   };
 }
 
-const TEXTS: ReadonlySet<string> = new Set(['description', 'note']);
+/** What he writes down for himself, in as many lines as he likes. An AI has to know what stands there to keep it. */
+const HIS_WORDS: ReadonlySet<string> = new Set(['note', 'missed']);
+/** Lists in which each item says itself what it changes, so nothing is lost that is not in them. */
+const ADDED: ReadonlySet<string> = new Set(['choices']);
+/** A list that is sent as JSON. */
+const IS_LIST: ReadonlySet<string> = new Set(['advanced']);
 
-/** The user may have added a sentence or a topic since the AI has read it. A new title or status replaces nothing that he would miss. */
+/** The user may have added a topic since the AI has read it. A new name or priority replaces nothing that he would miss. */
 function requireNothingReplaced(given: object): void {
   const replaced = Object.entries(given).flatMap(([name, value]) =>
-    TEXTS.has(name) || Array.isArray(value) ? [name] : [],
+    (Array.isArray(value) && !ADDED.has(name)) || IS_LIST.has(name) || HIS_WORDS.has(name)
+      ? [name]
+      : [],
   );
   if (replaced.length === 0) return;
   throw new ApiError(
     'version_required',
-    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch says it: look at what is there now, keep it, and add yours`,
+    `${replaced.join(', ')} can overwrite what the user has changed since, so send the \`version\` along that you have read. fetch and list_records say it: look at what is there now, keep it, and add yours`,
   );
 }
 

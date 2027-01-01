@@ -23,7 +23,7 @@ wrong soon.
 - **AGENTS.md:** the canonical instructions. A file for Claude Code and a setting for Gemini only point to it.
 - **Agent Skills:** short ones for tasks that are easy to get wrong. Claude Code looks for them only in `.claude/skills`, so
   that folder contains a link to each. Copilot CLI and Gemini CLI read `.agents/skills` themselves.
-- **Git hook** in `.githooks`: runs `npm run check` before every commit and merge, so that it does not depend on anybody
+- **Git hook** in `.githooks`: runs the quick checks (`npm run check:quick`) before every commit and merge, and since 2027-01-02 no test any more, because agents waited for them too often, so that it does not depend on anybody
   remembering it. `npm install` switches it on with one Git setting, which does not justify a dependency such as Husky.
 - **Superpowers:** not installed. Its useful parts (test first, verify before claiming success) are rules in `AGENTS.md`; the rest
   duplicates OpenSpec.

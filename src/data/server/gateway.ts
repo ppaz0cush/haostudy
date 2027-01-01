@@ -3,8 +3,7 @@ import {
   type ContentTable,
   type Delta,
   type FoundPage,
-  type Mention,
-  type MentionPage,
+  type Leads,
   type Position,
   type RecordChange,
   type RefusedRecord,
@@ -16,7 +15,7 @@ import {
   type WorkspaceCollections,
   type WorkspaceInfo,
 } from '@/contract';
-import { COLLECTION_NAMES, type Attachment, type Id, type Leading } from '@/domain';
+import { COLLECTION_NAMES, type Attachment, type Id, type Space } from '@/domain';
 import { whenIdle } from '@/shared/lib/when-idle';
 import {
   UnsuitableBatchError,
@@ -55,6 +54,8 @@ interface SettingsAnswer {
 
 /** Somebody is waiting for it at every letter, so it has to become clear soon that there is no connection. */
 const SEARCH_TIMEOUT = 10_000;
+/** A question appears only after it, and can do without the answer. */
+const COUNT_TIMEOUT = 3000;
 
 const DAY = 24 * 60 * 60_000;
 
@@ -192,36 +193,30 @@ export function createServerGateway(
     history: createHistoryGateway(connection, () => currentId),
     activity: createActivityGateway(connection),
 
-    async findMentions(id) {
-      const mentions: Mention[] = [];
-      for (let offset: number | null = 0; offset !== null;) {
-        const query = new URLSearchParams({ of: id, limit: '200', offset: String(offset) });
-        try {
-          const page: MentionPage = await connection.get<MentionPage>(`/mentions?${query}`);
-          mentions.push(...page.items);
-          offset = page.next;
-        } catch (error) {
-          // It was created a moment ago and could not be saved, or somebody else has deleted it.
-          if (error instanceof RequestError && error.code === 'not_found') return [];
-          throw error;
-        }
-      }
-      return mentions;
+    readLeads(since) {
+      const query = since
+        ? `?${new URLSearchParams({ revision: String(since.revision), head: since.head })}`
+        : '';
+      return connection.get<Leads>(`${pathOf(currentId, 'uses')}${query}`);
     },
 
-    async findLeading(conceptIds) {
-      const path = pathOf(currentId, 'links');
-      return (await connection.send<{ links: Leading[] }>('POST', path, { conceptIds })).links;
+    async findParts(places) {
+      const path = pathOf(currentId, 'uses', 'parts');
+      return (await connection.send<{ parts: (Id | null)[] }>('POST', path, { places })).parts;
     },
 
-    searchTexts(query, limit, { types, boardIds, topicIds, subpageIds }) {
-      const lists = Object.entries({ types, boardIds, topicIds, subpageIds })
+    async findWritten(documentIds) {
+      const path = pathOf(currentId, 'uses', 'texts');
+      return (await connection.send<{ written: Id[] }>('POST', path, { documentIds })).written;
+    },
+
+    searchTexts(query, limit, { types, topicIds }) {
+      const lists = Object.entries({ types, topicIds })
         .filter(([, values]) => values.length > 0)
         .map(([name, values]) => [name, values.join(',')]);
       const parameters = {
         query,
         limit: String(limit),
-        archived: 'no',
         titles: 'no',
         partial: 'no',
         ...(Object.fromEntries(lists) as Record<string, string>),
@@ -230,6 +225,19 @@ export function createServerGateway(
         `/search?${new URLSearchParams(parameters)}`,
         SEARCH_TIMEOUT,
       );
+    },
+
+    async countLines(kindId) {
+      try {
+        const path = `/line-kinds/${encodeURIComponent(kindId)}`;
+        return (await connection.get<{ lineCounts: Record<Space, number> }>(path, COUNT_TIMEOUT))
+          .lineCounts;
+      } catch (error) {
+        // The server has not heard of it yet, so nobody else can have used it.
+        if (error instanceof RequestError && error.code === 'not_found')
+          return { tech: 0, life: 0 };
+        throw error;
+      }
     },
 
     loadSettings: async () => (await connection.get<SettingsAnswer>('/settings')).settings,

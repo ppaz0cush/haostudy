@@ -16,11 +16,11 @@ export interface Database {
   batch: (statements: Statement[]) => Promise<unknown>;
 }
 
-/** The Worker at which strangers open the pages of Render. Here it has a name that every browser finds on this computer. */
-function publicDoor() {
+/** The Worker at which strangers open what is public. Here it has a name that every browser finds on this computer. */
+function publicDoor(build: string) {
   const configPath = path('server/render/door/wrangler.jsonc');
   const { name, main, services, compatibility_date } = unstable_readConfig({ config: configPath });
-  const directory = resolve(configPath, '../public');
+  const directory = resolve(build, 'door');
   const routes = ['render.localhost/*'];
   return { name, main, services, compatibility_date, assets: { directory }, routes };
 }
@@ -39,8 +39,7 @@ export interface Elsewhere {
 export interface TestServer extends Elsewhere {
   url: string;
   db: Database;
-  inDraft: Elsewhere;
-  inWiki: Elsewhere;
+  inLife: Elsewhere;
   /** Everything as after the first start with the demo content. Returns the cookie of a browser that is signed in. */
   reset: () => Promise<string>;
   /** Removes the password, all sessions and all data. */
@@ -63,13 +62,19 @@ export async function startTestServer(
   build = path('dist-test'),
 ): Promise<TestServer> {
   const harness = createTestHarness({
-    workers: [{ configPath: resolve(build, 'haostudy/wrangler.json') }, { config: publicDoor() }],
+    workers: [
+      { configPath: resolve(build, 'haostudy/wrangler.json') },
+      { config: publicDoor(build) },
+    ],
   });
   const { origin } = (await harness.listen()).url;
   const { DB: db } = (await harness.getWorker().getEnv()) as unknown as { DB: Database };
   for (const { queries } of await readD1Migrations(path('server/migrations'))) {
     await db.batch(queries.map((sql) => db.prepare(sql)));
   }
+  const beginning = (
+    await db.prepare("SELECT id, status FROM workspaces WHERE status LIKE '%current%'").all()
+  ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
   const { createSession } = await loadTypeScript<{
     createSession: (
       db: Database,
@@ -90,15 +95,8 @@ export async function startTestServer(
   }>('src/data/testing-demo.ts');
   const { token: session } = await createSession(db, 'browser', 'Test');
   const template = await fillServer(origin, `${cookieNameAt(origin)}=${session}`, dataset);
-  /** They are there from the beginning, and empty. */
-  const others = (
-    await db
-      .prepare(
-        "SELECT id, status FROM workspaces WHERE status IN ('draft-current', 'current-wiki')",
-      )
-      .all()
-  ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
-  const originals = JSON.stringify([template, ...others.map(({ id }) => id)]);
+  const others = beginning.filter(({ status }) => status !== 'current');
+  const originals = JSON.stringify([template, ...beginning.map(({ id }) => id)]);
   const { results: tables } = await db
     .prepare(
       `SELECT m.name, (SELECT group_concat(name) FROM pragma_table_info(m.name) WHERE name <> 'workspace_id') AS columns
@@ -114,6 +112,9 @@ export async function startTestServer(
     db.prepare('DELETE FROM credentials'),
     db.prepare('DELETE FROM settings'),
     db.prepare('DELETE FROM render_pages'),
+    db.prepare('DELETE FROM public_links'),
+    db.prepare('DELETE FROM render_passes'),
+    db.prepare('DELETE FROM render_memory'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
   /** The database would reach the limit of 500 MB after ninety tests. */
@@ -185,8 +186,7 @@ export async function startTestServer(
 
   return {
     ...at(''),
-    inDraft: at('/draft'),
-    inWiki: at('/wiki'),
+    inLife: at('/life'),
     url: origin,
     db,
     async reset() {
@@ -204,7 +204,7 @@ export async function startTestServer(
       await db.batch([
         db.prepare('PRAGMA defer_foreign_keys = on'),
         ...hideAll(),
-        ...others.flatMap(({ id, status }) => copyOf(id, status)),
+        ...beginning.flatMap(({ id, status }) => copyOf(id, status)),
       ]);
     },
     async setPassword(password) {

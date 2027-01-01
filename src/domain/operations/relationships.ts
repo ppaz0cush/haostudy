@@ -1,3 +1,4 @@
+import { bothNotes } from '../document/notes-in-text';
 import {
   FALLBACK_RELATIONSHIP_TYPE_ID,
   type Id,
@@ -16,6 +17,7 @@ export interface RelationshipDraft {
   typeId?: Id;
   directed?: boolean;
   label?: string;
+  note?: string;
 }
 
 function resolveType(tx: Tx, typeId: Id | undefined): RelationshipType | undefined {
@@ -77,8 +79,16 @@ function changeOrMerge(
   const relationship = tx.get('relationships', id);
   if (!relationship) return id;
   const duplicate = findDuplicate({ ...relationship, ...patch }, id);
-  if (duplicate) deleteRelationships(tx, [id]);
-  else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
+  if (duplicate) {
+    // What he has written stays visible. Only other words for the line itself have no place on it, and are in the trash.
+    const gone = { ...relationship, ...patch };
+    const label = duplicate.label || gone.label;
+    const note = bothNotes(duplicate.note, gone.note);
+    if (label !== duplicate.label || note !== duplicate.note) {
+      tx.update('relationships', duplicate.id, { label, note });
+    }
+    deleteRelationships(tx, [id]);
+  } else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return duplicate?.id ?? id;
 }
 
@@ -97,6 +107,7 @@ export function createRelationship(tx: Tx, draft: RelationshipDraft): Relationsh
     typeId: type?.id ?? FALLBACK_RELATIONSHIP_TYPE_ID,
     directed: draft.directed ?? type?.directed ?? false,
     label: draft.label?.trim() ?? '',
+    note: draft.note ?? '',
     createdAt: now,
     updatedAt: now,
   };
@@ -115,7 +126,8 @@ export function updateRelationship(
   id: Id,
   patch: Partial<Omit<Relationship, 'id' | 'createdAt' | 'updatedAt'>>,
 ): Id {
-  if (Object.keys(patch).some((field) => field !== 'label')) return changeOrMerge(tx, id, patch);
+  const isOnlyText = Object.keys(patch).every((field) => field === 'label' || field === 'note');
+  if (!isOnlyText) return changeOrMerge(tx, id, patch);
   tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return id;
 }
@@ -134,16 +146,7 @@ export function reverseRelationship(tx: Tx, id: Id): Id {
 }
 
 export function deleteRelationships(tx: Tx, ids: readonly Id[]): void {
-  if (ids.length === 0) return;
-  const doomed = new Set(ids);
-  for (const { id, hiddenRelationshipIds } of tx.list('boards')) {
-    if (hiddenRelationshipIds.some((hidden) => doomed.has(hidden))) {
-      tx.update('boards', id, {
-        hiddenRelationshipIds: hiddenRelationshipIds.filter((hidden) => !doomed.has(hidden)),
-      });
-    }
-  }
-  for (const id of doomed) tx.remove('relationships', id);
+  for (const id of new Set(ids)) tx.remove('relationships', id);
 }
 
 export type RelationshipTypePatch = Partial<

@@ -3,6 +3,7 @@ import { COLLECTION_NAMES } from '@/domain';
 import type { FoundChange, StorageChange, UnsavedChange } from './gateway/types';
 import { keepBelongings, mentions } from './belongings';
 import { useEntities } from './entity-store';
+import { readLeadsNow } from './leads';
 import { losesEdit, recognizeOwn, reconcile } from './merge';
 import { getGateway, journal, persistence } from './persistence';
 import { keyOf } from './record-key';
@@ -21,7 +22,12 @@ export async function recoverUnsavedChanges(id: string): Promise<void> {
   const changes = ours
     .flatMap((content) => content.changes)
     .toSorted((a, b) => a.at.localeCompare(b.at));
-  const stored = await findStored(id, changes).catch((error: unknown) => {
+  // Whoever brings back a concept also has to know what is on its page (`keepBelongings`).
+  const deletesConcepts = changes.some(({ table, value }) => table === 'concepts' && !value);
+  const [stored] = await Promise.all([
+    findStored(id, changes),
+    deletesConcepts && readLeadsNow(),
+  ]).catch((error: unknown) => {
     // The next attempt has to find them again. Otherwise the app would start without them, and say that everything is saved.
     for (const content of ours) journal.leave(content);
     throw error;

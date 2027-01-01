@@ -38,9 +38,8 @@ const topic = (id: string, patch: Partial<WireRecords['topics']> = {}): RecordCh
   value: {
     id,
     name: id,
-    description: '',
     color: 'red',
-    fundamentalConceptIds: [],
+    parentId: null,
     order: 0,
     createdAt: T,
     updatedAt: T,
@@ -53,13 +52,17 @@ const concept = (id: string, patch: Partial<WireRecords['concepts']> = {}): Reco
   value: {
     id,
     title: id,
-    description: '',
+    otherNames: [],
     topicIds: [],
-    subpageIds: [],
     status: 'new',
     priority: 'medium',
     documentId: null,
-    archivedAt: null,
+    typeId: null,
+    missed: '',
+    lastResult: null,
+    practicedAt: null,
+    practiceCount: 0,
+    values: {},
     createdAt: T,
     updatedAt: T,
     datesSetAt: null,
@@ -127,38 +130,20 @@ describe('saving', () => {
   it('stores records that refer to each other, whatever their order', async () => {
     await save([
       concept('cpt_1', { topicIds: ['top_1'], documentId: 'doc_1' }),
-      topic('top_1', { fundamentalConceptIds: ['cpt_1'] }),
+      topic('top_1'),
       document('doc_1', 'Text'),
     ]);
-    expect(await read('topics', 'top_1')).toMatchObject({ fundamentalConceptIds: ['cpt_1'] });
+    expect(await read('concepts', 'cpt_1')).toMatchObject({
+      topicIds: ['top_1'],
+      documentId: 'doc_1',
+    });
   });
 
   it('deletes a record together with everything that refers to it', async () => {
-    await save([topic('top_1', { fundamentalConceptIds: ['cpt_1'] }), concept('cpt_1')]);
-    await save([removal('concepts', 'cpt_1'), topic('top_1')]);
-    expect(await read('concepts', 'cpt_1')).toBeNull();
-    expect(await read('topics', 'top_1')).toMatchObject({ fundamentalConceptIds: [] });
-  });
-
-  it('deletes what still has links from before version 14, which no record has any more', async () => {
-    await save([concept('cpt_1'), concept('cpt_2')]);
-    const link = db.prepare(
-      `INSERT INTO concept_references (workspace_id, concept_id, id, title, url, position)
-       VALUES (?1, ?2, 'ref_1', 'Docs', 'https://example.com', 0)`,
-    );
-    await db.batch(['cpt_1', 'cpt_2'].map((id) => link.bind(workspaceId, id)));
-    const left = async () =>
-      (await db.prepare('SELECT concept_id FROM concept_references').raw()).flat();
-
-    await save([concept('cpt_1', { title: 'Changed' })]);
-    expect(await left()).toEqual(['cpt_1', 'cpt_2']);
-    await save([removal('concepts', 'cpt_1')]);
-    expect(await read('concepts', 'cpt_1')).toBeNull();
-    expect(await left()).toEqual(['cpt_2']);
-
-    await activateWorkspace(db, await createWorkspace(db, null));
-    await deleteWorkspace(db, workspaceId);
-    expect(await left()).toEqual([]);
+    await save([topic('top_1'), concept('cpt_1', { topicIds: ['top_1'] })]);
+    await save([removal('topics', 'top_1'), concept('cpt_1')]);
+    expect(await read('topics', 'top_1')).toBeNull();
+    expect(await read('concepts', 'cpt_1')).toMatchObject({ topicIds: [] });
   });
 
   it('stores nothing at all when one record refers to something that does not exist', async () => {
@@ -347,19 +332,12 @@ describe('workspaces', () => {
   it('are filled without being seen, and then switched', async () => {
     await save([concept('cpt_old')]);
     const imported = await createWorkspace(db, 'browser:1');
-    await importRecords(
-      db,
-      imported,
-      'topics',
-      'records',
-      [topic('top_1', { fundamentalConceptIds: ['cpt_1'] }).value!],
-      'import',
-    );
+    await importRecords(db, imported, 'topics', 'records', [topic('top_1').value!], 'import');
     const concepts = [concept('cpt_1', { topicIds: ['top_1'] }).value!];
     await importRecords(db, imported, 'concepts', 'records', concepts, 'import');
     expect((await describeCurrentWorkspace(db))?.id).toBe(workspaceId);
     for (const [table, records] of [
-      ['topics', [topic('top_1', { fundamentalConceptIds: ['cpt_1'] }).value!]],
+      ['topics', [topic('top_1').value!]],
       ['concepts', concepts],
     ] as const) {
       await importRecords(db, imported, table, 'lists', records, 'import');
@@ -368,15 +346,15 @@ describe('workspaces', () => {
     await expect(activateWorkspace(db, imported, { concepts: 2 })).rejects.toThrow(
       '1 of 2 concepts',
     );
-    await activateWorkspace(db, imported, { concepts: 1, topics: 1, questions: 0 });
+    await activateWorkspace(db, imported, { concepts: 1, topics: 1, fields: 0 });
     const current = await describeCurrentWorkspace(db);
     expect(current).toMatchObject({
       id: imported,
       source: 'browser:1',
-      kept: [{ id: workspaceId, source: null, counts: { concepts: 1, questions: 0, boards: 0 } }],
+      kept: [{ id: workspaceId, source: null, counts: { concepts: 1 } }],
     });
-    const [record] = await readRecords(db, imported, 'topics', ['top_1']);
-    expect(JSON.parse(record!.record)).toMatchObject({ fundamentalConceptIds: ['cpt_1'] });
+    const [record] = await readRecords(db, imported, 'concepts', ['cpt_1']);
+    expect(JSON.parse(record!.record)).toMatchObject({ topicIds: ['top_1'] });
     await expect(
       importRecords(db, imported, 'concepts', 'records', concepts, 'import'),
     ).rejects.toMatchObject({ code: 'forbidden' });

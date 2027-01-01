@@ -1,30 +1,21 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
-import { DIAGRAM_BLOCK } from './diagrams';
-import { inlineContent, inlineToText } from './plain-text';
+import { inlineToText } from './inline-text';
+import { inlineContent } from './plain-text';
 
 /** A heading of a text with what is below it, for the outline in which it can be changed. */
 export interface Section {
   blockId: Id;
   text: string;
   depth: number;
-  /** The blocks of the diagrams between this heading and the next one. */
-  diagramIds: readonly Id[];
 }
 
 export function sectionsOf(blocks: readonly DocBlock[]): Section[] {
-  const found: { blockId: Id; text: string; level: number; diagramIds: Id[] }[] = [];
+  const found: { blockId: Id; text: string; level: number }[] = [];
   const visit = (block: DocBlock) => {
-    if (block.type === DIAGRAM_BLOCK) {
-      found.at(-1)?.diagramIds.push(block.id);
-      return;
-    }
     if (block.type === 'heading') {
       const text = inlineToText(inlineContent(block)).replace(/\s+/g, ' ').trim();
-      if (text) {
-        const level = Number(block.props.level ?? 1);
-        found.push({ blockId: block.id, text, level, diagramIds: [] });
-      }
+      if (text) found.push({ blockId: block.id, text, level: Number(block.props.level ?? 1) });
     }
     block.children.forEach(visit);
   };

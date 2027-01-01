@@ -54,37 +54,21 @@ const GIVEN = [
   'topics',
   'concepts',
   'concept_topics',
-  'concept_references',
-  'topic_fundamentals',
   'relationship_types',
   'relationships',
-  'boards',
-  'board_topics',
-  'board_hidden_relationships',
-  'board_nodes',
-  'questions',
-  'question_topics',
-  'question_concepts',
-  'question_reviews',
-  'saved_views',
+  'fields',
+  'choices',
+  'folders',
+  'table_views',
+  'practice_results',
   'changes',
   'content_versions',
   'settings',
-  'templates',
-  'question_references',
-  'attempts',
-  'subpages',
-  'concept_subpages',
-  'question_subpages',
-  'board_subpages',
-  'saved_view_subpages',
   'ai_jobs',
   'ai_changes',
-  'board_frames',
-  'board_drawings',
   // Everybody can open these pages, but only the list says which there are. A backup without them would lose them.
   'render_pages',
-  'template_topics',
+  'render_memory',
 ];
 
 it('gives no table away that nobody has thought of', async () => {
@@ -100,7 +84,9 @@ it('gives no table away that nobody has thought of', async () => {
 it('gives the SQL that creates the same database', async () => {
   const { statements } = await client.ask<{ statements: string[] }>('GET', '/backup/schema');
   expect(statements[0]).toContain('d1_migrations');
-  expect(statements.join('\n')).toContain('CREATE UNIQUE INDEX workspaces_only_one_is_current');
+  expect(statements.join('\n')).toContain(
+    'CREATE UNIQUE INDEX workspaces_only_one_tech_is_current',
+  );
   expect(statements.join('\n')).not.toMatch(/_cf_|sqlite_/);
 });
 

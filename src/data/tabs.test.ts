@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentSchemaVersion } from '@/contract';
 import {
-  createQuestion,
+  createConcept,
   createTopic,
   deleteConcepts,
   deleteTopic,
   markdownToBlocks,
-  recordReview,
+  QUESTION_TYPE_ID,
+  recordResult,
   updateConcepts,
   type Concept,
   type ConceptPatch,
-  type QuestionReview,
+  type PracticeResult,
+  type Rating,
 } from '@/domain';
 import { runSql } from './testing-server';
 import { openApp, resetBrowser, saveElsewhere, type App } from './testing-tabs';
@@ -34,7 +36,10 @@ const storedLines = async (app: App, id = 'doc_1') =>
   (await app.gateway.getContent('documents', id))?.plainText.split('\n');
 const write = (app: App, markdown: string, id = 'doc_1') =>
   app.saveDocument(id, markdownToBlocks(markdown));
-const journals = () => Object.entries(localStorage as unknown as Record<string, string>);
+const journals = () =>
+  Object.entries(localStorage as unknown as Record<string, string>).filter(([key]) =>
+    key.startsWith('haostudy:changes:'),
+  );
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** Messages take as long as the computer needs, so tests wait for what they lead to. */
@@ -60,9 +65,9 @@ describe('two tabs', () => {
   it('keep changes to different fields that are saved at the same moment', async () => {
     const { a, b, redis } = await openTwoTabs();
     edit(a, redis, { title: 'Redis 8' });
-    edit(b, redis, { description: 'In-memory' });
+    edit(b, redis, { missed: 'In-memory' });
     await Promise.all([a.persistence.flush(), b.persistence.flush()]);
-    const both = { title: 'Redis 8', description: 'In-memory' };
+    const both = { title: 'Redis 8', missed: 'In-memory' };
     expect(await stored(a, redis)).toMatchObject(both);
     await eventually(() => {
       expect(shown(a, redis)).toMatchObject(both);
@@ -72,14 +77,14 @@ describe('two tabs', () => {
 
   it('notice that they have missed what another computer has saved in between', async () => {
     const { a, b, redis } = await openTwoTabs();
-    const value = { ...redis, description: 'In-memory', updatedAt: new Date().toISOString() };
+    const value = { ...redis, missed: 'In-memory', updatedAt: new Date().toISOString() };
     await saveElsewhere(a, { table: 'concepts', id: redis.id, value });
     // Only one of them has asked, and only what it saves itself is told to the other one.
     await a.checkNow();
     const kafka = a.addConcept('Kafka');
     await a.persistence.flush();
     await eventually(() => expect(shown(b, kafka)?.title).toBe('Kafka'));
-    expect(shown(b, redis)?.description).toBe('In-memory');
+    expect(shown(b, redis)?.missed).toBe('In-memory');
   });
 
   it('do not bring back what the other one deleted', async () => {
@@ -187,25 +192,27 @@ describe('two tabs', () => {
     expect(lines(a).toSorted()).toEqual(['From A', 'From B']);
   });
 
-  it('take back their own review only, even when both gave the same rating', async () => {
+  it('take back their own result only, even when both gave the same rating', async () => {
     const a = await openApp();
-    const { id } = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    const { id } = a.transact({ label: 'Add' }, (tx) =>
+      createConcept(tx, { typeId: QUESTION_TYPE_ID, title: 'Why?' }),
+    );
     await a.persistence.flush();
     const b = await openApp();
-    const question = () => a.useEntities.getState().questions.get(id);
-    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+    const concept = () => a.useEntities.getState().concepts.get(id);
+    a.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'good'));
     await a.persistence.flush();
-    await eventually(() => expect(b.useEntities.getState().questionReviews.size).toBe(1));
-    b.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+    await eventually(() => expect(b.useEntities.getState().practiceResults.size).toBe(1));
+    b.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'good'));
     await b.persistence.flush();
-    await eventually(() => expect(question()?.reviewCount).toBe(2));
+    await eventually(() => expect(concept()?.practiceCount).toBe(2));
 
     a.undo();
-    const [review] = [...a.useEntities.getState().questionReviews.values()];
-    expect(question()).toMatchObject({
-      confidence: 4,
-      reviewCount: 1,
-      lastReviewedAt: review?.reviewedAt,
+    const [review] = [...a.useEntities.getState().practiceResults.values()];
+    expect(concept()).toMatchObject({
+      lastResult: 'good',
+      practiceCount: 1,
+      practicedAt: review?.practicedAt,
     });
   });
 });
@@ -281,10 +288,10 @@ describe('two computers', () => {
     await b.checkNow();
     a.transact({ label: 'Delete' }, (tx) => deleteTopic(tx, topic.id));
     await a.persistence.flush();
-    edit(b, redis, { topicIds: [topic.id], description: 'Fast' });
+    edit(b, redis, { topicIds: [topic.id], missed: 'Fast' });
     expect(await b.persistence.flush()).toBe(true);
-    expect(await stored(b, redis)).toMatchObject({ topicIds: [], description: 'Fast' });
-    expect(shown(b, redis)).toMatchObject({ topicIds: [], description: 'Fast' });
+    expect(await stored(b, redis)).toMatchObject({ topicIds: [], missed: 'Fast' });
+    expect(shown(b, redis)).toMatchObject({ topicIds: [], missed: 'Fast' });
   });
 
   it('delete a topic to which the other one has just given a concept', async () => {
@@ -380,44 +387,51 @@ describe('an answer that gets lost', () => {
     expect(await storedLines(next)).toEqual(['Hello world, how are you?']);
   });
 
-  it('does not count a review twice', async () => {
+  it('does not count a result twice', async () => {
     const { a } = await openTwoTabs();
-    const { id } = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    const { id } = a.transact({ label: 'Add' }, (tx) =>
+      createConcept(tx, { typeId: QUESTION_TYPE_ID, title: 'Why?' }),
+    );
     await a.persistence.flush();
-    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 2));
+    a.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'no'));
     await saveWithoutAnswer(a);
     const other = await openApp({ on: 2 });
-    other.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+    other.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'good'));
     await other.persistence.flush();
-    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 3));
+    a.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'partly'));
     expect(await a.persistence.flush()).toBe(true);
-    const { questions, questionReviews } = await collections(a);
-    expect(questionReviews).toHaveLength(3);
-    expect(questions).toMatchObject([{ reviewCount: 3, confidence: 3 }]);
+    const { concepts, practiceResults } = await collections(a);
+    expect(practiceResults).toHaveLength(3);
+    expect(concepts.find((one) => one.id === id)).toMatchObject({
+      practiceCount: 3,
+      lastResult: 'partly',
+    });
   });
 
-  it('counts the reviews that exist after taking back a rating, or bringing it back', async () => {
+  it('counts the results that exist after taking back a rating, or bringing it back', async () => {
     const { a } = await openTwoTabs();
-    const { id } = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    const { id } = a.transact({ label: 'Add' }, (tx) =>
+      createConcept(tx, { typeId: QUESTION_TYPE_ID, title: 'Why?' }),
+    );
     await a.persistence.flush();
     const other = await openApp({ on: 2 });
     const rateElsewhere = async () => {
       await other.checkNow();
-      other.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 4));
+      other.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'good'));
       await other.persistence.flush();
     };
-    const expectReviews = async (count: number) => {
+    const expectResults = async (count: number) => {
       expect(await a.persistence.flush()).toBe(true);
-      const { questions, questionReviews } = await collections(a);
-      expect(questionReviews).toHaveLength(count);
-      expect(questions).toMatchObject([{ reviewCount: count }]);
-      expect(a.useEntities.getState().questions.get(id)?.reviewCount).toBe(count);
+      const { concepts, practiceResults } = await collections(a);
+      expect(practiceResults).toHaveLength(count);
+      expect(concepts.find((one) => one.id === id)?.practiceCount).toBe(count);
+      expect(a.useEntities.getState().concepts.get(id)?.practiceCount).toBe(count);
     };
-    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, id, 2));
+    a.transact({ label: 'Rate' }, (tx) => recordResult(tx, id, 'no'));
     await saveWithoutAnswer(a);
     await rateElsewhere();
     a.undo();
-    await expectReviews(1);
+    await expectResults(1);
 
     a.redo();
     await a.persistence.flush();
@@ -425,7 +439,7 @@ describe('an answer that gets lost', () => {
     await saveWithoutAnswer(a);
     await rateElsewhere();
     a.redo();
-    await expectReviews(3);
+    await expectResults(3);
   });
 });
 
@@ -486,18 +500,21 @@ describe('a change that the server does not accept', () => {
   it('is found among many others when the server can only say that something is wrong', async () => {
     const { a } = await openTwoTabs();
     const added = Array.from({ length: 20 }, (_, index) => a.addConcept(`Concept ${index}`));
-    const orphan: QuestionReview = {
-      id: 'rev_1',
-      questionId: 'qst_missing',
-      reviewedAt: '2026-01-01T00:00:00.000Z',
-      confidence: 3,
-      previousConfidence: null,
+    const at = '2026-01-01T00:00:00.000Z';
+    const orphan: PracticeResult = {
+      id: 'res_1',
+      conceptId: 'cpt_missing',
+      practicedAt: at,
+      rating: 'partly',
+      previousRating: null,
+      createdAt: at,
+      updatedAt: at,
     };
-    a.persistence.enqueue([{ table: 'questionReviews', id: 'rev_1', value: orphan }]);
+    a.persistence.enqueue([{ table: 'practiceResults', id: 'res_1', value: orphan }]);
     expect(await a.persistence.flush()).toBe(false);
     const { concepts } = await collections(a);
     expect(concepts).toHaveLength(added.length + 1);
-    expect(a.persistence.pending()).toMatchObject([{ id: 'rev_1' }]);
+    expect(a.persistence.pending()).toMatchObject([{ id: 'res_1' }]);
   });
 
   it('is repaired when it refers to a document that was deleted for good', async () => {
@@ -536,7 +553,7 @@ describe('replacing all data while another tab is open', () => {
   it('moves what the other tab has not saved to the previous data', async () => {
     const { a, b, redis } = await openTwoTabs();
     b.control.fail = true;
-    edit(b, redis, { description: 'Not saved yet' });
+    edit(b, redis, { missed: 'Not saved yet' });
     await b.persistence.flush();
     b.control.fail = false;
     await a.replaceWorkspace(a.emptySnapshot());
@@ -545,12 +562,12 @@ describe('replacing all data while another tab is open', () => {
     const next = await openApp();
     expect(next.useEntities.getState().concepts.size).toBe(0);
     await next.bringBackLatest();
-    expect((await stored(next, redis))?.description).toBe('Not saved yet');
+    expect((await stored(next, redis))?.missed).toBe('Not saved yet');
   });
 
   it('refuses changes to the old data, even before the other tab knows about it', async () => {
     const { a, b, redis } = await openTwoTabs();
-    edit(b, redis, { description: 'Too late' });
+    edit(b, redis, { missed: 'Too late' });
     // Without a message, as when it was done on another computer.
     await a.gateway.replaceAll(a.emptySnapshot());
     expect(await b.persistence.flush()).toBe(false);
@@ -559,7 +576,7 @@ describe('replacing all data while another tab is open', () => {
     const next = await openApp();
     expect(next.useEntities.getState().concepts.size).toBe(0);
     await next.bringBackLatest();
-    expect((await stored(next, redis))?.description).toBe('Too late');
+    expect((await stored(next, redis))?.missed).toBe('Too late');
   });
 
   it('does not replay old changes into the new data', async () => {
@@ -612,14 +629,14 @@ describe('replacing all data while another tab is open', () => {
   it('recovers changes whose data was replaced and brought back in the meantime', async () => {
     const { a, b, redis } = await openTwoTabs();
     b.control.fail = true;
-    edit(b, redis, { description: 'Draft' });
+    edit(b, redis, { missed: 'Draft' });
     await b.persistence.flush();
     b.close();
     await a.gateway.replaceAll(a.emptySnapshot());
     const [kept] = (await a.gateway.loadWorkspace())!.kept;
     await a.gateway.bringBack(kept!.id);
     const next = await openApp();
-    expect(shown(next, redis)?.description).toBe('Draft');
+    expect(shown(next, redis)?.missed).toBe('Draft');
   });
 
   it('goes on saving after it has failed', async () => {
@@ -642,13 +659,13 @@ describe('closing a tab', () => {
     edit(a, redis, { title: 'Redis 8' });
     void a.persistence.flush();
     await tick();
-    edit(a, redis, { description: 'In-memory' });
+    edit(a, redis, { missed: 'In-memory' });
     const created = a.addConcept('Valkey');
     a.persistence.secure();
     a.close();
 
     const next = await openApp();
-    expect(shown(next, redis)).toMatchObject({ title: 'Redis 8', description: 'In-memory' });
+    expect(shown(next, redis)).toMatchObject({ title: 'Redis 8', missed: 'In-memory' });
     expect(shown(next, created)?.title).toBe('Valkey');
   });
 
@@ -676,7 +693,7 @@ describe('closing a tab', () => {
     write(a, 'One from A\n\nTwo');
     write(b, 'One\n\nTwo from B');
     edit(a, redis, { title: 'Redis 8' });
-    edit(b, redis, { description: 'In-memory' });
+    edit(b, redis, { missed: 'In-memory' });
     for (const app of [a, b]) {
       await app.persistence.flush();
       app.close();
@@ -685,7 +702,7 @@ describe('closing a tab', () => {
     const next = await openApp();
     await next.loadDocument('doc_1');
     expect(lines(next)).toEqual(['One from A', 'Two from B']);
-    expect(shown(next, redis)).toMatchObject({ title: 'Redis 8', description: 'In-memory' });
+    expect(shown(next, redis)).toMatchObject({ title: 'Redis 8', missed: 'In-memory' });
     expect(await next.persistence.flush()).toBe(true);
     expect(await storedLines(next)).toEqual(['One from A', 'Two from B']);
     expect(journals()).toEqual([]);
@@ -693,37 +710,39 @@ describe('closing a tab', () => {
 
   it('keeps what an earlier version of the app could not save', async () => {
     const app = await openApp();
-    const { status: _, ...old } = app.addQuestion('Written before the update');
+    const { otherNames: _, ...old } = app.addConcept('Written before the update', {
+      typeId: QUESTION_TYPE_ID,
+    });
     app.close();
     localStorage.clear();
     const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
     const at = new Date().toISOString();
-    const entries = [{ table: 'questions', id: old.id, value: old, at }];
+    const entries = [{ table: 'concepts', id: old.id, value: old, at }];
     localStorage.setItem(
-      'haostudy:journal:before',
-      JSON.stringify({ version: 5, workspaceId, entries, lost: [] }),
+      'haostudy:changes:before',
+      JSON.stringify({ version: 22, workspaceId, entries, lost: [] }),
     );
     const next = await openApp();
     expect(await next.persistence.flush()).toBe(true);
-    // Version 6 has added the status.
-    expect((await collections(next)).questions).toMatchObject([{ ...old, status: 'new' }]);
+    // Version 23 has added the other names.
+    expect((await collections(next)).concepts).toMatchObject([{ ...old, otherNames: [] }]);
   });
 
   it('leaves what a newer version could not save to that version', async () => {
     const app = await openApp();
-    const question = app.addQuestion('Saved by this version');
+    const question = app.addConcept('Saved by this version', { typeId: QUESTION_TYPE_ID });
     expect(await app.persistence.flush()).toBe(true);
     app.close();
     const { id: workspaceId } = (await app.gateway.loadWorkspace())!;
     const value = { ...question, title: 'Changed by a newer version', unknown: 'Would be lost' };
-    const entries = [{ table: 'questions', id: question.id, value, at: new Date().toISOString() }];
+    const entries = [{ table: 'concepts', id: question.id, value, at: new Date().toISOString() }];
     const version = currentSchemaVersion() + 1;
     const newer = JSON.stringify({ version, workspaceId, entries, lost: [] });
-    localStorage.setItem('haostudy:journal:newer', newer);
+    localStorage.setItem('haostudy:changes:newer', newer);
     const next = await openApp();
     expect(await next.persistence.flush()).toBe(true);
-    expect((await collections(next)).questions).toMatchObject([{ title: 'Saved by this version' }]);
-    expect(localStorage.getItem('haostudy:journal:newer')).toBe(newer);
+    expect((await collections(next)).concepts).toMatchObject([{ title: 'Saved by this version' }]);
+    expect(localStorage.getItem('haostudy:changes:newer')).toBe(newer);
   });
 
   it('keeps a new image that could not be saved', async () => {
@@ -772,24 +791,68 @@ describe('closing a tab', () => {
     setItem.mockRestore();
   });
 
-  it('does not count a review twice that was stored before the journal was cleared', async () => {
+  it('does not count a result twice that was stored before the journal was cleared', async () => {
     const { a } = await openTwoTabs();
-    const question = a.transact({ label: 'Add' }, (tx) => createQuestion(tx, { title: 'Why?' }));
+    const question = a.transact({ label: 'Add' }, (tx) =>
+      createConcept(tx, { typeId: QUESTION_TYPE_ID, title: 'Why?' }),
+    );
     await a.persistence.flush();
-    const current = (app: App) => app.useEntities.getState().questions.get(question.id);
-    a.transact({ label: 'Rate' }, (tx) => recordReview(tx, question.id, 2));
+    const current = (app: App) => app.useEntities.getState().concepts.get(question.id);
+    a.transact({ label: 'Rate' }, (tx) => recordResult(tx, question.id, 'no'));
     a.persistence.secure();
     const journaled = journals();
     await a.persistence.flush();
     a.close();
     const b = await openApp();
-    b.transact({ label: 'Rate' }, (tx) => recordReview(tx, question.id, 4));
+    b.transact({ label: 'Rate' }, (tx) => recordResult(tx, question.id, 'good'));
     await b.persistence.flush();
     for (const [key, value] of journaled) localStorage.setItem(key, value);
 
     const next = await openApp();
-    expect(current(next)).toMatchObject({ reviewCount: 2, confidence: 4 });
+    expect(current(next)).toMatchObject({ practiceCount: 2, lastResult: 'good' });
     await next.persistence.flush();
-    expect((await collections(next)).questions).toMatchObject([{ reviewCount: 2, confidence: 4 }]);
+    expect(await stored(next, question)).toMatchObject({ practiceCount: 2, lastResult: 'good' });
   });
+});
+
+it('undoing the later of two results that were given without knowing of each other leaves the other one', async () => {
+  const [a, b] = [await openApp(), await openApp({ on: 2 })];
+  const { id } = a.addConcept('Raft');
+  await a.persistence.flush();
+  await b.checkOrFail();
+  const rate = (app: App, rating: Rating) =>
+    app.transact({ label: 'Practice' }, (tx) => recordResult(tx, id, rating));
+  const summary = (app: App) => {
+    const { lastResult, practiceCount } = app.useEntities.getState().concepts.get(id)!;
+    return [lastResult, practiceCount];
+  };
+  rate(a, 'partly');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  rate(b, 'good');
+  for (const app of [a, b, a, b]) {
+    await app.persistence.flush();
+    await app.checkOrFail();
+  }
+  expect([summary(a), summary(b)]).toEqual([
+    ['good', 2],
+    ['good', 2],
+  ]);
+
+  b.undo();
+  await b.persistence.flush();
+  await a.checkOrFail();
+  expect([summary(a), summary(b)]).toEqual([
+    ['partly', 1],
+    ['partly', 1],
+  ]);
+  b.redo();
+  a.undo();
+  for (const app of [a, b, a, b]) {
+    await app.persistence.flush();
+    await app.checkOrFail();
+  }
+  expect([summary(a), summary(b)]).toEqual([
+    ['good', 1],
+    ['good', 1],
+  ]);
 });

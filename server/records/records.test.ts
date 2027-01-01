@@ -7,7 +7,7 @@ import {
   type WireRecord,
   type WireRecords,
 } from '@/contract';
-import { COLLECTION_NAMES, REFERENCES } from '@/domain';
+import { COLLECTION_NAMES, EMPTY_TABLE_FILTER, FIRST_LAYOUT, REFERENCES } from '@/domain';
 import { resetDatabase } from '../testing/database';
 import { DEFINITIONS } from './definitions';
 import { SQL } from './statements';
@@ -51,9 +51,8 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
   topics: {
     id: 'top_1',
     name: NASTY,
-    description: '',
     color: 'red',
-    fundamentalConceptIds: ['cpt_2', 'cpt_1'],
+    parentId: 'top_2',
     order: 1.5,
     createdAt: T1,
     updatedAt: T2,
@@ -69,25 +68,20 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     createdAt: T1,
     updatedAt: T2,
   },
-  subpages: {
-    id: 'sub_1',
-    scope: 'concepts',
-    parentId: 'sub_1',
-    name: NASTY,
-    order: 2.5,
-    createdAt: T1,
-    updatedAt: T2,
-  },
   concepts: {
     id: 'cpt_1',
     title: NASTY,
-    description: NASTY,
+    otherNames: [NASTY, 'K8s'],
     topicIds: ['top_2', 'top_1'],
-    subpageIds: ['sub_1'],
     status: 'learning',
     priority: 'high',
     documentId: 'doc_1',
-    archivedAt: T2,
+    typeId: 'cho_1',
+    missed: NASTY,
+    lastResult: 'no',
+    practicedAt: T1,
+    practiceCount: 3,
+    values: { fld_1: ['cho_1'], fld_2: NASTY, fld_3: 0.1 },
     createdAt: T1,
     updatedAt: T2,
     datesSetAt: null,
@@ -99,130 +93,55 @@ const RECORDS: { [K in TableName]: WireRecords[K] } = {
     typeId: 'rlt_1',
     directed: false,
     label: NASTY,
-    createdAt: T1,
-    updatedAt: T2,
-  },
-  boards: {
-    id: 'brd_1',
-    name: NASTY,
-    description: '',
-    subpageIds: ['sub_1'],
-    topicIds: ['top_1'],
-    priority: 'high',
-    hiddenRelationshipIds: ['rel_1'],
-    drawingIds: ['drw_1'],
-    isMindmap: false,
-    createdAt: T1,
-    updatedAt: T2,
-    datesSetAt: T2,
-  },
-  boardFrames: {
-    id: 'frm_1',
-    boardId: 'brd_1',
-    title: NASTY,
-    color: 'teal',
-    x: -500.25,
-    y: -10,
-    width: 480,
-    height: 320.5,
-    createdAt: T1,
-    updatedAt: T2,
-  },
-  boardNodes: {
-    id: 'nod_1',
-    boardId: 'brd_1',
-    conceptId: 'cpt_1',
-    x: -417.3333333333333,
-    y: 0.1,
-    width: 160,
-    height: 42,
-    shape: 'pill',
-    color: null,
-    frameId: 'frm_1',
-    createdAt: T1,
-    updatedAt: T2,
-  },
-  questions: {
-    id: 'qst_1',
-    title: NASTY,
     note: NASTY,
-    answerDocumentId: null,
-    subpageIds: ['sub_1'],
-    topicIds: [],
-    conceptIds: ['cpt_2', 'cpt_1'],
-    status: 'new',
-    priority: 'low',
-    difficulty: 'hard',
-    confidence: 3,
-    lastReviewedAt: T2,
-    reviewCount: 2,
-    archivedAt: null,
-    createdAt: T1,
-    updatedAt: T2,
-    datesSetAt: null,
-  },
-  questionReviews: {
-    id: 'rev_1',
-    questionId: 'qst_1',
-    reviewedAt: T2,
-    confidence: 3,
-    previousConfidence: null,
-  },
-  attempts: {
-    id: 'atm_1',
-    questionId: 'qst_1',
-    documentId: null,
-    reviewId: 'rev_1',
-    plannedMinutes: 45,
-    seconds: 2460,
     createdAt: T1,
     updatedAt: T2,
   },
-  savedViews: {
-    id: 'viw_1',
-    scope: 'concepts',
+  fields: {
+    id: 'fld_1',
     name: NASTY,
-    filter: {
-      text: NASTY,
-      topicIds: [],
-      topicMatch: 'empty',
-      statuses: ['new'],
-      priorities: [],
-      document: 'any',
-      connections: 'any',
-      updated: { type: 'last', days: 7 },
-      created: { type: 'between', from: '2026-01-02', to: null },
-      archived: false,
-      advanced: {
-        combinator: 'or',
-        rules: [
-          { field: 'words', operator: 'none', value: [NASTY], muted: true },
-          {
-            combinator: 'and',
-            rules: [{ field: 'topics', operator: 'any', value: ['top_1'], muted: false }],
-          },
-        ],
-      },
-    },
-    layout: {
-      display: 'table',
-      sorting: [{ id: 'title', desc: true }],
-      hiddenColumns: [],
-      columnOrder: ['b', 'a'],
-      columnWidths: { title: 120.5 },
-      groupBy: null,
-    },
-    subpageIds: ['sub_1'],
-    order: 3,
-    createdAt: T1,
-    updatedAt: T2,
-  },
-  templates: {
-    id: 'tpl_1',
-    name: NASTY,
-    documentId: 'doc_1',
-    topicIds: ['top_2', 'top_1'],
+    holds: 'choices',
+    isMultiple: true,
     order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  choices: {
+    id: 'cho_1',
+    fieldId: 'fld_1',
+    name: NASTY,
+    color: 'teal',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  folders: {
+    id: 'fol_1',
+    name: NASTY,
+    parentId: 'fol_1',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  tableViews: {
+    id: 'tbv_1',
+    folderId: 'fol_1',
+    name: NASTY,
+    filter: { ...EMPTY_TABLE_FILTER, text: NASTY },
+    columns: ['title', 'field:fld_1'],
+    layout: FIRST_LAYOUT,
+    defaults: {},
+    practiceOrder: 'weak',
+    order: 0.5,
+    createdAt: T1,
+    updatedAt: T2,
+  },
+  practiceResults: {
+    id: 'res_1',
+    conceptId: 'cpt_1',
+    practicedAt: T1,
+    rating: 'good',
+    previousRating: null,
     createdAt: T1,
     updatedAt: T2,
   },
@@ -257,7 +176,7 @@ beforeEach(async () => {
     db.prepare(`INSERT INTO files VALUES ('${'a'.repeat(64)}', 12345, '${T1}')`),
   ]);
   const others = {
-    topics: [{ ...RECORDS.topics, id: 'top_2', fundamentalConceptIds: [] }],
+    topics: [{ ...RECORDS.topics, id: 'top_2' }],
     concepts: [{ ...RECORDS.concepts, id: 'cpt_2', topicIds: [], documentId: null }],
   };
   const all = PARENTS_FIRST.map((name) =>
@@ -298,11 +217,8 @@ describe('records and tables', () => {
     }
   });
 
-  /**
-   * An earlier version of the app could not delete a board or a topic otherwise, see `0014_board_frames.sql` and
-   * `0020_dates_and_template_topics.sql`.
-   */
-  const NOT_CHECKED = ['boardFrames.boardId', 'boardNodes.frameId', 'templates.topicIds'];
+  /** What they refer to can be gone: another computer may save them in another order, or know nothing of it. */
+  const NOT_CHECKED = ['topics.parentId', 'concepts.typeId', 'folders.parentId'];
 
   it.each(COLLECTION_NAMES)('the database checks every reference of %s', async (name) => {
     const { table, fields } = DEFINITIONS[name];
@@ -341,13 +257,6 @@ describe('records and tables', () => {
     expect(await read('concepts', 'cpt_1')).toEqual(concept);
   });
 
-  it('a template comes without the topics that do not exist any more', async () => {
-    const template = { ...RECORDS.templates, topicIds: ['top_gone', 'top_2', 'top_1'] };
-    const { records, lists } = put('templates', [template], 2);
-    await db.batch([...records, ...lists]);
-    expect(await read('templates', 'tpl_1')).toEqual(RECORDS.templates);
-  });
-
   it('what did not change is not written again, because the number of written rows is limited', async () => {
     const { lists } = put('concepts', [RECORDS.concepts], 2);
     const results = await db.batch(lists);
@@ -373,14 +282,14 @@ describe('records and tables', () => {
     const concepts = Array.from({ length: 700 }, (_, index) => ({
       ...RECORDS.concepts,
       id: `cpt_${index}`,
-      description: '\u6f22'.repeat(1000),
+      missed: '\u6f22'.repeat(1000),
     }));
     const lists = toJsonLists(concepts);
     const sizes = lists.map((list) => new TextEncoder().encode(list).length);
     expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_PARAMETER_BYTES);
     expect(lists.flatMap((list) => JSON.parse(list) as object[])).toEqual(concepts);
     await db.batch(put('concepts', concepts).records);
-    expect((await read('concepts', 'cpt_699'))?.description).toHaveLength(1000);
+    expect((await read('concepts', 'cpt_699'))?.missed).toHaveLength(1000);
   });
 
   it('nothing is deleted silently together with something else', async () => {

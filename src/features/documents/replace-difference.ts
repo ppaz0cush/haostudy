@@ -1,5 +1,7 @@
 import type { Fragment, Node } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
+import { COLUMN_LIST } from '@/domain';
+import { holdsBlocks } from './block-place';
 
 /**
  * Turns `node`, which starts at `start`, into `next` and replaces only what differs. The cursor and
@@ -19,6 +21,7 @@ export function replaceDifference(tr: Transaction, start: number, node: Node, ne
 }
 
 function replaceText(tr: Transaction, start: number, node: Node, next: Node): void {
+  if (lettersIn(node) === lettersIn(next)) return changeMarks(tr, start, node, next);
   const from = node.content.findDiffStart(next.content);
   const to = node.content.findDiffEnd(next.content);
   if (from === null || !to) return;
@@ -30,6 +33,23 @@ function replaceText(tr: Transaction, start: number, node: Node, next: Node): vo
   else if (nextEnd === from) shift = distanceToWord(node.content, from, end);
   const added = next.content.cut(from - shift, nextEnd - shift);
   tr.replaceWith(start + from - shift, start + end - shift, added);
+}
+
+const lettersIn = ({ content }: Node): string =>
+  content.textBetween(0, content.size, '\n', ({ type }) => `\0${type.name}\0`);
+
+/** The letters stay, so the steps that were made to them before can still be undone. Words that became a link are the same words. */
+function changeMarks(tr: Transaction, start: number, node: Node, next: Node): void {
+  next.forEach((piece, from) => {
+    const to = from + piece.nodeSize;
+    node.nodesBetween(from, to, ({ isInline, marks }) => {
+      if (!isInline) return;
+      for (const mark of marks) {
+        if (!mark.isInSet(piece.marks)) tr.removeMark(start + from, start + to, mark);
+      }
+    });
+    for (const mark of piece.marks) tr.addMark(start + from, start + to, mark);
+  });
 }
 
 /**
@@ -49,10 +69,12 @@ function distanceToWord(content: Fragment, from: number, to: number): number {
 function replaceChildren(tr: Transaction, start: number, node: Node, next: Node): void {
   const starts = [start];
   node.forEach((child, offset) => starts.push(start + offset + child.nodeSize));
-  const pairs =
-    node.type.name === 'blockGroup'
-      ? findCommonBlocks(node.children, next.children)
-      : pairInOrder(node.children, next.children);
+  const hasIds = holdsBlocks(node) && node.type.name !== 'blockContainer';
+  let pairs = hasIds
+    ? findCommonBlocks(node.children, next.children)
+    : pairInOrder(node.children, next.children);
+  // There is no moment in which a list has less than two columns.
+  if (node.type.name === COLUMN_LIST && pairs.length < 2) pairs = [];
 
   // From back to front, so that the positions of what comes before remain valid.
   let [end, nextEnd] = [node.childCount, next.childCount];

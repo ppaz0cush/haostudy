@@ -21,6 +21,49 @@ export interface ContentVersions {
   earlier: ContentVersion[];
 }
 
+/** How a drawing was when an earlier text was on its page. */
+export interface DrawingThen {
+  id: Id;
+  /** The version that it was. Null when it is still like that, or is not stored any more. */
+  revision: number | null;
+  /** When that was drawn. Null when the drawing is not stored any more. */
+  writtenAt: IsoDateTime | null;
+  /** False when what it was at that time is not kept: then this is the nearest one that is. */
+  isExact: boolean;
+}
+
+/** What a page goes back to. */
+export const pageChoiceSchema = z
+  .strictObject({
+    revision: z.int().min(0).optional().meta({
+      description: 'Of the earlier text, from the list of versions. Without it, the text stays',
+    }),
+    version: z.string().optional().meta({
+      description:
+        'The `version` that the text must still have, otherwise nothing happens. The same as the header If-Match',
+    }),
+    drawings: z
+      .array(
+        z.strictObject({
+          id: z.string(),
+          revision: z.int().min(0),
+          drawnAt: z.string().meta({
+            description: 'When it must have been drawn last, otherwise nothing happens',
+          }),
+        }),
+      )
+      .max(1_000)
+      .optional()
+      .meta({
+        description:
+          'These drawings get these versions, and no others. Without it, all that are in the earlier text get back what they were at that time',
+      }),
+  })
+  .refine(({ revision, drawings }) => revision !== undefined || drawings !== undefined, {
+    message: 'revision: is needed, unless only drawings are to go back',
+  });
+export type PageChoice = z.infer<typeof pageChoiceSchema>;
+
 /** A record from the history. It is still in the data format of its time (`migrateRecord`). */
 export interface PastRecord {
   value: WireRecord;

@@ -18,6 +18,8 @@ export interface DocText {
     code?: boolean;
     textColor?: string;
     backgroundColor?: string;
+    /** What the user has noted on these words: Markdown with the few things that `src/domain/notes` knows. */
+    note?: string;
   };
 }
 
@@ -46,6 +48,7 @@ export interface DocTable {
 export interface DocBlock {
   id: string;
   type: string;
+  /** Each kind has its own (`BLOCK_KINDS`), and every block can have a `note`. */
   props: Record<string, string | number | boolean | undefined>;
   content?: DocInline[] | DocTable;
   children: DocBlock[];

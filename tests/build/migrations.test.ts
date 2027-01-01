@@ -4,13 +4,14 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   currentSchemaVersion,
+  FIRST_SCHEMA_VERSION,
   migrateSnapshot,
   PARENTS_FIRST,
   type Migration,
-  type TableName,
   type WorkspaceSnapshot,
 } from '@/contract';
 import { openZip } from '@/data/zip';
+import { STARTING_RECORDS } from '@/domain';
 import { applyWithoutLoss } from '../../tools/release/try-migrations';
 import { readRecords, readStored, readWorkspaces } from '../../tools/stored/records';
 
@@ -19,31 +20,16 @@ const released = files.map((file) => readFileSync(`server/migrations/${file}`, '
 
 /**
  * Every migration with its checksum. A database that has applied one never sees what is changed in it later: the app would
- * start, and every request would fail. So once a file is on `main` or was used with real data, never change it, and write a
- * new one instead. A new one is added here, and as long as only you have used it, you may correct it and its checksum.
+ * start, and every request would fail. So once a file is on the website, never change it, and write a
+ * new one instead. A new one is added here, and as long as nobody else has used it, you may correct it and its checksum.
  */
 const CHECKSUMS = {
-  '0001_initial.sql': '2570ba99e3318d74ad03700d4bacf61f1f854a18f6032ae8d1e9dc8f1c09fac9',
-  '0002_search_texts.sql': 'a838cd5a8ee309b2c36409f7d25be34022e8bd1771036cd60d005c70f7fa5774',
-  '0003_templates.sql': '1abe31f3787564a35ed54af245859073b7b1e401bd960524d82b96ccf6719ee4',
-  '0004_interview.sql': '6e5b64fff48230d19f664f85d6aed150f7745e697e07754d500b33a2d12ae151',
-  '0005_link_match.sql': 'd887e4a0940b0ad6e5f55d9ed7265ae77975f53997967e59d19e65b972349f7c',
-  '0006_advanced_filter.sql': '101e47453ee9dcfdfabd6f9dc8c179b616cc93797e42fe0386ce8ee077c49352',
-  '0007_subpages.sql': '08a65fe879b03e8c269ff57773f5c62136a745134936c316c1f674ab048dfc70',
-  '0008_first_views.sql': 'c5782776fcb99fe5b5f11533114b16d00a70465e8f542c8cb0af775bc4eb89fb',
-  '0009_ai_connections.sql': 'ee3e879f52dd32c42af3e10cd92b118d10e221de1308f187a57b7944715fc84e',
-  '0011_ai_activity.sql': '55dc5437fd317352aff4427b9b88fa56774331d72b13bfe7cb99ba01072cb654',
-  '0012_who_has_undone.sql': 'ecfa2b7b80cf5af7dc2b370d4db152996910b578f9f5361b610f452781401c3f',
-  '0013_board_priority.sql': 'b2e06fd778a88ce1b3480eec4987b38a580b88cbd570d3007f700b1d210c4d2a',
-  '0014_board_frames.sql': '412f3590a8429cd5c2df59882a800505ddf1862b0932696708c8a05e6a2b11d2',
-  '0015_board_drawings.sql': '76025b192e390ed24e6e843587a4109b7637f38e6a5d1abf33f07678aa34a211',
-  '0016_draft.sql': '01eeb07f6db1c424574db832a03f153c422fd2dbac9a350f73014ec492ebd140',
-  '0017_view_display.sql': 'b2afef2dbf4d7b10fbcfe6a6160edb5fdac275b42951f9026b929c8e2a32bfdb',
-  '0018_render.sql': '77a12de54359b19371c7412c73b62fe69307abdba78ea841a5e908315ea5c211',
-  '0019_wiki.sql': '96b22819bf0f8d52d15b0da3f8831ed5a5406336093bec30f97ca0518461bd37',
-  '0020_dates_and_template_topics.sql':
-    'cdf2a207245797d44fc88e4229085a5400361dae0303563f0f960ba7b46df4f3',
-  '0021_mindmaps.sql': '97141d7f12e72b4b87a1a3bef44529370d89be070dcf3b3f1da04cf6036ce2c9',
+  '0001_tech_and_life.sql': 'ce73bdeefbb9ece33857ecc97c6f8a4e591c92fd1eb903a42f67ac1f4cf4d144',
+  '0002_letters_of_names.sql': 'd8e309f3a7704505132ebebfdc1a6d396157e99d697c93df1340e3089e6c75b7',
+  '0003_other_names.sql': '743ef3aedaf119a4f2ce1d37464af834b2325d3343164668040ab878176ea49f',
+  '0004_public_links.sql': '9271575a12cb1ae7888601917c69bc686e4aff0276d5e44576d55826cb7c08ab',
+  '0005_private_pages.sql': '00e32e504265e01cba35cd929bd560265f474afb4494df50a156f6738e5534c7',
+  '0006_render_memory.sql': 'e26a749ff90c2dd24f65e6aeecd7e88f6faf0a36b22550b00096c9f03bf14a84',
 };
 
 interface Column {
@@ -149,7 +135,7 @@ const hasTriggersForCloudflare = (sql: string) =>
     .slice(1)
     .every((trigger) => /\bBEGIN\b/i.exec(trigger)?.[0] === 'BEGIN');
 
-/** Small backups of earlier versions that have the same data twice: `data.json` for the app, and the whole database. */
+/** Small backups of earlier versions that have the same data twice: `data.json` of Tech for the app, and the whole database. */
 const EXAMPLES = 'src/data/earlier-versions';
 const examples = await Promise.all(
   readdirSync(EXAMPLES)
@@ -157,7 +143,7 @@ const examples = await Promise.all(
     .map(async (file) => {
       const entries = await openZip(new Blob([readFileSync(`${EXAMPLES}/${file}`)]));
       const read = async (path: string) => (await entries.get(path)?.())?.text();
-      return { file, data: await read('data.json'), sql: await read('database.sql') };
+      return { file, data: await read('tech/data.json'), sql: await read('database.sql') };
     }),
 );
 
@@ -207,15 +193,6 @@ function compareBothUpgrades(
  * The version before has to understand what the new one stores: that is what makes it possible to take back a change without
  * losing what was written since (docs/maintenance.md). So a changed meaning is a new property, and the old one stays.
  */
-/**
- * What was given up for good although data is only supposed to grow, because nobody had ever used it and the user asked for
- * it: the links to other websites (version 14). Add nothing here that has a value in anybody's data.
- */
-const GIVEN_UP: { readonly [K in TableName]?: readonly string[] } = {
-  concepts: ['references'],
-  questions: ['references'],
-};
-
 function expectOnlyAdditions(example: { data: string }, next: readonly Migration[] = []): void {
   const { schemaVersion, ...data } = JSON.parse(example.data) as Records;
   const upgraded = migrateSnapshot(
@@ -225,13 +202,7 @@ function expectOnlyAdditions(example: { data: string }, next: readonly Migration
   );
   const [before, after] = [data, upgraded].map((all) => ({ ...all, ...all.collections }));
   for (const table of PARENTS_FIRST) {
-    const givenUp = GIVEN_UP[table] ?? [];
-    const records = (before![table] ?? []).map(
-      (record) =>
-        Object.fromEntries(
-          Object.entries(record).filter(([name]) => !givenUp.includes(name)),
-        ) as typeof record,
-    );
+    const records = before![table] ?? [];
     const ids = new Set(records.map(({ id }) => id));
     expect(
       after![table].filter(({ id }) => ids.has(id)),
@@ -259,8 +230,9 @@ describe('migrations', () => {
       compareBothUpgrades(example, all);
     });
 
-    it('are tried with a database of every version since there is one', () => {
-      const versions = Array.from({ length: currentSchemaVersion() - 5 }, (_, index) => index + 6);
+    it('are tried with a database of every version', () => {
+      const count = currentSchemaVersion() - FIRST_SCHEMA_VERSION + 1;
+      const versions = Array.from({ length: count }, (_, index) => FIRST_SCHEMA_VERSION + index);
       const found = complete.map(({ data }) => (JSON.parse(data) as Records).schemaVersion);
       expect(new Set(found)).toEqual(new Set(versions));
     });
@@ -280,46 +252,46 @@ describe('migrations', () => {
     });
 
     it('may add a property, and not change or rename one', () => {
-      const change = (questions: (record: object) => object): Migration[] => [
-        { version: currentSchemaVersion() + 1, description: 'A change', tables: { questions } },
+      const change = (concepts: (record: object) => object): Migration[] => [
+        { version: currentSchemaVersion() + 1, description: 'A change', tables: { concepts } },
       ];
       const [example] = complete;
-      const refused = /questions: what is stored may only grow/;
+      const refused = /concepts: what is stored may only grow/;
       expectOnlyAdditions(
         example!,
-        change((question) => ({ askedBy: '', ...question })),
+        change((concept) => ({ source: '', ...concept })),
       );
       expect(() =>
         expectOnlyAdditions(
           example!,
-          change((question) => ({ ...question, status: 'open' })),
+          change((concept) => ({ ...concept, status: 'open' })),
         ),
       ).toThrow(refused);
       expect(() =>
         expectOnlyAdditions(
           example!,
-          change(({ note, ...question }: { note?: string }) => ({ ...question, remark: note })),
+          change(({ missed, ...concept }: { missed?: string }) => ({ ...concept, gaps: missed })),
         ),
       ).toThrow(refused);
     });
 
     it('cannot change something in one place only', () => {
-      const sql = "UPDATE questions SET status = 'open' WHERE status = 'new';";
+      const sql = "UPDATE concepts SET status = 'open' WHERE status = 'learning';";
       const withDatabase = [...all, { file: 'next.sql', sql }];
       const inFormat: Migration[] = [
         {
           version: currentSchemaVersion() + 1,
-          description: 'New questions are called open',
+          description: 'Concepts to learn are called open',
           tables: {
-            questions: (question: { status?: string }) =>
-              question.status === 'new' ? { ...question, status: 'open' } : question,
+            concepts: (concept: { status?: string }) =>
+              concept.status === 'learning' ? { ...concept, status: 'open' } : concept,
           },
         },
       ];
       const [example] = complete;
       expect(() => compareBothUpgrades(example!, withDatabase, inFormat)).not.toThrow();
-      expect(() => compareBothUpgrades(example!, withDatabase)).toThrow(/^questions: /);
-      expect(() => compareBothUpgrades(example!, all, inFormat)).toThrow(/^questions: /);
+      expect(() => compareBothUpgrades(example!, withDatabase)).toThrow(/^concepts: /);
+      expect(() => compareBothUpgrades(example!, all, inFormat)).toThrow(/^concepts: /);
     });
   });
 
@@ -348,67 +320,44 @@ describe('migrations', () => {
   });
 
   it('may only take away what they name', () => {
-    const drop = 'DROP TABLE concept_references;';
+    const drop = 'DROP TABLE known_browsers;';
     expect(() => tryWithData([...released, drop])).toThrow(
-      'The next one loses or changes the table concept_references',
+      'The next one loses or changes the table known_browsers',
     );
-    const named = `-- loses: concept_references, questions.difficulty\n${drop}
-      ALTER TABLE questions DROP COLUMN difficulty;`;
+    const named = `-- loses: known_browsers, concepts.missed\n${drop}
+      ALTER TABLE concepts DROP COLUMN missed;`;
     expect(() => tryWithData([...released, named])).not.toThrow();
   });
 
-  it('give the Wiki a workspace of its own, which the version before never takes for the main one', () => {
-    const statuses = (database: DatabaseSync, condition: string) =>
-      database
-        .prepare(`SELECT status FROM workspaces WHERE ${condition} ORDER BY status`)
-        .all()
-        .map(({ status }) => String(status));
-    const example = examples.find(({ file, sql }) => sql && file.includes('18'))!;
+  it('give Tech and Life what the app gives them as well', () => {
     const database = new DatabaseSync(':memory:');
-    database.exec(example.sql!);
-    const applied = database.prepare('SELECT name FROM d1_migrations').all();
-    const wiki = files.indexOf('0019_wiki.sql');
-    const before = released.filter(
-      (_, index) => index < wiki && !applied.some(({ name }) => name === files[index]),
-    );
-    apply(database, before);
-    const present = statuses(database, 'true');
-    expect(present).toEqual(expect.arrayContaining(['current', 'draft-current']));
-    applyWithoutLoss(database, { name: files[wiki]!, sql: released[wiki]! });
-
-    expect(statuses(database, 'true')).toEqual([...present, 'current-wiki'].toSorted());
-    // This is how that version looks for the main workspace and Draft.
-    expect(statuses(database, "status LIKE '%current'")).toEqual(['current', 'draft-current']);
-    // What reads the records only knows the newest tables.
-    apply(database, released.slice(wiki + 1));
-    const { id } = readWorkspaces(database).find(({ status }) => status === 'current-wiki')!;
-    const records = readRecords(database, id);
-    expect(PARENTS_FIRST.filter((table) => readStored(records, table).length > 0)).toEqual([]);
-    const second = `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
-      SELECT 'wsp_2', status, 1, 'a', 1, 'a', created_at FROM workspaces WHERE id = '${id}'`;
-    expect(() => database.exec(second)).toThrow('UNIQUE');
+    apply(database, released);
+    const workspaces = readWorkspaces(database);
+    expect(workspaces.map(({ status }) => status).toSorted()).toEqual(['current', 'current-life']);
+    for (const { id, status } of workspaces) {
+      const records = readRecords(database, id);
+      const start = STARTING_RECORDS[status === 'current' ? 'tech' : 'life'];
+      for (const table of PARENTS_FIRST) {
+        const expected: readonly { id: string }[] =
+          table in start ? start[table as keyof typeof start] : [];
+        const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+        expect(readStored(records, table).toSorted(byId), `${table} of ${status}`).toEqual(
+          expected.toSorted(byId),
+        );
+      }
+    }
   });
 
   it('leave a database in which the version before can still delete everything', () => {
-    // It does not know a table that is new, and the database refuses to delete what somebody still refers to. Leave out REFERENCES, as `board_frames`
-    // does. If that is impossible, say in docs/database.md what does not work after going back.
-    expect(newReferences(released)).toEqual([
-      'attempts -> documents',
-      'attempts -> question_reviews',
-      'attempts -> questions',
-      'attempts -> workspaces',
-      'board_drawings -> drawings',
-      'question_references -> questions',
-      'subpages -> workspaces',
-      'templates -> documents',
-      'templates -> workspaces',
-    ]);
+    // It does not know a table that is new, and the database refuses to delete what somebody still refers to. Leave out REFERENCES, which
+    // only the rules in `src/domain` look after then. If that is impossible, say in docs/database.md what does not work after going back.
+    expect(newReferences(released)).toEqual([]);
   });
 
   it.each([
-    ['removes rows', 'DELETE FROM question_reviews WHERE previous_confidence IS NULL;'],
+    ['removes rows', 'DELETE FROM practice_results WHERE previous_rating IS NULL;'],
     ['mixes up columns', rebuild('name, updated_at, value')],
-    ['removes a column', 'ALTER TABLE questions DROP COLUMN note;'],
+    ['removes a column', 'ALTER TABLE relationships DROP COLUMN note;'],
     ['leaves references to nothing', 'PRAGMA defer_foreign_keys = ON; DELETE FROM topics;'],
   ])('are refused when one %s', (_, sql) => {
     expect(() => tryWithData([...released, add, sql])).toThrow();

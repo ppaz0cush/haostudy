@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_NODE_SIZE } from '../entities';
-import { findFreeCenter, findFreeSpots } from './placement';
+import { findFreeCenter } from './placement';
 
 interface Box {
   x: number;
@@ -39,20 +39,5 @@ describe('a new concept on a board', () => {
     expect(leastSpace(boxes)).toBeGreaterThan(10);
     // Close enough to be on the screen.
     expect(Math.max(...boxes.map(({ y }) => Math.abs(y)))).toBeLessThan(1500);
-  });
-});
-
-describe('several concepts that are added to a board', () => {
-  it('stand in rows beneath everything else', () => {
-    const present = [at(100, 50), at(-300, 400)];
-    const added = findFreeSpots(present, 12).map(({ x, y }) => at(x, y));
-    expect(added).toHaveLength(12);
-    expect(Math.min(...added.map(({ x }) => x))).toBe(-300);
-    expect(leastSpace([...present, ...added])).toBeGreaterThan(10);
-    for (const { y } of added) expect(y).toBeGreaterThan(400 + size.height);
-  });
-
-  it('begin at the origin of an empty board', () => {
-    expect(findFreeSpots([], 1)).toEqual([{ x: 0, y: 0 }]);
   });
 });

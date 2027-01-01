@@ -14,21 +14,34 @@ import {
 } from '@blocknote/react';
 import { SideMenuExtension } from '@blocknote/core/extensions';
 import { createContext, use } from 'react';
+import { NotesContext } from './editor-notes';
 import type { DocBlock } from '@/domain';
-import type { MenuItem, PopupAnchor } from '@/shared/ui/menu-types';
-import { fromEditor } from './editor-schema';
+import type { MenuItem } from '@/shared/ui/menu-types';
+import { chosenBlocks, dragFromOneColumn } from './chosen-blocks';
+import { fromEditor, type DocumentEditor } from './editor-schema';
 
 /** What else can be done with a block, or with all that are selected. */
-export type BlockActions = (blocks: readonly DocBlock[], anchor: PopupAnchor) => MenuItem[];
+export type BlockActions = (blocks: readonly DocBlock[]) => MenuItem[];
 
 export const BlockActionsContext = createContext<BlockActions | null>(null);
 
 /** BlockNote's handle beside a block, with more in its menu. */
-export function BlockHandle() {
-  return <SideMenuController sideMenu={Handle} />;
-}
+export const BlockHandle = () => <SideMenuController sideMenu={Handle} />;
 
-const Handle = (props: SideMenuProps) => <SideMenu {...props} dragHandleMenu={HandleMenu} />;
+function Handle(props: SideMenuProps) {
+  const editor = useBlockNoteEditor() as unknown as DocumentEditor;
+  const blockId = useExtensionState(SideMenuExtension, {
+    selector: (state) => state?.blockId,
+  });
+  return (
+    <div
+      className="contents"
+      onDragStartCapture={() => blockId && dragFromOneColumn(editor, blockId)}
+    >
+      <SideMenu {...props} dragHandleMenu={HandleMenu} />
+    </div>
+  );
+}
 
 function HandleMenu() {
   const { Generic } = useComponentsContext()!;
@@ -39,19 +52,26 @@ function HandleMenu() {
     selector: (state) => state?.blockId,
   });
   const actions = use(BlockActionsContext);
+  const notes = use(NotesContext);
+  const hasNote = Boolean(blockId && (editor.getBlock(blockId)?.props as { note?: string })?.note);
   const choose = (): readonly DocBlock[] => {
-    const selected = editor.getSelection()?.blocks;
+    const selected = chosenBlocks(editor as unknown as DocumentEditor);
     if (selected?.some(({ id }) => id === blockId)) return fromEditor(selected);
     const block = blockId && editor.getBlock(blockId);
     return block ? fromEditor([block]) : [];
   };
-  const at = blockId
-    ? document.querySelector(`[data-id="${CSS.escape(blockId)}"]`)?.getBoundingClientRect()
-    : undefined;
-  const anchor = { x: at?.left ?? 0, y: at?.top ?? 0 };
   return (
     <DragHandleMenu>
-      {actions?.(choose(), anchor).map(({ label, onSelect }) => (
+      {notes && blockId && (
+        <Generic.Menu.Item
+          className="bn-menu-item whitespace-nowrap"
+          // Once the menu is gone, because it gives the focus back to the text.
+          onClick={() => setTimeout(() => notes.openBlock(blockId))}
+        >
+          {hasNote ? 'Open note' : 'Add note'}
+        </Generic.Menu.Item>
+      )}
+      {actions?.(choose()).map(({ label, onSelect }) => (
         <Generic.Menu.Item
           key={label}
           className="bn-menu-item whitespace-nowrap"

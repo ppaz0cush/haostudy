@@ -1,9 +1,16 @@
-import { ArrowDown, ArrowLeftRight, ArrowUp, Ellipsis, Plus, Trash2 } from 'lucide-react';
-import { selectRelationshipTypes, transact, undoHandle, useEntities } from '@/data';
+import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import {
+  countLinesElsewhere,
+  selectRelationshipTypes,
+  transact,
+  undoHandle,
+  useEntities,
+} from '@/data';
 import {
   createRelationshipType,
   deleteRelationshipType,
   FALLBACK_RELATIONSHIP_TYPE_ID,
+  isSharedKind,
   LINE_STYLES,
   moveBy,
   reorder,
@@ -12,11 +19,12 @@ import {
   type LineStyle,
   type RelationshipType,
 } from '@/domain';
-import { capitalize, plural } from '@/shared/lib/format';
+import { OTHER_SPACE, SPACE, SPACE_NAMES } from '@/shared/config/space';
+import { capitalize } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
-import { openMenu } from '@/shared/ui/overlays';
+import { confirm, openMenu } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
 import { SettingGroup } from '@/shared/ui/SettingRow';
 
@@ -24,18 +32,37 @@ const update = (id: Id, patch: Parameters<typeof updateRelationshipType>[2], lab
   transact({ label }, (tx) => updateRelationshipType(tx, id, patch));
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
-  transact({ label: 'Reorder connections' }, (tx) =>
+  transact({ label: 'Reorder kinds of line' }, (tx) =>
     reorder(tx, 'relationshipTypes', moveBy(ids, id, by)),
   );
 
-function remove(type: RelationshipType, usage: number): void {
-  transact({ label: 'Delete kind of connection' }, (tx) => deleteRelationshipType(tx, type.id));
+/** Which lines lose it, here and in the other workspace, which the user does not see now. */
+function describeLines(id: Id, here: number, there: number | null): string {
+  if (!isSharedKind(id)) return `Lines of this kind: ${here}.`;
+  const inThis = `Lines of this kind: ${here} in ${SPACE_NAMES[SPACE]}`;
+  const other = SPACE_NAMES[OTHER_SPACE];
+  return there === null
+    ? `${inThis}. How many are in ${other} can only be seen with a connection.`
+    : `${inThis}, ${there} in ${other}.`;
+}
+
+/** Asks only when lines change by it. */
+async function remove({ id, name }: RelationshipType, usage: number): Promise<void> {
+  const elsewhere = await countLinesElsewhere(id);
+  const isUsed = usage > 0 || elsewhere !== 0;
+  if (isUsed) {
+    const isConfirmed = await confirm({
+      title: isSharedKind(id) ? `Delete “${name}” in Tech and Life?` : `Delete “${name}”?`,
+      description: `${describeLines(id, usage, elsewhere)} They become “related to”, and get it back when you take it out of the trash.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!isConfirmed) return;
+  }
+  transact({ label: 'Delete kind of line' }, (tx) => deleteRelationshipType(tx, id));
   toast({
-    title: `Deleted “${type.name}” in Main and Draft`,
-    description: [
-      'It is in the trash.',
-      ...(usage > 0 ? [`${plural(usage, 'connection')} became “related to” instead.`] : []),
-    ].join(' '),
+    title: `Deleted “${name}”`,
+    description: `It is in the trash.${isUsed ? ' Its lines are “related to” now.' : ''}`,
     action: { label: 'Undo', onClick: undoHandle() },
   });
 }
@@ -46,7 +73,7 @@ const DASHES: Record<LineStyle, string | undefined> = {
   dotted: '1.5 5',
 };
 
-/** The kinds of connection between concepts, how they read and how boards draw them. The same in both workspaces. */
+/** The kinds of line between concepts, how they read and how drawings show them. */
 export function ConnectionSettings() {
   const types = useEntities(selectRelationshipTypes);
   const relationships = useEntities((state) => state.relationships);
@@ -56,16 +83,9 @@ export function ConnectionSettings() {
 
   return (
     <SettingGroup
-      title="Kinds of connection"
-      description="How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
+      title="Kinds of line"
+      description="The same in Tech and Life. How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
     >
-      <p className="mb-3 flex items-center gap-2 text-fg-muted">
-        <ArrowLeftRight size={14} aria-hidden className="shrink-0" />
-        <span>
-          <span className="font-medium text-fg">Shared by Main and Draft.</span> What you change
-          here changes in both.
-        </span>
-      </p>
       <div className="grid grid-cols-[2.75rem_1fr_1fr_5rem_1.75rem] items-center gap-x-3">
         <div className="col-span-full grid h-7 grid-cols-subgrid items-center border-b border-line text-xs font-medium text-fg-faint">
           <span>Look</span>
@@ -117,7 +137,7 @@ export function ConnectionSettings() {
                 label="Wording"
                 value={type.name}
                 required
-                onCommit={(name) => update(type.id, { name }, 'Rename kind of connection')}
+                onCommit={(name) => update(type.id, { name }, 'Rename kind of line')}
                 className="font-medium"
               />
               {type.directed ? (
@@ -126,7 +146,7 @@ export function ConnectionSettings() {
                   value={type.inverseName}
                   required
                   onCommit={(inverseName) =>
-                    update(type.id, { inverseName }, 'Rename kind of connection')
+                    update(type.id, { inverseName }, 'Rename kind of line')
                   }
                 />
               ) : (
@@ -164,7 +184,7 @@ export function ConnectionSettings() {
                       danger: true,
                       disabled: type.id === FALLBACK_RELATIONSHIP_TYPE_ID,
                       hint: type.id === FALLBACK_RELATIONSHIP_TYPE_ID ? 'always needed' : undefined,
-                      onSelect: () => remove(type, count),
+                      onSelect: () => void remove(type, count),
                     },
                   ])
                 }
@@ -177,8 +197,8 @@ export function ConnectionSettings() {
         icon={Plus}
         className="mt-3"
         onClick={() =>
-          transact({ label: 'Add kind of connection' }, (tx) =>
-            createRelationshipType(tx, { name: 'new connection' }),
+          transact({ label: 'Add kind of line' }, (tx) =>
+            createRelationshipType(tx, { name: 'new line' }),
           )
         }
       >

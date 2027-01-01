@@ -45,12 +45,8 @@ describe('every kind of block that can be written', () => {
     table: { type: 'tableContent', rows: [{ cells: [words('Own text')] }] },
   };
 
-  const kinds = Object.keys(schema.blockSpecs).filter((type) => type !== 'diagram');
-  it.each([...kinds, 'boxNote'])('shows %s with what is nested below it', (type) => {
-    const { content, propSchema } =
-      type === 'boxNote'
-        ? { content: 'inline' as const, propSchema: {} }
-        : schema.blockSchema[type as keyof typeof schema.blockSchema];
+  it.each(Object.keys(schema.blockSpecs))('shows %s with what is nested below it', (type) => {
+    const { content, propSchema } = schema.blockSchema[type as keyof typeof schema.blockSchema];
     const container = show(
       block(type, {
         props: 'caption' in propSchema ? { caption: 'Own text', url: 'https://example.org/x' } : {},
@@ -59,7 +55,7 @@ describe('every kind of block that can be written', () => {
       }),
     );
     if (type === 'divider') screen.getByRole('separator');
-    else expect(container).toHaveTextContent('Own text');
+    else if (!type.startsWith('column')) expect(container).toHaveTextContent('Own text');
     expect(container).toHaveTextContent('Nested text');
     expect(container).not.toHaveTextContent('this version');
   });

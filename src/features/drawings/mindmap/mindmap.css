@@ -36,13 +36,6 @@
 .map-node:hover {
   background: var(--hover);
 }
-.map-node-linked {
-  background: var(--raised);
-  border-color: var(--line-strong);
-}
-.map-node-linked:hover {
-  background: color-mix(in oklab, var(--raised), var(--fg) 6%);
-}
 .map-node-main,
 .map-node-main:hover {
   color: var(--tone-fg);
@@ -53,8 +46,11 @@
 .map-node-center:hover {
   padding: 0 20px;
   color: white;
-  background: var(--accent-solid);
+  background: var(--tone-strong);
   border-radius: 14px;
+}
+.map-node-center[data-tone='blue'] {
+  background: var(--accent-solid);
 }
 .map-node-selected {
   outline: 2px solid var(--accent);
@@ -63,14 +59,6 @@
 .map-node-target {
   outline: 2px dashed var(--accent);
   outline-offset: 3px;
-}
-.map-mark {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  background: var(--tone-solid);
-  border-radius: 3px;
 }
 .map-node textarea {
   position: absolute;

@@ -1,5 +1,7 @@
 # 0023 A mindmap is a drawing with a format of its own
 
+_Since January 2027 a mindmap is always on a page, and there are no boards ([0025](0025-everything-is-a-concept.md)). Everything about its format still holds._
+
 **Context.** The user wants mindmaps as in Notion: typed with Tab and Enter, arranged by themselves, as a board and inside every text. After trying a demo on 2026-12-31 he asked for two more things: to put branches wherever he likes, with a
 button that sorts them again, and branches that are concepts, "like a knowledge graph". He decided that a branch between two concepts is no connection.
 
@@ -10,6 +12,8 @@ button that sorts them again, and branches that are concepts, "like a knowledge 
 - _What is stored is our own_ (`src/domain/mindmap`), so the server can tell an AI what is on it. Branches are a flat list with the id of the one above, because whoever looks for links in drawings reads one entry of a list after the other.
 - _`Board.isMindmap` says only what a board is,_ for the list, for programs, and for what takes the place of a drawing that is lost. What opens it follows from the format alone. A backup from a version that does not know the flag gets it back from the format.
 - _A branch leads to a concept with a link,_ as a shape on a board does. It shows the present title only while the user has written nothing else (`isNamed`), and keeps the last one for the search, for backups and for when the concept is gone.
+- _Every branch says its own color_ (since 2027-01-02, before only main branches did). The user wanted to color single nodes, and "the next node created, anywhere," to have the color of the one before. What does not say it has that of the one above
+  it, so older maps look as before without being converted.
 - _Branches say nothing about the knowledge._ Connections between concepts on the map are looked up and drawn beside the branches. So sorting or tidying up never changes the graph.
 - _Everything has a place, or nothing has._ The map arranges itself until one branch is dropped somewhere. Then all of them get the place that they have, so that nothing ever moves that nobody has touched.
 - _In the app, it is always drawn anew,_ also in a text, because it depends on titles and connections. The stored picture is for backups, programs and the version before, and can be a little older.
@@ -26,5 +30,5 @@ button that sorts them again, and branches that are concepts, "like a knowledge 
 **Consequences.**
 
 - After going back to a version from before, a mindmap in a text is a picture that cannot be changed, and one on a board cannot be shown. Nothing of it is lost ([what is stored](../database.md#after-going-back)).
-- Two computers that change the same mindmap without a connection leave two versions, as with every drawing. They are not combined.
+- What two computers have changed on the same mindmap goes together, as with every drawing ([domain](../domain.md#drawings)).
 - A layer of a diagram is always free: only its canvas has notes.

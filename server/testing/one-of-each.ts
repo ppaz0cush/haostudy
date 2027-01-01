@@ -1,20 +1,13 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
-import {
-  EMPTY_CONCEPT_FILTER,
-  EMPTY_QUESTION_FILTER,
-  isAboutQuestions,
-  isNeverInWiki,
-  type DocBlock,
-  type Space,
-} from '@/domain';
+import { EMPTY_TABLE_FILTER, FIRST_LAYOUT, FIRST_SPACE, type DocBlock, type Space } from '@/domain';
+import { whyNever } from '../workspaces/spaces';
 import type { Program } from './program';
 import { sceneOf } from './scene';
 
 const createdAt = '2026-01-02T03:04:05.678Z';
 const updatedAt = '2026-02-03T04:05:06.789Z';
 const stamps = { createdAt, updatedAt };
-const archivedAt = updatedAt;
 const datesSetAt = updatedAt;
 const topicIds = ['top_1'];
 
@@ -74,30 +67,25 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
   topics: {
     id: 'top_1',
     name: 'Caching',
-    description: 'Copies',
     color: 'red',
-    fundamentalConceptIds: ['cpt_1'],
-    order: 1,
-    ...stamps,
-  },
-  subpages: {
-    id: 'sub_1',
-    scope: 'questions',
-    parentId: 'sub_0',
-    name: 'Basics',
+    parentId: null,
     order: 1,
     ...stamps,
   },
   concepts: {
     id: 'cpt_1',
     title: 'Cache-aside',
-    description: 'Reads the cache first',
+    otherNames: ['Lazy loading'],
     topicIds,
-    subpageIds: ['sub_2'],
     status: 'learning',
     priority: 'high',
     documentId: 'doc_1',
-    archivedAt,
+    typeId: 'cho_1',
+    missed: 'The writes',
+    lastResult: 'partly',
+    practicedAt: updatedAt,
+    practiceCount: 1,
+    values: { fld_2: 'From a book' },
     datesSetAt,
     ...stamps,
   },
@@ -118,146 +106,54 @@ export const ONE_OF_EACH: { [K in TableName]: Required<WireRecords[K]> } = {
     typeId: 'rlt_1',
     directed: true,
     label: 'for reading',
+    note: 'Only when it is cold',
     ...stamps,
   },
-  boards: {
-    id: 'brd_1',
-    name: 'Reading fast',
-    description: 'Overview',
-    subpageIds: ['sub_3'],
-    topicIds,
-    priority: 'high',
-    hiddenRelationshipIds: ['rel_1'],
-    drawingIds: ['drw_1'],
-    isMindmap: false,
-    datesSetAt,
+  fields: { id: 'fld_1', name: 'Type', holds: 'choices', isMultiple: true, order: 1, ...stamps },
+  choices: { id: 'cho_1', fieldId: 'fld_1', name: 'paper', color: 'red', order: 1, ...stamps },
+  folders: { id: 'fol_1', name: 'Reading', parentId: 'fol_0', order: 1, ...stamps },
+  tableViews: {
+    id: 'tbv_1',
+    folderId: 'fol_1',
+    name: 'Papers',
+    filter: { ...EMPTY_TABLE_FILTER, typeIds: ['cho_1'] },
+    columns: ['title', 'field:fld_2'],
+    layout: FIRST_LAYOUT,
+    defaults: { priority: 'high', topicIds: ['top_1'], values: { fld_2: 'a book' } },
+    practiceOrder: 'weak',
+    order: 1,
     ...stamps,
   },
-  boardFrames: {
-    id: 'frm_1',
-    boardId: 'brd_1',
-    title: 'In memory',
-    color: 'blue',
-    x: 0,
-    y: 0,
-    width: 300,
-    height: 200,
-    ...stamps,
-  },
-  boardNodes: {
-    id: 'nod_1',
-    boardId: 'brd_1',
+  practiceResults: {
+    id: 'res_1',
     conceptId: 'cpt_1',
-    x: 10,
-    y: 20,
-    width: 200,
-    height: 60,
-    shape: 'pill',
-    color: 'red',
-    frameId: 'frm_1',
-    ...stamps,
-  },
-  questions: {
-    id: 'qst_1',
-    title: 'When to use a cache?',
-    note: 'Think of writes',
-    answerDocumentId: 'doc_2',
-    subpageIds: ['sub_1'],
-    topicIds,
-    conceptIds: ['cpt_1'],
-    status: 'learning',
-    priority: 'high',
-    difficulty: 'hard',
-    confidence: 3,
-    lastReviewedAt: updatedAt,
-    reviewCount: 1,
-    archivedAt,
-    datesSetAt,
-    ...stamps,
-  },
-  questionReviews: {
-    id: 'rev_1',
-    questionId: 'qst_1',
-    reviewedAt: updatedAt,
-    confidence: 3,
-    previousConfidence: 2,
-  },
-  attempts: {
-    id: 'atm_1',
-    questionId: 'qst_1',
-    documentId: 'doc_3',
-    reviewId: 'rev_1',
-    plannedMinutes: 45,
-    seconds: 600,
-    ...stamps,
-  },
-  savedViews: {
-    id: 'viw_1',
-    scope: 'questions',
-    name: 'Để ôn',
-    filter: {
-      ...EMPTY_QUESTION_FILTER,
-      topicIds: ['top_1'],
-      advanced: {
-        combinator: 'and',
-        rules: [{ field: 'topics', operator: 'filled', value: [], muted: false }],
-      },
-    },
-    layout: {
-      display: 'table',
-      sorting: [{ id: 'reviewed', desc: false }],
-      hiddenColumns: [],
-      columnOrder: [],
-      columnWidths: {},
-      groupBy: null,
-    },
-    subpageIds: ['sub_1'],
-    order: 1,
-    ...stamps,
-  },
-  templates: {
-    id: 'tpl_1',
-    name: 'Design',
-    documentId: 'doc_4',
-    topicIds: ['top_1'],
-    order: 1,
+    practicedAt: updatedAt,
+    rating: 'partly',
+    previousRating: 'no',
     ...stamps,
   },
 };
 
-const { attachments, documents, subpages, concepts, savedViews } = ONE_OF_EACH;
+const { attachments, concepts, fields, folders } = ONE_OF_EACH;
 const change = (table: TableName, value: WireRecords[TableName]) =>
   ({ table, id: value.id, value }) as unknown as RecordChange;
 
 const ALL = [
-  ...['doc_2', 'doc_3', 'doc_4'].map((id) => change('documents', { ...documents, id })),
-  change('subpages', { ...subpages, id: 'sub_0', parentId: null }),
-  change('subpages', { ...subpages, id: 'sub_2', scope: 'concepts', parentId: null }),
-  change('subpages', { ...subpages, id: 'sub_3', scope: 'boards', parentId: null }),
+  change('fields', { ...fields, id: 'fld_2', name: 'Source', holds: 'text', isMultiple: false }),
+  change('folders', { ...folders, id: 'fol_0', parentId: null }),
   change('concepts', { ...concepts, id: 'cpt_2', documentId: null }),
   ...Object.entries(ONE_OF_EACH).map(([table, value]) => change(table as TableName, value)),
 ];
 
-/** What another workspace can have of them, with the same ids. The page and the view of questions are for concepts there. */
-const possibleIn = (space: Exclude<Space, 'main'>): RecordChange[] => {
-  const isImpossible = { draft: isAboutQuestions, wiki: isNeverInWiki }[space];
-  return [
-    ...ALL.filter(({ table, value }) => !isImpossible(table, value)),
-    change('subpages', { ...subpages, id: 'sub_0', scope: 'concepts', parentId: null }),
-    change('subpages', { ...subpages, scope: 'concepts' }),
-    change('savedViews', { ...savedViews, scope: 'concepts', filter: EMPTY_CONCEPT_FILTER }),
-  ];
-};
-
-/** Saves them all, with what they refer to, or what another workspace can have of them. `reworded` can give them other words there. */
+/** Saves what this workspace can have of them, with what they refer to. `reworded` can give them other words there. */
 export async function storeOneOfEach(
   { store }: Pick<Program, 'store'>,
-  space: Space = 'main',
+  space: Space = FIRST_SPACE,
   reworded = (json: string): string => json,
 ): Promise<void> {
   const { sha256, size } = attachments;
   await env.DB.prepare("INSERT OR IGNORE INTO files VALUES (?1, ?2, '')").bind(sha256, size).run();
   await env.FILES.put(`files/${sha256}`, '<svg></svg>');
-  const changes = space === 'main' ? ALL : possibleIn(space);
-  await store(JSON.parse(reworded(JSON.stringify(changes))) as RecordChange[]);
+  const possible = ALL.filter(({ table, value }) => !whyNever(space, table, value));
+  await store(JSON.parse(reworded(JSON.stringify(possible))) as RecordChange[]);
 }

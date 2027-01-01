@@ -5,6 +5,7 @@ import {
   usePortalElement,
 } from '@blocknote/react';
 import { TEXT_TYPES, type BlockType } from './block-types';
+import { chosenBlocks } from './chosen-blocks';
 import type { DocumentEditor, EditorBlock } from './editor-schema';
 import { turnInto } from './turn-into';
 
@@ -15,7 +16,10 @@ export function BlockTypeSelect() {
   const portalElement = usePortalElement();
   const blocks = useEditorState({
     editor,
-    selector: () => editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block],
+    selector: () => {
+      const chosen = chosenBlocks(editor, { opensLists: true });
+      return chosen ?? [editor.getTextCursorPosition().block];
+    },
   });
   const current = TEXT_TYPES.find((type) => isOfType(blocks[0]!, type));
   if (!current) return null;

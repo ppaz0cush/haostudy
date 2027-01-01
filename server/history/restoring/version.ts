@@ -1,35 +1,108 @@
-import type { ContentTable, WireRecords } from '@/contract';
-import { nowIso, type DocBlock, type Id } from '@/domain';
+import type { ContentTable, PageChoice, WireRecords } from '@/contract';
+import { nowIso, type DocBlock, type Id, type IsoDateTime } from '@/domain';
 import { textEdit } from '../../documents/documents';
 import { findText } from '../../documents/read';
 import { ApiError } from '../../http/errors';
-import { edit, editRecord, type Editor } from '../../shared/edit';
+import { edit, type Edit, type Editor } from '../../shared/edit';
 import { NAMES } from '../../shared/references';
-import { CURRENT_WORKSPACE, isOneOf, select } from '../../shared/selection';
+import { CURRENT_WORKSPACE, isOneOf, select, withIds } from '../../shared/selection';
 import { requireVersion } from '../../shared/steps';
+import type { WorkingCopy } from '../../shared/working-copy';
 import { findCurrentWorkspace } from '../../workspaces/workspaces';
+import { findDrawingsThen } from '../drawings-then';
 import { readEarlier, readVersions } from '../records';
-import type { RestoredVersion } from './schema';
+import type { RestoredPage } from './schema';
 
-/** Puts an earlier version of a text in place of the present one, which becomes a version itself. `seen` is the present one that the caller has read. */
-export async function restoreText(
+/**
+ * Puts an earlier version of a page in place of the present one, which becomes a version itself: its text, and each drawing on it as it was at that time, in one step. A drawing that is
+ * gone stays away, and one of which that moment is not kept gets the nearest one (`findDrawingsThen`).
+ */
+export const restorePage = (
   editor: Editor,
   given: Id,
-  revision: number,
-  seen?: string,
-): Promise<RestoredVersion> {
-  const { documentId } = await findText(editor.db, given);
-  const { blocks: written } = await findVersion(editor.db, 'documents', documentId, revision);
-  const blocks = JSON.parse(written) as DocBlock[];
-  const { load, change } = textEdit(editor, documentId, [
-    { isEarlier: true, change: () => ({ blocks, written: [], removed: [] }) },
+  { revision, version, drawings: chosen }: PageChoice,
+): Promise<RestoredPage> =>
+  edit(editor, async (): Promise<Edit<RestoredPage>> => {
+    const { db } = editor;
+    const since = (await findCurrentWorkspace(db)) ?? undefined;
+    const workspaceId = since?.id ?? '';
+    const { documentId } = await findText(db, given);
+    const earlier =
+      revision === undefined ? null : await findVersion(db, 'documents', documentId, revision);
+    const wanted: readonly { id: Id; revision: number | null; drawnAt?: IsoDateTime }[] =
+      chosen ?? (await findDrawingsThen(db, workspaceId, documentId, revision!));
+    const drawings: { old: WireRecords['drawings']; drawnAt: IsoDateTime | undefined }[] = [];
+    for (const { id, revision: drawn, drawnAt } of wanted) {
+      if (drawn === null) continue;
+      const old = await readEarlier(db, workspaceId, 'drawings', id, drawn);
+      drawings.push({ old, drawnAt });
+    }
+    const ids = drawings.map(({ old }) => old.id);
+    const present = await readRevisions(db, workspaceId, ids);
+    const text = textBack(editor, given, earlier?.blocks ?? null, version);
+    return {
+      ...text,
+      since,
+      load: [...text.load, withIds('drawings', ids), pictureOf(ids)],
+      change: (copy) => {
+        const replaced = drawings.flatMap(({ old, drawnAt }) => {
+          const { id } = old;
+          const now = copy.get('drawings', id);
+          const replacedRevision = present.get(id);
+          if (!now || replacedRevision === undefined) return [];
+          requireVersion(now.updatedAt, drawnAt);
+          if (!putDrawingBack(copy, old)) return [];
+          const { updatedAt } = copy.get('drawings', id)!;
+          return [{ id, revision: replacedRevision, drawnAt: updatedAt }];
+        });
+        const answer = text.change(copy);
+        const isSame = answer.undo === null && replaced.length === 0;
+        return { ...answer, undo: isSame ? null : { ...answer.undo, drawings: replaced } };
+      },
+    };
+  });
+
+/** What the present states of these drawings will be called in the history. */
+async function readRevisions(
+  db: D1Database,
+  workspaceId: string,
+  ids: readonly Id[],
+): Promise<Map<Id, number>> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, revision FROM drawings
+       WHERE workspace_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
+    )
+    .bind(workspaceId, JSON.stringify(ids))
+    .all<{ id: Id; revision: number }>();
+  return new Map(results.map(({ id, revision }) => [id, revision]));
+}
+
+function textBack(
+  editor: Editor,
+  given: Id,
+  /** As they are stored. Null: the text stays as it is. */
+  earlier: string | null,
+  /** The present one that the caller has read. */
+  seen: string | undefined,
+): Edit<RestoredPage> {
+  const blocks = earlier === null ? null : (JSON.parse(earlier) as DocBlock[]);
+  const { load, change } = textEdit(editor, given, [
+    {
+      isEarlier: true,
+      change: (present) => ({ blocks: blocks ?? present, written: [], removed: [] }),
+    },
   ]);
-  return edit(editor, {
+  return {
     keepsVersion: true,
     load,
     change: (copy) => {
-      requireVersion(copy.found('documents', documentId).version, seen);
+      const versions = new Map(
+        copy.list('documents').map(({ id }) => [id, copy.found('documents', id).version]),
+      );
       const { id, version, owner } = change(copy);
+      const present = versions.get(id);
+      requireVersion(present ?? '', seen);
       if (!owner) {
         throw new ApiError(
           'inconsistent',
@@ -37,54 +110,38 @@ export async function restoreText(
         );
       }
       const { table, id: ownerId, title } = owner;
-      return { id, version, owner: { type: NAMES[table], id: ownerId, title } };
+      const isReplaced = present !== undefined && present !== version;
+      return {
+        id,
+        version,
+        owner: { type: NAMES[table], id: ownerId, title },
+        // The version of a text begins with its revision.
+        undo: isReplaced ? { revision: Number.parseInt(present, 10), version } : null,
+      };
     },
-  });
+  };
 }
 
-/** The same for a drawing. Its picture shows the present one, so it goes: a browser makes a new one. */
-export async function restoreDrawing(
-  editor: Editor,
-  id: Id,
-  revision: number,
-  seen?: string,
-): Promise<RestoredVersion> {
-  const { content, plainText } = await findVersion(editor.db, 'drawings', id, revision);
-  return editRecord(editor, {
-    table: 'drawings',
-    id,
-    keepsVersion: true,
-    load: [
-      select(
-        'attachments',
-        isOneOf('t.id', {
-          select: `SELECT preview ->> 'attachmentId' FROM drawings WHERE workspace_id = ${CURRENT_WORKSPACE} AND id = ?`,
-          values: [id],
-        }),
-      ),
-      select(
-        'attempts',
-        isOneOf('t.document_id', {
-          select: `SELECT id FROM documents WHERE workspace_id = ${CURRENT_WORKSPACE} AND instr(blocks, ?) > 0`,
-          values: [`"${id}"`],
-        }),
-      ),
-    ],
-    change: (copy, present) => {
-      if (copy.list('attempts').length > 0) {
-        throw new ApiError(
-          'forbidden',
-          'This drawing is part of an attempt of the user, which shows what they knew that day. It can only be read',
-        );
-      }
-      requireVersion(copy.found('drawings', id).version, seen);
-      if (content !== present.content) {
-        copy.update('drawings', id, { content, plainText, preview: null, updatedAt: nowIso() });
-        if (present.preview) copy.remove('attachments', present.preview.attachmentId);
-      }
-      return { id, version: copy.found('drawings', id).version, owner: null };
-    },
-  });
+/** The stored pictures of these drawings. */
+const pictureOf = (drawingIds: readonly Id[]) =>
+  select(
+    'attachments',
+    isOneOf('t.id', {
+      select: `SELECT preview ->> 'attachmentId' FROM drawings WHERE workspace_id = ${CURRENT_WORKSPACE} AND id IN (SELECT value FROM json_each(?))`,
+      values: [JSON.stringify(drawingIds)],
+    }),
+  );
+
+/** Its picture shows the present one, so it goes: a browser makes a new one. False when the drawing is like that already. */
+function putDrawingBack(
+  copy: WorkingCopy,
+  { id, content, plainText }: Pick<WireRecords['drawings'], 'id' | 'content' | 'plainText'>,
+): boolean {
+  const present = copy.get('drawings', id);
+  if (!present || present.content === content) return false;
+  copy.update('drawings', id, { content, plainText, preview: null, updatedAt: nowIso() });
+  if (present.preview) copy.remove('attachments', present.preview.attachmentId);
+  return true;
 }
 
 async function findVersion<K extends ContentTable>(

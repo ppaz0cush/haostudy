@@ -2,19 +2,18 @@
 
 ## Purpose
 
-Quick thoughts branch from one idea in the middle, faster than concepts can be created and arranged. A mindmap takes them down as fast as they are typed, arranges itself, and can lead to the knowledge wherever that helps. It is a board of its own, or a part of a text.
+Quick thoughts branch from one idea in the middle, faster than concepts can be created and arranged. A mindmap takes them down as fast as they are typed, arranges itself, and can lead to the knowledge wherever that helps. It lives on a page, like every [drawing](../drawings/spec.md).
 
 ## Requirements
 
-### Requirement: A mindmap as a board and in a text
+### Requirement: A mindmap on a page
 
-The app SHALL let the user create a mindmap as a board, and put mindmaps into every text in every workspace. A mindmap SHALL belong to its board or text alone: it is copied, deleted, restored, found and saved in backups together with it, and has the same version history as a drawing.
+The app SHALL let the user put mindmaps on every page, and begin a concept with one. A mindmap SHALL belong to its page alone, and has the same version history as every drawing.
 
-#### Scenario: New board
+#### Scenario: With "+ New"
 
-- **WHEN** the user creates a board and chooses "Mindmap"
-- **THEN** it opens with the name of the board in the middle, and the next key already works on it
-- **AND** the list of boards shows that it is a mindmap
+- **WHEN** the user presses "+ New", chooses "Mindmap" and types a name
+- **THEN** it opens with the name in the middle, and the next key already works on it
 
 #### Scenario: New in a text
 
@@ -24,7 +23,7 @@ The app SHALL let the user create a mindmap as a board, and put mindmaps into ev
 
 #### Scenario: Something it shows has changed
 
-- **WHEN** a concept on it gets another title, or is connected with another one on it
+- **WHEN** a concept on it gets another title, or gets a line to another one on it
 - **THEN** the mindmap and its picture in the text show that, without being changed themselves
 
 ### Requirement: Growing with the keyboard
@@ -45,7 +44,7 @@ With a branch selected, Tab SHALL add one below it and Enter one beside it, whos
 
 - **WHEN** the user pastes several lines, with bullets or further to the right
 - **THEN** each becomes a branch, below the one that it belonged to in the list
-- **AND** a branch that was copied can be pasted into another mindmap with its links, and into other programs as a list
+- **AND** a branch that was copied can be pasted into another mindmap with its links, and into other programs as a list. From Tech to Life and back, only its words and notes come along
 
 ### Requirement: Arranged by itself, or by hand
 
@@ -71,20 +70,51 @@ A mindmap SHALL arrange itself until the user drops a branch on an empty place. 
 - **WHEN** the user presses "Sort", and then Ctrl+Z
 - **THEN** everything is back where he had put it
 
+### Requirement: Colors
+
+Every branch SHALL have a color, also the one in the middle, and the line that leads to it has the same. A new branch SHALL look like the one before it, wherever it is made. The first one is blue. A main branch has a box, and one further down is text until the user chooses its color: then it has a box, too.
+
+#### Scenario: The next one
+
+- **WHEN** the user presses Tab or Enter on a branch, or pastes a list there
+- **THEN** what is new has the color of that branch, and a box if that branch is further down and has one
+
+#### Scenario: On an empty place
+
+- **WHEN** the user double-clicks an empty place
+- **THEN** the new one has the color of the branch that he made or selected last in this mindmap, or else of the one in the middle
+
+#### Scenario: Another color
+
+- **WHEN** the user chooses a color for a branch with a right click or in its bar
+- **THEN** only this branch changes, and nothing that is below it
+- **AND** "Color everything below too" gives its color to all of that in one step
+
+#### Scenario: Moving it
+
+- **WHEN** the user drops a branch on another one, takes it off its branch, or copies it into another mindmap
+- **THEN** it keeps its color, and a main branch its box
+
+#### Scenario: A mindmap from before
+
+- **WHEN** the user opens a mindmap in which only the main branches have a color of their own
+- **THEN** it looks as before, and opening it changes nothing
+- **AND** the rules above count for what he adds, colors or moves there
+
 ### Requirement: Branches that lead to the knowledge
 
-A branch SHALL be able to lead to a concept, or in the main workspace to a question. It SHALL be called what that is called now, unless the user has written words of his own, which nobody changes. A new concept can be created from its words.
+A branch is a node like those of every [drawing](../drawings/spec.md): it can have a note and lead to a concept. It SHALL be called what that is called now, unless the user has written words of his own, which nobody changes.
 
 #### Scenario: Finding it
 
 - **WHEN** the user presses "@" on a branch, or in a new one
-- **THEN** he can find a concept or question, or name a new concept
+- **THEN** he can take the concept with these words, find another one, or make a new one
 - **AND** going away without a choice changes nothing
 
 #### Scenario: Opening it
 
-- **WHEN** the user clicks the name of the concept below the selected branch, or the branch itself while only looking
-- **THEN** it opens beside a board, and in a new tab from a mindmap that covers a text
+- **WHEN** the user clicks ↗ on a branch
+- **THEN** the concept opens beside the mindmap
 
 #### Scenario: Already there
 
@@ -94,32 +124,32 @@ A branch SHALL be able to lead to a concept, or in the main workspace to a quest
 #### Scenario: Looking from the other side
 
 - **WHEN** a concept is on a mindmap
-- **THEN** "Mentioned in" of the concept names the board or text
-- **AND** it counts as needed when boards are deleted with their concepts
+- **THEN** its page names the page with the mindmap
+- **AND** it counts as used when another page is deleted with its concepts
 
 #### Scenario: Its target was deleted
 
 - **WHEN** what a branch leads to does not exist any more
 - **THEN** the branch stays with the last title that it had
 
-### Requirement: Branches and connections
+### Requirement: Branches and lines
 
-A branch SHALL NOT be a connection. Creating, moving and removing branches SHALL never create, change or delete one. Connections between concepts on a mindmap SHALL be shown by themselves, and can be hidden on it.
+A branch means "inside" and SHALL NOT be a [line](../lines/spec.md). Creating, moving and removing branches SHALL never create, change or delete one. Lines between concepts on a mindmap SHALL be shown by themselves, and can be hidden on it.
 
 #### Scenario: A connected concept below another one
 
-- **WHEN** a concept is below one that it is connected with
-- **THEN** the kind of connection stands on the branch
+- **WHEN** a concept is below one that it has a line to
+- **THEN** the kind of line stands on the branch
 
 #### Scenario: Connecting
 
 - **WHEN** the user chooses "Connect" and clicks another branch, and both lead to concepts
 - **THEN** they are connected everywhere, and the user chooses the kind
 
-#### Scenario: Only a line
+#### Scenario: Only drawn
 
-- **WHEN** one of the two is no concept, or the mindmap is in the Wiki, where nothing is connected
-- **THEN** a line is drawn between them that exists only on this mindmap, and can have words
+- **WHEN** one of the two is no concept
+- **THEN** a stroke is drawn between them that exists only on this mindmap, and can have words
 
 #### Scenario: Adding what belongs to it
 
@@ -128,12 +158,12 @@ A branch SHALL NOT be a connection. Creating, moving and removing branches SHALL
 
 ### Requirement: Undo on a mindmap
 
-Undo SHALL take back what was done last, whether that was on the mindmap or a connection or concept that was created from it, and nothing from before it was opened.
+Undo SHALL take back what was done last, whether that was on the mindmap or a line or concept that was created from it, and nothing from before it was opened.
 
 #### Scenario: Two kinds of steps
 
 - **WHEN** the user moves a branch, connects two concepts, and presses Ctrl+Z twice
-- **THEN** the connection goes first, and then the branch is back
+- **THEN** the line goes first, and then the branch is back
 
 #### Scenario: Changed on another computer
 
@@ -152,7 +182,7 @@ A mindmap SHALL be ready for writing when it opens, as long as no other tab has 
 #### Scenario: Two computers without a connection
 
 - **WHEN** both have changed the same mindmap
-- **THEN** both versions stay until the user chooses one
+- **THEN** both changes are on it, unless they are about the same branch: then both versions stay until the user chooses one
 
 ### Requirement: What others see
 
@@ -160,5 +190,5 @@ Backups, programs and AIs SHALL be able to read a mindmap completely, also what 
 
 #### Scenario: An AI reads it
 
-- **WHEN** an AI reads a board or text with a mindmap
+- **WHEN** an AI reads a page with a mindmap
 - **THEN** it gets the branches as a list with what each leads to, and the lines between them

@@ -1,28 +1,36 @@
 import {
   ArrowLeftRight,
+  BookOpen,
   Bot,
+  Compass,
   Globe,
+  GraduationCap,
   Keyboard,
-  LayoutTemplate,
   Moon,
   PanelLeft,
-  Plus,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { selectTemplates, useEntities } from '@/data';
-import type { Id, SubpageScope, Template } from '@/domain';
-import { DRAFT_ACTIONS } from '@/features/draft';
-import { openNewConcept, openNewQuestion } from '@/features/knowledge';
-import { routes, usePeek } from '@/navigation';
-import { CONCEPT_WORDS, HAS_QUESTIONS, SPACE } from '@/shared/config/space';
+import { useMatch, useSearchParams } from 'react-router';
+import { currentUses, selectAdjacency, useEntities } from '@/data';
+import {
+  filterTable,
+  givenByFilter,
+  IDEA_TYPE_ID,
+  onOneLine,
+  QUESTION_TYPE_ID,
+  type TableContext,
+  type TableView,
+} from '@/domain';
+import { NEW_ENTRIES } from '@/features/concepts';
+import { startPractice } from '@/features/practice';
+import { goTo, routes, usePeek } from '@/navigation';
+import { IS_PRACTICED } from '@/shared/config/space';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
-import { MAIN_PAGES, OTHER_PAGES } from './pages';
+import { FOLDERS, OTHER_PAGES } from './pages';
 import { toggleSidebar, useDialogs } from './shell-store';
-import { useCurrentSubpage } from './SubpageLinks';
-import { switchWorkspace, VIA_DRAFT_KEYS, VIA_WIKI_KEYS, WORKSPACES } from './switch-workspace';
+import { OTHER_SPACE, switchWorkspace, WORKSPACES } from './switch-workspace';
 
 export interface Command {
   id: string;
@@ -36,71 +44,125 @@ export interface Command {
   run: () => void;
 }
 
-/** What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. */
+/** The table view that is open: the one that the address names, or the first one of the folder. */
+function useOpenTableView(): TableView | undefined {
+  const folderId = useMatch('/folders/:id')?.params.id;
+  const viewId = useSearchParams()[0].get('view');
+  return useEntities(({ tableViews }) => {
+    if (!folderId) return undefined;
+    const views = [...tableViews.values()].filter((view) => view.folderId === folderId);
+    return (
+      views.find(({ id }) => id === viewId) ?? views.toSorted((a, b) => a.order - b.order).at(0)
+    );
+  });
+}
+
+/** What filters ask, as it is at this moment. */
+function tableContext(): TableContext {
+  const state = useEntities.getState();
+  const lines = selectAdjacency(state);
+  return {
+    ...state,
+    ...currentUses(),
+    connectedWith: (id) => (lines.get(id) ?? []).map(({ otherId }) => otherId),
+    now: Date.now(),
+  };
+}
+
+/** Where a popup stands that no button has opened: where the search was a moment ago. */
+const inTheMiddle = () => ({ x: window.innerWidth / 2 - 180, y: window.innerHeight * 0.16 });
+
+const KEYS: Readonly<Record<string, string>> = {
+  [IDEA_TYPE_ID]: SHORTCUTS.newConcept.keys,
+  [QUESTION_TYPE_ID]: SHORTCUTS.newQuestion.keys,
+};
+
+/** “New knowledge graph”, but “New Excalidraw”, which is a name. */
+const nameOfEntry = (id: string, label: string): string => {
+  if (id === IDEA_TYPE_ID) return 'New concept';
+  return `New ${label === 'Excalidraw' ? label : label.toLowerCase()}`;
+};
+
+/** The concept that is shown: the one in the side panel, or else the one that fills the window. */
+function useOpenConcept() {
+  const pageOf = useMatch('/concepts/:id')?.params.id;
+  const beside = usePeek().target?.id;
+  return useEntities(({ concepts }) => concepts.get(beside ?? pageOf ?? ''));
+}
+
+/**
+ * What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. Folders are found by their names like everything else.
+ */
 export function useCommands(): Command[] {
-  const navigate = useNavigate();
-  const { open } = usePeek();
+  const view = useOpenTableView();
+  const tableViews = useEntities((state) => state.tableViews);
+  const concept = useOpenConcept();
   const theme = useResolvedTheme();
-  const subpage = useCurrentSubpage();
-  const templates = useEntities(selectTemplates);
-  /** What is created goes onto the page that is shown, if it can be there. */
-  const onPage = (scope: SubpageScope) => (subpage?.scope === scope ? subpage.id : undefined);
-  const newConcept = (template?: Template) =>
-    openNewConcept({
-      template,
-      subpageId: onPage('concepts'),
-      open: (id: Id) => open({ type: 'concept', id }),
-    });
-  return [
-    {
-      id: 'new-concept',
-      label: `New ${CONCEPT_WORDS.one}`,
-      icon: Plus,
-      shortcut: SHORTCUTS.newConcept.keys,
-      run: () => newConcept(),
+  /** A new concept appears in the table view that is open. */
+  const given = () => (view ? givenByFilter(view.filter, tableContext()) : {});
+  const create = NEW_ENTRIES.all().map(({ id, label, icon, start }) => ({
+    id: `new-${id}`,
+    label: nameOfEntry(id, label),
+    icon,
+    ...(KEYS[id] && { shortcut: KEYS[id] }),
+    run: () => start(inTheMiddle(), given()),
+  }));
+
+  const practice = (IS_PRACTICED ? [...tableViews.values()] : []).map((one) => ({
+    id: `practice-${one.id}`,
+    label: `Practice “${onOneLine(one.name)}”`,
+    icon: GraduationCap,
+    // That of every other table view is found by its name.
+    isHidden: one.id !== view?.id,
+    run: () => {
+      const context = tableContext();
+      const concepts = filterTable(useEntities.getState().concepts.values(), one.filter, context);
+      startPractice(
+        one.name,
+        concepts.map(({ id }) => id),
+        one.practiceOrder,
+      );
     },
-    ...templates.map((template) => ({
-      id: `new-from-${template.id}`,
-      isHidden: true,
-      label: `New ${CONCEPT_WORDS.one} from “${template.name}”`,
-      icon: LayoutTemplate,
-      run: () => newConcept(template),
-    })),
-    ...(HAS_QUESTIONS
+  }));
+
+  return [
+    ...create,
+    ...practice,
+    ...(concept
       ? [
           {
-            id: 'new-question',
-            label: 'New question',
-            icon: Plus,
-            shortcut: SHORTCUTS.newQuestion.keys,
-            run: () =>
-              openNewQuestion({
-                subpageId: onPage('questions'),
-                open: (id) => open({ type: 'question', id }),
-              }),
+            id: 'explore',
+            label: `Explore “${onOneLine(concept.title)}”`,
+            icon: Compass,
+            run: () => goTo(routes.explore(concept.id)),
           },
         ]
       : []),
-    ...[...MAIN_PAGES, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
+    ...[FOLDERS, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
       id: path,
       label: command,
       icon,
-      shortcut,
-      run: () => void navigate(path),
+      ...(shortcut && { shortcut }),
+      run: () => goTo(path),
     })),
     {
-      id: 'switch-workspace',
-      label: `Go to ${WORKSPACES[VIA_DRAFT_KEYS].name}`,
-      icon: ArrowLeftRight,
-      shortcut: SHORTCUTS.switchWorkspace.keys,
-      run: () => void switchWorkspace(VIA_DRAFT_KEYS),
+      id: 'how-it-works',
+      label: 'How it works',
+      icon: BookOpen,
+      run: () => goTo(routes.settings('how-it-works')),
     },
     {
-      id: 'go-wiki',
-      label: `Go to ${WORKSPACES[VIA_WIKI_KEYS].name}`,
+      id: 'ai-access',
+      label: 'Open AI access',
+      icon: Bot,
+      run: () => goTo(routes.settings('ai')),
+    },
+    {
+      id: 'switch-workspace',
+      label: `Go to ${WORKSPACES[OTHER_SPACE].name}`,
       icon: ArrowLeftRight,
-      shortcut: SHORTCUTS.goWiki.keys,
-      run: () => void switchWorkspace(VIA_WIKI_KEYS),
+      shortcut: SHORTCUTS.switchWorkspace.keys,
+      run: () => void switchWorkspace(OTHER_SPACE),
     },
     {
       id: 'go-render',
@@ -108,20 +170,6 @@ export function useCommands(): Command[] {
       icon: Globe,
       shortcut: SHORTCUTS.goRender.keys,
       run: () => void switchWorkspace('render'),
-    },
-    ...(SPACE === 'draft'
-      ? DRAFT_ACTIONS.map(({ id, label, icon, run }) => ({
-          id,
-          label,
-          icon,
-          run: () => void run(),
-        }))
-      : []),
-    {
-      id: 'ai-access',
-      label: 'Open AI access',
-      icon: Bot,
-      run: () => void navigate(routes.settings('ai')),
     },
     {
       id: 'theme',

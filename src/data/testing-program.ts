@@ -10,15 +10,12 @@ const TEXT = `## How it works\n\n${paragraph.repeat(8)}\n\n- one\n- two\n\n${par
 /** What programs and AI agents ask for, with content like that of the app. */
 export function programActions(
   ask: Ask,
-  { collections: { boardNodes, concepts }, documents }: WorkspaceSnapshot,
+  { collections: { concepts }, documents }: WorkspaceSnapshot,
 ): [string, (run: number) => Promise<unknown>][] {
   const byLength = documents.toSorted((a, b) => b.blocks.length - a.blocks.length);
   const longest = concepts.find(({ documentId }) => documentId === byLength[0]!.id)!;
-  // Not the text of 100 pages: converting it takes longer than a request may, and docs/api.md says so.
-  const long = byLength.find(({ id }) => id !== 'doc_stress')!;
+  const long = byLength[0]!;
   const [first] = concepts as [Concept];
-  const boards = Map.groupBy(boardNodes, ({ boardId }) => boardId);
-  const [largest] = [...boards].toSorted(([, a], [, b]) => b.length - a.length)[0]!;
   const add = (run: number) =>
     ask<{ id: string }>('POST', '/concepts', {
       title: `New ${run}`,
@@ -32,7 +29,7 @@ export function programActions(
     }
   };
   const writeTexts = async (job: string) => {
-    const written = concepts.filter(({ documentId }) => documentId && documentId !== 'doc_stress');
+    const written = concepts.filter(({ documentId }) => documentId);
     for (const { id } of written.slice(0, 20)) {
       await ask('POST', `/documents/${id}/blocks`, { markdown: TEXT }, job);
     }
@@ -74,9 +71,9 @@ export function programActions(
       async (run) => ask('DELETE', `/concepts/${(await add(200 + run)).id}`),
     ],
     [
-      'Program: restore the largest board',
+      'Program: restore a concept with everything',
       async () => {
-        await ask('DELETE', `/boards/${largest}`);
+        await ask('DELETE', `/concepts/${longest.id}`);
         const { id } = await ask<{ id: string }>('GET', '/workspace');
         const { entries } = await ask<TrashPage>('GET', `/workspaces/${id}/trash`);
         await ask('POST', `/trash/${entries[0]!.step}/restore`);

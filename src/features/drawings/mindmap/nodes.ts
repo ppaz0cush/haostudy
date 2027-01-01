@@ -1,17 +1,19 @@
 import type { Node } from '@xyflow/react';
-import { branchesIn, isSame, type ColorName, type Mindmap } from '@/domain';
-import { targetOf, type Knowledge } from './knowledge';
+import { branchesIn, isSame, type ColorName, type Id } from '@/domain';
+import type { Knowledge } from '../knowledge';
+import { targetOf } from './knowledge';
 import { styleOf, type PlacedBranch } from './layout';
 
 /** Everything that a branch on the canvas shows. */
 export interface BranchLook extends Record<string, unknown> {
   lines: readonly string[];
   depth: number;
+  rank: PlacedBranch['rank'];
   side: PlacedBranch['side'];
   tone: ColorName;
   isUntitled: boolean;
-  /** The color of what it leads to. */
-  mark: ColorName | null;
+  conceptId: Id | null;
+  note: string | undefined;
   /** What it leads to, when that is not what it says. */
   hint: string | undefined;
   /** How many branches are below it. */
@@ -24,13 +26,12 @@ export interface BranchLook extends Record<string, unknown> {
 export type BranchNode = Node<BranchLook, 'branch'>;
 
 interface Situation {
-  map: Mindmap;
   knowledge: Knowledge;
   selectedId: string | null;
   writingId: string | null;
   targetId: string | null;
   movingIds: ReadonlySet<string>;
-  isReadOnly: boolean;
+  isConnecting: boolean;
 }
 
 /**
@@ -51,14 +52,14 @@ export function createNodeMaker() {
 }
 
 function toNode(
-  { branch, x, y, width, height, lines, depth, side, tone }: PlacedBranch,
-  { knowledge, selectedId, writingId, targetId, movingIds, isReadOnly }: Situation,
+  { branch, x, y, width, height, lines, depth, rank, side, tone }: PlacedBranch,
+  { knowledge, selectedId, writingId, targetId, movingIds, isConnecting }: Situation,
 ): BranchNode {
   const target = targetOf(branch, knowledge);
   const { id } = branch;
   const isMoving = movingIds.has(id);
   const isWriting = writingId === id;
-  const title = target && (target.title ?? `This ${target.type} no longer exists`);
+  const title = target && (target.title ?? 'This concept no longer exists');
   return {
     id,
     type: 'branch',
@@ -66,17 +67,19 @@ function toNode(
     width,
     height,
     measured: { width, height },
-    draggable: !isReadOnly && !isWriting,
+    draggable: !isConnecting && !isWriting,
     className: movingIds.size > 0 ? '' : 'map-settling',
     zIndex: isWriting || isMoving ? 10 : 0,
     style: isMoving && targetId ? { opacity: 0.6 } : {},
     data: {
       lines,
       depth,
+      rank,
       side,
       tone,
       isUntitled: !branch.text && !target,
-      mark: branch.link ? (target?.tone ?? 'gray') : null,
+      conceptId: target && target.title !== null ? target.id : null,
+      note: branch.note,
       hint: title && title !== lines.join(' ') ? title : undefined,
       below: branchesIn(branch).length - 1,
       isFolded: Boolean(branch.isFolded),
@@ -87,7 +90,7 @@ function toNode(
   };
 }
 
-export const fontOf = (depth: number) => {
-  const { size, weight } = styleOf(depth);
+export const fontOf = (rank: PlacedBranch['rank']) => {
+  const { size, weight } = styleOf(rank);
   return { fontSize: size, fontWeight: weight };
 };

@@ -1,70 +1,45 @@
-import { File, FileText, Hash, Lightbulb, MessageCircleQuestion, Workflow } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { selectSubpages, selectTopics, useEntities, type FoundItem } from '@/data';
+import {
+  FileText,
+  Folder,
+  LayoutTemplate,
+  Lightbulb,
+  MessageCircleQuestion,
+  Table2,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEntities, type FoundItem } from '@/data';
 import {
   excerptOf,
+  foundAs,
+  GRAPH_FORMAT,
+  isCalled,
+  itemsIn,
   markHits,
   matchSearch,
+  MINDMAP_FORMAT,
+  namesOf,
   narrowsSearch,
+  normalizeText,
+  onOneLine,
+  QUESTION_TYPE_ID,
   queryWords,
   rankByText,
+  rankConcepts,
+  TEMPLATE_TYPE_ID,
+  WIKI_TYPE_ID,
+  type Concept,
   type Id,
   type SearchFilter,
-  type SearchType,
 } from '@/domain';
-import { showConceptsWith } from '@/features/knowledge';
-import { PLACES } from '@/features/subpages';
-import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
-import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { goTo, openConcept, openTab, routes } from '@/navigation';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
 
-const LIMIT = 7;
-/** Of each type, when something is filtered. More than somebody would look through. */
-const MOST_LISTED = 20;
-
-/** Two lines, with the words in the first one. */
-const PASSAGE = { before: 40, length: 180 };
-
-const ICONS = {
-  concept: IS_WIKI ? FileText : Lightbulb,
-  question: MessageCircleQuestion,
-  topic: Hash,
-  subpage: File,
-  board: Workflow,
-};
-
-/** What a result does when it is chosen. */
-function useOpening() {
-  const navigate = useNavigate();
-  const { open } = usePeek();
-  return {
-    page: (path: string) => (newTab: boolean) => {
-      if (newTab) openTab(path);
-      else void navigate(path);
-    },
-    panel: (target: PeekTarget) => (newTab: boolean) => {
-      if (newTab) openTab(peekHref(target));
-      else open(target);
-    },
-  };
-}
-
-/** Whatever has a title or a name. */
-type Titled = Parameters<ReturnType<typeof matchSearch>>[1];
-
 interface TitleSearch {
   query: string;
   filter: SearchFilter;
-  /** What is on the boards that the filter asks for. */
-  onBoards: ReadonlySet<Id>;
   hasCommands: boolean;
-}
-
-interface Found {
-  results: Result[];
-  total: number;
 }
 
 interface TitleResults {
@@ -73,174 +48,172 @@ interface TitleResults {
   total: number | null;
 }
 
-const { compare } = new Intl.Collator();
+const LIMIT = 12;
+/** When only a filter says what is looked for. More than somebody would look through. */
+const MOST_LISTED = 30;
+const PASSAGE = { before: 40, length: 180 };
 
-/** What has the query in its title or name, and commands. Without words, what a filter leaves is listed by title. */
+const ICONS: Readonly<Record<Id, LucideIcon>> = {
+  [QUESTION_TYPE_ID]: MessageCircleQuestion,
+  [WIKI_TYPE_ID]: FileText,
+  [TEMPLATE_TYPE_ID]: LayoutTemplate,
+};
+
+/** A name can have several lines, and lists show the first one. */
+const firstLine = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean) ?? '(no name)';
+
+const openPage = (path: string) => (newTab: boolean) => (newTab ? openTab(path) : goTo(path));
+/** For every result that is a concept, wherever its words were found. */
+const explore = (id: Id) => openPage(routes.explore(id));
+
+/** How a concept looks in the list: its name, its type and its topics. */
+function useConceptLook() {
+  const { choices, topics } = useEntities();
+  return ({ id, title, typeId, topicIds }: Concept) => ({
+    id,
+    label: firstLine(title),
+    icon: ICONS[typeId ?? ''] ?? Lightbulb,
+    hint: [
+      choices.get(typeId ?? '')?.name,
+      topicIds.flatMap((topicId) => topics.get(topicId)?.name ?? []).join(', '),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  });
+}
+
+/** What has the query in its name, and commands. */
 export function useTitleResults(search: TitleSearch): TitleResults {
-  const { query, filter, onBoards, hasCommands } = search;
-  const { page, panel } = useOpening();
-  const navigate = useNavigate();
-  const showTag = (id: string) => {
-    showConceptsWith(id);
-    void navigate(routes.knowledge);
-  };
+  const { query, filter, hasCommands } = search;
   const entities = useEntities();
-  // All hooks come first. With other work between them, React Compiler does not remember the results, and everything would be ranked
-  // again with every key. Nothing reports that.
   const allCommands = useCommands();
-  const topics = selectTopics(entities);
-  const subpages = selectSubpages(entities);
+  const look = useConceptLook();
+  const { concepts, folders, tableViews } = entities;
   const commands = hasCommands
     ? allCommands.map((command): Result => ({ ...command, group: 'Commands' }))
     : [];
-
-  const isNarrowed = narrowsSearch(filter);
   const listed = commands.filter((_, index) => !allCommands[index]?.isHidden);
-  if (!query && !isNarrowed) return { results: listed, total: null };
 
-  const topicName = (ids: readonly string[]) => entities.topics.get(ids[0] ?? '')?.name;
-  const isActive = (entity: { archivedAt: string | null }) => entity.archivedAt === null;
-  const fits = matchSearch(filter, onBoards);
+  const toFolder = ({ id, name }: { id: Id; name: string }): Result => ({
+    id,
+    group: 'Folders',
+    icon: Folder,
+    label: onOneLine(name),
+    run: openPage(routes.folder(id)),
+  });
+  const isNarrowed = narrowsSearch(filter);
+  if (!query && !isNarrowed) {
+    return { results: [...itemsIn(folders, null).map(toFolder), ...listed], total: null };
+  }
 
-  const find = <T extends Titled>(
-    type: SearchType,
-    group: string,
-    items: Iterable<T>,
-    limit: number,
-    titleOf: (item: T) => string,
-    show: (item: T) => Omit<Result, 'id' | 'group' | 'icon'>,
-  ): Found => {
-    const fitting = isNarrowed ? [...items].filter((item) => fits(type, item)) : items;
-    const add = (name: string) => (item: T) => ({
-      id: item.id,
-      group: name,
-      icon: ICONS[type],
-      ...show(item),
-    });
-    if (query) {
-      const most = isNarrowed ? MOST_LISTED : limit;
-      return { results: rankByText(fitting, query, titleOf, most).map(add(group)), total: 0 };
-    }
-    const all = [...fitting].toSorted((a, b) => compare(titleOf(a), titleOf(b)));
-    const isCut = all.length > MOST_LISTED;
-    const name = isCut ? `${group} · ${MOST_LISTED} of ${all.length}` : group;
-    return { results: all.slice(0, MOST_LISTED).map(add(name)), total: all.length };
+  const fits = matchSearch(filter);
+  const fitting = [...concepts.values()].filter((concept) => fits('concept', concept));
+  const words = queryWords(query);
+  const toConcept = (concept: Concept): Result => {
+    const otherName = foundAs(query, concept.title, concept.otherNames);
+    const shown = { ...look(concept), ...(otherName !== undefined && { otherName }) };
+    // The words can be in a line of the name that is not shown.
+    const names = normalizeText(`${shown.label} ${otherName ?? ''}`);
+    const isShown = words.every((word) => names.includes(word));
+    return {
+      ...shown,
+      group: 'Concepts',
+      ...(!isShown && {
+        passage: markHits(
+          excerptOf(namesOf(concept).map(onOneLine).join(', '), words, PASSAGE),
+          words,
+        ),
+      }),
+      run: (newTab) => {
+        if (newTab) openTab(routes.concept(concept.id));
+        else openConcept(concept.id);
+      },
+      explore: explore(concept.id),
+    };
   };
-
-  const found = [
-    find(
-      'concept',
-      IS_WIKI ? 'Wiki' : 'Concepts',
-      [...entities.concepts.values()].filter(isActive),
-      LIMIT,
-      ({ title }) => title,
-      ({ id, title, topicIds }) => ({
-        label: title,
-        hint: topicName(topicIds),
-        run: panel({ type: 'concept', id }),
-      }),
-    ),
-    find(
-      'subpage',
-      'Pages',
-      subpages,
-      5,
-      ({ name }) => name,
-      (subpage) => ({
-        label: subpage.name,
-        hint: [PLACES[subpage.scope].name, entities.subpages.get(subpage.parentId ?? '')?.name]
-          .filter(Boolean)
-          .join(' / '),
-        run: page(routes.subpage(subpage)),
-      }),
-    ),
-    find(
-      'topic',
-      TOPIC_WORDS.title,
-      topics,
-      4,
-      ({ name }) => name,
-      ({ id, name, color }) => ({
-        label: name,
-        tone: color,
-        run: IS_WIKI ? () => showTag(id) : page(routes.topic(id)),
-      }),
-    ),
-    find(
-      'board',
-      'Boards',
-      entities.boards.values(),
-      5,
-      ({ name }) => name,
-      ({ id, name }) => ({ label: name, run: page(routes.board(id)) }),
-    ),
-    find(
-      'question',
-      'Questions',
-      [...entities.questions.values()].filter(isActive),
-      LIMIT,
-      ({ title }) => title,
-      ({ id, title, topicIds }) => ({
-        label: title,
-        hint: topicName(topicIds),
-        run: panel({ type: 'question', id }),
-      }),
-    ),
-  ];
+  if (!query) {
+    const all = fitting.toSorted((a, b) => a.title.localeCompare(b.title));
+    return { results: all.slice(0, MOST_LISTED).map(toConcept), total: all.length };
+  }
+  // A backup can have two concepts with the same name, and then he sees both.
+  const sameName = fitting.filter((concept) => isCalled(concept, query)).length;
+  const found = rankConcepts(fitting, query, Math.max(LIMIT, sameName));
+  const views = [...tableViews.values()].filter(({ folderId }) => folders.has(folderId));
   return {
     results: [
-      ...found.flatMap(({ results }) => results),
-      ...(query ? rankByText(commands, query, ({ label }) => label, LIMIT) : listed),
+      ...found.map(toConcept),
+      // A folder and a table view have no topic.
+      ...(isNarrowed
+        ? []
+        : [
+            ...rankByText(folders.values(), query, ({ name }) => name, 5).map(toFolder),
+            ...rankByText(views, query, ({ name }) => name, 5).map(
+              ({ id, name, folderId }): Result => ({
+                id,
+                group: 'Table views',
+                icon: Table2,
+                label: onOneLine(name),
+                hint: `in ${onOneLine(folders.get(folderId)?.name ?? '')}`,
+                run: openPage(routes.folder(folderId, id)),
+              }),
+            ),
+          ]),
+      ...rankByText(commands, query, ({ label }) => label, LIMIT),
     ],
-    total: query ? null : found.reduce((sum, { total }) => sum + total, 0),
+    total: null,
   };
 }
 
-/** What has the words somewhere else. What `titles` show already does not come twice. */
+/** What has the words on its page, in a note, in a drawing or in “Missed”. What `titles` show already does not come twice. */
 export function useTextResults(found: TextSearch | null, titles: readonly Result[]): Result[] {
-  const opening = useOpening();
-  const { concepts, questions, topics, boards } = useEntities();
+  const concepts = useEntities((state) => state.concepts);
+  const look = useConceptLook();
   if (!found?.page) return [];
-
   const { page } = found;
   const words = queryWords(found.query);
   const items = page.items.filter(({ id }) => titles.every((title) => title.id !== id));
   const total = page.total - (page.items.length - items.length);
-  const group = total > items.length ? `In texts · ${items.length} of ${total}` : 'In texts';
-
+  const group = total > items.length ? `On pages · ${items.length} of ${total}` : 'On pages';
   return items.flatMap((item): Result[] => {
-    const { type, id, title: label } = item;
-    const common = { id, group, label, icon: ICONS[type], ...describe(item, words) };
-    if (type === 'topic' || type === 'board') {
-      const known = { topic: topics, board: boards }[type].has(id);
-      return known ? [{ ...common, run: opening.page(routes[type](id)) }] : [];
-    }
-    const owner = { concept: concepts, question: questions }[type].get(id);
     // Something that another computer has just created is not here yet, and could not be opened.
-    if (!owner) return [];
-    const blockId = item.foundIn === 'description' ? undefined : (item.blockId ?? undefined);
+    const concept = concepts.get(item.id);
+    if (item.type !== 'concept' || !concept) return [];
+    const { foundIn, drawing, missed, excerpt } = item;
+    const isMissed = foundIn === 'missed';
+    const text = isMissed ? missed : (excerpt ?? missed);
+    const blockId = isMissed ? undefined : (item.blockId ?? undefined);
+    const drawingId = foundIn === 'drawing' ? drawing?.id : undefined;
     return [
       {
-        ...common,
-        hint: topics.get(owner.topicIds[0] ?? '')?.name,
-        run: opening.panel({ type, id, blockId }),
+        ...look(concept),
+        group,
+        place: placeOf(item),
+        passage: markHits(excerptOf(text, words, PASSAGE), words),
+        run: (newTab) => {
+          if (newTab) openTab(routes.concept(item.id, blockId, { drawingId }));
+          else if (drawingId) openConcept(item.id, { show: 'full', blockId, drawingId });
+          else openConcept(item.id, { blockId });
+        },
+        explore: explore(item.id),
       },
     ];
   });
 }
 
-/** Says where the words are. An answer and the note about it are only named, because nothing may give them away. */
-function describe(
-  { type, foundIn, description, excerpt }: FoundItem,
-  words: readonly string[],
-): Pick<Result, 'place' | 'passage'> {
-  if (type === 'question') {
-    const places = { description: 'In the note', drawing: 'In a drawing of the answer' } as const;
-    return { place: foundIn in places ? places[foundIn as keyof typeof places] : 'In the answer' };
-  }
-  const text = foundIn === 'description' ? description : (excerpt ?? description);
-  return {
-    place: foundIn === 'drawing' ? 'In a drawing' : undefined,
-    passage: markHits(excerptOf(text, words, PASSAGE), words),
-  };
+const DRAWN: Readonly<Record<string, string>> = {
+  [GRAPH_FORMAT]: 'In the knowledge graph',
+  [MINDMAP_FORMAT]: 'In the mindmap',
+};
+
+/** Where the words are. Nothing for the text of the page itself, because the passage shows it. */
+function placeOf({ foundIn, noteOn, drawing }: FoundItem): string | undefined {
+  if (foundIn === 'missed') return 'In “Missed”';
+  if (foundIn === 'drawing') return DRAWN[drawing?.format ?? ''] ?? 'In the drawing';
+  if (noteOn === null) return undefined;
+  const on = onOneLine(noteOn);
+  return on ? `Note on “${on.length > 40 ? `${on.slice(0, 40).trim()}…` : on}”` : 'In a note';
 }

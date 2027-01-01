@@ -3,7 +3,7 @@ import type { Id, Timestamps } from './common';
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue | undefined };
 
-/** A drawing that a document or a board shows by its id. The library that drew it is only known by `format`. */
+/** A drawing that a page shows by its id. The library that drew it is only known by `format`. */
 export interface Drawing extends Timestamps {
   id: Id;
   content: DrawingContent;
@@ -45,9 +45,14 @@ export const EMPTY_MINDMAP: DrawingContent = {
   formatVersion: 1,
 };
 
-/** What takes the place of a drawing that a board has lost, so that the board stays what it is. */
-export const emptyDrawingFor = ({ isMindmap }: { isMindmap: boolean }): DrawingContent =>
-  isMindmap ? EMPTY_MINDMAP : EMPTY_DRAWING;
+/** A knowledge graph. Its scene is our own as well: `src/domain/graph`. */
+export const GRAPH_FORMAT = 'graph';
+
+export const EMPTY_GRAPH: DrawingContent = {
+  ...EMPTY_DRAWING,
+  format: GRAPH_FORMAT,
+  formatVersion: 1,
+};
 
 export interface DrawingPreview {
   /** An SVG made for a light background, which needs no engine to be shown. */

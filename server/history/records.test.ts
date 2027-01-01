@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { RecordChange } from '@/contract';
 import {
   currentSchemaVersion,
   type ContentVersions,
@@ -9,11 +10,10 @@ import {
 } from '@/contract';
 import { createClient, createKey, signedInClient } from '../testing/client';
 import {
-  board,
   concept,
   drawing,
   kind as kindOfConnection,
-  question,
+  topic,
   removal,
   startSaving,
   text,
@@ -168,13 +168,18 @@ describe('after a long time', () => {
   const tidy = async () =>
     db.batch(tidyUp(db, { ...(await requireWorkspace(db, user.id)), tidied_at: null }));
 
+  const changedTopic = (name: string): RecordChange => {
+    const { value, ...change } = topic('top_1');
+    return { ...change, value: { ...value!, name } };
+  };
+
   it('keeps the trash with what belongs to it, overruled edits, and one state a month', async () => {
-    await user.save([concept('cpt_1', { title: 'A' }), concept('cpt_2'), question('qst_1')]);
+    await user.save([concept('cpt_1', { title: 'A' }), concept('cpt_2'), topic('top_1')]);
     await user.save([concept('cpt_1', { title: 'B' })], { lost: [concept('cpt_1')] });
     await user.save([concept('cpt_1', { title: 'C' })]);
     await user.save([
       removal('concepts', 'cpt_2', 'step-1'),
-      { ...question('qst_1', { title: 'Q' }), step: 'step-1' },
+      { ...changedTopic('Q'), step: 'step-1' },
     ]);
     await age(100);
     await user.save([concept('cpt_1', { title: 'D' })]);
@@ -183,7 +188,7 @@ describe('after a long time', () => {
       'cpt_1 lost',
       'cpt_1 update',
       'cpt_2 delete',
-      'qst_1 update',
+      'top_1 update',
       'cpt_1 update',
     ]);
     const { states } = await history('cpt_1');
@@ -195,28 +200,22 @@ describe('after a long time', () => {
   });
 
   it('keeps how everything was before a program changed it', async () => {
-    await user.save([concept('cpt_1', { title: 'My words' }), board('brd_1', 'My board')]);
+    await user.save([concept('cpt_1', { title: 'My words' }), topic('top_1')]);
     const actor = 'key: Copilot';
     for (const title of ['Its words', 'Its other words']) {
-      await user.save([concept('cpt_1', { title }), board('brd_1', title)], { actor });
+      await user.save([concept('cpt_1', { title }), changedTopic(title)], { actor });
     }
     await age(100);
     await tidy();
     const { states } = await history('cpt_1');
     expect(states.map(({ value }) => (value as { title: string }).title)).toContain('My words');
-    expect((await kinds()).filter((kind) => kind === 'brd_1 update')).toHaveLength(2);
+    expect((await kinds()).filter((kind) => kind === 'top_1 update')).toHaveLength(2);
   });
 
   it('keeps everything in the trash, whatever it is', async () => {
-    await user.save([
-      concept('cpt_1'),
-      question('qst_1'),
-      board('brd_1'),
-      kindOfConnection('rlt_1'),
-    ]);
+    await user.save([concept('cpt_1'), topic('top_1'), kindOfConnection('rlt_1')]);
     const deleted = [
-      ['questions', 'qst_1'],
-      ['boards', 'brd_1'],
+      ['topics', 'top_1'],
       ['concepts', 'cpt_1'],
       ['relationshipTypes', 'rlt_1'],
     ] as const;

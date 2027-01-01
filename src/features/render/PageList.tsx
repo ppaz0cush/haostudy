@@ -5,13 +5,14 @@ import {
   Download,
   Ellipsis,
   Globe,
+  GlobeLock,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { RenderPage } from '@/contract';
 import { createRenderArchive, loadRenderPages } from '@/data/render';
-import { containsWords, queryWords, type TableLayout } from '@/domain';
+import { containsWords, queryWords } from '@/domain';
 import { useRecheck } from '@/shared/hooks/use-recheck';
 import { chooseFiles } from '@/shared/lib/choose-files';
 import { downloadArchive } from '@/shared/lib/download';
@@ -19,7 +20,13 @@ import { plural } from '@/shared/lib/format';
 import { completesSequence, keyOf, SHORTCUTS, useClipboard, useShortcut } from '@/shared/shortcuts';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { Segmented } from '@/shared/ui/controls';
-import { arrangeRows, DataTable, useTableKeys, type DataTableHandle } from '@/shared/ui/data-table';
+import {
+  DataTable,
+  sortRows,
+  useTableKeys,
+  type DataTableHandle,
+  type TableLayout,
+} from '@/shared/ui/data-table';
 import { EmptyState } from '@/shared/ui/feedback';
 import { SearchInput } from '@/shared/ui/Input';
 import { openMenu } from '@/shared/ui/overlays';
@@ -27,9 +34,16 @@ import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { toast } from '@/shared/ui/toast';
 import { addFiles, replaceWith } from './add-pages';
 import { AddPageDialog } from './AddPageDialog';
-import { AI_PROMPT } from './ai-prompt';
 import { LinkDialog } from './LinkDialog';
-import { attempt, copyLink, deletePages, openPage, pageMenu, setArchived } from './page-actions';
+import {
+  attempt,
+  copyLink,
+  deletePages,
+  openPage,
+  pageMenu,
+  setArchived,
+  setPublic,
+} from './page-actions';
 import { pageColumns } from './page-columns';
 import { isWholePage } from './read-pages';
 import { SameLinkDialog } from './SameLinkDialog';
@@ -37,12 +51,8 @@ import { Uploads } from './Uploads';
 import { useDroppedFiles } from './use-dropped-files';
 
 const NEWEST_FIRST: TableLayout = {
-  display: 'table',
   sorting: [{ id: 'created', desc: true }],
-  hiddenColumns: [],
-  columnOrder: [],
   columnWidths: {},
-  groupBy: null,
 };
 const NONE: ReadonlySet<string> = new Set();
 
@@ -57,13 +67,7 @@ function onTabChange(listener: () => void): () => void {
   return () => window.removeEventListener('hashchange', listener);
 }
 
-const copyPrompt = async (): Promise<void> => {
-  const isCopied = await attempt(
-    'The browser has not allowed to copy it',
-    navigator.clipboard.writeText(AI_PROMPT),
-  );
-  if (isCopied) toast({ id: 'copied', title: 'AI prompt copied' });
-};
+type Access = 'all' | 'public' | 'private';
 
 interface PageListProps {
   pages: readonly RenderPage[];
@@ -75,8 +79,11 @@ interface PageListProps {
 export function PageList({ pages, switcher }: PageListProps) {
   const tab = useSyncExternalStore(onTabChange, tabInAddress);
   const [query, setQuery] = useState('');
+  const [access, setAccess] = useState<Access>('all');
   const [selection, setSelection] = useState(NONE);
   const [layout, setLayout] = useState(NEWEST_FIRST);
+  /** The columns in an order that was chosen here, without those that were hidden. */
+  const [shown, setShown] = useState<readonly string[]>();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'add' | { linkOf: string } | null>(null);
   const [isPacking, setIsPacking] = useState(false);
@@ -88,14 +95,16 @@ export function PageList({ pages, switcher }: PageListProps) {
 
   const words = queryWords(query);
   const isSearching = words.length > 0;
-  const rows = pages.filter((page) =>
-    isSearching
-      ? containsWords(`${page.title} ${page.link}`, words)
-      : page.isArchived === (tab === 'archived'),
+  const rows = pages.filter(
+    (page) =>
+      (access === 'all' || page.isPublic === (access === 'public')) &&
+      (isSearching
+        ? containsWords(`${page.title} ${page.link}`, words)
+        : page.isArchived === (tab === 'archived')),
   );
   const selected = rows.filter(({ id }) => selection.has(id));
   const archived = pages.filter(({ isArchived }) => isArchived).length;
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       pageColumns({
         renamingId,
@@ -104,11 +113,16 @@ export function PageList({ pages, switcher }: PageListProps) {
       }),
     [renamingId, isSearching],
   );
+  const columns = useMemo(
+    () => shown?.flatMap((id) => allColumns.find((column) => column.id === id) ?? []) ?? allColumns,
+    [shown, allColumns],
+  );
 
   const add = async (files: readonly File[]) => {
     const added = await addFiles(files);
     if (!added.some((page) => !page.isArchived)) return;
     setQuery('');
+    setAccess('all');
     showTab('active');
   };
   const chooseNew = async () => add(await chooseFiles('.html,.htm,.zip', true));
@@ -157,10 +171,7 @@ export function PageList({ pages, switcher }: PageListProps) {
     <main className="flex h-full flex-col">
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line bg-panel pr-3 pl-2">
         {switcher}
-        <Button variant="ghost" icon={Copy} onClick={() => void copyPrompt()} className="ml-auto">
-          Copy AI prompt
-        </Button>
-        {addButton}
+        <div className="ml-auto">{addButton}</div>
         <IconButton
           icon={Ellipsis}
           label="More"
@@ -181,6 +192,16 @@ export function PageList({ pages, switcher }: PageListProps) {
           <Button size="sm" icon={Copy} onClick={() => void copyLink(selected)}>
             {selected.length === 1 ? 'Copy link' : 'Copy links'}
           </Button>
+          {selected.some(({ isPublic }) => !isPublic) && (
+            <Button size="sm" icon={Globe} onClick={() => void setPublic(selected, true)}>
+              Make public
+            </Button>
+          )}
+          {selected.some(({ isPublic }) => isPublic) && (
+            <Button size="sm" icon={GlobeLock} onClick={() => void setPublic(selected, false)}>
+              Make private
+            </Button>
+          )}
           {selected.some(({ isArchived }) => !isArchived) && (
             <Button size="sm" icon={Archive} onClick={() => void setArchived(selected, true)}>
               Archive
@@ -223,6 +244,16 @@ export function PageList({ pages, switcher }: PageListProps) {
               showTab(next);
             }}
           />
+          <Segmented
+            label="Who can open them"
+            value={access}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'public', label: 'Public' },
+              { value: 'private', label: 'Private' },
+            ]}
+            onValueChange={setAccess}
+          />
           <SearchInput
             ref={search}
             aria-label="Search all pages"
@@ -240,10 +271,14 @@ export function PageList({ pages, switcher }: PageListProps) {
       <DataTable<RenderPage>
         ref={table}
         label="Pages"
-        rows={arrangeRows(rows, columns, layout)}
+        rows={sortRows(rows, allColumns, layout.sorting)}
         columns={columns}
         layout={layout}
         onLayoutChange={(patch) => setLayout((current) => ({ ...current, ...patch }))}
+        onReorder={setShown}
+        onHide={(id) =>
+          setShown(columns.flatMap((column) => (column.id === id ? [] : [column.id])))
+        }
         onOpen={openPage}
         selection={selection}
         onSelectionChange={setSelection}
@@ -268,18 +303,20 @@ export function PageList({ pages, switcher }: PageListProps) {
               title={`No page matches “${query.trim()}”`}
               className="py-20"
             />
+          ) : access !== 'all' ? (
+            <EmptyState icon={Globe} title={`No ${access} pages here`} className="py-20" />
           ) : tab === 'archived' ? (
             <EmptyState
               icon={Archive}
               title="Nothing is archived"
-              description="Archiving only tidies this list. Everybody who has the link can still open the page."
+              description="Archiving only tidies this list. Whoever can open a page still can."
               className="py-20"
             />
           ) : (
             <EmptyState
               icon={Globe}
               title={pages.length === 0 ? 'No pages yet' : 'No active pages'}
-              description="Drop .html files here, or press Ctrl+V with the HTML copied. Everybody who has its link can open a page, without a password."
+              description="Drop .html files here, or press Ctrl+V with the HTML copied. Only you can open a page, until you make it public."
               action={addButton}
               className="py-20"
             />
@@ -298,7 +335,7 @@ export function PageList({ pages, switcher }: PageListProps) {
       {isAbove && (
         <div className="pointer-events-none fixed inset-2 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent-soft">
           <span className="rounded-md bg-raised px-4 py-2 text-lg font-semibold shadow-popup">
-            Drop to make it public
+            Drop to add
           </span>
         </div>
       )}

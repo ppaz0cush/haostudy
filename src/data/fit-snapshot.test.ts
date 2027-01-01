@@ -1,23 +1,32 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { DRAWING_BLOCK, FALLBACK_RELATIONSHIP_TYPE_ID, type Attempt, type Drawing } from '@/domain';
-import { generateMockWorkspace } from '@/mock-data/generate';
+import { DRAWING_BLOCK, FALLBACK_RELATIONSHIP_TYPE_ID } from '@/domain';
 import { fitSnapshot } from './fit-snapshot';
+import { generate } from './testing-demo';
 
+/** A backup can contradict itself after somebody has edited it, or after a mistake. It is restored as far as it goes, and says what it has lost. */
 afterEach(() => vi.useRealTimers());
 
-it('one text or drawing that is too large does not keep the others from being imported', () => {
-  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
-  const { concepts } = complete.collections;
-  const [redis, kafka] = concepts.filter(({ documentId }) => documentId !== null);
+const withPages = () => {
+  const complete = generate('demo');
+  const pages = complete.collections.concepts.filter(({ documentId }) => documentId !== null);
+  return { complete, one: pages[0]!, other: pages[1]! };
+};
+
+it('leaves everything as it is when nothing is wrong', () => {
+  const complete = generate('demo');
+  expect(fitSnapshot(complete)).toEqual({ snapshot: complete, repairs: [] });
+});
+
+it('does without one text or drawing that is too large', () => {
+  const { complete, one, other } = withPages();
   const long = 'ü'.repeat(1_000_000);
-  const { createdAt, updatedAt } = redis!;
-  const draw = (id: string, plainText: string): Drawing => ({
+  const drawing = (id: string, plainText: string) => ({
     id,
     content: { format: 'excalidraw', formatVersion: 2, scene: null, files: {}, plainText },
     preview: null,
     conflicts: [],
-    createdAt,
-    updatedAt,
+    createdAt: one.createdAt,
+    updatedAt: one.updatedAt,
   });
   const show = (drawingId: string) => ({
     id: `block-${drawingId}`,
@@ -26,26 +35,31 @@ it('one text or drawing that is too large does not keep the others from being im
     children: [],
   });
   const documents = complete.documents.map((document) => {
-    if (document.id === redis!.documentId) {
+    if (document.id === one.documentId) {
       return { ...document, blocks: [...document.blocks, show('drw_large'), show('drw_small')] };
     }
-    return document.id === kafka!.documentId ? { ...document, plainText: long } : document;
+    return document.id === other.documentId ? { ...document, plainText: long } : document;
   });
-  const drawings = [draw('drw_large', long), draw('drw_small', 'Fine')];
+  const drawings = [
+    ...complete.drawings,
+    drawing('drw_large', long),
+    drawing('drw_small', 'Vừa 🐢'),
+  ];
 
   const { snapshot, repairs } = fitSnapshot({ ...complete, documents, drawings });
   expect(repairs).toEqual([
-    `A drawing of “${redis!.title}” has 4.0 MB, more than the 1.9 MB that can be stored, and was left out`,
-    `The text of “${kafka!.title}” has 2.0 MB, more than the 1.9 MB that can be stored, and was left out`,
+    `A drawing of “${one.title}” has 4.0 MB, more than the 1.9 MB that can be stored, and was left out`,
+    `The text of “${other.title}” has 2.0 MB, more than the 1.9 MB that can be stored, and was left out`,
   ]);
-  expect(snapshot.drawings.map(({ id }) => id)).toEqual(['drw_small']);
+  expect(snapshot.drawings).toHaveLength(drawings.length - 1);
   expect(snapshot.documents).toHaveLength(documents.length - 1);
-  expect(snapshot.collections.concepts).toHaveLength(concepts.length);
-  expect(snapshot.collections.concepts.find(({ id }) => id === kafka!.id)?.documentId).toBeNull();
+  const { concepts } = snapshot.collections;
+  expect(concepts).toHaveLength(complete.collections.concepts.length);
+  expect(concepts.find(({ id }) => id === other.id)?.documentId).toBeNull();
 });
 
-it('the same data becomes the same on another day, so that its import can go on', () => {
-  const { collections, ...others } = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
+it('makes the same of the same data on another day, so that its import can go on', () => {
+  const { collections, ...others } = generate('demo');
   const [, removed] = collections.concepts.splice(0, 2);
   collections.relationshipTypes = collections.relationshipTypes.filter(
     ({ id }) => id !== FALLBACK_RELATIONSHIP_TYPE_ID,
@@ -54,87 +68,49 @@ it('the same data becomes the same on another day, so that its import can go on'
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(day) });
     return fitSnapshot({ ...others, collections });
   };
-  const first = fitOn('2026-12-02T09:00:00.000Z');
+  const first = fitOn('2027-02-02T09:00:00.000Z');
   expect(first.snapshot.collections.relationshipTypes.map(({ id }) => id)).toContain(
     FALLBACK_RELATIONSHIP_TYPE_ID,
   );
   expect(first.snapshot.collections.concepts).not.toContainEqual(removed);
-  expect(first.repairs).not.toEqual([]);
-  expect(fitOn('2026-12-03T00:05:00.000Z')).toEqual(first);
+  expect(fitOn('2027-02-03T00:05:00.000Z')).toEqual(first);
 });
 
 it('says how much of what does not fit together was corrected', () => {
-  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
-  const { relationships, boardNodes, questionReviews, questions } = complete.collections;
-  const answered = questions.find(({ answerDocumentId }) => answerDocumentId !== null)!;
-  const attempt = (id: string, links: Partial<Attempt>): Attempt => ({
-    id,
-    questionId: '',
-    documentId: null,
-    reviewId: null,
-    plannedMinutes: 45,
-    seconds: 600,
-    createdAt: complete.collections.questions[0]!.createdAt,
-    updatedAt: complete.collections.questions[0]!.createdAt,
-    ...links,
-  });
+  const { complete, one } = withPages();
+  const { relationships, practiceResults, tableViews, topics, choices } = complete.collections;
   const { snapshot, repairs } = fitSnapshot({
     ...complete,
-    documents: complete.documents.filter(({ id }) => id !== answered.answerDocumentId),
+    documents: complete.documents.filter(({ id }) => id !== one.documentId),
     collections: {
       ...complete.collections,
-      relationships: relationships.map((relationship, index) =>
-        index < 2 ? { ...relationship, targetId: 'cpt_missing' } : relationship,
+      relationships: relationships.map((line, index) =>
+        index < 2
+          ? { ...line, targetId: 'cpt_missing' }
+          : index === 2
+            ? { ...line, typeId: 'rlt_missing' }
+            : line,
       ),
-      boardNodes: boardNodes.map((node, index) =>
-        index === 0 ? { ...node, conceptId: 'cpt_missing' } : node,
+      practiceResults: practiceResults.map((result, index) =>
+        index < 3 ? { ...result, conceptId: 'cpt_missing' } : result,
       ),
-      questionReviews: questionReviews.map((review, index) =>
-        index < 3 ? { ...review, questionId: 'qst_missing' } : review,
-      ),
-      attempts: [
-        attempt('atm_1', { questionId: 'qst_missing' }),
-        attempt('atm_2', { questionId: answered.id, reviewId: 'rev_missing' }),
-        attempt('atm_3', { questionId: answered.id, documentId: 'doc_missing' }),
-      ],
+      tableViews: [...tableViews, { ...tableViews[0]!, id: 'tbv_lost', folderId: 'fol_missing' }],
+      choices: [...choices, { ...choices[0]!, id: 'cho_lost', fieldId: 'fld_missing' }],
+      topics: [...topics, { ...topics[0]!, id: 'top_lost', parentId: 'top_missing' }],
     },
   });
   expect(repairs).toEqual([
-    '2 connections to a concept that does not exist were left out',
-    '1 place on a board that is taken or belongs to nothing was left out',
-    '3 reviews of a question that does not exist were left out',
-    '1 attempt at a question that does not exist was left out',
-    `“${answered.title}” had lost its text already`,
-    `“${answered.title}” had lost its text already`,
+    '2 lines to a concept that does not exist were left out',
+    '1 line of a kind that does not exist was made “related to”',
+    '1 choice of a field that does not exist was left out',
+    '1 table view in a folder that does not exist was left out',
+    '3 results of a concept that does not exist were left out',
+    expect.stringMatching(/^\d+ records? with a reference to something that does not exist/),
+    `“${one.title}” had lost its text already`,
   ]);
   const { collections } = snapshot;
-  expect(collections.questions.find(({ id }) => id === answered.id)?.answerDocumentId).toBeNull();
+  expect(collections.concepts.find(({ id }) => id === one.id)?.documentId).toBeNull();
+  expect(collections.topics.find(({ id }) => id === 'top_lost')?.parentId).toBeNull();
   expect(collections.relationships).toHaveLength(relationships.length - 2);
-  expect(collections.boardNodes).toHaveLength(boardNodes.length - 1);
-  expect(collections.questionReviews).toHaveLength(questionReviews.length - 3);
-  expect(collections.attempts).toMatchObject([
-    { id: 'atm_2', reviewId: null },
-    { id: 'atm_3', documentId: null },
-  ]);
-});
-
-it('pages that are too deep go to the first level, and the user is told', () => {
-  const complete = generateMockWorkspace(Date.parse('2026-12-01T12:00:00.000Z'));
-  const { createdAt, updatedAt } = complete.collections.concepts[0]!;
-  const page = (id: string, parentId: string | null) =>
-    ({ id, scope: 'concepts', parentId, name: id, order: 0, createdAt, updatedAt }) as const;
-  complete.collections.subpages = [
-    page('sub_a', null),
-    page('sub_b', 'sub_a'),
-    page('sub_c', 'sub_b'),
-  ];
-  const { snapshot, repairs } = fitSnapshot(complete);
-  expect(snapshot.collections.subpages.map(({ parentId }) => parentId)).toEqual([
-    null,
-    null,
-    'sub_b',
-  ]);
-  expect(repairs).toEqual([
-    '1 record with a reference to something that does not exist was corrected',
-  ]);
+  expect(collections.practiceResults).toHaveLength(practiceResults.length - 3);
 });

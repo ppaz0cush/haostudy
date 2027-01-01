@@ -1,13 +1,16 @@
 import {
   CALLOUT_BLOCK,
+  COLUMN_LIST,
+  MERMAID_BLOCK,
   calloutKind,
   cellContent,
-  BOX_NOTE_BLOCK,
-  DIAGRAM_BLOCK,
+  groupByNote,
+  readNote,
   DRAWING_BLOCK,
   inlineToText,
   isFoldable,
   isTable,
+  withFittingColumns,
   type DocBlock,
   type DocInline,
   type DocTable,
@@ -29,7 +32,7 @@ export const link = (address: string | null, original: string, content: string):
 
 /** The same structure as DocumentReader in the app, for a browser without the app. */
 export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses): string {
-  return writeBlocks(blocks);
+  return writeBlocks(withFittingColumns(blocks));
 
   function writeBlocks(list: readonly DocBlock[]): string {
     const result: string[] = [];
@@ -57,21 +60,31 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
       type === 'checkListItem'
         ? `<input type="checkbox" disabled${props.checked ? ' checked' : ''}> `
         : '';
-    return `<li${look(props)}><div>${mark}${writeContent(content)}</div>${writeBlocks(children)}</li>`;
+    return `<li${look(props)}><div>${mark}${writeContent(content)}${writeNote(props)}</div>${writeBlocks(children)}</li>`;
   }
 
   function writeBlock(block: DocBlock): string {
     if (block.type === CALLOUT_BLOCK) return writeCallout(block);
+    if (block.type === COLUMN_LIST) return writeColumns(block);
     const own = writeOwn(block);
-    if (isFoldable(block) || block.type === BOX_NOTE_BLOCK) return writeFoldable(block, own);
+    if (isFoldable(block)) return writeFoldable(block, own);
     if (block.children.length === 0) return own;
     return `<div>${own}<div class="nested">${writeBlocks(block.children)}</div></div>`;
+  }
+
+  /** Below each other where there is no room, as on a phone. */
+  function writeColumns({ children }: DocBlock): string {
+    const columns = children.map((column) => {
+      const width = Number(column.props.width) || 1;
+      return `<div style="flex-grow:${width}">${writeBlocks(column.children)}</div>`;
+    });
+    return `<div class="columns">${columns.join('\n')}</div>`;
   }
 
   /** Says its kind in a word, because nothing here has an icon and paper may have no color. */
   function writeCallout({ props, content, children }: DocBlock): string {
     const kind = calloutKind(props);
-    const own = `<p>${writeContent(content)}</p>`;
+    const own = `<p>${writeContent(content)}${writeNote(props)}</p>`;
     return `<aside class="callout is-${kind}"><p class="kind">${kind}</p>${own}${writeBlocks(children)}</aside>`;
   }
 
@@ -80,7 +93,11 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
     return `<details open><summary>${title}</summary><div class="nested">${writeBlocks(children)}</div></details>`;
   }
 
-  function writeOwn({ type, props, content }: DocBlock): string {
+  function writeOwn(block: DocBlock): string {
+    return writeWords(block) + writeNote(block.props);
+  }
+
+  function writeWords({ type, props, content }: DocBlock): string {
     switch (type) {
       case 'paragraph':
         return `<p${look(props)}>${writeContent(content)}</p>`;
@@ -88,10 +105,7 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
         const tag = `h${Math.min(6, Math.max(1, Number(props.level) || 1) + 1)}`;
         return `<${tag}${look(props)}>${writeContent(content)}</${tag}>`;
       }
-      case DIAGRAM_BLOCK:
-        return `<p><strong>${escapeHtml(String(props.name ?? ''))}</strong></p>`;
       case 'toggleListItem':
-      case BOX_NOTE_BLOCK:
         return `<span${look(props)}>${writeContent(content)}</span>`;
       case 'quote':
         return `<blockquote${look(props)}>${writeContent(content)}</blockquote>`;
@@ -103,6 +117,10 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
         const name = language === 'text' ? '' : `<figcaption>${escapeHtml(language)}</figcaption>`;
         return `<figure class="code">${name}<pre><code>${escapeHtml(code)}</code></pre></figure>`;
       }
+      case MERMAID_BLOCK: {
+        const name = ['Mermaid', props.name].filter(Boolean).join(' · ');
+        return `<figure class="code"><figcaption>${escapeHtml(name)}</figcaption><pre><code>${escapeHtml(String(props.code ?? ''))}</code></pre></figure>`;
+      }
       case 'divider':
         return '<hr>';
       case 'image':
@@ -111,15 +129,20 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
       case 'file':
         return figure(writeFile(type, props), props);
       case DRAWING_BLOCK: {
-        const { picture, text } = addresses.drawing(String(props.drawingId ?? ''));
+        const { picture, text, notes } = addresses.drawing(String(props.drawingId ?? ''));
         const missing = `<p class="note">This drawing has no picture. Its text:</p><p>${escapeHtml(text)}</p>`;
         const caption = escapeHtml(String(props.caption || 'Drawing'));
-        return figure(
-          picture
-            ? `<img class="drawing" src="${picture}" alt="${caption}"${widthOf(props.width)}>`
-            : missing,
-          props,
+        const shown = picture
+          ? `<img class="drawing" src="${picture}" alt="${caption}"${widthOf(props.width)}>`
+          : missing;
+        const list = notes.map(
+          ({ on, note }) => `<li>${escapeHtml(on)}${writeNote({ note })}</li>`,
         );
+        return figure(shown, props) + (list.length > 0 ? `<ul>${list.join('\n')}</ul>` : '');
+      }
+      case 'question': {
+        const href = String(props.href ?? '');
+        return `<p>${link(addresses.resolve(href), href, escapeHtml(addresses.title(href)))}</p>`;
       }
       default:
         return `<div class="unknown"><p class="note">“${escapeHtml(type)}” is not known to the version that made this page</p><div>${writeContent(content)}</div>${
@@ -149,12 +172,30 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
 
   function writeContent(content: DocBlock['content']): string {
     if (isTable(content)) return writeTable(content);
-    return (content ?? []).map(writeInline).join('');
+    return groupByNote(content ?? [])
+      .map(({ note, content: items }) => {
+        const words = items.map(writeInline).join('');
+        return note ? `<span class="noted">${words}</span>${writeNote({ note })}` : words;
+      })
+      .join('');
+  }
+
+  /** Behind what it is on, because nothing can be hovered over on paper. */
+  function writeNote({ note }: Props): string {
+    if (!note) return '';
+    const lines = readNote(String(note)).map(({ kind, number, content }) => {
+      const sign = { text: '', bullet: '• ', number: `${number}. ` }[kind];
+      return sign + content.map(writeInline).join('');
+    });
+    return ` <span class="note-text">(${lines.join('<br>')})</span>`;
   }
 
   function writeInline(item: DocInline): string {
     if (item.type === 'link') {
-      return link(addresses.resolve(item.href), item.href, item.content.map(writeInline).join(''));
+      const words = item.content.every(({ styles }) => styles.note === item.content[0]?.styles.note)
+        ? item.content.map(writeInline).join('')
+        : writeContent(item.content);
+      return link(addresses.resolve(item.href), item.href, words);
     }
     if (item.type !== 'text') {
       // Written by a newer version of the app.

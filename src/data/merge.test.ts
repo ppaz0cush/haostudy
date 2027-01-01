@@ -5,7 +5,13 @@ import { losesEdit, recognizeOwn, resolveChange } from './merge';
 
 const EARLY = '2026-01-01T10:00:00.000Z';
 const LATE = '2026-01-01T12:00:00.000Z';
-const base = { id: '1', title: 'Redis', description: 'old', updatedAt: '2026-01-01T00:00:00.000Z' };
+const base = {
+  id: '1',
+  title: 'Redis',
+  otherNames: [],
+  description: 'old',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
 const local = (patch: object, at = EARLY, from: object | null = base) =>
   ({
     table: 'concepts',
@@ -31,15 +37,6 @@ describe('merging an unsaved change with a stored version', () => {
     expect(merge(local({ title: 'Mine' }, EARLY), stored)?.title).toBe('Theirs');
     const older = { ...base, title: 'Theirs', updatedAt: EARLY };
     expect(merge(local({ title: 'Mine' }, LATE), older)?.title).toBe('Mine');
-  });
-
-  it('keeps the pages of both sides, whichever is later', () => {
-    const from = { ...base, subpageIds: ['java', 'redis'] };
-    const change = local({ subpageIds: ['redis', 'memory'] }, EARLY, from);
-    const stored = { ...from, subpageIds: ['java', 'redis', 'streams'], updatedAt: LATE };
-    const merged = merge(change, stored);
-    expect(merged?.subpageIds).toEqual(['redis', 'streams', 'memory']);
-    expect(losesEdit(change, merged as never)).toBe(false);
   });
 
   it('does not resurrect a record that was deleted elsewhere', () => {
@@ -84,21 +81,21 @@ describe('merging an unsaved change with a stored version', () => {
     });
   });
 
-  it('counts reviews from both sides and trusts the latest one', () => {
-    // Reviews are not edits, so `updatedAt` says nothing about their order.
-    const question = { ...base, confidence: 3, reviewCount: 2, lastReviewedAt: '2026-01-01' };
+  it('counts results from both sides and trusts the latest one', () => {
+    // Practicing is no edit, so `updatedAt` says nothing about the order.
+    const concept = { ...base, lastResult: 'partly', practiceCount: 2, practicedAt: '2026-01-01' };
     const change = {
-      table: 'questions',
+      table: 'concepts',
       id: '1',
-      base: question,
-      value: { ...question, confidence: 1, reviewCount: 3, lastReviewedAt: EARLY },
+      base: concept,
+      value: { ...concept, lastResult: 'no', practiceCount: 3, practicedAt: EARLY },
       at: LATE,
     } as unknown as UnsavedChange;
-    const stored = { ...question, confidence: 5, reviewCount: 3, lastReviewedAt: LATE };
+    const stored = { ...concept, lastResult: 'good', practiceCount: 3, practicedAt: LATE };
     expect(merge(change, stored)).toMatchObject({
-      confidence: 5,
-      reviewCount: 4,
-      lastReviewedAt: LATE,
+      lastResult: 'good',
+      practiceCount: 4,
+      practicedAt: LATE,
     });
   });
 });

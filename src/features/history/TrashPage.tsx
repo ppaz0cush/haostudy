@@ -1,22 +1,20 @@
 import {
-  File,
-  Frame,
+  CircleDot,
   FileText,
+  Folder,
+  Gauge,
   Hash,
   Lightbulb,
-  MessageCircleQuestion,
   PenTool,
+  SlidersHorizontal,
   Spline,
   Table2,
-  Timer,
   Trash2,
-  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { readOwnerless, readTrash, useEntities, type TrashEntry } from '@/data';
 import { routes } from '@/navigation';
-import { HAS_QUESTIONS } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { usePages } from '@/shared/hooks/use-pages';
@@ -30,15 +28,14 @@ import { TrashRow } from './TrashRow';
 
 const ICONS: Partial<Record<TrashEntry['items'][number]['table'], LucideIcon>> = {
   concepts: Lightbulb,
-  questions: MessageCircleQuestion,
-  attempts: Timer,
-  boards: Workflow,
-  boardFrames: Frame,
   topics: Hash,
-  subpages: File,
   relationships: Spline,
   relationshipTypes: Spline,
-  savedViews: Table2,
+  fields: SlidersHorizontal,
+  choices: CircleDot,
+  folders: Folder,
+  tableViews: Table2,
+  practiceResults: Gauge,
 };
 
 /** Everything that was deleted, latest first, with a way back. */
@@ -93,9 +90,9 @@ export function TrashPage() {
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
         <div className="mx-auto w-full max-w-220 px-6 pt-5 pb-20">
           <p className="text-fg-muted">
-            What you delete stays here until you delete it for good. Earlier texts of something that
-            still exists are in its menu under “Version history…”, and data that was replaced as a
-            whole is in{' '}
+            What you delete stays here until you delete it for good. Earlier versions of something
+            that still exists are in its menu under “Version history…”, and data that was replaced
+            as a whole is in{' '}
             <Link to={routes.settings('data')} className="text-accent hover:underline">
               Data and backup
             </Link>
@@ -107,11 +104,8 @@ export function TrashPage() {
                 Texts and drawings without an owner
               </h2>
               <p className="mt-0.5 text-fg-muted">
-                {HAS_QUESTIONS
-                  ? 'They belong to no concept and no question,'
-                  : 'They belong to no concept,'}{' '}
-                for example a drawing that was removed from its text. Restoring gives them a place
-                again.
+                They belong to no concept, for example a drawing that was removed from its page.
+                Restoring gives them a place again.
               </p>
               <ul className="mt-1">
                 {lost.items.map((content) => (
@@ -138,7 +132,7 @@ export function TrashPage() {
           )}
           {ownerless.problem && (
             <p className="mt-4 text-danger">
-              It could not be checked whether there are texts without an owner. {ownerless.problem}
+              It could not be checked whether there are pages without a concept. {ownerless.problem}
             </p>
           )}
           {count === 0 ? (

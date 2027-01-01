@@ -1,25 +1,16 @@
 import { getViewportForBounds, type ReactFlowInstance } from '@xyflow/react';
+import { around } from '@/domain';
 import type { Box } from '@/shared/lib/edge-geometry';
-import type { CanvasNode, RelationshipEdge } from './types';
 import { FIT_VIEW } from './fit-view';
 
 type Flow = Pick<
-  ReactFlowInstance<CanvasNode, RelationshipEdge>,
+  ReactFlowInstance,
   'setViewport' | 'getViewport' | 'flowToScreenPosition' | 'fitBounds'
 >;
 
-function boundsOf(boxes: readonly Box[]): Box {
-  const x = Math.min(...boxes.map((box) => box.x));
-  const y = Math.min(...boxes.map((box) => box.y));
-  return {
-    x,
-    y,
-    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
-    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
-  };
-}
-
-const paneRect = () => document.querySelector('.react-flow')?.getBoundingClientRect();
+/** The last one is in front: a drawing can be open over an exploration. */
+const paneInFront = () => [...document.querySelectorAll('.react-flow')].at(-1);
+const paneRect = () => paneInFront()?.getBoundingClientRect();
 
 /** Shows all boxes at once. Unlike `fitView`, it works before React Flow has drawn them. */
 export function fitBoxes(flow: Flow, boxes: readonly Box[]): void {
@@ -27,7 +18,7 @@ export function fitBoxes(flow: Flow, boxes: readonly Box[]): void {
   if (!pane || boxes.length === 0) return;
   const { maxZoom, padding, duration } = FIT_VIEW;
   void flow.setViewport(
-    getViewportForBounds(boundsOf(boxes), pane.width, pane.height, 0.1, maxZoom, padding),
+    getViewportForBounds(around(boxes), pane.width, pane.height, 0.1, maxZoom, padding),
     { duration },
   );
 }
@@ -43,7 +34,7 @@ const shiftInto = (start: number, end: number, min: number, max: number): number
 export function revealBoxes(flow: Flow, boxes: readonly Box[]): void {
   const pane = paneRect();
   if (!pane || boxes.length === 0) return;
-  const bounds = boundsOf(boxes);
+  const bounds = around(boxes);
   const from = flow.flowToScreenPosition(bounds);
   const to = flow.flowToScreenPosition({
     x: bounds.x + bounds.width,
@@ -62,4 +53,16 @@ export function revealBoxes(flow: Flow, boxes: readonly Box[]): void {
   } else {
     void flow.fitBounds(bounds, { padding: 0.12, duration: FIT_VIEW.duration });
   }
+}
+
+/** What opens beside the canvas may have to be loaded first. */
+const UNTIL_LAID_OUT = 1_500;
+
+/** For what was just opened beside the canvas: its page takes some of the room, and must not cover what it is about. */
+export function keepVisible(flow: Flow, box: Box): void {
+  const pane = paneInFront();
+  if (!pane) return;
+  const observer = new ResizeObserver(() => revealBoxes(flow, [box]));
+  observer.observe(pane);
+  setTimeout(() => observer.disconnect(), UNTIL_LAID_OUT);
 }

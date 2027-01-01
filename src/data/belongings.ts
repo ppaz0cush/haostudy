@@ -4,11 +4,15 @@ import {
   isSame,
   type CollectionName,
   type Collections,
+  type Concept,
   type EntityChange,
   type Id,
+  type ParentOf,
+  type Topic,
 } from '@/domain';
 import type { TableName } from '@/contract';
 import type { UnsavedChange } from './gateway/types';
+import { presentLeads } from './leads';
 import { persistence } from './persistence';
 import { publish } from './publish';
 import { revert } from './revert';
@@ -16,12 +20,10 @@ import { revert } from './revert';
 /** These can be part of others, and are deleted with them. */
 const PARTS: readonly TableName[] = [
   'relationships',
-  'boardFrames',
-  'boardNodes',
-  'questionReviews',
-  'attempts',
-  'subpages',
-  'savedViews',
+  'choices',
+  'folders',
+  'tableViews',
+  'practiceResults',
 ];
 
 const isCollection = (table: TableName): boolean =>
@@ -34,13 +36,34 @@ export const mentions = (record: object | undefined, ids: ReadonlySet<Id>): bool
 
 const beforeDeletion = ({ last, base }: UnsavedChange): object | undefined => last ?? base;
 
-const withoutLinks = <K extends CollectionName>(table: K, record: object, ids: ReadonlySet<Id>) =>
-  afterDeletion(table, record as Collections[K], (_, id) => ids.has(id));
+const withoutLinks = <K extends CollectionName>(
+  table: K,
+  record: object,
+  ids: ReadonlySet<Id>,
+  parentOf: ParentOf,
+) => afterDeletion(table, record as Collections[K], (_, id) => ids.has(id), parentOf);
+
+/** To which the pages of these concepts lead, by links and by nodes. */
+function conceptsOnPages(deletions: readonly UnsavedChange[]): Set<Id> {
+  const { texts, drawings } = presentLeads();
+  return new Set(
+    deletions.flatMap((change) => {
+      if (change.table !== 'concepts') return [];
+      const { documentId } = beforeDeletion(change) as Concept;
+      const text = texts.get(documentId ?? '');
+      if (!text) return [];
+      return [
+        ...text.conceptIds,
+        ...text.drawingIds.flatMap((id) => drawings.get(id)?.conceptIds ?? []),
+      ];
+    }),
+  );
+}
 
 /**
- * A deletion also takes away what belongs to a record: the reviews of a question and the attempts at it, or the connections of a concept, its
- * places on boards and the links to it. `overruled` are deletions that do not happen after all, because somebody has
- * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records.
+ * A deletion also takes away what belongs to a record: the lines and results of a concept, or the table views of a folder. `overruled` are deletions that do not happen after all, because somebody has
+ * edited the record since. This takes back what waits to be saved of the same deletion and belongs to these records, with the concepts on their pages:
+ * these went along because they were only used there, and now a link or a node would lead nowhere.
  */
 export function keepBelongings(overruled: readonly UnsavedChange[]): void {
   const steps = new Set(overruled.flatMap(({ step }) => step ?? []));
@@ -51,25 +74,42 @@ export function keepBelongings(overruled: readonly UnsavedChange[]): void {
       step &&
       isCollection(table) &&
       // Several deletions can take links from the same record, and it only names the last of them.
-      (value || (steps.has(step) && PARTS.includes(table))),
+      (value || (steps.has(step) && (PARTS.includes(table) || table === 'concepts'))),
   );
+  const onPages = conceptsOnPages(overruled);
+  const isPart = (change: UnsavedChange): boolean =>
+    change.table === 'concepts' && !change.value
+      ? onPages.has(change.id)
+      : mentions(beforeDeletion(change), staying);
   const belongings = new Set<UnsavedChange>();
-  // Twice, because a board refers to a connection that it hides, and only the connection to the concept.
-  for (let round = 0; round < 2; round++) {
+  // Until nothing is added: folders can be in each other, and so can pages.
+  for (let known = -1; known < belongings.size;) {
+    known = belongings.size;
     for (const change of candidates) {
-      if (!mentions(beforeDeletion(change), staying)) continue;
+      if (belongings.has(change) || !isPart(change)) continue;
       belongings.add(change);
-      if (!change.value) staying.add(change.id);
+      if (change.value) continue;
+      staying.add(change.id);
+      for (const id of conceptsOnPages([change])) onPages.add(id);
     }
   }
+  const topics = new Map(
+    overruled.flatMap((change) =>
+      change.table === 'topics' ? [[change.id, beforeDeletion(change) as Topic]] : [],
+    ),
+  );
+  const parentOf = (id: Id) => topics.get(id)?.parentId;
   const changes = [...belongings].map((change) => {
     const { table: collection, id, value } = change;
     const before = beforeDeletion(change);
     // Only the links go back. What the user has written since then stays.
-    const after = value ? withoutLinks(collection as CollectionName, before!, staying) : undefined;
+    const after = value
+      ? withoutLinks(collection as CollectionName, before!, staying, parentOf)
+      : undefined;
     return { collection, id, before, after } as EntityChange;
   });
-  publish(revert({ changes }));
+  // Nobody else has seen the deletion. What has taken the name of one of them here gives way afterwards (`fitTogether`).
+  publish(revert({ changes, keepsNames: true }).changes);
   for (const { table, id } of belongings) {
     const change = persistence.get(table, id);
     if (change && isSame(change.value, change.base)) persistence.drop(table, id);

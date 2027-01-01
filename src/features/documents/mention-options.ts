@@ -1,16 +1,17 @@
 import type { EntityState } from '@/data';
-import { isSameName, rankByText, type Id, type LinkedItem } from '@/domain';
+import { conceptCalled, foundAs, rankConcepts, type Id } from '@/domain';
 
 /**
- * What the list behind “@” offers: a concept or question, or a new one with this title. “none” is not shown. It comes
+ * What the list behind “@” offers: a concept, or a new one with this title. “none” is not shown. It comes
  * first when nothing fits, so that Enter ends the line of somebody who writes “as @levelsio says”, and creates nothing.
  */
 export type MentionOption =
-  | (LinkedItem & { title: string; hint?: string })
+  /** `otherName` is the one by which it was found. */
+  | { type: 'concept'; id: Id; title: string; otherName?: string; hint?: string }
   | { type: 'new'; title: string }
   | { type: 'none' };
 
-type Knowledge = Pick<EntityState, 'concepts' | 'questions' | 'topics'>;
+type Knowledge = Pick<EntityState, 'concepts' | 'topics'>;
 
 const MAX_OPTIONS = 8;
 
@@ -28,33 +29,26 @@ const isSentence = (text: string): boolean =>
 /** Nothing means that the user is not looking for anything, and the list should go. */
 export function mentionOptions(
   query: string,
-  { concepts, questions, topics }: Knowledge,
+  { concepts, topics }: Knowledge,
   /** Whose text it is. It does not link to itself. */
   ownerId: Id,
 ): MentionOption[] {
   if (/^\s/.test(query)) return [];
-  const items = [
-    ...[...concepts.values()].map((concept) => ({ type: 'concept' as const, item: concept })),
-    ...[...questions.values()].map((question) => ({ type: 'question' as const, item: question })),
-  ].filter(({ item }) => item.archivedAt === null && item.id !== ownerId);
+  const others = [...concepts.values()].filter(({ id }) => id !== ownerId);
 
   const title = query.trim();
   const found = title
-    ? rankByText(items, title, ({ item }) => item.title, MAX_OPTIONS)
-    : items
-        .toSorted((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt))
-        .slice(0, MAX_OPTIONS);
-  const options = found.map(({ type, item }): MentionOption => ({
-    type,
-    id: item.id,
-    title: item.title,
-    hint: topics.get(item.topicIds[0] ?? '')?.name,
+    ? rankConcepts(others, title, MAX_OPTIONS)
+    : others.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_OPTIONS);
+  const options = found.map((concept): MentionOption => ({
+    type: 'concept',
+    id: concept.id,
+    title: concept.title,
+    otherName: foundAs(title, concept.title, concept.otherNames),
+    hint: topics.get(concept.topicIds[0] ?? '')?.name,
   }));
 
-  const isNew = ![...concepts.values()].some(
-    (concept) => concept.archivedAt === null && isSameName(concept.title, title),
-  );
-  if (!title || !isNew || isSentence(title)) return options;
+  if (!title || conceptCalled(concepts.values(), title) || isSentence(title)) return options;
   return [
     ...(options.length === 0 ? [{ type: 'none' as const }] : options),
     { type: 'new', title },

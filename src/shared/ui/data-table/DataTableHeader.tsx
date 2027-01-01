@@ -8,23 +8,28 @@ import {
   EyeOff,
   RotateCcw,
 } from 'lucide-react';
-import { useRef, type PointerEvent } from 'react';
-import type { TableLayout } from '@/domain';
+import { useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../controls';
 import type { MenuEntry } from '../menu-types';
 import { openMenu } from '../overlays';
-import { cellStyle, widthVariables } from './cell-style';
-import { moveColumn, toggleSort, type DataTableColumn } from './table-model';
+import { cellStyle, PINNED, PINNED_COLUMN, widthVariables } from './cell-style';
+import { toggleSort, type DataTableColumn, type TableLayout } from './table-model';
 
 interface DataTableHeaderProps<T> {
   columns: readonly DataTableColumn<T>[];
-  allColumns: readonly DataTableColumn<T>[];
   layout: TableLayout;
   onLayoutChange: (patch: Partial<TableLayout>) => void;
+  onReorder: (ids: string[]) => void;
+  onHide: (id: string) => void;
   selectionState: 'none' | 'some' | 'all';
   onToggleAll: () => void;
+  /** Behind the last column. */
+  end?: ReactNode;
 }
+
+/** The borders between the headers, with which he changes their width, are above everything else there. */
+const ABOVE_BORDERS = '@md:z-11';
 
 interface Resize {
   id: string;
@@ -37,13 +42,17 @@ interface Resize {
 
 export function DataTableHeader<T>({
   columns,
-  allColumns,
   layout,
   onLayoutChange,
+  onReorder,
+  onHide,
   selectionState,
   onToggleAll,
+  end,
 }: DataTableHeaderProps<T>) {
   const row = useRef<HTMLDivElement>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ id: string; isBehind: boolean } | null>(null);
   const resize = useRef<Resize | null>(null);
 
   /** During the drag only CSS variables change, so no row has to render again. */
@@ -89,6 +98,30 @@ export function DataTableHeader<T>({
     else showWidths(layout.columnWidths);
   };
 
+  /** Puts a column where another one is, or behind that. */
+  const place = (id: string, at: { id: string; isBehind: boolean }) => {
+    const others = columns.flatMap((column) => (column.id === id ? [] : [column.id]));
+    onReorder(others.toSpliced(others.indexOf(at.id) + (at.isBehind ? 1 : 0), 0, id));
+  };
+
+  const endDrag = () => {
+    setDraggedId(null);
+    setTarget(null);
+  };
+  const dragOver = (event: DragEvent<HTMLElement>, id: string) => {
+    if (!draggedId) return;
+    event.preventDefault();
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const isBehind = event.clientX > left + width / 2;
+    if (target?.id !== id || target.isBehind !== isBehind) setTarget({ id, isBehind });
+  };
+  const drop = (event: DragEvent) => {
+    if (!draggedId) return;
+    event.preventDefault();
+    if (target && target.id !== draggedId) place(draggedId, target);
+    endDrag();
+  };
+
   const openColumnMenu = (column: DataTableColumn<T>, anchor: { x: number; y: number }) => {
     const sorted = layout.sorting.find((entry) => entry.id === column.id);
     const index = columns.indexOf(column);
@@ -99,10 +132,8 @@ export function DataTableHeader<T>({
           { id: column.id, desc },
         ],
       });
-    const move = (offset: -1 | 1) =>
-      onLayoutChange({
-        columnOrder: moveColumn(allColumns, layout, column.id, offset),
-      });
+    const before = columns[index - 1];
+    const after = columns[index + 1];
     const entries: MenuEntry[] = [];
     if (column.compare) {
       entries.push(
@@ -122,12 +153,17 @@ export function DataTableHeader<T>({
       );
     }
     entries.push(
-      { label: 'Move left', icon: ArrowLeft, disabled: index === 0, onSelect: () => move(-1) },
+      {
+        label: 'Move left',
+        icon: ArrowLeft,
+        disabled: !before,
+        onSelect: () => before && place(column.id, { id: before.id, isBehind: false }),
+      },
       {
         label: 'Move right',
         icon: ArrowRight,
-        disabled: index === columns.length - 1,
-        onSelect: () => move(1),
+        disabled: !after,
+        onSelect: () => after && place(column.id, { id: after.id, isBehind: true }),
       },
       {
         label: 'Reset width',
@@ -144,12 +180,11 @@ export function DataTableHeader<T>({
       entries.push({
         label: 'Hide column',
         icon: EyeOff,
-        onSelect: () => onLayoutChange({ hiddenColumns: [...layout.hiddenColumns, column.id] }),
+        onSelect: () => onHide(column.id),
       });
     }
-    if (column.defaultEntry) {
-      entries.push({ type: 'separator' }, column.defaultEntry(anchor));
-    }
+    const more = column.menuEntries?.(anchor) ?? [];
+    if (more.length > 0) entries.push({ type: 'separator' }, ...more);
     openMenu(anchor, entries);
   };
 
@@ -159,7 +194,14 @@ export function DataTableHeader<T>({
       role="row"
       className="sticky top-0 z-10 flex h-7.5 border-b border-line bg-bg text-xs font-medium text-fg-muted select-none"
     >
-      <div role="columnheader" className="flex w-9 shrink-0 items-center justify-center">
+      <div
+        role="columnheader"
+        className={cn(
+          PINNED,
+          ABOVE_BORDERS,
+          'left-0 flex w-9 shrink-0 items-center justify-center',
+        )}
+      >
         <Checkbox
           label="Select all rows"
           checked={selectionState === 'all'}
@@ -178,7 +220,17 @@ export function DataTableHeader<T>({
             data-column={column.id}
             aria-sort={sorted ? (sorted.desc ? 'descending' : 'ascending') : undefined}
             style={cellStyle(column)}
-            className="group/header relative flex min-w-0"
+            className={cn(
+              'group/header relative flex min-w-0',
+              column.hideable === false && [PINNED, PINNED_COLUMN, ABOVE_BORDERS],
+              draggedId === column.id && 'opacity-50',
+              target?.id === column.id &&
+                target.id !== draggedId &&
+                'before:absolute before:inset-y-0 before:z-10 before:w-0.5 before:bg-accent',
+              target?.isBehind ? 'before:right-0' : 'before:left-0',
+            )}
+            onDragOver={(event) => dragOver(event, column.id)}
+            onDrop={drop}
             onContextMenu={(event) => {
               event.preventDefault();
               openColumnMenu(column, { x: event.clientX, y: event.clientY });
@@ -186,6 +238,13 @@ export function DataTableHeader<T>({
           >
             <button
               type="button"
+              // The border beside it is for the width.
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                setDraggedId(column.id);
+              }}
+              onDragEnd={endDrag}
               disabled={!column.compare}
               title={
                 column.compare
@@ -225,6 +284,7 @@ export function DataTableHeader<T>({
           </div>
         );
       })}
+      {end && <div className="flex w-(--row-end) shrink-0 items-center justify-center">{end}</div>}
     </div>
   );
 }

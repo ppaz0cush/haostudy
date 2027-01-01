@@ -2,7 +2,7 @@ import type { Id } from '../entities';
 import { afterDeletion, linksOf } from '../operations/restoring';
 import type { CollectionName, Collections, EntityChange, Tx } from '../transaction';
 import type { RecordRef } from './created';
-import { missingOwnersOf } from './owners';
+import { missingOwnersOf } from '../operations/owners';
 import { takeBackStep } from './step';
 
 /** What was deleted together, or changed because of that. `value` is how it was before. */
@@ -35,7 +35,7 @@ export function restoreEntry(
   now: Pick<Tx, 'get'>,
   records: readonly TrashedEntity[],
 ): RestoredEntry {
-  const changes = toChanges(records);
+  const changes = toChanges(records, (topicId) => tx.parentOfDeleted?.(topicId));
   takeBackStep(tx, now, { changes });
   const entry: RestoredEntry = { restored: [], incomplete: [], replaced: [], unlinked: [] };
   for (const { collection, id, before, after } of changes) {
@@ -54,7 +54,10 @@ export function restoreEntry(
   return entry;
 }
 
-function toChanges(records: readonly TrashedEntity[]): EntityChange[] {
+function toChanges(
+  records: readonly TrashedEntity[],
+  parentElsewhere: NonNullable<Tx['parentOfDeleted']>,
+): EntityChange[] {
   const nameOf = (collection: CollectionName, id: Id) => `${collection} ${id}`;
   const deleted = new Set(
     records
@@ -62,13 +65,22 @@ function toChanges(records: readonly TrashedEntity[]): EntityChange[] {
       .map(({ collection, id }) => nameOf(collection, id)),
   );
   const isDeleted = (collection: CollectionName, id: Id) => deleted.has(nameOf(collection, id));
-  return records.map(
+  // What was changed and deleted before it was saved is here twice. The deletion knows how it was at last.
+  const latest = records.filter(
+    ({ kind, collection, id }) => kind === 'delete' || !isDeleted(collection, id),
+  );
+  const parents = new Map(
+    latest.flatMap((it) => (it.collection === 'topics' ? [[it.id, it.value.parentId]] : [])),
+  );
+  const parentOf = (id: Id) => (parents.has(id) ? parents.get(id) : parentElsewhere(id));
+  return latest.map(
     ({ kind, collection, id, value: before }) =>
       ({
         collection,
         id,
         before,
-        after: kind === 'delete' ? undefined : afterDeletion(collection, before, isDeleted),
+        after:
+          kind === 'delete' ? undefined : afterDeletion(collection, before, isDeleted, parentOf),
       }) as EntityChange,
   );
 }

@@ -1,9 +1,9 @@
-import type { DrawingContent } from '@/domain';
+import type { Box, DrawingContent } from '@/domain';
 
 /** Something drawn, in short. Words stand in a box or on an arrow, and are the name of a frame. */
 export interface Drawn {
   id: string;
-  type?: 'rectangle' | 'ellipse' | 'text' | 'frame' | 'arrow';
+  type?: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'frame' | 'arrow';
   words?: string;
   x?: number;
   y?: number;
@@ -24,6 +24,17 @@ export interface Drawn {
 const LINE_HEIGHT = 27;
 /** Wide enough for every letter, because nothing can be measured here. */
 const LETTER = 12;
+
+const sizeOf = (words: string) => {
+  const lines = words.split('\n');
+  const width = Math.max(...lines.map(({ length }) => length)) * LETTER;
+  return { width, height: lines.length * LINE_HEIGHT };
+};
+/** Where words stand in the middle of a shape or an arrow. */
+export function placeInside({ x, y, width, height }: Box, words: string): Box {
+  const own = sizeOf(words);
+  return { ...own, x: x + (width - own.width) / 2, y: y + (height - own.height) / 2 };
+}
 
 /** What the drawing program stores when somebody has drawn this, complete enough for it to open. Scenarios use it as well. */
 export function sceneOf(drawn: readonly Drawn[]): DrawingContent {
@@ -57,8 +68,7 @@ export function sceneOf(drawn: readonly Drawn[]): DrawingContent {
       type: 'text',
       text: words,
       originalText: words,
-      width: (words?.length ?? 0) * LETTER,
-      height: LINE_HEIGHT,
+      ...sizeOf(words ?? ''),
       fontSize: 20,
       fontFamily: 6,
       lineHeight: 1.35,
@@ -102,7 +112,7 @@ export function sceneOf(drawn: readonly Drawn[]): DrawingContent {
       ...own,
     };
     if (!words || isNamed) return [element];
-    const place = { x: x + 10, y: y + (height - LINE_HEIGHT) / 2 };
+    const place = placeInside({ x, y, width, height }, words);
     const held = { textAlign: 'center', verticalAlign: 'middle', containerId: id };
     return [element, text({ id: `${id}-words`, ...place, ...held })];
   });

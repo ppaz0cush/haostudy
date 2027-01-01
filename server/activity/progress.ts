@@ -1,5 +1,4 @@
 import { nowIso } from '@/domain';
-import { isUser } from '../auth/access';
 import { toJsonLists } from '../records/write';
 import { undoingOf, type Note, type Outline, type Remainder } from './outline';
 
@@ -74,12 +73,10 @@ export function rememberProgress(
         ]
       : [
           about(
-            `UPDATE ai_jobs SET undone_at = ?3, undone_by = ?4, brought_back_at = NULL, brought_back_by = NULL,
-               undone_by_user = max(?6, iif(brought_back_at IS NULL, undone_by_user, 0))
+            `UPDATE ai_jobs SET undone_at = ?3, undone_by = ?4, brought_back_at = NULL, brought_back_by = NULL
              WHERE workspace_id = ?1 AND id = ?2 AND (?5 OR undone_at IS NULL OR brought_back_at IS NOT NULL)`,
             jobId,
             ...who,
-            Number(isUser(actor)),
           ),
           ...(isLast
             ? [

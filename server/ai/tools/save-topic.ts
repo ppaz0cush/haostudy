@@ -1,18 +1,18 @@
 import { z } from '@hono/zod-openapi';
 import { edit } from '../../shared/edit';
-import { withTitles } from '../../shared/same-title';
+import { all } from '../../shared/selection';
 import { placed } from '../../shared/steps';
 import { newTopicSchema, topicChangeSchema } from '../../topics/schema';
 import { newTopic, topicChange } from '../../topics/topics';
 import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
-import { aboutTitles, saveOne, which, withNotes } from './saving';
+import { aboutTopics, saveOne, which, withNotes } from './saving';
 
 export const saveTopicTool = defineChange({
   name: 'save_topic',
   title: 'Save a topic',
   description:
-    'Creates a topic, or changes one that exists: with `id`, only the fields that you send. A topic is an area of knowledge, such as "Databases". The user has few of them and knows them all, so only create one when he asks for it or agrees. To put concepts, questions or boards into a topic, change their `topicIds` with save_concepts, save_questions or save_board. `fundamentalConceptIds` says what to learn first in this topic. This list and the description are replaced as a whole: read the topic first (fetch), and send its `version` along.',
+    'Creates a topic, or changes one that exists: with `id`, only what you send. A topic says what concepts are about, such as "Databases". Topics are a tree: with `parentId`, it is below another one, and whoever asks for that one finds what is about this one as well. When it moves, everything below it moves along. The user knows all of his topics, so only create one when he asks for it or agrees, and first look whether one fits (get_overview). To give concepts a topic, change their `topicIds` with save_concepts.',
   effect: 'changes',
   input: z.strictObject({ ...which, ...topicChangeSchema.shape }),
   covers: ['POST /topics', 'PATCH /topics/{id}'],
@@ -26,12 +26,12 @@ export const saveTopicTool = defineChange({
       ),
     );
     return edit(editor, {
-      load: [...load, withTitles('topics', names)],
+      load: [...load, all('topics')],
       change: (copy) => {
-        const { id, version, name } = change(copy);
+        const { id, version, name, parentId } = change(copy);
         return withNotes(
-          { id, version, name, url: urlOf({ origin, space }, PATHS.topic(id)) },
-          aboutTitles(copy, 'topics', names),
+          { id, version, name, parentId, url: urlOf({ origin, space }, PATHS.topic()) },
+          aboutTopics(copy, names),
         );
       },
     });

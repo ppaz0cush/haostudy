@@ -51,6 +51,7 @@ export function MenuEntries({ entries }: { entries: readonly MenuEntry[] }) {
       <Menu.Item
         key={key}
         disabled={entry.disabled}
+        closeOnClick={!entry.staysOpen}
         onClick={entry.onSelect}
         className={cn(ITEM, entry.danger && 'text-danger')}
       >

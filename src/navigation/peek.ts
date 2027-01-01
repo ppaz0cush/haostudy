@@ -2,10 +2,9 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
 import { askAgain, blockIn, useRequests, type PassageTarget } from './passage';
-import { IS_WIKI } from '@/shared/config/space';
 import { routes } from './routes';
 
-export type PeekType = 'concept' | 'question';
+export type PeekType = 'concept';
 export interface PeekTarget {
   type: PeekType;
   id: Id;
@@ -17,20 +16,19 @@ const PARAM = 'peek';
 
 const parsePeek = (value: string | null): PeekTarget | null => {
   const [type, id, ...block] = value?.split(':') ?? [];
-  return id && (type === 'concept' || type === 'question')
-    ? { type, id, blockId: block.join(':') || undefined }
-    : null;
+  return id && type === 'concept' ? { type, id, blockId: block.join(':') || undefined } : null;
 };
 const formatPeek = ({ type, id, blockId }: PeekTarget): string =>
   [type, id, ...(blockId ? [blockId] : [])].join(':');
 
-export const peekHref = ({ type, id, blockId }: PeekTarget): string =>
-  type === 'concept' ? routes.concept(id, blockId) : routes.question(id, blockId);
+export const peekHref = ({ id, blockId }: PeekTarget): string => routes.concept(id, blockId);
 
-/** The concept or question that an address leads to, the opposite of `peekHref`. */
+const ADDRESS = /^\/concepts\/([\w-]+)(#.*)?$/;
+
+/** The concept that an address leads to, the opposite of `peekHref`. */
 export function peekTargetOf(href: string): PeekTarget | null {
-  const [, type, id, hash = ''] = /^\/(concept|question)s\/([\w-]+)(#.*)?$/.exec(href) ?? [];
-  return id ? { type: type as PeekType, id, blockId: blockIn(hash) } : null;
+  const [, id, hash = ''] = ADDRESS.exec(href) ?? [];
+  return id ? { type: 'concept', id, blockId: blockIn(hash) } : null;
 }
 
 /**
@@ -62,9 +60,7 @@ export function usePeek() {
     passage,
     open: (next: PeekTarget, options: { replace?: boolean } = {}) => {
       const isPage = pathname === peekHref({ type: next.type, id: next.id });
-      if (next.blockId) askAgain(isPage || IS_WIKI ? 'page' : 'panel');
-      // Its texts have an outline and diagrams beside them, which need the whole page.
-      if (IS_WIKI) return void navigate(peekHref(next));
+      if (next.blockId) askAgain(isPage ? 'page' : 'panel');
       if (next.blockId && isPage) {
         // The text is in front of the reader already, and a second one beside it would only confuse.
         const { search, hash } = window.location;

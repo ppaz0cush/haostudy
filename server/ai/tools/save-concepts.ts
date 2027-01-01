@@ -1,13 +1,11 @@
 import { z } from '@hono/zod-openapi';
 import { conceptChange, newConcept } from '../../concepts/concepts';
-import { conceptChangeSchema, newConceptSchema } from '../../concepts/schema';
+import { conceptChangeSchema, newConceptSchema, REFUSED_FIELDS } from '../../concepts/schema';
 import { edit } from '../../shared/edit';
-import { withTitles } from '../../shared/same-title';
 import { placed, together } from '../../shared/steps';
 import { PATHS, urlOf } from '../addresses';
 import { defineChange } from '../tool';
 import {
-  aboutTitles,
   firstText,
   MOST_AT_ONCE,
   MOST_CHARACTERS,
@@ -19,20 +17,23 @@ import {
   withNotes,
 } from './saving';
 
-const markdown = firstText('Its text: everything that is more than one or two sentences');
+const markdown = firstText('The text of its page. For a question, this is the answer');
 const fieldsOfNew = newConceptSchema.omit({ document: true }).extend({ markdown });
-const concept = z.strictObject({ ...which, ...conceptChangeSchema.shape, markdown });
+const concept = z.strictObject(
+  { ...which, ...conceptChangeSchema.shape, markdown },
+  REFUSED_FIELDS,
+);
 
 export const saveConceptsTool = defineChange({
   name: 'save_concepts',
   title: 'Save concepts',
-  description: `Creates concepts or changes some that exist, up to ${MOST_AT_ONCE} in one step with ${MOST_CHARACTERS} characters in all texts together: all of them or none.
+  description: `Creates concepts or changes some that exist, up to ${MOST_AT_ONCE} in one step with ${MOST_CHARACTERS} characters in all texts together: all of them or none. Everything is a concept, also a question, a wiki and a template: \`type\` says which.
 
-Without \`id\` it is a new concept, which needs a title. Search first, because every concept should exist only once. One concept is one idea: a short title as one says it ("Consumer group"), a description of one or two sentences that says what it is, and everything else in \`markdown\`. Give it the topics that fit (get_overview lists them). Leave out status and priority unless the user has said them.
+Without \`id\` it is a new one, which needs a \`title\`. Search first, because it may exist already: no two concepts share a name, whatever their type, and a second one is refused with the id of the first. Then extend that one, or ask the user for another name. What is called in two ways ("Kubernetes" and "K8s") is one concept with \`otherNames\`. An idea is one thing with a short name as one says it ("Consumer group"); its page begins with one or two sentences that say what it is. For a question, the title is the question and \`markdown\` is the answer. Give it the topics that fit (get_overview lists them), and only the nearest ones. Leave out the status, the priority and the fields of the user unless he has said them. A wiki can begin with the headings of a template: list_records with \`type\` ["template"].
 
-With \`id\`, only the fields that you send change; everything else stays, also its text. A description, or a list such as topicIds, is replaced as a whole: read the concept first (fetch), keep what is there, and send its \`version\` along. The answer has the next version, for another change. Do not improve words of the user that he has not asked you to change.
+With \`id\`, only what you send changes; everything else stays, also the page. Lists such as \`topicIds\` are replaced as a whole, and \`fields\` only for the fields that you name: read the concept first (fetch), keep what is there, and send its \`version\` along. The answer has the next version, for another change. Do not improve words of the user that he has not asked you to change.
 
-To change the text of a concept that exists, use edit_text. A new concept is connected with nothing and on no board: the user does that himself, because he learns by it. So tell him what it belongs to, and how you would say the connection.`,
+To change the page of a concept that exists, use edit_text. Lines to other concepts are made with save_lines, when he wants them: tell him how a new concept relates to others.`,
   effect: 'changes',
   input: z.strictObject({
     concepts: z
@@ -43,10 +44,9 @@ To change the text of a concept that exists, use edit_text. A new concept is con
   }),
   covers: ['POST /concepts', 'PATCH /concepts/{id}'],
   run({ editor, origin, space }, { concepts }) {
-    requireShortEnough(concepts.flatMap((it) => [it.title, it.description, it.markdown]));
+    requireShortEnough(concepts.flatMap((it) => [it.title, it.markdown]));
     requireOnce('concepts', concepts);
     const notes: string[] = [];
-    const titles = concepts.flatMap(({ title = [] }) => title);
     const { load, change } = together(
       concepts.map((given, index) =>
         placed(`concepts.${index}`, () =>
@@ -66,16 +66,17 @@ To change the text of a concept that exists, use edit_text. A new concept is con
       ),
     );
     return edit(editor, {
-      load: [...load, withTitles('concepts', titles)],
+      load,
       change(copy) {
-        const saved = change(copy).map(({ id, version, title }, index) => ({
+        const saved = change(copy).map(({ id, version, title, type }, index) => ({
           id,
           version,
           title,
+          type,
           isNew: concepts[index]?.id === undefined,
           url: urlOf({ origin, space }, PATHS.concept(id)),
         }));
-        return withNotes({ concepts: saved }, [...notes, ...aboutTitles(copy, 'concepts', titles)]);
+        return withNotes({ concepts: saved }, notes);
       },
     });
   },

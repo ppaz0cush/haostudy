@@ -1,18 +1,10 @@
 import { copyDrawing } from '@/data';
-import { copyBlocks, DRAWING_BLOCK, referencedDrawingIds, type Id } from '@/domain';
+import { DRAWING_BLOCK, type Id } from '@/domain';
 import { openDrawing } from '@/features/drawings';
-import { readInside } from './DiagramBlock';
 import { reportCopyFailure } from './DrawingBlock';
 import type { DocumentEditor } from './editor-schema';
 
 const DRAWING_ID = /(?<=data-drawing-id=")drw_[0-9a-z]+(?=")/g;
-const INSIDE = 'data-inside';
-
-/** The blocks of a copied text. What is in its diagrams is hidden in one property of each. */
-function readCopied(html: string) {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  return { body, diagrams: [...body.querySelectorAll(`[${INSIDE}]`)] };
-}
 
 /**
  * The editor gives a new id only to what is there twice while it pastes. When somebody presses the keys twice, both copies arrive later, and one of them would have
@@ -35,12 +27,7 @@ function renewIds(body: Element): void {
 export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): boolean {
   const html = event.clipboardData?.getData('blocknote/html') ?? '';
   if (!html.includes('drw_')) return false;
-  const found = readCopied(html);
-  const blocksOf = (diagram: Element) => readInside(diagram.getAttribute(INSIDE));
-  const ids = new Set<Id>([
-    ...(html.match(DRAWING_ID) ?? []),
-    ...found.diagrams.flatMap((diagram) => referencedDrawingIds(blocksOf(diagram))),
-  ]);
+  const ids = new Set<Id>(html.match(DRAWING_ID));
   if (ids.size === 0) return false;
   const paste = async () => {
     const copies = new Map<Id, Id>();
@@ -52,13 +39,10 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
         reportCopyFailure(error);
       }
     }
-    // Its layers and notes get ids of their own, or a change of the copy would also change the original.
-    for (const diagram of found.diagrams) {
-      diagram.setAttribute(INSIDE, JSON.stringify(copyBlocks(blocksOf(diagram), copies)));
-    }
-    renewIds(found.body);
+    const { body } = new DOMParser().parseFromString(html, 'text/html');
+    renewIds(body);
     editor.pasteHTML(
-      found.body.innerHTML.replace(DRAWING_ID, (id) => copies.get(id) ?? id),
+      body.innerHTML.replace(DRAWING_ID, (id) => copies.get(id) ?? id),
       true,
     );
   };
@@ -67,10 +51,10 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
 }
 
 /** Opens the drawing whose block is selected as a whole. Returns false when there is none. */
-export function openSelectedDrawing(editor: DocumentEditor): boolean {
+export function openSelectedDrawing(editor: DocumentEditor, pageOf: Id): boolean {
   if (!editor.isFocused()) return false;
   const { block } = editor.getTextCursorPosition();
   if (block.type !== DRAWING_BLOCK) return false;
-  openDrawing(block.props.drawingId);
+  openDrawing(block.props.drawingId, pageOf);
   return true;
 }

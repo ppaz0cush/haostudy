@@ -1,12 +1,14 @@
 import { z } from '@hono/zod-openapi';
-import { BLOCK_KINDS } from '@/domain';
+import { BLOCK_KINDS, COLORS, FORMER_TEXT_COLORS } from '@/domain';
 import { dates, named, versionField } from '../http/schemas';
+
+/** What words, blocks and cells can have as `textColor` and `backgroundColor`. */
+export const COLOR_NAMES = `${COLORS.join(', ')}; some texts still have ${FORMER_TEXT_COLORS.join(' or ')}, which stay as they are`;
 
 /** `blocks.ts` checks the rest, because it depends on what the document contains already. */
 const textOrTable = z.any().meta({
   type: ['array', 'object'],
-  description:
-    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink); code cannot be combined with others or be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video, drawing and diagram have no content',
+  description: `Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (${COLOR_NAMES}), and note, which is what the user sees when he hovers over these words; code can only be combined with a note, and cannot be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}; a cell with a color is {"type":"tableCell","content":[text, …],"props":{"backgroundColor":"green"}}, also with textColor. Divider, image, file, audio, video, drawing, question, mermaid, columnList and column have no content`,
 });
 
 const block = z
@@ -22,7 +24,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. diagram, several drawings about the same thing: name; nested in it are its layers (drawing, with the name of the layer as caption) and its notes. boxNote, what a box in one of the layers is about: key, which the box has in its link; its content is the title, and the text is nested. Only the user draws, so layers, notes and keys have to stay, and none can be added. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify)',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address (/concepts/<id>). A new one also makes the line "asks about" from it to this concept. mermaid, a diagram that is written as code, and shown as a label that opens it: code, and name, which can be empty. columnList, blocks beside each other: its children are two or more of column, and those have the blocks as children, but no columns. column: width, compared with the others (1 is the average). Only the user draws, so a drawing block names one that exists and is on no page. Everything with text: textColor and backgroundColor as in its words, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
     }),
     content: textOrTable.optional(),
     get children() {
@@ -98,9 +100,9 @@ export const documentSchema = named(
       version: versionField,
       owner: z
         .object({
-          type: z.enum(['concept', 'question', 'attempt', 'template']),
+          type: z.literal('concept'),
           id: z.string(),
-          title: z.string().meta({ description: 'For an attempt, that of its question' }),
+          title: z.string(),
         })
         .nullable()
         .meta({
@@ -116,7 +118,7 @@ export const documentSchema = named(
     })
     .meta({
       description:
-        'The text of a concept, the answer to a question, or an attempt of the user at one. It is stored as blocks; Markdown is made from them for reading',
+        'The text of the page of a concept; for a question, that is the answer. It is stored as blocks; Markdown is made from them for reading',
     }),
   {
     id: 'doc_cpt_cache_aside',
@@ -133,7 +135,7 @@ export type DocumentAnswer = z.output<typeof documentSchema>;
 const text = {
   markdown: z.string().optional().meta({
     description:
-      'Headings (# to ######), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Images are ![caption](attachment:<file id>). Boxes for hints as at GitHub: "> [!NOTE]", also TIP, IMPORTANT, WARNING and CAUTION, with the text in the following lines that begin with ">". Folded parts: "<details>", "<summary>Title</summary>" and "</details>" on lines of their own, with an empty line before and after the content; "<summary><h2>Title</h2></summary>" for a heading. No other HTML',
+      'Headings (# to ######), lists (nested by indentation, "- [ ]" for tasks), tables, quotes, code blocks, links, bold, italic, strikethrough and code. Diagrams are written in Mermaid, as a code block with this language and a name behind it if they have one (```mermaid Key rotation): the user sees a label that opens the diagram. Images are ![caption](attachment:<file id>). Boxes for hints as at GitHub: "> [!NOTE]", also TIP, IMPORTANT, WARNING and CAUTION, with the text in the following lines that begin with ">". Folded parts: "<details>", "<summary>Title</summary>" and "</details>" on lines of their own, with an empty line before and after the content; "<summary><h2>Title</h2></summary>" for a heading. Columns beside each other: "<columns>", two or more times "<column>" and "</column>" with the blocks of this column between them, and "</columns>", each on a line of its own, with an empty line before and after the blocks; "<column width="1.5">" is wider than the others. No columns in columns. No other HTML. Words can have a note that is seen when hovering over them, {==words==}{>>note<<}, and a block as well, {>>note<<} at its end, or in the next line below a table, code or picture. A note has lines (<br> or real ones), "- ", "1. ", bold, italic, code and links. Keep the notes that are there',
   }),
   blocks: z.array(blockSchema).optional().meta({
     description: 'For everything that Markdown cannot express. Send either this or `markdown`',
@@ -151,7 +153,7 @@ export type NewText = z.output<typeof newTextSchema>;
 
 const discardFormatting = z.boolean().optional().meta({
   description:
-    'Only with `markdown`, and only if the user wants it: true replaces text although it has formatting that Markdown cannot express, which is lost then',
+    'Only if the user wants it: true replaces text although a note or a drawing is missing in the new one, or, with `markdown`, although it has formatting that Markdown cannot express. That is lost then',
 });
 
 export const replacementSchema = named(

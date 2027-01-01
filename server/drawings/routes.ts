@@ -8,7 +8,7 @@ import { drawingPageSchema, drawingSchema, elementsSchema, sceneSchema } from '.
 const tags = ['Drawings'];
 const params = idParam('drawing', 'drw_01');
 
-/** Only for reading: the user draws himself, to learn by it (docs/decisions/0017-only-the-user-draws.md). */
+/** Only for reading: only the user draws (docs/decisions/0017-only-the-user-draws.md). */
 export const drawingRoutes = createRouter()
   .openapi(
     createRoute({
@@ -16,7 +16,7 @@ export const drawingRoutes = createRouter()
       path: '/drawings',
       tags,
       summary: 'List drawings',
-      description: 'With the text in them and the concept or question they belong to',
+      description: 'With the text in them, and the concept they belong to',
       request: { query: z.strictObject(pageQuery) },
       responses: answers(drawingPageSchema, 'One page of drawings, the one edited last first'),
     }),
@@ -41,7 +41,7 @@ export const drawingRoutes = createRouter()
       tags,
       summary: 'Read what a drawing consists of',
       description:
-        'Its shapes, words and arrows with their ids, what the arrows connect, and what a shape on a board links to',
+        'Its shapes, words and arrows with their ids, what the arrows connect, and to which concept something on it leads',
       request: { params },
       responses: answers(elementsSchema, 'The elements'),
     }),

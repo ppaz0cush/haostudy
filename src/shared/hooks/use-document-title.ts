@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { SPACE } from '../config/space';
+import { SPACE, SPACE_NAMES } from '../config/space';
 
-const APP = { main: 'HaoStudy', draft: 'Draft', wiki: 'Wiki' }[SPACE];
+const WORKSPACE = SPACE_NAMES[SPACE];
 
-export function useDocumentTitle(title: string | undefined): void {
+/** `at` is for a page that belongs to neither workspace. */
+export function useDocumentTitle(title: string | undefined, at = WORKSPACE): void {
   useEffect(() => {
-    document.title = title ? `${title} · ${APP}` : APP;
-  }, [title]);
+    document.title = title ? `${title} · ${at}` : at;
+  }, [title, at]);
 }

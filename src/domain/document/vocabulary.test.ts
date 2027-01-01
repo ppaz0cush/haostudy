@@ -28,7 +28,9 @@ const written = (type: string): DocBlock[] => {
 };
 
 describe('a kind of block with words', () => {
-  it.each(Object.keys(BLOCK_KINDS).filter((type) => type !== 'divider'))(
+  // The words of a question are on its own page, and those of columns in the blocks inside of them.
+  const withoutWords = ['divider', 'question', 'columnList', 'column'];
+  it.each(Object.keys(BLOCK_KINDS).filter((type) => !withoutWords.includes(type)))(
     'can be searched and is not missing in Markdown: %s',
     (type) => {
       expect(documentToPlainText(written(type))).toContain('Words');

@@ -7,7 +7,6 @@ import {
   type Settings,
   type WorkspaceSnapshot,
 } from '@/data';
-import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -81,8 +80,7 @@ export function ImportDialog({ plan, onClose }: ImportDialogProps) {
           </div>
         )}
         <p className="text-fg-muted">
-          {KEPT}
-          {SPACE === 'main' && ' Appearance and behavior are set as they are in the backup.'}
+          {KEPT} Appearance and behavior are set as they are in the backup.
         </p>
       </div>
     </Dialog>
@@ -100,10 +98,9 @@ function Comparison({ snapshot }: { snapshot: WorkspaceSnapshot }) {
   const current = summarizeCurrent();
   const date = (value: string | null) => (value ? formatDateTime(value) : 'Never');
   const rows = [
-    [IS_WIKI ? 'Wikis' : 'Concepts', next.concepts, current.concepts],
-    ...(IS_WIKI ? [] : [['Connections', next.relationships, current.relationships] as const]),
-    ...(HAS_QUESTIONS ? [['Questions', next.questions, current.questions] as const] : []),
-    ...(IS_WIKI ? [] : [['Boards', next.boards, current.boards] as const]),
+    ['Concepts', next.concepts, current.concepts],
+    ['Lines', next.relationships, current.relationships],
+    ['Folders', next.folders, current.folders],
     ['Last changed', date(next.changedAt), date(current.changedAt)],
   ] as const;
   const isOlder = (next.changedAt ?? '') < (current.changedAt ?? '');

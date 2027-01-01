@@ -1,7 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
-import { SPACES, type Space } from '@/domain';
-import { UNUSED_LISTS } from '../../server/records/definitions.ts';
+import type { Space } from '@/domain';
 import { STATUS_IN } from '../../server/workspaces/workspaces.ts';
 import { sha256Of } from '../checksum.ts';
 import type { Source } from './source.ts';
@@ -27,8 +26,8 @@ export interface Comparison {
   /** Nothing of the first is missing or different in the second, and nothing was added to its tables. */
   isSame: boolean;
   tables: TableComparison[];
-  /** Files of the first that the second does not have, or has with another content. */
-  files: { checked: number; missing: string[]; damaged: string[] };
+  /** Files of the first that the second does not have, or has with another content. Null when one of them is only a database. */
+  files: { checked: number; missing: string[]; damaged: string[] } | null;
   /** What a new version adds. It is no difference in the data. */
   newTables: string[];
   newColumns: string[];
@@ -49,21 +48,12 @@ const BOOKKEEPING = [
   'settings',
 ];
 /** They belong to no workspace, so what the settings download does not have them. */
-const BESIDE_WORKSPACES = ['render_pages'];
-/** An old database can still have something in them that no record knows any more. */
-const UNUSED = Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table));
+const BESIDE_WORKSPACES = ['render_pages', 'render_memory'];
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
 
-/** Comes after the name of a row whose place matters, because the same thing can be in several workspaces. */
-const PLACE: Readonly<Record<Space, string>> = {
-  main: '',
-  draft: ' in Draft',
-  wiki: ' in the Wiki',
-};
-
-/** Whose present data both have. What the settings of the main workspace download, and `data.json`, has no other. */
-export const spacesIn = (...sources: readonly Pick<Source, 'contains'>[]): readonly Space[] =>
-  sources.some(({ contains }) => contains === 'content') ? ['main'] : SPACES;
+/** Whose present data both have. */
+export const sharedSpaces = (one: Source, other: Source): readonly Space[] =>
+  one.spaces.filter((space) => other.spaces.includes(space));
 
 /**
  * Compares two databases row by row, value by value and position by position. SQLite does it, because it compares numbers
@@ -78,12 +68,12 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
       ![
         MIGRATIONS_TABLE,
         ...NOT_COPIED_TABLES,
-        ...(scope === 'content' ? [...BOOKKEEPING, ...BESIDE_WORKSPACES, ...UNUSED] : []),
+        ...(scope === 'content' ? [...BOOKKEEPING, ...BESIDE_WORKSPACES] : []),
       ].includes(name);
     const old = readTables(before.db).filter(isCompared);
     const present = readTables(after.db).filter(isCompared);
     const newColumns: string[] = [];
-    const spaces = scope === 'content' ? spacesIn(before, after) : null;
+    const spaces = scope === 'content' ? sharedSpaces(before, after) : null;
     const tables = old.map((table): TableComparison => {
       const other = present.find(({ name }) => name === table.name);
       if (!other) return tableIsGone(before.db, table.name);
@@ -94,11 +84,12 @@ export async function compare(before: Source, after: Source, scope: Scope): Prom
       );
       return compareTable(db, table, other, spaces);
     });
-    const files = await compareFiles(before, after, spaces);
+    const files =
+      before.hasFiles && after.hasFiles ? await compareFiles(before, after, spaces) : null;
     return {
       isSame:
         tables.every((it) => it.missing.length + it.added.length + it.changed.length === 0) &&
-        files.missing.length + files.damaged.length === 0,
+        (files === null || files.missing.length + files.damaged.length === 0),
       tables,
       files,
       newTables: present
@@ -121,7 +112,7 @@ const presentIn = (spaces: readonly Space[], side: string): string =>
   spaces
     .map(
       (space) =>
-        `SELECT id AS place_id, '${PLACE[space]}' AS place FROM ${side}.workspaces
+        `SELECT id AS place_id, ' in ${space}' AS place FROM ${side}.workspaces
          WHERE status = '${STATUS_IN[space].replace('$1', 'current')}'`,
     )
     .join(' UNION ALL ');
@@ -210,9 +201,9 @@ async function compareFiles(
   before: Source,
   after: Source,
   spaces: readonly Space[] | null,
-): Promise<Comparison['files']> {
+): Promise<NonNullable<Comparison['files']>> {
   const known = before.db.prepare(filesOf(spaces)).all() as { sha256: string }[];
-  const result: Comparison['files'] = { checked: 0, missing: [], damaged: [] };
+  const result: NonNullable<Comparison['files']> = { checked: 0, missing: [], damaged: [] };
   for (const { sha256 } of known) {
     const expected = await before.readFile(sha256);
     if (!expected || sha256Of(expected) !== sha256) continue;

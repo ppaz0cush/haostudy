@@ -1,18 +1,60 @@
 import { CALLOUT_BLOCK, CALLOUT_KINDS, calloutOfSign, DEFAULT_CALLOUT } from './callouts';
+import { COLUMN, COLUMN_LIST, withFittingColumns } from './columns';
 import { DRAWING_BLOCK, drawingIdFromUrl } from './drawings';
+import { parseInline, takeNotes, writeNoteSign } from './inline-markdown';
+import { MERMAID_BLOCK } from '../mermaid/kinds';
+import { BLOCK_KINDS } from './vocabulary';
 import type { DocBlock, DocInline, DocTable, DocText } from '../entities/document';
 
 /**
  * Parses the Markdown subset the app supports: headings, paragraphs, nested bullet / numbered /
- * check lists, quotes, callouts, folded parts, fenced code, tables, images, dividers and inline
- * formatting.
+ * check lists, quotes, callouts, folded parts, columns, fenced code, tables, images, dividers, inline
+ * formatting, diagrams of Mermaid, and notes: `{==words==}{>>note<<}`, or `{>>note<<}` at the end of a block for all of it.
+ * `isForeign` leaves the signs of notes as they are, for what comes from elsewhere.
  */
-export function markdownToBlocks(markdown: string, idPrefix = 'b'): DocBlock[] {
+export function markdownToBlocks(
+  markdown: string,
+  idPrefix = 'b',
+  { isForeign = false }: { isForeign?: boolean } = {},
+): DocBlock[] {
   let nextId = 0;
-  return parseBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'), () => `${idPrefix}${nextId++}`);
+  const source = markdown.replace(/\r\n?/g, '\n');
+  const taken = isForeign ? { markdown: source, notes: null } : takeNotes(source);
+  const blocks = parseBlocks(taken.markdown.split('\n'), {
+    createId: () => `${idPrefix}${nextId++}`,
+    notes: taken.notes,
+  });
+  return [...withFittingColumns(blocks)];
 }
 
-function parseBlocks(lines: readonly string[], createId: () => string): DocBlock[] {
+interface Context {
+  createId: () => string;
+  /** Those of the whole text, by the number that stands in their place. */
+  notes: readonly string[] | null;
+}
+
+/** A note at the end of a text that does not belong to the words right before it. */
+const NOTE_AT_END = /^(.*?)(?<!==\})\s*\{>>(\d+)<<\}$/s;
+
+function parseBlocks(lines: readonly string[], context: Context): DocBlock[] {
+  const { createId, notes } = context;
+  /** The text of a block, and the note behind it. */
+  const withNote = (source: string): { content: DocInline[]; note: string | undefined } => {
+    const [, words, at] = (notes?.length && NOTE_AT_END.exec(source)) || [];
+    return {
+      content: parseInline(words?.trimEnd() ?? source, { notes }),
+      note: at === undefined ? undefined : notes?.[Number(at)],
+    };
+  };
+  const textBlock = (
+    type: string,
+    source: string,
+    props: DocBlock['props'] = {},
+    children: DocBlock[] = [],
+  ): DocBlock => {
+    const { content, note } = withNote(source);
+    return block(type, content, { ...props, ...(note && { note }) }, children);
+  };
   const block = (
     type: string,
     content?: DocBlock['content'],
@@ -32,6 +74,8 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
   /** Whether an indented line still belongs to the text of the last point. */
   let isInItem = false;
   let paragraph: { indent: number; lines: string[] } | null = null;
+  /** What has no text of its own, such as a table, as long as nothing follows it. Its note is in the next line. */
+  let above: DocBlock | null = null;
 
   /** Where a block with this indentation belongs. Closes the points that it does not belong to. */
   const siblingsAt = (indent: number): DocBlock[] => {
@@ -40,21 +84,22 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
   };
   /** The first paragraph is the text of the callout itself. */
   const callout = (kind: string, inner: readonly string[]): DocBlock => {
-    const blocks = parseBlocks(inner, createId);
+    const blocks = parseBlocks(inner, context);
     const first = blocks[0]?.type === 'paragraph' ? blocks.shift()! : null;
     const children = [...(first?.children ?? []), ...blocks];
-    return block(CALLOUT_BLOCK, first?.content ?? [], { kind }, children);
+    return block(CALLOUT_BLOCK, first?.content ?? [], { kind, ...first?.props }, children);
   };
   const flushParagraph = () => {
     if (!paragraph) return;
     const { indent, lines: text } = paragraph;
     paragraph = null;
-    siblingsAt(indent).push(block('paragraph', parseInline(text.join(' '))));
+    siblingsAt(indent).push(textBlock('paragraph', text.join(' ')));
   };
   const add = (item: DocBlock, indent: number) => {
     flushParagraph();
     isInItem = false;
     siblingsAt(indent).push(item);
+    above = BLOCK_KINDS[item.type]?.content === 'inline' ? null : item;
   };
 
   /** "The answer is\n5." has no list. Within a point, a bullet or the number 1 begins one. */
@@ -71,26 +116,39 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
 
     const fence = FENCE.exec(trimmed);
     if (fence) {
-      const [, marker = '', language = ''] = fence;
+      const [, marker = '', language = '', name = ''] = fence;
       const code: string[] = [];
       while (++index < lines.length && !endsFence(lines[index] ?? '', marker)) {
         const raw = lines[index] ?? '';
         code.push(raw.startsWith(space) ? raw.slice(space.length) : raw.trimStart());
       }
-      add(block('codeBlock', [text(code.join('\n'))], { language: language || 'text' }), indent);
+      add(
+        language.toLowerCase() === MERMAID_BLOCK
+          ? block(MERMAID_BLOCK, undefined, { code: code.join('\n'), name })
+          : block('codeBlock', [text(code.join('\n'))], { language: language || 'text' }),
+        indent,
+      );
       continue;
     }
 
     if (trimmed === '') {
       flushParagraph();
       isInItem = false;
+      above = null;
+      continue;
+    }
+
+    const [, noteAt] = (notes && above && /^\{>>(\d+)<<\}$/.exec(trimmed)) || [];
+    if (noteAt !== undefined) {
+      above!.props.note = notes![Number(noteAt)];
+      above = null;
       continue;
     }
 
     const heading = /^(#{1,6})(?:\s+(.*?))?(?:\s+#+)?$/.exec(trimmed);
     if (heading && (indent === 0 || openItems.some((item) => item.indent < indent))) {
       const level = heading[1]!.length;
-      add(block('heading', parseInline(heading[2] ?? ''), { level }), indent);
+      add(textBlock('heading', heading[2] ?? '', { level }), indent);
       continue;
     }
 
@@ -106,13 +164,32 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
     if (foldEnd >= 0) {
       const { title, level, inner } = readFold(lines.slice(index, foldEnd + 1), space);
       index = foldEnd;
-      const children = parseBlocks(inner, createId);
+      const children = parseBlocks(inner, context);
       add(
         level
-          ? block('heading', parseInline(title), { level, isToggleable: true }, children)
-          : block('toggleListItem', parseInline(title), {}, children),
+          ? textBlock('heading', title, { level, isToggleable: true }, children)
+          : textBlock('toggleListItem', title, {}, children),
         indent,
       );
+      continue;
+    }
+
+    const columnsEnd = COLUMNS.test(trimmed) ? findEnd(lines, index, COLUMNS, COLUMNS_END) : -1;
+    if (columnsEnd >= 0) {
+      const inner = withoutTags(lines.slice(index, columnsEnd + 1), space, COLUMNS, COLUMNS_END);
+      index = columnsEnd;
+      add(block(COLUMN_LIST, undefined, {}, parseBlocks(inner.split('\n'), context)), indent);
+      continue;
+    }
+
+    const columnEnd = ONE_COLUMN.test(trimmed) ? findEnd(lines, index, ONE_COLUMN, ONE_END) : -1;
+    if (columnEnd >= 0) {
+      const inner = withoutTags(lines.slice(index, columnEnd + 1), space, ONE_COLUMN, ONE_END);
+      index = columnEnd;
+      const width = Number(ONE_COLUMN.exec(trimmed)![1]) || 1;
+      const inside = parseBlocks(inner.split('\n'), context);
+      const children = inside.length > 0 ? inside : [block('paragraph', [])];
+      add(block(COLUMN, undefined, width === 1 ? {} : { width }, children), indent);
       continue;
     }
 
@@ -123,7 +200,11 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
 
     const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(trimmed);
     if (image) {
-      const [, caption = '', url = ''] = image;
+      const [, written = '', url = ''] = image;
+      // Nothing in a caption has a meaning, so what looked like a note stands in it again.
+      const caption = written.replace(/\{>>(\d+)<<\}/g, (whole, at) =>
+        notes?.[Number(at)] === undefined ? whole : writeNoteSign(notes[Number(at)]!),
+      );
       const drawingId = drawingIdFromUrl(url);
       add(
         drawingId
@@ -138,7 +219,7 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
       const rows: string[] = [trimmed];
       index++;
       while ((lines[index + 1] ?? '').trim().startsWith('|')) rows.push(lines[++index]!.trim());
-      add(block('table', parseTable(rows)), indent);
+      add(block('table', parseTable(rows, notes)), indent);
       continue;
     }
 
@@ -152,7 +233,7 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
         add(callout(kind.toLowerCase(), [rest, ...quote.slice(1)]), indent);
         continue;
       }
-      add(block('quote', parseInline(quote.join(' ').trim())), indent);
+      add(textBlock('quote', quote.join(' ').trim()), indent);
       continue;
     }
 
@@ -162,11 +243,12 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
       const [, marker = '-', checkbox, body = ''] = item;
       const siblings = siblingsAt(indent);
       const listBlock = checkbox
-        ? block('checkListItem', parseInline(body), { checked: checkbox.toLowerCase() === '[x]' })
+        ? textBlock('checkListItem', body, { checked: checkbox.toLowerCase() === '[x]' })
         : /\d/.test(marker)
-          ? block('numberedListItem', parseInline(body), startOf(marker, siblings))
-          : block('bulletListItem', parseInline(body));
+          ? textBlock('numberedListItem', body, startOf(marker, siblings))
+          : textBlock('bulletListItem', body);
       siblings.push(listBlock);
+      above = null;
       openItems.push({ indent, block: listBlock });
       isInItem = true;
       continue;
@@ -174,11 +256,14 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
 
     const openItem = openItems.at(-1);
     if (isInItem && indent > 0 && Array.isArray(openItem?.block.content)) {
-      openItem.block.content.push(...parseInline(` ${trimmed}`));
+      const { content, note } = withNote(` ${trimmed}`);
+      openItem.block.content.push(...content);
+      if (note) openItem.block.props.note = note;
       continue;
     }
 
     isInItem = false;
+    above = null;
     if (!paragraph) siblingsAt(indent);
     paragraph ??= { indent, lines: [] };
     paragraph.lines.push(trimmed);
@@ -188,7 +273,7 @@ function parseBlocks(lines: readonly string[], createId: () => string): DocBlock
 }
 
 /** Backticks after the first ones mean code within a line. */
-const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+const FENCE = /^(`{3,}(?!.*`)|~{3,})\s*([\w+#.-]*)(?:\s+(.*))?/;
 const endsFence = (line: string, marker: string): boolean =>
   line.trim().startsWith(marker) && line.trim().replaceAll(marker[0]!, '') === '';
 
@@ -196,6 +281,11 @@ const CALLOUT = new RegExp(`^\\[!(${CALLOUT_KINDS.join('|')})\\]\\s*(.*)$`, 'i')
 
 const FOLD_START = /^<details(?:\s[^>]*)?>/i;
 const FOLD_END = /<\/details>$/i;
+
+const COLUMNS = /^<columns>/i;
+const COLUMNS_END = /<\/columns>$/i;
+const ONE_COLUMN = /^<column(?:\s+width="([\d.]+)")?\s*>/i;
+const ONE_END = /<\/column>$/i;
 
 /** How Notion writes a callout, with its sign in front of the text. */
 const ASIDE_START = /^<aside(?:\s[^>]*)?>/i;
@@ -274,12 +364,14 @@ const text = (value: string, styles: DocText['styles'] = {}): DocText => ({
   styles,
 });
 
-function parseTable(rows: string[]): DocTable {
+function parseTable(rows: string[], notes: Context['notes']): DocTable {
+  // A line between columns is escaped everywhere in a cell.
+  const inCells = notes?.map((note) => note.replace(/\\\|/g, '|')) ?? null;
   const cells = (row: string) =>
     row
       .replace(/^\||\|$/g, '')
       .split(/(?<!\\)\|/)
-      .map((cell) => parseInline(cell.trim().replace(/\\\|/g, '|')));
+      .map((cell) => parseInline(cell.trim().replace(/\\\|/g, '|'), { notes: inCells }));
   const parsed = rows.map(cells);
   const width = parsed[0]?.length ?? 0;
   return {
@@ -290,64 +382,3 @@ function parseTable(rows: string[]): DocTable {
     })),
   };
 }
-
-/** A character with its backslash is one, so that "\*" never ends what a "*" has begun. */
-const INLINE = new RegExp(
-  [
-    /\\([\\`*_{}[\]()#+\-.!|<>~])/,
-    /(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)/,
-    /\[((?:\\.|[^\]\\])+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/,
-    /\*\*\*((?:\\.|[^\\])+?)\*\*\*/,
-    /\*\*((?:\\.|[^\\])+?)\*\*/,
-    /__((?:\\.|[^\\])+?)__/,
-    /~~((?:\\.|[^\\])+?)~~/,
-    /(?<![\w*])\*((?:\\.|[^\s*\\])(?:(?:\\.|[^*\\])*(?:\\.|[^\s*\\]))?)\*(?![\w*])/,
-    /(?<!\w)_((?:\\.|[^\s_\\])(?:(?:\\.|[^_\\])*(?:\\.|[^\s_\\]))?)_(?!\w)/,
-  ]
-    .map(({ source }) => source)
-    .join('|'),
-);
-
-/** Code gets no other formatting and is not part of links, because the editor cannot open that. */
-function parseInline(source: string, styles: DocText['styles'] = {}): DocInline[] {
-  const result: DocInline[] = [];
-  let rest = source;
-  let plain = '';
-  const flushPlain = () => {
-    if (plain) result.push(text(plain, styles));
-    plain = '';
-  };
-  while (rest) {
-    const match = INLINE.exec(rest);
-    if (!match) break;
-    const [whole, escaped, , code, label, href, both, bold, boldAlt, strike, italic, italicAlt] =
-      match;
-    plain += rest.slice(0, match.index) + (escaped ?? '');
-    rest = rest.slice(match.index + whole.length);
-    if (escaped !== undefined) continue;
-    flushPlain();
-    if (code !== undefined) {
-      result.push(text(withoutPadding(code), { code: true }));
-    } else if (label !== undefined && href !== undefined) {
-      const content = parseInline(label, styles).filter((item) => item.type === 'text');
-      result.push({
-        type: 'link',
-        href,
-        content: content.map((item) => (item.styles.code ? text(item.text, styles) : item)),
-      });
-    } else if (both !== undefined) {
-      result.push(...parseInline(both, { ...styles, bold: true, italic: true }));
-    } else if ((bold ?? boldAlt) !== undefined) {
-      result.push(...parseInline((bold ?? boldAlt)!, { ...styles, bold: true }));
-    } else if (strike !== undefined) {
-      result.push(...parseInline(strike, { ...styles, strike: true }));
-    } else {
-      result.push(...parseInline((italic ?? italicAlt)!, { ...styles, italic: true }));
-    }
-  }
-  plain += rest;
-  flushPlain();
-  return result;
-}
-
-const withoutPadding = (code: string): string => /^ (.*[^ ].*) $/.exec(code)?.[1] ?? code;

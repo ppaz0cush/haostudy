@@ -9,22 +9,16 @@ export type IdPrefix =
   | 'cpt'
   | 'rlt'
   | 'rel'
-  | 'brd'
-  | 'nod'
-  | 'frm'
-  | 'qst'
-  | 'rev'
-  | 'atm'
-  | 'viw'
-  | 'sub'
-  | 'tpl'
   | 'doc'
   | 'att'
-  | 'ref'
   | 'drw'
   | 'blk'
   | 'pag'
-  | 'sea';
+  | 'fld'
+  | 'cho'
+  | 'fol'
+  | 'tbv'
+  | 'res';
 
 export function createId(prefix: IdPrefix): Id {
   const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));
@@ -33,10 +27,7 @@ export function createId(prefix: IdPrefix): Id {
   return `${prefix}_${suffix}`;
 }
 
-/**
- * The text of a concept, question, attempt or template. Its id follows from the owner, so everybody who starts writing at the same time,
- * in the app or as a program, shares one text.
- */
+/** The page of a concept. Its id follows from the concept, so everybody who starts writing at the same time, in the app or as a program, shares one text. */
 export const documentIdFor = (ownerId: Id): Id => `doc_${ownerId}`;
 
 export const nowIso = (): string => new Date().toISOString();

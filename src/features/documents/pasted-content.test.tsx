@@ -24,7 +24,7 @@ function paste(clipboard: Record<string, string>) {
     return '';
   });
   const asUsual = vi.fn();
-  pasteContent(clipboardEvent(clipboard), editor, asUsual);
+  void pasteContent(clipboardEvent(clipboard), editor, asUsual);
   return { asUsual, markdown: blocksToMarkdown(pasted) };
 }
 
@@ -164,6 +164,25 @@ describe('Pasting a page', () => {
     `);
   });
 
+  it('from Notion keeps what is beside each other', () => {
+    const records = {
+      list: { type: 'column_list', content: ['left', 'right'] },
+      left: { type: 'column', parent_id: 'list', format: { column_ratio: 0.75 }, content: ['a'] },
+      right: { type: 'column', parent_id: 'list', format: { column_ratio: 0.25 }, content: ['b'] },
+      a: { type: 'text', properties: { title: [['Left']] } },
+      b: { type: 'text', properties: { title: [['Right']] } },
+    };
+    const block = Object.fromEntries(
+      Object.entries(records).map(([id, value]) => [id, { value: { id, ...value } }]),
+    );
+    const { markdown } = paste({
+      [NOTION_TYPE]: JSON.stringify({ blocks: [{ blockId: 'list', blockSubtree: { block } }] }),
+    });
+    expect(markdown).toBe(
+      '<columns>\n<column width="1.5">\n\nLeft\n\n</column>\n\n<column width="0.5">\n\nRight\n\n</column>\n</columns>\n',
+    );
+  });
+
   it('from Notion uses its Markdown when its own format holds something unknown', () => {
     const unknown = example('notion.json').replace('"divider"', '"transclusion_reference"');
     const { markdown } = paste({
@@ -249,7 +268,7 @@ describe('The editor pastes on its own', () => {
     const editor = openEditor(markdownToBlocks('```\nseat\n```'));
     setCursor(editor, 'seat');
     const asUsual = vi.fn();
-    pasteContent(clipboardEvent({ 'text/plain': '> [!NOTE]\n> a' }), editor, asUsual);
+    void pasteContent(clipboardEvent({ 'text/plain': '> [!NOTE]\n> a' }), editor, asUsual);
     expect(asUsual).toHaveBeenCalledOnce();
   });
 });

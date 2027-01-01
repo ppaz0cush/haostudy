@@ -1,25 +1,39 @@
-import { createTopic, deleteTopic, updateTopic, type Id } from '@/domain';
+import { createTopic, deleteTopic, itemsIn, moveTopic, updateTopic, type Id } from '@/domain';
+import { ApiError } from '../http/errors';
 import { removeRecord, type Deletion, type Removal } from '../shared/deletion';
 import { edit, editRecord, type Editor } from '../shared/edit';
-import { listPage, type Page, type PageRequest } from '../shared/pages';
-import { readRecord } from '../shared/read';
+import { toPage, type Page, type PageRequest } from '../shared/pages';
+import { read, readRecord } from '../shared/read';
 import { requireReferences } from '../shared/references';
-import { all, refersTo, select, withIds } from '../shared/selection';
+import { all, refersTo, select } from '../shared/selection';
 import type { RecordStep, Step } from '../shared/steps';
 import { differing } from '../shared/working-copy';
 import { toTopic, type NewTopic, type TopicAnswer, type TopicChange } from './schema';
 
-export const listTopics = (db: D1Database, page: PageRequest): Promise<Page<TopicAnswer>> =>
-  listPage(db, { ...page, table: 'topics', order: 't.sort_order, t.id', convert: toTopic });
+/** As the app shows the tree: each one is followed by those below it. There are never many, so all of them are read. */
+export async function listTopics(
+  db: D1Database,
+  { limit, offset }: PageRequest,
+): Promise<Page<TopicAnswer>> {
+  const { topics } = await read(db, { topics: all('topics') });
+  const found = new Map(topics.map((topic) => [topic.id, topic]));
+  const known = new Map(topics.map(({ id, value }) => [id, value]));
+  const below = (parentId: Id | null): TopicAnswer[] =>
+    itemsIn(known, parentId).flatMap(({ id }) => [toTopic(found.get(id)!), ...below(id)]);
+  const inOrder = below(null);
+  return toPage(inOrder.slice(offset, offset + limit), inOrder.length, offset);
+}
 
 export const getTopic = async (db: D1Database, id: Id): Promise<TopicAnswer> =>
   toTopic(await readRecord(db, 'topics', id));
 
 export const newTopic = (draft: NewTopic): Step<TopicAnswer> => ({
-  load: [all('topics'), withIds('concepts', draft.fundamentalConceptIds)],
+  load: [all('topics')],
   change: (copy) => {
-    requireReferences(copy, 'concepts', 'body.fundamentalConceptIds', draft.fundamentalConceptIds);
-    const { id } = createTopic(copy, draft);
+    requireReferences(copy, 'topics', 'body.parentId', draft.parentId ? [draft.parentId] : []);
+    // As in the app, one below another looks like a part of it until he chooses something else.
+    const color = draft.color ?? copy.get('topics', draft.parentId ?? '')?.color;
+    const { id } = createTopic(copy, { ...draft, ...(color && { color }) });
     return toTopic(copy.found('topics', id));
   },
 });
@@ -27,13 +41,23 @@ export const newTopic = (draft: NewTopic): Step<TopicAnswer> => ({
 export const addTopic = (editor: Editor, draft: NewTopic): Promise<TopicAnswer> =>
   edit(editor, newTopic(draft));
 
-export const topicChange = (id: Id, change: TopicChange): RecordStep<'topics', TopicAnswer> => ({
+export const topicChange = (
+  id: Id,
+  { parentId, ...change }: TopicChange,
+): RecordStep<'topics', TopicAnswer> => ({
   table: 'topics',
   id,
-  load: [withIds('concepts', change.fundamentalConceptIds)],
-  change: (copy, topic) => {
-    requireReferences(copy, 'concepts', 'body.fundamentalConceptIds', change.fundamentalConceptIds);
-    const patch = differing(topic, change);
+  load: [all('topics')],
+  change: (copy) => {
+    requireReferences(copy, 'topics', 'body.parentId', parentId ? [parentId] : []);
+    if (parentId !== undefined && !moveTopic(copy, id, parentId)) {
+      throw new ApiError(
+        'inconsistent',
+        `body.parentId: "${parentId}" is below this topic itself, so it cannot be above it`,
+      );
+    }
+    // Another place in the tree gives it another order, and then the old one is a change again.
+    const patch = differing(copy.get('topics', id)!, change);
     if (patch) updateTopic(copy, id, patch);
     return toTopic(copy.found('topics', id));
   },
@@ -42,14 +66,9 @@ export const topicChange = (id: Id, change: TopicChange): RecordStep<'topics', T
 export const changeTopic = (editor: Editor, id: Id, change: TopicChange): Promise<TopicAnswer> =>
   editRecord(editor, topicChange(id, change));
 
-/** Everything in the topics stays, as do the templates that name them; it only loses them. */
+/** No concept is deleted: each gets the topic above, and those below move there as well. */
 export const removalOfTopics = (ids: readonly Id[]): Removal => ({
-  load: [
-    select('concepts', refersTo('concepts', 'topicIds', ids)),
-    select('questions', refersTo('questions', 'topicIds', ids)),
-    select('boards', refersTo('boards', 'topicIds', ids)),
-    select('templates', refersTo('templates', 'topicIds', ids)),
-  ],
+  load: [all('topics'), select('concepts', refersTo('concepts', 'topicIds', ids))],
   change: (copy) => ids.forEach((id) => deleteTopic(copy, id)),
 });
 

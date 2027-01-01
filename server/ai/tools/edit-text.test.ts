@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
-import type { DocBlock } from '@/domain';
+import { STARTING_RECORDS, type DocBlock } from '@/domain';
 import { startWriter, type Writer } from '../../testing/ai-writer';
+import { signedInClient } from '../../testing/client';
 import { startProgram, type Program } from '../../testing/program';
-import { attempt, text } from '../../testing/records';
+import { drawing } from '../../testing/records';
 
 interface Edited {
   id: string;
@@ -68,7 +69,7 @@ it('makes several changes in one step, each after the one before', async () => {
   );
   expect(answer).toMatchObject({
     title: 'Rebalancing',
-    url: `http://localhost/main/concepts/${id}`,
+    url: `http://localhost/tech/concepts/${id}`,
     written: { count: 4 },
     removed: { count: 1 },
   });
@@ -78,12 +79,12 @@ it('makes several changes in one step, each after the one before', async () => {
 });
 
 it('writes the first text of what has none', async () => {
-  const question = await program.create('/questions', { title: 'Why?' });
+  const question = await program.create('/concepts', { title: 'Why?', type: 'question' });
   const answer = await ai.use<Edited>('edit_text', {
     id: question,
     changes: [{ action: 'add_at_end', markdown: 'Because.' }],
   });
-  expect(answer.url).toBe(`http://localhost/main/questions/${question}`);
+  expect(answer.url).toBe(`http://localhost/tech/concepts/${question}`);
   expect(await program.ask('GET', `/documents/${question}?format=markdown`)).toMatchObject({
     markdown: 'Because.\n',
   });
@@ -126,19 +127,101 @@ describe('what the user has written is protected', () => {
     expect(await texts()).toEqual(['Remember']);
   });
 
-  it('when he practiced: it can only be read', async () => {
-    const questionId = await program.create('/questions', { title: 'Why?' });
+  it('when it is a drawing: it only goes when it is named, and the job brings it back', async () => {
+    const { id: documentId } = await program.ask<{ id: string }>('GET', `/documents/${id}`);
+    const DRAWING = '![](drawing:drw_1)';
+    const fold = { id: 'fold', type: 'toggleListItem', props: {}, content: [] };
+    const block = { id: 'd', type: 'drawing', props: { drawingId: 'drw_1' }, children: [] };
     await program.store([
-      text('doc_attempt', 'My try'),
-      attempt('att_1', { questionId, documentId: 'doc_attempt' }),
+      drawing('drw_1'),
+      storedText(documentId, [{ ...fold, children: [block] }]),
     ]);
-    const answer = await ai.use('edit_text', {
-      id: 'doc_attempt',
-      changes: [{ action: 'add_at_end', markdown: 'x' }],
-    });
-    expect(answer.error).toBeTruthy();
-    expect(await ai.steps()).toBe(0);
+    const { version } = await read();
+    for (const change of [
+      { action: 'replace_everything', markdown: 'All new' },
+      { action: 'replace_everything', blocks: '[]' },
+      { action: 'remove', blockId: 'fold' },
+    ]) {
+      const { error } = await edit([change], { version });
+      expect(error).toContain('the drawing "drw_1" would disappear');
+    }
+    // It can move, also in two steps of one call.
+    const moved = await edit(
+      [
+        { action: 'remove', blockId: 'd' },
+        { action: 'add_at_end', markdown: DRAWING },
+      ],
+      { version },
+    );
+    expect((await texts()).at(-1)).toBe(DRAWING);
+
+    const { version: now } = await read();
+    const blockId = await blockOf(DRAWING);
+    const gone = { job: 'Away', changes: [{ action: 'remove', blockId }], id, version: now };
+    const { job } = await ai.use('edit_text', gone);
+    expect(await texts()).not.toContain(DRAWING);
+    await ai.use('undo_ai_job', { job });
+    expect(await texts()).toContain(DRAWING);
+    await ai.use('undo_ai_job', { job: moved.job });
+    expect((await read()).parts).toMatchObject([{ id: 'fold' }, { id: 'd', markdown: DRAWING }]);
   });
+});
+
+it('shows no drawing that does not exist, or that is on a page already', async () => {
+  const other = await program.create('/concepts', { title: 'Other' });
+  await program.store([drawing('drw_1'), drawing('drw_2')]);
+  const put = (of: string, drawingId: string, action = 'add_at_end') =>
+    ai.use('edit_text', {
+      id: of,
+      changes: [{ action, markdown: `![](drawing:${drawingId})` }],
+    });
+  expect((await put(id, 'drw_new')).error).toContain('```mermaid block');
+  expect((await put(other, 'drw_1')).error).toBeUndefined();
+  for (const page of [id, other]) {
+    expect((await put(page, 'drw_1', 'add_at_start')).error).toContain('only on one');
+  }
+  const empty = JSON.stringify([{ type: 'drawing', props: {} }]);
+  expect((await edit([{ action: 'add_at_end', blocks: empty }])).error).toContain('Nobody but');
+});
+
+it('puts a question on a page with the line that belongs to it, and takes both back', async () => {
+  const question = await program.create('/concepts', { title: 'Vì sao? 🤔', type: 'question' });
+  await program.store([
+    {
+      table: 'relationshipTypes',
+      id: 'rlt_asks-about',
+      value: STARTING_RECORDS.tech.relationshipTypes.find((kind) => kind.id === 'rlt_asks-about')!,
+    },
+  ]);
+  const ask = (of: string) => edit([{ action: 'add_at_end', question: of }]);
+  const lines = async () =>
+    (
+      await program.ask<{ lines: { reads: string }[] }>('GET', `/concepts/${id}?include=lines`)
+    ).lines.map(({ reads }) => reads);
+  const { written, job } = await ask(`http://localhost/tech/concepts/${question}`);
+  expect(written.blocks).toEqual([{ id: expect.any(String), type: 'question' }]);
+  expect(await lines()).toEqual(['Vì sao? 🤔 asks about Rebalancing']);
+  const { blocks } = await program.ask<{ blocks: DocBlock[] }>(
+    'GET',
+    `/documents/${id}?format=blocks`,
+  );
+  expect(blocks.at(-1)?.props).toEqual({ href: `/concepts/${question}` });
+
+  await ai.use('undo_ai_job', { job });
+  expect(await lines()).toEqual([]);
+  expect((await read()).parts.map(({ id: blockId }) => blockId)).not.toContain(
+    written.blocks[0]!.id,
+  );
+
+  expect((await ask('cpt_no')).error).toContain('First make a concept of the type "question"');
+  expect((await ask(id)).error).toContain('about itself');
+  const life = await program.startLife();
+  const inLife = { workspace: 'life', id: await life.create('/concepts', { title: 'Thuế' }) };
+  const there = await ai.use('edit_text', {
+    ...inLife,
+    changes: [{ action: 'add_at_end', question: inLife.id }],
+  });
+  expect(there.error).toContain('Questions belong in Tech');
 });
 
 it('says which change is wrong, and makes none of them', async () => {
@@ -259,5 +342,38 @@ describe('blocks that are sent back', () => {
   it('are all counted when they are removed', async () => {
     const answer = await edit([{ action: 'remove', blockId: 'point' }], { version });
     expect(answer).toMatchObject({ written: { count: 0 }, removed: { count: 4 } });
+  });
+});
+
+it('says when others can read the page, which only the user decides', async () => {
+  const add = (markdown: string) =>
+    ai.use<Edited & { isPublic?: string }>('edit_text', {
+      id,
+      changes: [{ action: 'add_at_end', markdown }],
+    });
+  expect((await add('Riêng')).isPublic).toBeUndefined();
+  await (await signedInClient()).ask('PUT', `/sharing/${id}`);
+  expect((await add('Công khai 🌏')).isPublic).toContain('everybody who has its link');
+});
+
+it('writes a diagram in Mermaid, reads it in the same form, and changes it', async () => {
+  const diagram = '```mermaid Đổi khoá\nsequenceDiagram\n    A->>B: BEGIN; x\n```';
+  const { written } = await edit([{ action: 'add_at_end', markdown: diagram }]);
+  expect(written.blocks).toEqual([{ id: expect.any(String), type: 'mermaid' }]);
+  const blockId = written.blocks[0]!.id;
+  expect((await texts()).at(-1)).toBe(diagram);
+
+  const changed = diagram.replace('x', 'y');
+  const { version } = await read();
+  const { removed } = await edit([{ action: 'replace', blockId, markdown: changed }], { version });
+  expect(removed.count).toBe(0);
+  const { blocks } = await program.ask<{ blocks: DocBlock[] }>(
+    'GET',
+    `/documents/${id}?format=blocks`,
+  );
+  expect(blocks.at(-1)).toMatchObject({
+    id: blockId,
+    type: 'mermaid',
+    props: { code: 'sequenceDiagram\n    A->>B: BEGIN; y', name: 'Đổi khoá' },
   });
 });

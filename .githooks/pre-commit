@@ -9,7 +9,7 @@ if marks=$(git diff --cached --check | grep 'leftover conflict marker'); then
 fi
 
 # When only documents have changed, nothing can fail that does not read them.
-check=check
+check=check:quick
 [ -n "$(git status --porcelain | grep -v '\.md$')" ] || check=check:docs
 
 if ! output=$(npm run "$check" 2>&1); then

@@ -1,11 +1,14 @@
 import type { WorkspaceCollections } from '@/contract';
 import {
   attachmentIdFromUrl,
+  circleWith,
   COLLECTION_NAMES,
   isSame,
-  SUBPAGE_SCOPES,
+  keysOf,
   type DocBlock,
+  type Folder,
   type Id,
+  type Topic,
 } from '@/domain';
 import { runSql } from '../testing-server';
 import type { App } from '../testing-tabs';
@@ -85,57 +88,47 @@ async function checkTab(
 
 /** Two changes that are both right can break these together. Then the app has to repair the result. */
 function checkRules(stored: WorkspaceCollections): string[] {
-  const { boardFrames, boardNodes, boards, relationships, concepts, subpages } = stored;
+  const { relationships, relationshipTypes, concepts, tableViews, folders, topics } = stored;
   const problems: string[] = [];
-  const places = new Set<string>();
-  for (const { boardId, conceptId } of boardNodes) {
-    const place = `${conceptId} is on ${boardId}`;
-    if (places.has(place)) problems.push(`${place} twice`);
-    places.add(place);
-  }
-  const [boardIds, frameIds] = [boards, boardFrames].map((all) => new Set(all.map(({ id }) => id)));
-  for (const { id, boardId } of boardFrames) {
-    if (!boardIds!.has(boardId)) problems.push(`${id} is on a board that does not exist`);
-  }
-  for (const { id, frameId } of boardNodes) {
-    if (frameId && !frameIds!.has(frameId))
-      problems.push(`${id} is in a frame that does not exist`);
-  }
   const existing = new Set(concepts.map(({ id }) => id));
-  for (const { id, sourceId, targetId } of relationships) {
+  for (const [key, same] of Map.groupBy(concepts.flatMap(keysOf), String)) {
+    if (key && same.length > 1) problems.push(`${same.length} concepts are called ${key}`);
+  }
+  const kinds = new Set(relationshipTypes.map(({ id }) => id));
+  for (const { id, sourceId, targetId, typeId } of relationships) {
+    if (!kinds.has(typeId)) problems.push(`${id} has a kind that does not exist`);
     if (!existing.has(sourceId) || !existing.has(targetId)) problems.push(`${id} leads nowhere`);
   }
-  const pages = new Map(subpages.map((subpage) => [subpage.id, subpage]));
-  for (const { id, scope, parentId } of subpages) {
-    const parent = parentId && pages.get(parentId);
-    if (parent && (parent.parentId || parent.scope !== scope)) {
-      problems.push(`${id} cannot be in ${parentId}`);
-    }
+  const folderIds = new Set(folders.map(({ id }) => id));
+  for (const { id, folderId } of tableViews) {
+    if (!folderIds.has(folderId)) problems.push(`${id} is in a folder that does not exist`);
   }
-  for (const scope of SUBPAGE_SCOPES) {
-    for (const { id, subpageIds } of stored[scope]) {
-      if (subpageIds.some((subpageId) => pages.get(subpageId)?.scope !== scope)) {
-        problems.push(`${id} is on a page that is not for ${scope}`);
+  for (const tree of [topics, folders]) {
+    const items = new Map<Id, Topic | Folder>(tree.map((item) => [item.id, item]));
+    for (const { id, parentId } of tree) {
+      if (parentId && !items.has(parentId)) problems.push(`${id} is in something that is gone`);
+      if (circleWith(items, id).length > 0) {
+        problems.push(`${id} is in a circle`);
       }
     }
   }
   return problems;
 }
 
-/** Each review counts once, wherever it was made. That is also true for data that was put aside. */
-async function findWrongCounts({ aheadOfReviews }: World): Promise<string[]> {
+/** Each result counts once, wherever it was made. That is also true for data that was put aside. */
+async function findWrongCounts({ aheadOfResults }: World): Promise<string[]> {
   const rows = await runSql(
-    `SELECT q.id, w.status, q.review_count AS shown, q.last_reviewed_at AS shownLast,
-       COUNT(r.id) AS found, MAX(r.reviewed_at) AS foundLast
-     FROM questions q JOIN workspaces w ON w.id = q.workspace_id
-     LEFT JOIN question_reviews r ON r.workspace_id = q.workspace_id AND r.question_id = q.id
-     WHERE w.status <> 'importing'
-     GROUP BY q.workspace_id, q.id
+    `SELECT c.id, w.status, c.practice_count AS shown, c.practiced_at AS shownLast,
+       COUNT(r.id) AS found, MAX(r.practiced_at) AS foundLast
+     FROM concepts c JOIN workspaces w ON w.id = c.workspace_id
+     LEFT JOIN practice_results r ON r.workspace_id = c.workspace_id AND r.concept_id = c.id
+     WHERE w.status NOT LIKE 'importing%'
+     GROUP BY c.workspace_id, c.id
      HAVING shown <> found OR shownLast IS NOT foundLast`,
   );
   return rows
-    .filter(({ id }) => !aheadOfReviews.has(String(id)))
-    .map((row) => `The reviews of a question are counted wrongly: ${JSON.stringify(row)}`);
+    .filter(({ id }) => !aheadOfResults.has(String(id)))
+    .map((row) => `The results of a concept are counted wrongly: ${JSON.stringify(row)}`);
 }
 
 interface StoredText {
@@ -148,7 +141,7 @@ interface StoredText {
 async function checkTexts(world: World): Promise<string[]> {
   const texts = (await runSql(
     `SELECT w.id AS workspace, w.status, d.id, d.blocks
-     FROM documents d JOIN workspaces w ON w.id = d.workspace_id WHERE w.status <> 'importing'`,
+     FROM documents d JOIN workspaces w ON w.id = d.workspace_id WHERE w.status NOT LIKE 'importing%'`,
   )) as unknown as StoredText[];
   const { gateway } = world.tabs[0]!.app;
   const problems = texts.map(async (text) => [
@@ -182,12 +175,15 @@ async function findLostFiles(
       workspace,
     );
     if (found.length === 0) problems.push(`${file} in ${id} (${status}) is not stored`);
-    else if (status === 'current' && (await gateway.getFile(file).then(readText)) !== props.name) {
+    else if (isCurrent(status) && (await gateway.getFile(file).then(readText)) !== props.name) {
       problems.push(`${file} in ${id} has another content`);
     }
   }
   return problems;
 }
+
+/** Tech or Life, whichever the tabs show. */
+const isCurrent = (status: string) => status.startsWith('current');
 
 const allBlocks = (blocks: readonly DocBlock[]): DocBlock[] =>
   blocks.flatMap((block) => [block, ...allBlocks(block.children)]);

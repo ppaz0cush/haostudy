@@ -1,4 +1,4 @@
-import type { Id } from './entities';
+import type { Concept, Id } from './entities';
 import type { CollectionName, Collections } from './transaction';
 
 /** What is only loaded when it is shown, and belongs to the record that names it. */
@@ -14,33 +14,19 @@ type FieldWithIds<K extends CollectionName> = Extract<
  * exist, so whoever deletes, restores, merges or imports records asks here. The compiler reports a property that is
  * missing, as long as its name ends with `Id` or `Ids`, and a test compares all of them with the database.
  *
- * The filter of a saved view may name what is gone. A text names its drawings and files, and a drawing its files, in
+ * The values of a concept (`values`) and the filter of a view may name what is gone. A text names its drawings and files, and a drawing its files, in
  * their content.
  */
 export const REFERENCES = {
-  topics: { fundamentalConceptIds: 'concepts' },
-  subpages: { parentId: 'subpages' },
-  concepts: { topicIds: 'topics', subpageIds: 'subpages', documentId: 'documents' },
+  topics: { parentId: 'topics' },
+  concepts: { topicIds: 'topics', documentId: 'documents', typeId: 'choices' },
   relationshipTypes: {},
   relationships: { sourceId: 'concepts', targetId: 'concepts', typeId: 'relationshipTypes' },
-  boards: {
-    topicIds: 'topics',
-    subpageIds: 'subpages',
-    hiddenRelationshipIds: 'relationships',
-    drawingIds: 'drawings',
-  },
-  boardFrames: { boardId: 'boards' },
-  boardNodes: { boardId: 'boards', conceptId: 'concepts', frameId: 'boardFrames' },
-  questions: {
-    answerDocumentId: 'documents',
-    topicIds: 'topics',
-    subpageIds: 'subpages',
-    conceptIds: 'concepts',
-  },
-  questionReviews: { questionId: 'questions' },
-  attempts: { questionId: 'questions', documentId: 'documents', reviewId: 'questionReviews' },
-  savedViews: { subpageIds: 'subpages' },
-  templates: { documentId: 'documents', topicIds: 'topics' },
+  fields: {},
+  choices: { fieldId: 'fields' },
+  folders: { parentId: 'folders' },
+  tableViews: { folderId: 'folders' },
+  practiceResults: { conceptId: 'concepts' },
 } as const satisfies {
   [K in CollectionName]: Readonly<Record<FieldWithIds<K>, CollectionName | Content>>;
 };
@@ -63,11 +49,19 @@ export const linkFieldsOf = (
     target === 'documents' || target === 'drawings' ? [] : [[field, target]],
   );
 
-/** Those of them that need what they refer to. That a board hides a connection is no use of it. */
-export const needingFieldsOf = (collection: CollectionName) =>
-  linkFieldsOf(collection).filter(([field]) => field !== 'hiddenRelationshipIds');
+/** The records that it cannot be without. */
+export const linksOfRecord = (collection: CollectionName, record: object): Id[] =>
+  linkFieldsOf(collection).flatMap(([field]) => idsIn(record, field));
 
-/** The properties of a record that lead to a text of its own, such as the answer to a question. */
+/** Everything that a record needs, with the fields and choices of its values. They may be missing, but taking back that one was made must not hide what the user has chosen since. */
+export const idsNeededBy = (collection: CollectionName, record: object): Id[] => [
+  ...linksOfRecord(collection, record),
+  ...Object.entries((record as Partial<Pick<Concept, 'values'>>).values ?? {}).flatMap(
+    ([fieldId, value]) => [fieldId, ...(Array.isArray(value) ? (value as readonly Id[]) : [])],
+  ),
+];
+
+/** The properties of a record that lead to a text of its own, such as the page of a concept. */
 export const textFieldsOf = (collection: CollectionName): string[] =>
   fieldsOf(collection).flatMap(([field, target]) => (target === 'documents' ? [field] : []));
 

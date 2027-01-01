@@ -1,5 +1,4 @@
 import { z } from '@hono/zod-openapi';
-import type { ActivityStay } from '@/contract';
 import { readJobChanges } from '../../activity/detail';
 import { listJobs } from '../../activity/list';
 import { jobFilter } from '../../activity/schema';
@@ -7,18 +6,12 @@ import { describeProgress } from '../../activity/stays';
 import { takeBack } from '../../activity/undo';
 import { actorOf } from '../../auth/access';
 import { pageQuery } from '../../http/schemas';
-import { nameInApi } from '../names';
+import { findAllPublic } from '../../public/links';
 import { defineTool, forEachWorkspace } from '../tool';
 
 /** Even with long titles, so many fit into an answer. */
 const AT_ONCE = 20;
 const EXPLAINED = 25;
-
-/** With the names of the fields that the other tools take. */
-const inApi = (stay: ActivityStay): ActivityStay => ({
-  ...stay,
-  fields: stay.fields.map(nameInApi),
-});
 
 export const listAiActivityTool = defineTool({
   name: 'list_ai_activity',
@@ -40,13 +33,7 @@ With \`job\` you see everything in one of them: what was created, changed and de
   covers: ['GET /ai-activity', 'GET /ai-activity/{id}'],
   async run({ env }, { job, actor, record, ...page }) {
     if (!job) return listJobs(env.DB, page, { actor, record });
-    const changes = await readJobChanges(env.DB, job, page);
-    const items = changes.items.map(({ fields, stays, ...thing }) => ({
-      ...thing,
-      fields: fields.map((field) => ({ ...field, name: nameInApi(field.name) })),
-      stays: stays && inApi(stays),
-    }));
-    return { ...changes, items };
+    return readJobChanges(env.DB, job, page);
   },
 });
 
@@ -61,11 +48,9 @@ const undoInput = z.strictObject({
 export const undoAiJobTool = forEachWorkspace({
   name: 'undo_ai_job',
   title: 'Undo all of a job',
-  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash.
+  description: `Takes back everything that a job has changed, also a job of another AI. Only do it when the user asks for it. What was changed since, by him or somebody else, stays as it is, and \`stays\` says what that is and why; tell him about it. Only when \`job\` is there, it is certain who has changed it. What the job has created goes into the trash. \`readByOthers\` names pages that he has shared, and everybody who has their link sees them as they are now: tell him, because something that he did not want to show can be back.
 
-A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns.
-
-Two things only the user can do, in the app on the page /ai-activity: undo a job that has recorded practice, and bring back what he has undone himself.`,
+A large job takes several calls: call it again with the same input until \`left\` is 0. It is safe to repeat. With \`bringBack\` everything returns. What he has undone himself (\`undoneBy\` in list_ai_activity is a browser) stays undone, unless he asks for exactly that.`,
   effect: 'changes',
   input: undoInput,
   covers: ['POST /ai-activity/{id}/undo', 'POST /ai-activity/{id}/bring-back'],
@@ -73,7 +58,16 @@ Two things only the user can do, in the app on the page /ai-activity: undo a job
     const { job, bringBack } = undoInput.parse(input);
     const progress = await takeBack(env.DB, job, bringBack, actorOf(session));
     const answer = await describeProgress(env.DB, job, progress);
-    const stays = answer.stays.slice(0, EXPLAINED);
-    return { ...answer, stays: stays.map((it) => ({ ...it, stays: inApi(it.stays) })) };
+    const concepts = new Map(
+      answer.job.things.flatMap((thing) =>
+        [thing, thing.of].flatMap((one) => (one?.type === 'concept' ? [[one.id, one.title]] : [])),
+      ),
+    );
+    const shared = await findAllPublic(env.DB, [...concepts.keys()]);
+    return {
+      ...answer,
+      stays: answer.stays.slice(0, EXPLAINED),
+      ...(shared.size > 0 && { readByOthers: [...shared].map((id) => concepts.get(id)) }),
+    };
   },
 });

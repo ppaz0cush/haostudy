@@ -25,11 +25,12 @@ it('a call that is repeated because its answer was lost creates nothing twice', 
   expect(await total()).toBe(1);
 
   const other = await startWriter('write', 'ChatGPT');
-  expect((await save({ title: 'Tủ lạnh 🧊' }, other)).repeated).toBeUndefined();
-  expect(await total()).toBe(2);
+  const refused = await save({ title: 'Tủ lạnh 🧊' }, other);
+  expect(refused).toMatchObject({ error: expect.stringContaining(first.concepts[0]!.id) });
+  expect(await total()).toBe(1);
 });
 
-it('what was deleted or is wanted again later is created again', async () => {
+it('what was deleted is created again, and later the same call is a new one', async () => {
   const { concepts } = await save({ title: 'A' });
   await program.ask('DELETE', `/concepts/${concepts[0]!.id}`);
   expect((await save({ title: 'A' })).repeated).toBeUndefined();
@@ -38,8 +39,10 @@ it('what was deleted or is wanted again later is created again', async () => {
   await env.DB.prepare('UPDATE remembered_answers SET at = ?1')
     .bind(new Date(Date.now() - 11 * 60_000).toISOString())
     .run();
-  expect((await save({ title: 'A' })).repeated).toBeUndefined();
-  expect(await total()).toBe(2);
+  expect(await save({ title: 'A' })).toMatchObject({
+    error: expect.stringContaining('exists already'),
+  });
+  expect(await total()).toBe(1);
 });
 
 it('changing something back and forth is done every time', async () => {
@@ -70,7 +73,7 @@ it('a paragraph that is added twice on purpose is added once within a moment, an
 it('calls at the same moment are all carried out, and none overwrites another one', async () => {
   const id = await program.create('/concepts', { title: 'A' });
   const answers = await Promise.all([
-    save({ id, status: 'solid' }),
+    save({ id, priority: 'high' }),
     program.ask('PATCH', `/concepts/${id}`, { title: 'By the user' }),
     ai.use('edit_text', { id, changes: [{ action: 'add_at_end', markdown: 'Text' }] }),
     save({ title: 'New' }),
@@ -78,7 +81,7 @@ it('calls at the same moment are all carried out, and none overwrites another on
   expect(answers.map(({ error }) => error)).toEqual(answers.map(() => undefined));
   expect(await program.ask('GET', `/concepts/${id}?include=document`)).toMatchObject({
     title: 'By the user',
-    status: 'solid',
+    priority: 'high',
     document: { markdown: 'Text\n' },
   });
 });

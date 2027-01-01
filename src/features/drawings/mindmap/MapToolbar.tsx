@@ -17,15 +17,12 @@ const KEYS = [
 
 interface MapToolbarProps {
   editing: MapEditing;
-  isReadOnly: boolean;
-  /** Whether concepts have connections here. */
-  hasConnections: boolean;
   /** The keys are for the map again. */
   onDone: () => void;
 }
 
 /** In the corner of the canvas, and the most important keys at its lower edge. */
-export function MapToolbar({ editing, isReadOnly, hasConnections, onDone }: MapToolbarProps) {
+export function MapToolbar({ editing, onDone }: MapToolbarProps) {
   const flow = useReactFlow();
   const isFree = useStore(editing.store, ({ map }) => Boolean(map.isFree));
   const hidesConnections = useStore(editing.store, ({ map }) => Boolean(map.hidesConnections));
@@ -46,43 +43,37 @@ export function MapToolbar({ editing, isReadOnly, hasConnections, onDone }: MapT
   return (
     <>
       <div className="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg bg-raised p-1 shadow-popup">
-        {!isReadOnly && (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={ListTree}
-              disabled={!isFree}
-              title="Arrange everything neatly again"
-              onClick={then(editing.sort)}
-            >
-              Sort
-            </Button>
-            {hasConnections && (
-              <IconButton
-                size="sm"
-                icon={Waypoints}
-                label="Connections between concepts"
-                active={!hidesConnections}
-                onClick={then(editing.toggleConnections)}
-              />
-            )}
-            <IconButton
-              size="sm"
-              icon={Undo2}
-              label="Undo"
-              shortcut={SHORTCUTS.undo.keys}
-              onClick={then(editing.undo)}
-            />
-            <IconButton
-              size="sm"
-              icon={Redo2}
-              label="Redo"
-              shortcut={SHORTCUTS.redo.keys}
-              onClick={then(editing.redo)}
-            />
-          </>
-        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ListTree}
+          disabled={!isFree}
+          title="Arrange everything neatly again"
+          onClick={then(editing.sort)}
+        >
+          Sort
+        </Button>
+        <IconButton
+          size="sm"
+          icon={Waypoints}
+          label="Lines between concepts"
+          active={!hidesConnections}
+          onClick={then(editing.toggleConnections)}
+        />
+        <IconButton
+          size="sm"
+          icon={Undo2}
+          label="Undo"
+          shortcut={SHORTCUTS.undo.keys}
+          onClick={then(editing.undo)}
+        />
+        <IconButton
+          size="sm"
+          icon={Redo2}
+          label="Redo"
+          shortcut={SHORTCUTS.redo.keys}
+          onClick={then(editing.redo)}
+        />
         <IconButton
           size="sm"
           icon={Maximize}
@@ -90,13 +81,11 @@ export function MapToolbar({ editing, isReadOnly, hasConnections, onDone }: MapT
           onClick={then(() => void flow.fitView({ ...FIT, duration: 200 }))}
         />
       </div>
-      {!isReadOnly && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-center">
-          <div className="flex h-7 flex-wrap items-center justify-center gap-x-4 overflow-hidden rounded-lg bg-raised px-3 leading-7 text-fg-muted shadow-popup">
-            {hint}
-          </div>
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-center">
+        <div className="flex h-7 flex-wrap items-center justify-center gap-x-4 overflow-hidden rounded-lg bg-raised px-3 leading-7 text-fg-muted shadow-popup">
+          {hint}
         </div>
-      )}
+      </div>
     </>
   );
 }

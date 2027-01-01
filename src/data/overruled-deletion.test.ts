@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  addConceptToBoard,
-  createBoard,
+  createFolder,
   createRelationship,
+  createTableView,
   createTopic,
   deleteConcepts,
-  deleteQuestions,
+  deleteFolder,
   deleteRelationships,
-  recordReview,
-  removeNodesFromBoard,
-  setRelationshipsHidden,
+  deleteTopic,
+  markdownToBlocks,
+  recordResult,
+  renameFolder,
   updateConcepts,
-  updateQuestions,
+  updateTopic,
   type Tx,
 } from '@/domain';
 import { openApp, resetBrowser, type App } from './testing-tabs';
@@ -24,33 +25,22 @@ beforeEach(resetBrowser);
 
 const run = <T>(app: App, change: (tx: Tx) => T): T => app.transact({ label: 'Change' }, change);
 const storedIn = async (app: App) => (await app.gateway.loadWorkspace())!.collections;
-const eventually = (check: () => void) => vi.waitFor(check, { timeout: 8000, interval: 5 });
 
-/** Two computers with a question that was answered twice, about a concept that is connected and on a board. */
+/** Two computers with Redis, which was practiced twice and is joined with Kafka. */
 async function openTwoComputers() {
   const a = await openApp();
-  const redis = a.addConcept('Redis');
-  const kafka = a.addConcept('Kafka');
-  const asked = a.addQuestion('What is Redis?', { conceptIds: [redis.id] });
-  const other = a.addQuestion('What is Kafka?', { conceptIds: [kafka.id] });
-  const board = run(a, (tx) => createBoard(tx, { name: 'Systems' }));
-  const link = run(a, (tx) => createRelationship(tx, { sourceId: redis.id, targetId: kafka.id }))!;
+  const [redis, kafka] = [a.addConcept('Redis'), a.addConcept('Kafka')];
+  const line = run(a, (tx) =>
+    createRelationship(tx, { sourceId: redis.id, targetId: kafka.id, note: 'ghi chú' }),
+  )!;
   run(a, (tx) => {
-    for (const [index, { id }] of [redis, kafka].entries()) {
-      addConceptToBoard(tx, board.id, id, { x: index * 300, y: 0 });
-    }
-    setRelationshipsHidden(tx, board.id, [link.id], true);
-    for (const { id } of [asked, asked, other]) recordReview(tx, id, 3);
+    for (const { id } of [redis, redis, kafka]) recordResult(tx, id, 'partly');
   });
   await a.persistence.flush();
   const b = await openApp({ on: 2 });
-  return { a, b, redis, kafka, asked, other, board, link };
+  return { a, b, redis, kafka, line };
 }
-const nodesOf = (app: App, conceptId: string) =>
-  [...app.useEntities.getState().boardNodes.values()].flatMap((node) =>
-    node.conceptId === conceptId ? [node.id] : [],
-  );
-type Setup = Awaited<ReturnType<typeof openTwoComputers>>;
+type Setup = Pick<Awaited<ReturnType<typeof openTwoComputers>>, 'a' | 'b'>;
 
 /** `a` deletes something, `b` edits it a moment later, and then `a` has a connection again. */
 async function meet({ a, b }: Setup, deletes: () => void, edits: () => void): Promise<void> {
@@ -65,160 +55,158 @@ async function meet({ a, b }: Setup, deletes: () => void, edits: () => void): Pr
 }
 
 describe('a deletion that was overruled', () => {
-  it('leaves a question with its reviews', async () => {
+  it('leaves a concept with its lines and results', async () => {
     const setup = await openTwoComputers();
-    const { a, b, asked } = setup;
-    await meet(
-      setup,
-      () => run(a, (tx) => deleteQuestions(tx, [asked.id])),
-      () => run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' })),
-    );
-    const { questions, questionReviews } = await storedIn(b);
-    expect(questions.find(({ id }) => id === asked.id)).toMatchObject({
-      title: 'What is Redis for?',
-      reviewCount: 2,
-    });
-    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(2);
-    for (const app of [a, b]) expect(app.useEntities.getState().questionReviews.size).toBe(3);
-    expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
-  });
-
-  it('leaves a concept with its connections, its places and its questions', async () => {
-    const setup = await openTwoComputers();
-    const { a, b, redis, kafka, asked, board, link } = setup;
-    const topic = run(a, (tx) => createTopic(tx, { name: 'Storage' }));
-    const links = { conceptIds: [kafka.id, redis.id], topicIds: [topic.id] };
-    run(a, (tx) => updateQuestions(tx, [asked.id], links));
-    const before = await storedIn(a);
+    const { a, b, redis, line } = setup;
     await meet(
       setup,
       () => run(a, (tx) => deleteConcepts(tx, [redis.id])),
-      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { missed: 'In-memory' })),
     );
-    const after = await storedIn(b);
-    expect(after.concepts.find(({ id }) => id === redis.id)?.description).toBe('In-memory');
-    expect(after.relationships).toMatchObject(before.relationships);
-    expect(after.boardNodes).toMatchObject(before.boardNodes);
-    const question = after.questions.find(({ id }) => id === asked.id)!;
-    expect(new Set(question.conceptIds)).toEqual(new Set([redis.id, kafka.id]));
-    expect(question.topicIds).toEqual([topic.id]);
-    // It was hidden there on purpose.
-    expect(after.boards.find(({ id }) => id === board.id)?.hiddenRelationshipIds).toEqual([
-      link.id,
+    for (const { concepts, relationships, practiceResults } of [
+      await storedIn(b),
+      await storedIn(a),
+    ]) {
+      expect(concepts.find(({ id }) => id === redis.id)).toMatchObject({
+        missed: 'In-memory',
+        practiceCount: 2,
+      });
+      expect(relationships).toMatchObject([{ id: line.id, note: 'ghi chú' }]);
+      expect(practiceResults).toHaveLength(3);
+    }
+    expect(a.useEntities.getState().practiceResults.size).toBe(3);
+    expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
+  });
+
+  it('leaves the concept that its page leads to, which would have gone along', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis } = setup;
+    const hash = run(a, (tx) => {
+      const made = tx.get('concepts', redis.id)!;
+      const along = { ...made, id: 'cpt_hash', title: 'Hash', practiceCount: 0, lastResult: null };
+      tx.put('concepts', { ...along, practicedAt: null });
+      return along;
+    });
+    const documentId = a.createDocument(redis.id, markdownToBlocks(`[Hash](/concepts/${hash.id})`));
+    run(a, (tx) => updateConcepts(tx, [redis.id], { documentId }));
+    await a.persistence.flush();
+    await b.checkNow();
+    const along = (await a.findOnlyUsedHere([redis.id]))();
+    expect(along).toMatchObject([{ concept: { id: hash.id }, goes: true }]);
+    await meet(
+      setup,
+      () => run(a, (tx) => deleteConcepts(tx, [redis.id, hash.id])),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { missed: 'In-memory' })),
+    );
+    expect((await storedIn(b)).concepts.map(({ title }) => title).toSorted()).toEqual([
+      'Hash',
+      'Kafka',
+      'Redis',
     ]);
-    await eventually(() => expect(a.useEntities.getState().boardNodes.size).toBe(2));
+  });
+
+  it('leaves a folder with the folders and table views in it, and a topic with its concepts', async () => {
+    const setup = await openTwoComputers();
+    const { a, b, redis } = setup;
+    const { folder, topic } = run(a, (tx) => {
+      const made = createFolder(tx, { name: 'Interview' })!;
+      const inside = createFolder(tx, { name: 'System design', parentId: made.id })!;
+      createTableView(tx, { folderId: inside.id, name: 'Khó 🔥' });
+      const filed = createTopic(tx, { name: 'Storage' });
+      updateConcepts(tx, [redis.id], { topicIds: [filed.id] });
+      return { folder: made, topic: filed };
+    });
+    await a.persistence.flush();
+    await b.checkNow();
+    await meet(
+      setup,
+      () => {
+        run(a, (tx) => deleteFolder(tx, folder.id));
+        run(a, (tx) => deleteTopic(tx, topic.id));
+      },
+      () => {
+        run(b, (tx) => renameFolder(tx, folder.id, 'Phỏng vấn'));
+        run(b, (tx) => updateTopic(tx, topic.id, { color: 'red' }));
+      },
+    );
+    const { folders, tableViews, topics, concepts } = await storedIn(b);
+    expect(folders.map(({ name }) => name).toSorted()).toEqual(['Phỏng vấn', 'System design']);
+    expect(tableViews).toMatchObject([{ name: 'Khó 🔥' }]);
+    expect(topics).toMatchObject([{ id: topic.id, color: 'red' }]);
+    expect(concepts.find(({ id }) => id === redis.id)?.topicIds).toEqual([topic.id]);
   });
 
   it('does not bring back what was deleted on its own before', async () => {
     const setup = await openTwoComputers();
-    const { a, b, redis, board, link } = setup;
+    const { a, b, redis, line } = setup;
     await meet(
       setup,
       () => {
-        run(a, (tx) => deleteRelationships(tx, [link.id]));
-        run(a, (tx) => removeNodesFromBoard(tx, board.id, nodesOf(a, redis.id)));
+        run(a, (tx) => deleteRelationships(tx, [line.id]));
         run(a, (tx) => deleteConcepts(tx, [redis.id]));
       },
-      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { missed: 'In-memory' })),
     );
-    const { concepts, relationships, boardNodes, questions } = await storedIn(b);
+    const { concepts, relationships } = await storedIn(b);
     expect(concepts).toHaveLength(2);
     expect(relationships).toEqual([]);
-    expect(boardNodes.some(({ conceptId }) => conceptId === redis.id)).toBe(false);
-    expect(questions.filter(({ conceptIds }) => conceptIds.includes(redis.id))).toHaveLength(1);
   });
 
   it('still deletes everything else that was chosen with it', async () => {
     const setup = await openTwoComputers();
-    const { a, b, redis, kafka, asked, other } = setup;
+    const { a, b, redis, kafka } = setup;
     await meet(
       setup,
-      () => {
-        run(a, (tx) => deleteQuestions(tx, [asked.id, other.id]));
-        run(a, (tx) => deleteConcepts(tx, [redis.id, kafka.id]));
-      },
-      () => {
-        run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
-        run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' }));
-      },
+      () => run(a, (tx) => deleteConcepts(tx, [redis.id, kafka.id])),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { missed: 'In-memory' })),
     );
-    const after = await storedIn(b);
-    expect(after.questions).toMatchObject([{ id: asked.id, conceptIds: [redis.id] }]);
-    expect(after.questionReviews).toHaveLength(2);
-    expect(after.concepts.map(({ id }) => id)).toEqual([redis.id]);
-    expect(after.relationships).toEqual([]);
-    expect(after.boardNodes).toMatchObject([{ conceptId: redis.id }]);
+    const { concepts, relationships, practiceResults } = await storedIn(b);
+    expect(concepts).toMatchObject([{ id: redis.id, practiceCount: 2 }]);
+    expect(relationships).toEqual([]);
+    expect(practiceResults).toHaveLength(2);
     expect(a.useSaveStatus.getState()).toMatchObject({ phase: 'saved', unsaved: 0 });
   });
 
   it('leaves everything as well when the computer was switched off in between', async () => {
-    const setup = await openTwoComputers();
-    const { a, b, asked } = setup;
+    const { a, b, redis, line } = await openTwoComputers();
     a.control.isOffline = true;
-    run(a, (tx) => deleteQuestions(tx, [asked.id]));
+    run(a, (tx) => deleteConcepts(tx, [redis.id]));
     a.persistence.secure();
     a.close();
     await new Promise((resolve) => setTimeout(resolve, 5));
-    run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
+    run(b, (tx) => updateConcepts(tx, [redis.id], { title: 'Redis 8' }));
     await b.persistence.flush();
 
-    const again = await openApp();
-    await again.persistence.flush();
-    const { questions, questionReviews } = await storedIn(b);
-    expect(questions.find(({ id }) => id === asked.id)?.title).toBe('What is Redis for?');
-    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(2);
+    await (await openApp()).persistence.flush();
+    const { concepts, relationships, practiceResults } = await storedIn(b);
+    expect(concepts.find(({ id }) => id === redis.id)).toMatchObject({ title: 'Redis 8' });
+    expect(relationships.map(({ id }) => id)).toEqual([line.id]);
+    expect(practiceResults).toHaveLength(3);
   });
 
-  it('does not take back what was written in the questions about it, before or after', async () => {
+  it('gives back lines and results that were not saved yet, and keeps what was written elsewhere', async () => {
     const setup = await openTwoComputers();
-    const { a, b, redis, kafka, asked } = setup;
-    const edit = (patch: object) => run(a, (tx) => updateQuestions(tx, [asked.id], patch));
+    const { a, b, redis, kafka } = setup;
     await meet(
       setup,
       () => {
-        edit({ title: 'A better title' });
-        // Two deletions take links from the same question, and only one of them happens.
-        edit({ conceptIds: [redis.id, kafka.id] });
+        const added = a.addConcept('Lua');
+        run(a, (tx) => createRelationship(tx, { sourceId: added.id, targetId: redis.id }));
+        run(a, (tx) => recordResult(tx, redis.id, 'good'));
         run(a, (tx) => deleteConcepts(tx, [redis.id]));
-        run(a, (tx) => deleteConcepts(tx, [kafka.id]));
-        edit({ note: 'Learned today' });
+        run(a, (tx) => updateConcepts(tx, [kafka.id], { missed: 'Learned today' }));
       },
-      () => run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' })),
+      () => run(b, (tx) => updateConcepts(tx, [redis.id], { missed: 'In-memory' })),
     );
-    for (const { questions } of [await storedIn(b), await storedIn(a)]) {
-      expect(questions.find(({ id }) => id === asked.id)).toMatchObject({
-        title: 'A better title',
-        note: 'Learned today',
-        conceptIds: [redis.id],
+    await vi.waitFor(async () => {
+      const { concepts, relationships } = await storedIn(b);
+      expect(relationships).toHaveLength(2);
+      expect(concepts.find(({ id }) => id === kafka.id)?.missed).toBe('Learned today');
+      expect(concepts.find(({ id }) => id === redis.id)).toMatchObject({
+        missed: 'In-memory',
+        practiceCount: 3,
+        lastResult: 'good',
       });
-    }
-  });
-
-  it('gives back links and reviews that were not saved yet', async () => {
-    const setup = await openTwoComputers();
-    const { a, b, redis, asked } = setup;
-    let id = '';
-    await meet(
-      setup,
-      () => {
-        ({ id } = a.addQuestion('Is Redis fast?', { conceptIds: [redis.id] }));
-        run(a, (tx) => recordReview(tx, asked.id, 5));
-        run(a, (tx) => deleteConcepts(tx, [redis.id]));
-        run(a, (tx) => deleteQuestions(tx, [asked.id]));
-      },
-      () => {
-        run(b, (tx) => updateConcepts(tx, [redis.id], { description: 'In-memory' }));
-        run(b, (tx) => updateQuestions(tx, [asked.id], { title: 'What is Redis for?' }));
-      },
-    );
-    const { questions, questionReviews } = await storedIn(b);
-    expect(questions.find((question) => question.id === id)?.conceptIds).toEqual([redis.id]);
-    expect(questions.find((question) => question.id === asked.id)).toMatchObject({
-      title: 'What is Redis for?',
-      conceptIds: [redis.id],
-      reviewCount: 3,
-      confidence: 5,
     });
-    expect(questionReviews.filter(({ questionId }) => questionId === asked.id)).toHaveLength(3);
   });
 });

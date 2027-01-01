@@ -80,10 +80,10 @@ function DrawingBlock({
         id={drawingId}
         caption={caption}
         width={width}
-        label="Drawing width"
         onResized={(next) => onChange({ width: next })}
       >
-        <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
+        {/* The signs of what is drawn stand at upper right corners, and can be used on the page. */}
+        <div className="absolute right-1.5 bottom-1.5 flex gap-1 opacity-0 group-focus-within/drawing:opacity-100 group-hover/drawing:opacity-100">
           <IconButton
             icon={CopyPlus}
             variant="default"

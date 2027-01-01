@@ -3,61 +3,76 @@ import {
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core/extensions';
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
+import { insertColumnList } from '@blocknote/xl-multi-column';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
-import { use } from 'react';
-import { selectTemplates, useEntities } from '@/data';
-import {
-  createDiagramBlock,
-  DIAGRAM_BLOCK,
-  diagramsIn,
-  DRAWING_BLOCK,
-  freeName,
-  readDiagram,
-  type Template,
-} from '@/domain';
-import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
+import { createDrawing, useEntities, type Contents } from '@/data';
+import { COLUMN_LIST, DRAWING_BLOCK, type DocBlock, type Id, type Tx } from '@/domain';
+import { DRAWING_KINDS, openDrawing, type DrawingKind } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
+import { reasonOf } from '@/shared/lib/format';
+import { isEditable } from '@/shared/shortcuts';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
-import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
-import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
+import { toast } from '@/shared/ui/toast';
+import { BLOCK_GROUPS, EMOJI, findBlockTypes, type BlockType } from './block-types';
+import type { DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
-import { openDiagram, TextPlaceContext } from './open-diagram';
+import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
+import { selectStartingTexts, type StartingText } from './starting-texts';
+import type { TextSteps } from './text-steps';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
   group?: string;
-  template?: Template;
+  template?: StartingText;
 }
 
-/** It begins with one empty layer. */
-function newDiagram(editor: DocumentEditor) {
-  const taken = diagramsIn(fromEditor(editor.document)).map(({ name }) => name);
-  return createDiagramBlock(freeName('Diagram', taken), createEmptyDrawing());
-}
+/** What other features bring. */
+const pluggedTypes = (): BlockType[] =>
+  PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
+
+/** Each kind of drawing has an entry of its own. */
+const DRAWN: readonly BlockType[] = DRAWING_KINDS.map(({ format, label, icon, aliases }) => ({
+  type: `${DRAWING_BLOCK}:${format}`,
+  label,
+  icon,
+  aliases: ['drawing', ...aliases],
+}));
+
+/** All of them, in groups. */
+const allGroups = (templates: readonly Entry[]) =>
+  BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).map(({ name, types }) => ({
+    name,
+    types:
+      name === 'Blocks'
+        ? [...types, ...pluggedTypes()]
+        : name === 'Media'
+          ? [...DRAWN, ...types]
+          : types,
+  }));
 
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({
   editor,
+  ownerId,
+  steps,
   onInserted,
 }: {
   editor: DocumentEditor;
+  ownerId: Id;
+  steps: TextSteps;
   /** Stores the text, before something opens that is a part of it. */
   onInserted: () => void;
 }) {
-  const place = use(TextPlaceContext);
-  const addDiagram = () => {
-    const diagram = newDiagram(editor);
-    const [packed] = toEditor([diagram]);
-    const { id } = insertOrUpdateBlockForSlashMenu(editor, {
-      type: packed!.type,
-      props: packed!.props,
-    } as never);
+  const addDrawing = ({ begin }: DrawingKind) => {
+    const name = useEntities.getState().concepts.get(ownerId)?.title ?? '';
+    const drawingId = createDrawing(begin(name));
+    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     onInserted();
-    openDiagram(place, readDiagram({ ...diagram, id }));
+    openDrawing(drawingId, ownerId);
   };
-  const templates = useEntities(selectTemplates).map((template) => ({
+  const templates = useEntities(selectStartingTexts).map((template) => ({
     label: template.name,
     icon: LayoutTemplate,
     type: 'template',
@@ -70,14 +85,19 @@ export function BlockMenu({
       shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr) && !isAfterMethod(tr)}
       getItems={async (query) =>
         query
-          ? findBlockTypes(query, templates)
-          : BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).flatMap(
-              ({ name, types }) =>
-                types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
+          ? findBlockTypes(query, [...DRAWN, ...pluggedTypes(), ...templates])
+          : allGroups(templates).flatMap(({ name, types }) =>
+              types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry, addDiagram)}
+      onItemClick={(entry) => {
+        const kind = DRAWING_KINDS.find(
+          ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
+        );
+        if (kind) addDrawing(kind);
+        else insert(editor, entry, { steps, pageOf: ownerId });
+      }}
     />
   );
 }
@@ -92,22 +112,47 @@ const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
-  onDiagram: () => void,
+  { steps, pageOf }: { steps: TextSteps; pageOf: Id },
 ): void {
-  if (template) {
-    void insertTemplate(editor, template);
+  const plugged = PAGE_BLOCKS.find(type);
+  if (plugged) {
+    void insertPlugged(editor, plugged, { steps, pageOf });
+  } else if (template) {
+    void insertTemplate(editor, template, { steps, pageOf });
+  } else if (type === COLUMN_LIST) {
+    insertColumnList(editor, Number(props?.number));
   } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
       .find(({ key }) => key === type)
       ?.onItemClick();
-  } else if (type === MINDMAP) {
-    const drawingId = createMindmap();
-    insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
-    openDrawing(drawingId);
-  } else if (type === DIAGRAM_BLOCK) {
-    onDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
+  }
+}
+
+async function insertPlugged(
+  editor: DocumentEditor,
+  { id: type, label, begin, props: nothing }: PageBlock,
+  { steps, pageOf }: { steps: TextSteps; pageOf: Id },
+): Promise<void> {
+  const { block: place } = editor.getTextCursorPosition();
+  try {
+    const beginning = await begin(pageOf);
+    // The user may have left the page meanwhile.
+    if (!editor.domElement) return;
+    if (beginning) {
+      const make = (tx: Tx, contents: Contents): DocBlock => {
+        const props = { ...nothing, ...beginning.make(tx, contents) };
+        return { id: crypto.randomUUID(), type, props, children: [] };
+      };
+      steps.putBlock(beginning.label, make, place.id);
+    }
+    // A popup that has asked for something gives the keyboard back to what had it before the text. Whoever has clicked into another field instead wants to write there.
+    setTimeout(() => {
+      if (editor.domElement && (beginning || !isEditable(document.activeElement))) editor.focus();
+    });
+  } catch (error) {
+    toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }
 }
 

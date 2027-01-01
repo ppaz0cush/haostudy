@@ -17,7 +17,7 @@ export const topicRoutes = createRouter()
       tags,
       summary: 'List topics',
       description:
-        'All topics in the order that the user has given them. GET /overview says in addition how much is in each',
+        'All topics in the order of their tree: each one is followed by those below it. GET /overview says in addition how much is in each',
       request: { query: z.strictObject(pageQuery) },
       responses: answers(topicPageSchema, 'One page of topics'),
     }),
@@ -29,7 +29,7 @@ export const topicRoutes = createRouter()
       path: '/topics',
       tags,
       summary: 'Create a topic',
-      description: 'It gets the last place in the list unless you say otherwise',
+      description: 'It gets the last place unless you say otherwise',
       request: { headers: creationHeaders, body: body(newTopicSchema) },
       responses: answers(topicSchema, 'The new topic'),
     }),
@@ -44,8 +44,7 @@ export const topicRoutes = createRouter()
       path: '/topics/{id}',
       tags,
       summary: 'Read a topic',
-      description:
-        'What is in it: GET /concepts?topicIds=…, GET /questions?topicIds=… and GET /boards?topicIds=…',
+      description: 'What is about it, and about the topics below it: GET /concepts?topicIds=…',
       request: { params },
       responses: answers(topicSchema, 'The topic'),
     }),
@@ -58,7 +57,7 @@ export const topicRoutes = createRouter()
       tags,
       summary: 'Change a topic',
       description:
-        'Only the fields that you send change. To put a concept into a topic, change `topicIds` of the concept',
+        'Only the fields that you send change. With another `parentId`, it moves with everything below it. To give a concept a topic, change `topicIds` of the concept',
       request: { params, headers: changeHeaders, body: body(topicChangeSchema) },
       responses: answers(topicSchema, 'The topic as it is now'),
     }),
@@ -78,7 +77,7 @@ export const topicRoutes = createRouter()
       tags,
       summary: 'Delete a topic',
       description:
-        'Only the topic itself: its concepts, questions and boards stay and are no longer in it',
+        'Only the topic itself: its concepts get the topic above it, and the topics below it move there',
       request: { params, headers: changeHeaders },
       responses: answers(deletionSchema, 'What was deleted, and what lost the topic'),
     }),

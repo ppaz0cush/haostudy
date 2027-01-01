@@ -1,5 +1,5 @@
 import type { TableName, WireRecords } from '@/contract';
-import type { Id, LinkMatch } from '@/domain';
+import type { Id } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
 import { SQL } from '../records/statements';
 
@@ -10,7 +10,7 @@ export const CURRENT_WORKSPACE = "(SELECT id FROM workspaces WHERE status = 'cur
  * Names the content of the record in the row `t`. A revision alone would not do: when all data is replaced, for
  * example by a backup, the revisions start again.
  */
-export const VERSION = "t.revision || '-' || substr(t.workspace_id, 5, 8)";
+const VERSION = "t.revision || '-' || substr(t.workspace_id, 5, 8)";
 
 /**
  * A drawing is stored once more as soon as a browser has made its picture. Nobody has changed it then, and an AI that has
@@ -77,33 +77,11 @@ export function refersTo<K extends TableName>(
   };
 }
 
-/** What `matchLinks` says in the app. */
-export function matchesLinks<K extends TableName>(
-  table: K,
-  list: keyof WireRecords[K] & string,
-  ids: readonly Id[] | undefined,
-  match: LinkMatch,
-): Condition[] {
-  if (match === 'empty' || match === 'filled') {
-    const field = DEFINITIONS[table].fields[list];
-    if (field?.kind !== 'ids') throw new Error(`"${table}.${list}" is not a list of ids`);
-    const some = `t.id IN (SELECT ${field.owner} FROM ${field.table} WHERE workspace_id = ${CURRENT_WORKSPACE})`;
-    return [{ sql: match === 'filled' ? some : `NOT ${some}`, values: [] }];
-  }
-  if (!ids) return [];
-  const { sql, values } = refersTo(table, list, ids);
-  return [{ sql: match === 'any' ? sql : `NOT ${sql}`, values }];
-}
-
 /** What finds records by the id of another one. */
 const INDEXES = {
   relationships_by_source: { table: 'relationships', column: 'source_id' },
   relationships_by_target: { table: 'relationships', column: 'target_id' },
-  board_nodes_once_per_board: { table: 'board_nodes', column: 'board_id' },
-  board_nodes_by_concept: { table: 'board_nodes', column: 'concept_id' },
-  board_frames_by_board: { table: 'board_frames', column: 'board_id' },
-  question_reviews_by_question: { table: 'question_reviews', column: 'question_id' },
-  attempts_by_question: { table: 'attempts', column: 'question_id' },
+  practice_results_by_concept: { table: 'practice_results', column: 'concept_id' },
 } as const;
 
 /**
@@ -142,6 +120,8 @@ export interface Selection<K extends TableName = TableName> {
   also?: Readonly<Record<string, string>>;
   /** When the condition is nothing but these ids, so that several selections can become one. */
   ids?: readonly Id[];
+  /** The same for names (`withNames`). */
+  names?: readonly string[];
 }
 
 export const select = <K extends TableName>(
@@ -152,7 +132,7 @@ export const select = <K extends TableName>(
 
 export const all = <K extends TableName>(table: K): Selection<K> => select(table, allOf([]));
 
-/** For what is certain not to exist yet, such as the nodes of a board that is about to be created. */
+/** For what is certain not to exist yet, such as the text of a concept that is about to be created. */
 export const none = <K extends TableName>(table: K): Selection<K> => withIds(table, []);
 
 export const withIds = <K extends TableName>(table: K, ids: readonly Id[] = []): Selection<K> => ({

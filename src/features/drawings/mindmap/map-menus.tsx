@@ -1,8 +1,10 @@
 import {
   ExternalLink,
+  MessageSquareText,
   FoldVertical,
   Link2,
   ListPlus,
+  PaintBucket,
   Palette,
   Pencil,
   Plus,
@@ -13,8 +15,9 @@ import {
   Unplug,
 } from 'lucide-react';
 
-import { COLORS, findBranch, type ColorName } from '@/domain';
+import { findBranch, parentOf, tonesOn } from '@/domain';
 import { textIn } from '@/shared/lib/form-text';
+import { colorEntries } from '@/shared/ui/color-menu';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
@@ -23,20 +26,57 @@ import type { MapEditing } from './editing';
 export interface BranchCommands {
   /** Null when it leads nowhere that exists. */
   open: ((event: { ctrlKey: boolean; metaKey: boolean }) => void) | null;
-  link: ((anchor: PopupAnchor) => void) | null;
+  /** To a concept that exists. */
+  isPointing: boolean;
+  link: (anchor: PopupAnchor) => void;
   related: ((anchor: PopupAnchor) => void) | null;
+  note: (anchor: PopupAnchor) => void;
 }
 
 /** A menu gives the focus back when it closes, which would end the writing at once. */
 const afterMenu = (write: () => void) => () => void setTimeout(write);
-const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+
+/** The colors for one branch, and for everything below it. */
+export function colorMenu(
+  editing: MapEditing,
+  id: string,
+): [colors: MenuEntry & { type: 'submenu' }, ...below: MenuEntry[]] {
+  const { map } = editing.store.getState();
+  const branch = findBranch(map.root, id);
+  const isAlone = branch?.isLoose || !parentOf(map.root, id);
+  return [
+    {
+      type: 'submenu',
+      label: 'Color',
+      icon: Palette,
+      items: [
+        ...colorEntries(tonesOn(map).get(id), (tone) => editing.color(id, tone)),
+        ...(isAlone
+          ? []
+          : [
+              { type: 'separator' } as const,
+              { label: 'Like the branch above it', onSelect: () => editing.color(id, null) },
+            ]),
+      ],
+    },
+    ...(branch?.children.some(({ isLoose }) => !isLoose)
+      ? [
+          {
+            label: 'Color everything below too',
+            icon: PaintBucket,
+            onSelect: () => editing.colorBelow(id),
+          },
+        ]
+      : []),
+  ];
+}
 
 /** Right click on a branch. */
 export function branchMenu(
   editing: MapEditing,
   id: string,
   anchor: PopupAnchor,
-  { open, link, related }: BranchCommands,
+  { open, isPointing, link, related, note }: BranchCommands,
 ): MenuEntry[] {
   const { map } = editing.store.getState();
   const branch = findBranch(map.root, id);
@@ -67,21 +107,28 @@ export function branchMenu(
     },
     { type: 'separator' },
     ...(open ? [{ label: 'Open', icon: ExternalLink, onSelect: () => open(NO_KEYS) }] : []),
-    ...(link
-      ? [
-          {
-            label: branch.link ? 'Lead to something else…' : 'Lead to…',
-            icon: Link2,
-            shortcut: '@',
-            onSelect: () => link(anchor),
-          },
-        ]
-      : []),
+    {
+      label: isPointing ? 'Point to another concept…' : 'Point to a concept…',
+      icon: Link2,
+      shortcut: '@',
+      onSelect: () => link(anchor),
+    },
+    {
+      label: branch.note ? 'Edit note' : 'Add a note',
+      icon: MessageSquareText,
+      onSelect: afterMenu(() => note(anchor)),
+    },
     ...(branch.link && !branch.isNamed
       ? [{ label: 'Show its title', icon: Type, onSelect: () => editing.showTitle(id) }]
       : []),
     ...(branch.link
-      ? [{ label: 'Remove link', icon: Unlink, onSelect: () => editing.unlink(id) }]
+      ? [
+          {
+            label: 'Take off the concept',
+            icon: Unlink,
+            onSelect: () => editing.unlink(id),
+          },
+        ]
       : []),
     ...(related
       ? [{ label: 'Add what it is connected with…', icon: Plus, onSelect: () => related(anchor) }]
@@ -91,28 +138,11 @@ export function branchMenu(
       icon: Spline,
       onSelect: () => editing.connectFrom(id),
     },
+    { type: 'separator' },
+    ...colorMenu(editing, id),
     ...(isRoot
       ? []
       : ([
-          { type: 'separator' },
-          {
-            type: 'submenu',
-            label: 'Color',
-            icon: Palette,
-            items: [
-              {
-                label: 'Like the branch above it',
-                checked: !branch.tone,
-                onSelect: () => editing.setTone(id, null),
-              },
-              ...COLORS.map((tone: ColorName) => ({
-                label: capitalized(tone),
-                tone,
-                checked: branch.tone === tone,
-                onSelect: () => editing.setTone(id, tone),
-              })),
-            ],
-          },
           ...(branch.children.length > 0
             ? [
                 {
@@ -146,7 +176,13 @@ export function branchMenu(
 const NO_KEYS = { ctrlKey: false, metaKey: false };
 
 /** Of a line that exists only on this map. */
-export const lineMenu = (editing: MapEditing, id: string, anchor: PopupAnchor): MenuEntry[] => [
+export const drawnLineMenu = (
+  editing: MapEditing,
+  id: string,
+  anchor: PopupAnchor,
+  onNote: () => void,
+): MenuEntry[] => [
+  { label: 'Note…', icon: MessageSquareText, onSelect: afterMenu(onNote) },
   { label: 'Words on it…', icon: Pencil, onSelect: () => editLine(editing, id, anchor) },
   { label: 'Turn it around', icon: Spline, onSelect: () => editing.turnLine(id) },
   { type: 'separator' },

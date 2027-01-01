@@ -14,6 +14,8 @@ import { describeProblems, entryTitle } from './describe-entry';
 
 const FOR_GOOD = 'This cannot be undone.';
 const DELETE = 'Delete for good';
+/** Nobody knows any more whether it was shared, so this is said about every concept. */
+const ONLY_HIS = 'Only you can read it, also if it was shared before.';
 
 /** What can be done with the trash. Everything reports its problems itself. */
 export const trashActions = {
@@ -28,7 +30,10 @@ export const trashActions = {
         });
         return;
       }
-      const description = describeProblems(result);
+      const description =
+        [describeProblems(result), result.restored.concepts ? ONLY_HIS : '']
+          .filter(Boolean)
+          .join(' ') || undefined;
       if (Object.keys(result.restored).length === 0) {
         toast({ title: `${title} could not be restored`, description });
         return;
@@ -63,11 +68,11 @@ export const trashActions = {
   async adopt(content: OwnerlessContent): Promise<void> {
     const what = nameOf(content);
     try {
-      const { collection, id } = await adoptOwnerless(content);
-      const title = useEntities.getState()[collection].get(id)?.title;
+      const conceptId = await adoptOwnerless(content);
+      const title = useEntities.getState().concepts.get(conceptId)?.title;
       toast({
         title: `Restored the ${what}`,
-        description: `It is in the ${collection === 'concepts' ? 'concept' : 'question'} “${title}” now.`,
+        description: `It is on the page of “${title}” now.`,
         action: { label: 'Undo', onClick: undoHandle() },
       });
     } catch (error) {

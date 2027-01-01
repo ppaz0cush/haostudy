@@ -1,16 +1,11 @@
 import { TABLE_NAMES, type ActivityType, type AiJob, type AiJobPage } from '@/contract';
 import type { Id } from '@/domain';
-import {
-  DRAWINGS_OF_LIVING,
-  drawingsOfDeleted,
-  TEXTS_OF_LIVING,
-  textsOfDeleted,
-} from '../history/deleted';
+import { TEXTS_OF_LIVING, textsOfDeleted } from '../history/deleted';
 import { LATEST_OF_JOB, NOTES_KEPT_FOR } from '../history/retention';
 import { toPage, type PageRequest } from '../shared/pages';
 import { allOf, CURRENT_WORKSPACE, isOneOf } from '../shared/selection';
 import { nameThings, typeOf, type Ref } from './names';
-import { noSuchJob } from './outline';
+import { noSuchJob, OUTSIDE } from './outline';
 import { RANK, THINGS, type Did } from './things';
 
 /** A job names so many of its things. More are looked at, because what belongs to one of them is not named as well. */
@@ -47,15 +42,13 @@ const JOBS = `SELECT j.*, (SELECT count(*) FROM ai_changes n INDEXED BY ai_chang
     WHERE n.workspace_id = j.workspace_id AND n.job_id = j.id || '/undo' AND n.undone <> 1) AS undoings
   FROM ai_jobs j WHERE j.workspace_id = ${CURRENT_WORKSPACE}`;
 
-/** The jobs that have changed the record ?2, one of its texts, or a drawing in them, or the drawing that it is. */
+/** The jobs that have changed the record ?2, its text, or a drawing in that. */
 const JOBS_ABOUT = `
   WITH texts AS MATERIALIZED (
     SELECT id FROM (${TEXTS_OF_LIVING}) WHERE owner_id = ?2
     UNION SELECT id FROM (${textsOfDeleted('c.record_id = ?2')})),
   things AS MATERIALIZED (
     SELECT ?2 AS id UNION SELECT id FROM texts
-    UNION SELECT id FROM (${DRAWINGS_OF_LIVING}) WHERE owner_id = ?2
-    UNION SELECT id FROM (${drawingsOfDeleted('c.record_id = ?2')})
     UNION SELECT part.value FROM documents d, json_tree(d.blocks) part
       WHERE d.workspace_id = ?1 AND d.id IN (SELECT id FROM texts) AND part.key = 'drawingId')
   SELECT DISTINCT n.job_id AS id FROM json_each(?3) t CROSS JOIN things
@@ -65,7 +58,7 @@ async function findJobsAbout(db: D1Database, record: Id): Promise<Id[]> {
   const workspaceId = await db.prepare(`SELECT ${CURRENT_WORKSPACE} AS id`).first<Id>('id');
   const { results } = await db
     .prepare(JOBS_ABOUT)
-    .bind(workspaceId, record, JSON.stringify([...TABLE_NAMES, 'settings']))
+    .bind(workspaceId, record, JSON.stringify([...TABLE_NAMES, ...OUTSIDE]))
     .all<{ id: Id }>();
   return results.map(({ id }) => id);
 }

@@ -24,8 +24,8 @@
   --color-ring: var(--accent);
 }
 
-/* BlockNote's own styles are not in a cascade layer, so these rules need a higher specificity. */
-.bn-root.bn-root {
+/* BlockNote's own styles are not in a cascade layer, so these rules need a higher specificity, also than its dark theme. */
+html .bn-root.bn-root {
   /* In shadcn, "accent" is the background of a hovered menu item. */
   --accent: var(--active);
   /* BlockNote names a font of its own here, which its menus would show. */
@@ -61,10 +61,58 @@
   --bn-background-color-pink: var(--doc-mark-pink);
 }
 
+/* BlockNote has no rules for these. */
+[data-style-type='textColor'][data-value='amber'],
+[data-text-color='amber'],
+.bn-block:has(> .bn-block-content[data-text-color='amber']) {
+  color: var(--doc-text-amber);
+}
+[data-style-type='backgroundColor'][data-value='amber'],
+[data-background-color='amber'],
+.bn-block:has(> .bn-block-content[data-background-color='amber']) {
+  background-color: var(--doc-mark-amber);
+}
+[data-style-type='textColor'][data-value='teal'],
+[data-text-color='teal'],
+.bn-block:has(> .bn-block-content[data-text-color='teal']) {
+  color: var(--doc-text-teal);
+}
+[data-style-type='backgroundColor'][data-value='teal'],
+[data-background-color='teal'],
+.bn-block:has(> .bn-block-content[data-background-color='teal']) {
+  background-color: var(--doc-mark-teal);
+}
+[data-style-type='textColor'][data-value='indigo'],
+[data-text-color='indigo'],
+.bn-block:has(> .bn-block-content[data-text-color='indigo']) {
+  color: var(--doc-text-indigo);
+}
+[data-style-type='backgroundColor'][data-value='indigo'],
+[data-background-color='indigo'],
+.bn-block:has(> .bn-block-content[data-background-color='indigo']) {
+  background-color: var(--doc-mark-indigo);
+}
+
 /* The block handle appears to the left of the text and needs some room. */
 .doc-editor {
   margin-left: -3.1rem;
   padding-left: 3.1rem;
+}
+
+/* The bar for chosen words is never wider than the text, so all of it stays in the window. Where its buttons do not fit into one row, it has two. */
+.doc-toolbar-place {
+  max-width: calc(100% - 3.1rem);
+}
+.bn-root .bn-toolbar.bn-formatting-toolbar {
+  flex-wrap: wrap;
+  gap: 1px;
+  border-color: var(--line-strong);
+
+  & > :is(button, span > button) {
+    height: 1.75rem;
+    min-width: 1.75rem;
+    padding-inline: 0.25rem;
+  }
 }
 
 /* What an empty text can start with, below its first line. */
@@ -92,32 +140,13 @@
   min-height: calc(var(--start-line) + 1.625rem);
 }
 
-/* The same height with and without the block that the editor shows below everything but an empty line, or the page would
-   jump with every Enter at the end. */
-.doc-editor-last .bn-trailing-block,
-.doc-editor-last .bn-editor:not(:has(> .bn-block-group > .bn-trailing-block))::after {
-  display: block;
-  height: 45vh;
-}
-.doc-editor-last .bn-editor::after {
-  content: '';
-}
-
-/* The editor leaves a click alone only if it is on a button itself. On the icon in it, it would select the diagram and scroll
-   away before the click is over. */
-.doc-editor .bn-editor .doc-diagram button * {
-  pointer-events: none;
-}
-
-.doc-editor .doc-hidden,
 .doc-editor-part .bn-trailing-block {
   display: none;
 }
-.doc-editor-part.doc-editor-last .bn-editor::after {
-  display: block;
-  height: 45vh;
+.doc-editor .doc-hidden {
+  /* A list of columns has its own written on it. */
+  display: none !important;
 }
-
 .doc-editor .bn-editor.bn-editor {
   padding-inline: 0;
   background: transparent;
@@ -128,6 +157,21 @@
 
   .bn-block-outer {
     line-height: 1.65;
+  }
+  /* A callout and what folds have a frame between the block and its text. */
+  .bn-block-outer:has(.note-dot) {
+    position: relative;
+  }
+  /* Beside the first line, which is larger and has some room above it. */
+  .bn-block:has(> [data-content-type='heading']) > .note-dot {
+    --level: 1.12em;
+    top: calc(1.43 * var(--level) - 0.82em);
+  }
+  .bn-block:has(> [data-content-type='heading']:not([data-level])) > .note-dot {
+    --level: 1.6em;
+  }
+  .bn-block:has(> [data-content-type='heading'][data-level='2']) > .note-dot {
+    --level: 1.35em;
   }
   .bn-block-content {
     padding-block: 0.2em;
@@ -239,6 +283,49 @@
   }
   .doc-callout {
     --bn-editor-indent-guide-color: transparent;
+  }
+
+  /* What is beside each other begins on the same line as what is above and below. Nothing is cut off at its edge, such as the ● of a note. */
+  .bn-block-column {
+    padding-block: 0;
+    overflow: visible;
+    min-width: 0;
+  }
+  .bn-block-column-list {
+    --bn-column-border-offset: 1px;
+    --bn-column-border-color: var(--line);
+    --bn-column-resize-color: var(--line-strong);
+  }
+  .bn-column-resize-border {
+    --bn-column-border-offset: 3px;
+  }
+  /* While only a section in one of them is shown. */
+  .bn-block-column-list:has(> .doc-hidden) > .bn-block-column {
+    padding-inline: 0;
+  }
+  @container columns (width < 25rem) {
+    .bn-block-column-list {
+      flex-direction: column;
+    }
+    .bn-block-column {
+      padding-inline: 0;
+    }
+  }
+  @container columns (width < 35rem) {
+    .bn-block-column-list:has(> :nth-child(3)) {
+      flex-direction: column;
+      > .bn-block-column {
+        padding-inline: 0;
+      }
+    }
+  }
+  @container columns (width < 42rem) {
+    .bn-block-column-list:has(> :nth-child(4)) {
+      flex-direction: column;
+      > .bn-block-column {
+        padding-inline: 0;
+      }
+    }
   }
 
   .bn-file-caption {

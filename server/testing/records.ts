@@ -16,64 +16,18 @@ export const concept = (
   value: {
     id,
     title: id,
-    description: '',
+    otherNames: [],
+    typeId: null,
     topicIds: [],
-    subpageIds: [],
     status: 'new',
     priority: 'medium',
     documentId: null,
-    archivedAt: null,
+    missed: '',
+    lastResult: null,
+    practicedAt: null,
+    practiceCount: 0,
+    values: {},
     datesSetAt: null,
-    ...stamps,
-    ...patch,
-  },
-});
-
-export const question = (
-  id: string,
-  patch: Partial<WireRecords['questions']> = {},
-): RecordChange => ({
-  table: 'questions',
-  id,
-  value: {
-    id,
-    title: id,
-    note: '',
-    answerDocumentId: null,
-    subpageIds: [],
-    topicIds: [],
-    conceptIds: [],
-    status: 'new',
-    priority: 'medium',
-    difficulty: 'medium',
-    confidence: 3,
-    lastReviewedAt: null,
-    reviewCount: 0,
-    archivedAt: null,
-    datesSetAt: null,
-    ...stamps,
-    ...patch,
-  },
-});
-
-export const review = (id: string, questionId: string): RecordChange => ({
-  table: 'questionReviews',
-  id,
-  value: { id, questionId, reviewedAt: T, confidence: 3, previousConfidence: 2 },
-});
-
-export const attempt = (
-  id: string,
-  patch: Partial<WireRecords['attempts']> & { questionId: string },
-): RecordChange => ({
-  table: 'attempts',
-  id,
-  value: {
-    id,
-    documentId: null,
-    reviewId: null,
-    plannedMinutes: 45,
-    seconds: 600,
     ...stamps,
     ...patch,
   },
@@ -85,46 +39,9 @@ export const topic = (id: string): RecordChange => ({
   value: {
     id,
     name: id,
-    description: '',
     color: 'gray',
-    fundamentalConceptIds: [],
+    parentId: null,
     order: 0,
-    ...stamps,
-  },
-});
-
-export const board = (id: string, name = id): RecordChange => ({
-  table: 'boards',
-  id,
-  value: {
-    id,
-    name,
-    description: '',
-    subpageIds: [],
-    topicIds: [],
-    priority: 'low',
-    hiddenRelationshipIds: [],
-    drawingIds: [],
-    isMindmap: false,
-    datesSetAt: null,
-    ...stamps,
-  },
-});
-
-export const place = (id: string, boardId: string, conceptId: string): RecordChange => ({
-  table: 'boardNodes',
-  id,
-  value: {
-    id,
-    boardId,
-    conceptId,
-    x: 10,
-    y: 20,
-    width: 200,
-    height: 60,
-    shape: 'rectangle',
-    color: null,
-    frameId: null,
     ...stamps,
   },
 });
@@ -159,6 +76,7 @@ export const connection = (
     typeId,
     directed: true,
     label: '',
+    note: '',
     ...stamps,
   },
 });
@@ -192,6 +110,16 @@ export const text = (
     plainText: content,
     ...stamps,
   },
+});
+
+export const result = (
+  id: string,
+  conceptId: string,
+  rating: WireRecords['practiceResults']['rating'] = 'partly',
+): RecordChange => ({
+  table: 'practiceResults',
+  id,
+  value: { id, conceptId, practicedAt: T, rating, previousRating: null, ...stamps },
 });
 
 /** `updatedAt` is when it was drawn. With the same date it is the same drawing with a new picture, which is no version of its own. */

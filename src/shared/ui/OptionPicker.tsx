@@ -1,22 +1,31 @@
 import { Combobox } from '@base-ui/react/combobox';
-import { Check, Pencil, Plus } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
-import { onOneLine, rankByText, type ColorName } from '@/domain';
+import { Check, GripVertical, Pencil, Plus } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { isSameName, onOneLine, rankByText, type ColorName } from '@/domain';
 import { UI } from '../config/ui-config';
+import { useRowDrag } from '../hooks/use-row-drag';
 import { cn } from '../lib/cn';
 import { keyOf, SHORTCUTS } from '../shortcuts';
+import { FoundAs } from './FoundAs';
 import { Dot } from './Tag';
 
 export interface Option {
   value: string;
   label: string;
+  /** What it is called as well. It is found by each of them, and the list says by which. */
+  otherNames?: readonly string[];
   tone?: ColorName;
   hint?: string;
   /** Built in, so `renderEditor` does not apply to it. */
   fixed?: boolean;
+  /** How far below others it is, for a tree. The list keeps its order then, and `hint` is only shown while he is looking for something, when the tree is not there to say it. */
+  level?: number;
 }
 
 const CREATE = '\0create';
+const namesOf = ({ label, otherNames = [] }: Option): string[] => [label, ...otherNames];
+/** The first entry is chosen before anything is typed. Base UI can do that in every list, but only the type of its `Autocomplete` says so. */
+const FROM_THE_BEGINNING = 'always' as unknown as true;
 
 interface OptionPickerProps {
   label: string;
@@ -27,11 +36,21 @@ interface OptionPickerProps {
   multiple?: boolean;
   onDone?: () => void;
   onCreate?: (name: string) => void;
+  /** For a name that is taken by something that is not in the list. */
+  canCreate?: (name: string) => boolean;
+  /** What creating is called. */
+  createLabel?: string;
+  /**
+   * The field begins with this, selected, so that typing replaces it. Until something else is typed, this is what he means: creating it comes first, with all of its lines, and Enter takes the first entry.
+   */
+  words?: string;
   /**
    * Changes an option itself, on a second page that takes the place of the list until `onDone` is
    * called. Usually an OptionEditor.
    */
   renderEditor?: (value: string, onDone: () => void) => ReactNode;
+  /** Lets the user drag the options into another order. They always stand in it then, and not the chosen ones first. */
+  onReorder?: (values: string[]) => void;
   placeholder?: string;
 }
 
@@ -46,38 +65,53 @@ export function OptionPicker({
   multiple = true,
   onDone,
   onCreate,
+  canCreate: isFree = () => true,
+  createLabel = 'Create',
+  words = '',
   renderEditor,
+  onReorder,
   placeholder = 'Search…',
 }: OptionPickerProps) {
-  const [query, setQuery] = useState('');
+  const given = onOneLine(words);
+  const [query, setQuery] = useState(given);
   // Of several options, the selected ones come first, in the order they had at the beginning.
   const [pinned] = useState(() => new Set(multiple ? value : []));
   const [edited, setEdited] = useState<{ value: string; isOpen: boolean } | null>(null);
   const highlighted = useRef<string>(undefined);
+  const field = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => field.current?.select(), []);
   const byValue = new Map(options.map((option) => [option.value, option]));
+  const drag = useRowDrag(
+    options.map((option) => option.value),
+    (values) => onReorder?.(values),
+  );
 
   if (edited?.isOpen && renderEditor) {
     return renderEditor(edited.value, () => setEdited({ ...edited, isOpen: false }));
   }
 
-  const matches = query.trim()
-    ? rankByText(options, query, (option) => option.label, UI.picker.maxOptions)
-    : [
-        ...options.filter((option) => pinned.has(option.value)),
-        ...options.filter((option) => !pinned.has(option.value)),
-      ].slice(0, UI.picker.maxOptions);
   const name = query.trim();
-  const canCreate =
-    onCreate &&
-    name !== '' &&
-    !options.some(
-      (option) => onOneLine(option.label).toLowerCase() === onOneLine(name).toLowerCase(),
-    );
-  const items = [...matches.map((option) => option.value), ...(canCreate ? [CREATE] : [])];
+  const isGiven = given !== '' && query === given;
+  const isCalledSo = (option: Option) => namesOf(option).some((one) => isSameName(one, name));
+  const isTree = name === '' && options.some(({ level }) => level !== undefined);
+  const matches = name
+    ? rankByText(options, query, namesOf, UI.picker.maxOptions).toSorted(
+        (a, b) => Number(isCalledSo(b)) - Number(isCalledSo(a)),
+      )
+    : isTree || onReorder
+      ? options
+      : [
+          ...options.filter((option) => pinned.has(option.value)),
+          ...options.filter((option) => !pinned.has(option.value)),
+        ].slice(0, UI.picker.maxOptions);
+  const canCreate = onCreate && name !== '' && isFree(name) && !options.some(isCalledSo);
+  const created = canCreate ? [CREATE] : [];
+  const found = matches.map((option) => option.value);
+  const items = isGiven ? [...created, ...found] : [...found, ...created];
 
   const select = (next: string[]) => {
     if (next.includes(CREATE)) {
-      onCreate?.(name);
+      onCreate?.(isGiven ? words.trim() : name);
       setQuery('');
     } else if (multiple) {
       onChange(next);
@@ -102,7 +136,7 @@ export function OptionPicker({
       inline
       open
       multiple
-      autoHighlight
+      autoHighlight={given ? FROM_THE_BEGINNING : true}
       filter={null}
       items={items}
       value={[...value]}
@@ -118,6 +152,7 @@ export function OptionPicker({
       <div className="flex max-h-[min(20rem,var(--available-height,20rem))] w-64 flex-col">
         <div className="border-b border-line p-1.5">
           <Combobox.Input
+            ref={field}
             aria-label={label}
             aria-keyshortcuts={renderEditor && 'F2'}
             placeholder={placeholder}
@@ -138,25 +173,62 @@ export function OptionPicker({
         <Combobox.List className="min-h-0 flex-1 overflow-y-auto p-1 empty:hidden">
           {(item: string) => {
             const option = byValue.get(item);
+            const { onDragEnd, ...handle } = drag.handleFor(item);
             return (
               <Combobox.Item
                 key={item}
                 ref={item === edited?.value ? reveal : undefined}
                 value={item}
-                className="group flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active"
+                {...(onReorder && drag.rowFor(item))}
+                // The list keeps the keyboard in its field with every press, and nothing could be dragged then.
+                onPointerDownCapture={(event) => {
+                  const pressed = event.target as Element;
+                  if (pressed.closest('[data-handle]')) event.preventBaseUIHandler();
+                }}
+                className={cn(
+                  drag.lookOf(item),
+                  'group relative flex min-h-7 items-center gap-2 rounded-md px-2 py-1 outline-none select-none data-highlighted:bg-active',
+                )}
               >
                 {option ? (
                   <>
+                    {isTree && (
+                      <span style={{ width: (option.level ?? 0) * 14 }} className="-mr-2" />
+                    )}
                     {option.tone && <Dot tone={option.tone} />}
                     <span title={option.label} className="flex-1 truncate">
                       {option.label}
+                      <FoundAs query={query} name={option.label} otherNames={option.otherNames} />
                     </span>
-                    {option.hint && (
+                    {option.hint && !isTree && (
                       <span
                         title={option.hint}
                         className="max-w-1/2 shrink-0 truncate text-xs text-fg-faint"
                       >
                         {option.hint}
+                      </span>
+                    )}
+                    {onReorder && name === '' && (
+                      <span
+                        {...handle}
+                        data-handle
+                        // For the mouse only, as the pencil beside it.
+                        aria-hidden
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
+                        // The press has taken the keyboard from the field.
+                        onMouseUp={(event) => {
+                          event.stopPropagation();
+                          field.current?.focus();
+                        }}
+                        onDragEnd={() => {
+                          onDragEnd();
+                          field.current?.focus();
+                        }}
+                        title="Drag to another place"
+                        className="-my-1 -mr-1.5 flex h-6 shrink-0 cursor-grab items-center text-fg-muted opacity-0 group-data-highlighted:opacity-100"
+                      >
+                        <GripVertical size={13} />
                       </span>
                     )}
                     {canEdit(item) && (
@@ -185,7 +257,7 @@ export function OptionPicker({
                   <>
                     <Plus size={14} aria-hidden className="text-fg-muted" />
                     <span className="truncate">
-                      Create “<strong className="font-medium">{name}</strong>”
+                      {createLabel} “<strong className="font-medium">{name}</strong>”
                     </span>
                   </>
                 )}

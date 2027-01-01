@@ -1,15 +1,9 @@
 import { useNavigate } from 'react-router';
-import { hrefOf, pathOf } from './address';
-import { peekTargetOf, usePeek, type PeekTarget } from './peek';
-
-/** The concept or question of this workspace that a link leads to, whether it is written as a path or as a whole address. */
-export function linkTarget(href: string): PeekTarget | null {
-  const path = pathOf(href);
-  return path === null ? null : peekTargetOf(path);
-}
+import { hrefOf, pathOf, tabHrefOf } from './address';
+import { peekTargetOf, usePeek } from './peek';
 
 /**
- * Follows a link inside a document or drawing: concepts and questions open in the side panel, other pages
+ * Follows a link inside a document or drawing: concepts open in the side panel, other pages
  * of this workspace in place, and everything else in a new tab.
  */
 export function useFollowLink(): (
@@ -21,11 +15,20 @@ export function useFollowLink(): (
   return (href, { ctrlKey, metaKey }) => {
     const path = pathOf(href);
     if (!path || ctrlKey || metaKey) {
-      window.open(hrefOf(href), '_blank', 'noopener');
+      window.open(tabHrefOf(href), '_blank', 'noopener');
       return;
     }
     const target = peekTargetOf(path);
     if (target) open(target);
     else void navigate(path);
   };
+}
+
+/** For the middle button, with which the browser follows a link itself. Wherever the link is: in a text, a note or a list. */
+export function followWithMiddleButton(event: MouseEvent): void {
+  const link = event.button === 1 && event.target instanceof Element && event.target.closest('a');
+  const href = link && link.getAttribute('href');
+  if (!href || tabHrefOf(href) === hrefOf(href)) return;
+  event.preventDefault();
+  window.open(tabHrefOf(href), '_blank', 'noopener');
 }

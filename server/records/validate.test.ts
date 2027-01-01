@@ -10,9 +10,8 @@ const topic = (id: string, patch: object = {}): RecordChange => ({
   value: {
     id,
     name: id,
-    description: '',
     color: 'red',
-    fundamentalConceptIds: [],
+    parentId: null,
     order: 0,
     createdAt: T,
     updatedAt: T,
@@ -25,11 +24,11 @@ it('names every record that cannot be stored, and why', () => {
     topic('good'),
     topic('color', { color: 'invisible' }),
     topic('other', { id: 'another' }),
-    topic('cut', { description: 'The rest \0 would be missing in a backup' }),
-    topic('long', { description: 'á'.repeat(1_000_000) }),
+    topic('cut', { name: 'The rest \0 would be missing in a backup' }),
+    topic('long', { name: 'á'.repeat(1_000_000) }),
     // Each of these needs six bytes in JSON.
-    topic('large', { description: '\u0001'.repeat(400_000) }),
-    topic('fits', { description: 'x'.repeat(400_000) }),
+    topic('large', { name: '\u0001'.repeat(400_000) }),
+    topic('fits', { name: 'x'.repeat(400_000) }),
   ];
   let failure: unknown;
   try {

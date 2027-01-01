@@ -1,6 +1,6 @@
 import type { Id } from '@/domain';
 import { askAsProgram, runSql } from '../testing-server';
-import { pickConfidence } from './records';
+import { pickRating } from './records';
 import { wordsIn } from './typed-words';
 import type { World } from './world';
 
@@ -22,8 +22,8 @@ async function ask<T = object>(
 
 const CURRENT = "(SELECT id FROM workspaces WHERE status = 'current')";
 
-async function pickId({ random }: World, table: 'concepts' | 'questions'): Promise<Id | undefined> {
-  const rows = await runSql(`SELECT id FROM ${table} WHERE workspace_id = ${CURRENT} ORDER BY id`);
+async function pickId({ random }: World): Promise<Id | undefined> {
+  const rows = await runSql(`SELECT id FROM concepts WHERE workspace_id = ${CURRENT} ORDER BY id`);
   return random.pick(rows)?.id as Id | undefined;
 }
 
@@ -36,22 +36,22 @@ export async function programAddsConcept(world: World): Promise<void> {
 }
 
 export async function programEditsConcept(world: World): Promise<void> {
-  const id = await pickId(world, 'concepts');
+  const id = await pickId(world);
   const { random, words } = world;
   const patch = random.pick([
     { title: words.invent('title') },
-    { description: words.invent('description') },
+    { otherNames: [words.invent('other')] },
   ]);
   if (id) await ask(world, 'PATCH', `/concepts/${id}`, patch);
 }
 
 export async function programDeletesConcept(world: World): Promise<void> {
-  const id = await pickId(world, 'concepts');
+  const id = await pickId(world);
   if (id) await ask(world, 'DELETE', `/concepts/${id}`);
 }
 
 export async function programAddsText(world: World): Promise<void> {
-  const id = await pickId(world, 'concepts');
+  const id = await pickId(world);
   if (!id) return;
   const text = { markdown: world.words.invent('text') };
   const document = await ask<{ id: Id }>(world, 'POST', `/documents/${id}/blocks`, text);
@@ -59,7 +59,7 @@ export async function programAddsText(world: World): Promise<void> {
 }
 
 export async function programEditsText(world: World): Promise<void> {
-  const id = await pickId(world, 'concepts');
+  const id = await pickId(world);
   if (!id) return;
   const { random, words } = world;
   const path = `/documents/${id}`;
@@ -79,11 +79,10 @@ export async function programEditsText(world: World): Promise<void> {
   words.release(own);
 }
 
-export async function programAddsReview(world: World): Promise<void> {
-  const id = await pickId(world, 'questions');
+export async function programAddsResult(world: World): Promise<void> {
+  const id = await pickId(world);
   if (!id) return;
-  const review = { confidence: pickConfidence(world.random) };
-  await ask(world, 'POST', `/questions/${id}/reviews`, review);
+  await ask(world, 'POST', `/concepts/${id}/results`, { rating: pickRating(world.random) });
 }
 
 export async function programRestoresFromTrash(world: World): Promise<void> {

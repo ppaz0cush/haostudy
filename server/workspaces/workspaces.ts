@@ -7,29 +7,21 @@ import {
   type WorkspaceInfo,
   type WorkspaceSize,
 } from '@/contract';
-import { nowIso, SPACES, type Space } from '@/domain';
+import { FIRST_SPACE, nowIso, SPACES, type Space } from '@/domain';
 import { ApiError } from '../http/errors';
 import { DERIVED_TABLES } from '../maintenance/tables';
-import { DEFINITIONS, UNUSED_LISTS } from '../records/definitions';
+import { DEFINITIONS } from '../records/definitions';
 
 const WORDS = ['importing', 'current', 'kept'] as const;
 type Status = (typeof WORDS)[number];
 
-/**
- * How each workspace has these three in the database, with `$1` in the place of the word. So there can be one current workspace of each kind, and a version of the app
- * from before Draft or the Wiki neither finds nor changes theirs. That is why the word comes last for the Wiki: the version with only two workspaces takes whatever ends
- * with "current" and does not begin with "draft-" for the main one.
- */
-export const STATUS_IN = {
-  main: '$1',
-  draft: 'draft-$1',
-  wiki: '$1-wiki',
-} as const satisfies Record<Space, string>;
+/** How each workspace has these three in the database, with `$1` in the place of the word. So there can be one current workspace of each kind. */
+export const STATUS_IN = { tech: '$1', life: '$1-life' } as const satisfies Record<Space, string>;
 
 export interface WorkspaceRow {
   id: string;
   /** See `STATUS_IN`. */
-  status: Status | `draft-${Status}` | `${Status}-wiki`;
+  status: Status | `${Status}-life`;
   revision: number;
   head: string;
   log_revision: number;
@@ -47,7 +39,7 @@ export const isPutAside = ({ status }: WithStatus): boolean => status.includes('
 /** Which workspace it is, or was before it was put aside. */
 export const spaceOf = ({ status }: WithStatus): Space =>
   SPACES.find((space) => WORDS.some((word) => STATUS_IN[space].replace('$1', word) === status)) ??
-  'main';
+  FIRST_SPACE;
 
 /**
  * There are no transactions in which one could look first and then decide. Instead, the first statement of a
@@ -84,7 +76,7 @@ export async function describeCurrentWorkspace(db: D1Database): Promise<Workspac
   const [current, kept] = await db.batch([
     db.prepare("SELECT * FROM workspaces WHERE status = 'current'"),
     db.prepare(
-      `SELECT w.id, w.source, w.kept_at AS at, ${['concepts', 'questions', 'boards'].map(count).join(', ')}
+      `SELECT w.id, w.source, w.kept_at AS at, ${['concepts', 'folders'].map(count).join(', ')}
        FROM workspaces w WHERE w.status = 'kept' ORDER BY w.kept_at DESC, w.id`,
     ),
   ]);
@@ -97,9 +89,9 @@ export async function describeCurrentWorkspace(db: D1Database): Promise<Workspac
     createdAt,
     source,
     ...positionOf(workspace),
-    kept: earlier.map(({ concepts, questions, boards, ...rest }) => ({
+    kept: earlier.map(({ concepts, folders, ...rest }) => ({
       ...rest,
-      counts: { concepts, questions, boards },
+      counts: { concepts, folders },
     })),
   };
 }
@@ -207,13 +199,13 @@ export const WORKSPACE_TABLES: readonly string[] = [
   ...RECORD_TABLES.flatMap(({ fields }) =>
     Object.values(fields).flatMap((field) => ('table' in field ? [field.table] : [])),
   ),
-  ...Object.values(UNUSED_LISTS).flatMap((lists) => lists.map(({ table }) => table)),
   ...RECORD_TABLES.map(({ table }) => table),
   ...DERIVED_TABLES,
   'changes',
   'content_versions',
   'ai_changes',
   'ai_jobs',
+  'public_links',
 ];
 
 /** Deletes everything in a workspace for good, except for its files, which others may use as well. */

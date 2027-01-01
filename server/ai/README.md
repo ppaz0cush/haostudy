@@ -7,7 +7,7 @@ Every AI that speaks the Model Context Protocol reads and changes HaoStudy throu
 request ─► routes.ts: who is it? ─► mcp.ts: may it? is the input right? ─► a tool ─► the services of the API ─► mcp.ts: is it too long?
 ```
 
-A tool calls the services of the API directly (`server/concepts`, `server/questions`, …) and takes its inputs from their `schema.ts`. So nothing is described,
+A tool calls the services of the API directly (`server/concepts`, `server/topics`, …) and takes its inputs from their `schema.ts`. So nothing is described,
 checked or decided a second time, and a rule that holds for the API holds for AIs.
 
 | File                                | What it is for                                                                                              |
@@ -19,24 +19,25 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 | `instructions.ts`                   | What every AI is told once, before anything else                                                            |
 | `lists.ts`                          | What `list_records` can list, and with which filters                                                        |
 | `addresses.ts`, `pages.ts`          | Where something is in the app, what an address of the app means, and what each page and each setting is for |
-| `names.ts`                          | What the fields of a record are called for programs                                                         |
+| `names.ts`                          | Which fields of a record an AI is not told, with the reason                                                 |
 | `size.ts`                           | Pages and parts, without cutting a letter or an emoji in two                                                |
 | `words.ts`                          | Texts of the API name its routes. This puts the name of the tool there that does the same                   |
-| `describe.ts`, `issues.ts`          | How a tool and a wrong input are described                                                                  |
+| `describe.ts`                       | How a tool is described. What is wrong with an input: `server/http/issues.ts`                               |
 | `published-tools.json`, `complete/` | What has to stay, and what may be missing: see below                                                        |
 
 ## Rules
 
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
-- **Every tool is there for all workspaces.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address with `/draft/` or `/wiki/` in it decides by itself, and one without is about the workspace that was named, or else the main one. `isOnlyForMain` is for what
-  the others do not have: questions, practice, settings, the screen. A tool about boards or connections works in Draft, but not in the Wiki: `whyNever` says why, before anything happens. What a wiki and a tag are is said in `instructions.ts`.
+- **Every tool is there for Tech and Life.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address decides by itself, and without both it is about Tech. `isForAll` is for what
+  belongs to neither: the settings. A tool about practice says in Life why there is none, before anything happens (`about`).
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
-- **AIs see what is drawn, and never draw:** [only the user does](../../docs/decisions/0017-only-the-user-draws.md), because he learns by it. That means boards and what is on them, drawings, and single
-  connections. `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool).
+- **An AI can do everything that the user can do, except draw,** because that takes [too much computing](../../docs/decisions/0017-only-the-user-draws.md). Whoever tries it gets the reason and the offer to write Mermaid instead (`ONLY_HE_DRAWS` in `server/documents/text.ts`, `tools/gone.ts`). What needs his password is refused as well, above all making something public.
+- **Only when he asks for it.** What he would not want behind his back, such as a line, a status or a deletion, says so in its description, and `instructions.ts` asks every AI to propose it first.
+- **The words of the model are explained in `instructions.ts` and `get_overview`,** because nobody knows them from elsewhere: concept, type, topic, field, table view, line, status, due.
 - **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
-- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it. What the user has decided to take away is in `tools/gone.ts`, and those who still ask for it are told why.
+- **What was published stays.** ChatGPT keeps the list of tools as it was on the day of connecting. New tools and new optional inputs are fine, everything else would break it. What is taken away is in `tools/gone.ts` with what to use instead. The list began anew with the one model in January 2027, because he connects his AIs again.
 - **The answers of `search` and `fetch` have the form that ChatGPT asks for** (`output`), and only these two. Something may be added to it.
 - **10 ms of computing at Cloudflare.** `npm run test:perf` measures the largest answers (`src/data/testing-ai.ts`).
 - What was asked for is never logged.
@@ -48,16 +49,18 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **`tools/saving.ts` has what the `save_…` tools share.** With an `id` something changes, without one it is created: an AI chooses better between few tools.
 - **Everything belongs to a `job`,** which is what the user has asked for. He can take it back as a whole.
 - **A text that exists is only changed by `edit_text`,** block by block or as a whole. What is left out of a block that is sent back stays as it is, also what is nested in it.
-- **Whatever takes the place of something needs the `version` that was read:** blocks of a text, a description, a note, every list. So nobody writes over what the user has added meanwhile. Titles and choices do not need it, and adding neither.
+- **Whatever takes the place of something needs the `version` that was read:** blocks of a text, every list. So nobody writes over what the user has added meanwhile. Titles and choices do not need it, and adding neither.
+  - The same goes for what he writes down for himself: a note on a line, and "Missed" (`HIS_WORDS` in `tools/saving.ts`).
   - Whatever shows such a thing says its version, unless it was shortened.
   - A change that was made with the version answers with the next one, for another change without reading again. One that was made without it does not, because the AI may not know what else is there. A refusal
     never says the version either, but how to read.
 - **What another website would be asked for becomes a link** ([server/documents/outside.ts](../documents/outside.ts)): images, videos, audio and files with an address outside, unless this text showed the same address before. An AI can be misled by
   what it reads, and an image with the user's notes in its address would tell them to a stranger as soon as he opens the text. Keys at `/api/v1` are the user's own programs, and may link images.
-- **A title that exists already is no error,** but the answer says who has it, so that the AI can ask the user.
+- **A concept cannot get a name that another one has,** neither as its name nor in `otherNames`. The refusal has the id of that one ([server/shared/names.ts](../shared/names.ts)), so that the AI extends it or asks the user. Two topics may have the same name, and then the answer says so.
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
 - **30,000 characters of text for a call,** and 50 concepts. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
+- **Pages of Render are no records,** so they have a service of their own, and notes in the job of their own (`server/render/programs.ts`, `server/activity/pages.ts`). 200,000 characters for a call: a longer page is made in several, with `find`.
 - `startWriter` ([server/testing/ai-writer.ts](../testing/ai-writer.ts)) is an AI for the tests.
 
 ## Adding something
@@ -80,19 +83,21 @@ curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Conten
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"redis"}}}'
 ```
 
-**There, an AI can also `draw`** ([server/testing/draw-tool.ts](../testing/draw-tool.ts)): whoever tries out boards needs some with something on them, and has no hands. It makes boards of both types, puts drawings into texts, and changes a
-drawing as somebody on another computer would. It is test code, and no build contains it.
+**There, an AI can also `draw`** ([server/testing/draw](../testing/draw/tool.ts)), because whoever tries out drawings needs some with something on them, and has no hands. The user has asked for it ([why](../../docs/decisions/0017-only-the-user-draws.md)). It is test code, and no build contains it.
+
+- `on` is a concept: a new drawing at the end of its page, `kind` graph, mindmap or excalidraw. `on` is a drawing: it changes while you have it open in a browser, as on another computer. What you do not name stays, and without `things` it says what is there.
+- `things` is one flat list for all three: `{"id":"a","words":"Cache"}`, `{"id":"b","concept":"cpt_redis","note":"fast"}`, `{"id":"ab","type":"arrow","from":"a","to":"b","words":"uses"}`. The description of the tool has the rest.
 
 ## How it stays complete
 
-An AI has to be able to do whatever the user can do, except drawing and what is in Render. So the tests compare the app with the tools and name everything that no tool has:
+An AI has to be able to do whatever the user can do, except draw and what needs his password (above). So the tests compare the app with the tools and name everything that no tool has:
 
 | What is new                                          | Who notices                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
 | A route of the API, one of its parameters or answers | `complete/routes.test.ts`, `complete/records.test.ts`                         |
 | An operation in `src/domain/operations`              | `complete/routes.test.ts`: which route does the same?                         |
 | A kind of record, or a field of one                  | The compiler, then `complete/records.test.ts`: is it told? can it be changed? |
-| A filter of a saved view, a setting                  | The compiler, then `complete/records.test.ts`                                 |
+| A setting                                            | The compiler, then `complete/records.test.ts`                                 |
 | A page, a section of the settings                    | `src/app/ai-pages.test.tsx`                                                   |
 | Something that is only stored in the browser         | `src/app/ai-pages.test.tsx`                                                   |
 

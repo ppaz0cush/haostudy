@@ -1,6 +1,5 @@
 import {
   isContentTable,
-  isSearchTemplate,
   TABLE_NAMES,
   type ActivityThing,
   type ActivityType,
@@ -10,32 +9,31 @@ import { linkFieldsOf, type CollectionName, type Id } from '@/domain';
 import { DEFINITIONS } from '../records/definitions';
 import { NAMES } from '../shared/references';
 import { inShort } from './in-short';
+import { isOutside, type NotedTable } from './outline';
 import { findOwners } from './owners';
-import { nameSearchTemplates } from './search-settings';
 
 export interface Ref {
-  table: TableName | 'settings';
+  table: NotedTable;
   id: Id;
 }
 export const keyOf = ({ table, id }: Ref): string => `${table} ${id}`;
+/** What belongs to no workspace, as programs call it. */
+const NAMES_OUTSIDE = { settings: 'setting', renderPages: 'page of Render' } as const;
 export const typeOf = (table: Ref['table']): ActivityType =>
-  table === 'settings' ? 'setting' : NAMES[table];
-const isContent = ({ table }: Ref): boolean => table !== 'settings' && isContentTable(table);
+  isOutside(table) ? NAMES_OUTSIDE[table] : NAMES[table];
+export const isContent = ({ table }: Ref): boolean => !isOutside(table) && isContentTable(table);
 
 /** What has no name of its own is called after something else. */
 const NAMED_AFTER: { readonly [K in Ref['table']]?: readonly string[] } = {
   relationships: ['sourceId', 'targetId'],
-  boardNodes: ['conceptId'],
-  questionReviews: ['questionId'],
-  attempts: ['questionId'],
+  practiceResults: ['conceptId'],
 };
 /** Where the user finds what has no page of its own. */
 const FOUND_AT: { readonly [K in Ref['table']]?: string } = {
   relationships: 'sourceId',
-  boardFrames: 'boardId',
-  boardNodes: 'boardId',
-  questionReviews: 'questionId',
-  attempts: 'questionId',
+  practiceResults: 'conceptId',
+  choices: 'fieldId',
+  tableViews: 'folderId',
 };
 
 /** Enough for a list. */
@@ -58,13 +56,18 @@ const NAMINGS = `
       (table) =>
         `WHEN '${table}' THEN (SELECT ${namingOf(table)} FROM ${DEFINITIONS[table].table} t
            WHERE t.workspace_id = ?1 AND t.id = r.value->>1)`,
-    ).join(' ')} END AS naming
+    ).join(' ')}
+      WHEN 'renderPages' THEN (SELECT json_object('title', p.title) FROM render_pages p WHERE p.id = r.value->>1) END AS naming
     FROM json_each(?2) r)
   SELECT l."table", l.id, l.naming IS NOT NULL AS isLiving, coalesce(l.naming, (
     SELECT json_object(${FIELDS.map((field) => `'${field}', c.before->>'$.${field}'`).join(', ')})
     FROM changes c INDEXED BY changes_deletions
     WHERE c.workspace_id = ?1 AND c.table_name = l."table" AND c.record_id = l.id AND c.kind = 'delete'
-      AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1)) AS naming
+      AND c.before IS NOT NULL ORDER BY c.revision DESC LIMIT 1),
+    iif(l."table" = 'renderPages', (
+      SELECT json_object('title', coalesce(n.before, n.after)->>'$.title') FROM ai_changes n
+      WHERE n.workspace_id = ?1 AND n.table_name = 'renderPages' AND n.record_id = l.id ORDER BY n.first_revision DESC LIMIT 1), NULL)
+  ) AS naming
   FROM living l`;
 
 interface Known {
@@ -82,7 +85,6 @@ export async function nameThings(
   const idsOf = (name: Ref['table']) =>
     refs.flatMap(({ table, id }) => (table === name ? [id] : []));
   const owners = await findOwners(db, workspaceId, idsOf('documents'), idsOf('drawings'));
-  const templates = await nameSearchTemplates(db, idsOf('settings'));
   const known = new Map<string, Known>();
 
   /** What a record refers to with one of its properties. */
@@ -99,7 +101,7 @@ export async function nameThings(
     return field ? linked(ref, field)[0] : undefined;
   };
 
-  // The text of an attempt is called after the attempt, and that after its question.
+  // A text is called after its concept.
   let wanted: Ref[] = [...refs, ...owners.values()].filter((ref) => !isContent(ref));
   while (wanted.length > 0) {
     const { results } = await db
@@ -118,24 +120,20 @@ export async function nameThings(
   }
 
   function titleOf(ref: Ref): string {
-    if (ref.table === 'settings') {
-      if (!isSearchTemplate(ref.id)) return ref.id;
-      return inShort(templates.get(ref.id) ?? 'a deleted search template', LENGTH);
-    }
+    if (ref.table === 'settings') return ref.id;
     if (isContent(ref)) {
       const owner = owners.get(ref.id);
       return owner ? titleOf(owner) : ref.table === 'documents' ? 'a text' : 'a drawing';
     }
     const { naming } = known.get(keyOf(ref)) ?? {};
-    if (!naming) return `a deleted ${NAMES[ref.table]}`;
+    if (!naming) return `a deleted ${typeOf(ref.table)}`;
     const parts = namedAfter(ref).map(titleOf);
     if (parts.length > 0) return parts.join(naming.directed ? ' → ' : ' – ');
     return inShort(String(naming.title ?? naming.name ?? ''), LENGTH) || 'Untitled';
   }
   const isThere = (ref: Ref): boolean =>
-    ref.table === 'settings'
-      ? !isSearchTemplate(ref.id) || templates.has(ref.id)
-      : (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
+    ref.table === 'settings' ||
+    (isContent(ref) ? owners.get(ref.id) : known.get(keyOf(ref)))?.isThere === true;
   const describe = (ref: Ref) => ({
     type: typeOf(ref.table),
     id: ref.id,

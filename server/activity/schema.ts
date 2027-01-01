@@ -10,6 +10,7 @@ import {
   type UndoProgress,
 } from '@/contract';
 import { named, pageOf } from '../http/schemas';
+import { renamedSchema } from '../shared/names';
 
 /** With `nullable`, the document would say that a schema with a name is always allowed to be null. */
 const orNull = <T extends z.ZodType>(schema: T) => z.union([schema, z.null()]);
@@ -23,7 +24,7 @@ export const jobFilter = {
   }),
   record: z.string().optional().meta({
     description:
-      'The id of a concept, a question or anything else: only jobs that have changed it, its text, or a drawing in its text',
+      'The id of a concept or anything else: only jobs that have changed it, its text, or a drawing in its text',
     example: 'cpt_redis',
   }),
 };
@@ -49,7 +50,7 @@ const thing = named(
   called.extend({
     of: called.nullable().meta({
       description:
-        'Where to find what has no page of its own: a text at its concept, a node on its board',
+        'Where to find what has no page of its own: a text at its concept, a choice at its field',
     }),
   }),
   exampleThing,
@@ -63,7 +64,7 @@ const counts = named('ActivityCounts', z.partialRecord(z.enum(ACTIVITY_TYPES), z
 const example: AiJob = {
   id: 'job_5b0f6a52-1f0e-4a3c-8a44-0a1de1d0c7b2',
   actor: 'AI: Claude',
-  title: 'Graph about Kafka',
+  title: 'Concepts about Kafka',
   startedAt: '2026-12-20T17:05:12.000Z',
   changedAt: '2026-12-20T17:06:40.000Z',
   undoneAt: null,
@@ -73,7 +74,7 @@ const example: AiJob = {
   state: 'done',
   canUndo: true,
   canBringBack: false,
-  created: { board: 1, concept: 12 },
+  created: { folder: 1, concept: 12 },
   changed: { concept: 1 },
   deleted: {},
   stayCount: 0,
@@ -181,7 +182,15 @@ export const undoProgressSchema: z.ZodType<UndoProgress> = named(
       description: 'What this request has left as it is, and why: the first hundred',
     }),
     stayCount: z.int(),
+    renamed: renamedSchema,
     job: jobSchema,
   }),
-  { left: 0, changed: 14, stays: [], stayCount: 0, job: { ...example, state: 'undone' } },
+  {
+    left: 0,
+    changed: 14,
+    stays: [],
+    stayCount: 0,
+    renamed: [],
+    job: { ...example, state: 'undone' },
+  },
 );

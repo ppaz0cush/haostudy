@@ -1,18 +1,26 @@
 import type { RecordChange, WireRecords } from '@/contract';
-import { FALLBACK_RELATIONSHIP_TYPE_ID, isSame, restoreEntry, type Id } from '@/domain';
-import { removalOfKinds } from '../connections/removal';
+import {
+  ASKS_ABOUT_ID,
+  deleteRelationshipType,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  isSame,
+  isSharedKind,
+  restoreEntry,
+  STARTING_RECORDS,
+  type Id,
+  type Space,
+} from '@/domain';
 import { readTrashed, selectForReturn } from '../history/restoring/records';
+import { linesBeside } from '../lines/beside';
 import { SQL } from '../records/statements';
-import { parseRows, prepareSelection, withIds } from '../shared/selection';
+import { parseRows, prepareSelection, withIds, type Selection } from '../shared/selection';
 import { WorkingCopy } from '../shared/working-copy';
-import { bothWorkspaces, otherWorkspace } from './spaces';
+import { databaseOf, otherSpace, spaceIn } from './spaces';
 import { isCurrent, spaceOf, type WorkspaceRow } from './workspaces';
 
 /**
- * The kinds of connection are the only records that two workspaces share: the main one and Draft. The Wiki has no connections, so nothing here ever looks at it. Each of
- * the two has its own copy, because its connections refer to it and because a version of
- * the app from before has to find it. Whatever happens to one copy happens to the other in the same step, with a revision, a history and a trash of its own there, so
- * open tabs learn about it as from any other change. Why: docs/decisions/0021-shared-kinds.md
+ * The kinds of line are the only records that Tech and Life share. Each of the two has its own copy, because its lines refer to it. Whatever happens to one copy happens to the
+ * other in the same step, with a revision, a history and a trash of its own there, so open tabs learn about it as from any other change. Why: docs/decisions/0026-shared-kinds.md
  */
 const KINDS = 'relationshipTypes';
 type Kind = WireRecords[typeof KINDS];
@@ -20,42 +28,41 @@ type Kind = WireRecords[typeof KINDS];
 /** What is about to be stored in one workspace. */
 export interface Part {
   workspace: WorkspaceRow;
-  changes: RecordChange[];
+  changes: readonly RecordChange[];
   lost: readonly RecordChange[];
 }
 
-const areAboutKinds = (changes: readonly RecordChange[]): boolean =>
-  changes.some(({ table }) => table === KINDS);
+const kindsIn = (changes: readonly RecordChange[]): RecordChange[] =>
+  changes.filter(({ table, id }) => table === KINDS && isSharedKind(id));
 
 /** Whether changes in this workspace concern the other one, too. What was put aside belongs to nobody else. */
 export const areShared = (workspace: WorkspaceRow, changes: readonly RecordChange[]): boolean =>
-  isCurrent(workspace) && areAboutKinds(changes);
+  isCurrent(workspace) && kindsIn(changes).length > 0;
 
 /** What changes in one workspace mean for the other one. Null when that is nothing. */
 export async function planForOther(
   db: D1Database,
   changes: readonly RecordChange[],
 ): Promise<Part | null> {
-  const other = otherWorkspace(db);
+  const other = databaseOf(otherSpace(spaceIn(db)), db);
   const workspace = await other
-    ?.prepare("SELECT * FROM workspaces WHERE status = 'current'")
+    .prepare("SELECT * FROM workspaces WHERE status = 'current'")
     .first<WorkspaceRow>();
-  if (!other || !workspace) return null;
-  const planned = await planKinds(other, workspace, changes);
+  if (!workspace) return null;
+  const planned = await planKinds(other, workspace, kindsIn(changes));
   return planned.length > 0 ? { workspace, changes: planned, lost: [] } : null;
 }
 
 /**
- * Changes kinds and everything in this workspace that depends on them: connections of a deleted kind become "related to", and get their kind back when it
- * returns. The workspace was read before, so when somebody changes it in between, the guard of its revision refuses the result. All of it comes from one copy,
- * because the log has room for one change of a record in each batch.
+ * Changes kinds and the lines of this workspace that depend on them: those of a deleted kind become "related to", and get their kind back when it returns. The workspace was read
+ * before, so when somebody changes it in between, the guard of its revision refuses the result. All of it comes from one copy, because the log has room for one change of a record
+ * in each batch.
  */
 async function planKinds(
   db: D1Database,
   workspace: WorkspaceRow,
-  changes: readonly RecordChange[],
+  kinds: readonly RecordChange[],
 ): Promise<RecordChange[]> {
-  const kinds = changes.filter(({ table }) => table === KINDS);
   const removals = new Map(
     kinds
       .filter(({ id, value }) => !value && id !== FALLBACK_RELATIONSHIP_TYPE_ID)
@@ -86,28 +93,25 @@ async function planKinds(
     .filter(
       (it) =>
         (it.collection === KINDS && returning.has(it.id)) ||
-        (it.collection === 'relationships' && returning.has(it.value.typeId)) ||
-        it.collection === 'boards',
+        (it.collection === 'relationships' && returning.has(it.value.typeId)),
     );
 
-  const removal = removalOfKinds([...removals.keys()]);
-  const load = [
+  const load: Selection[] = [
     ...(trashed.length > 0 ? await selectForReturn(db, trashed) : []),
     present,
-    ...removal.load,
+    linesBeside([...removals.keys()]),
   ];
   const loaded = await db.batch(load.map((selection) => prepareSelection(db, selection)));
   const copy = new WorkingCopy(
     workspace,
     load.map(({ table }, index) => [table, parseRows(loaded[index])] as const),
   );
-  removal.change(copy);
+  for (const id of removals.keys()) deleteRelationshipType(copy, id);
   if (trashed.length > 0) restoreEntry(copy, copy.before, trashed);
   for (const kind of stored) copy.put(KINDS, kind);
 
   return copy.changes().map((change) => {
     if (change.table === KINDS) return removals.get(change.id) ?? change;
-    if (change.table !== 'relationships') return change;
     // One entry of the trash, as where the kind was deleted.
     const kindBefore = copy.before.get('relationships', change.id)?.typeId;
     return { ...change, step: removals.get(kindBefore ?? '')?.step };
@@ -121,100 +125,72 @@ const LAST_DELETIONS = `
     AND c.kind = 'delete' AND c.before IS NOT NULL AND c.step_id IS NOT NULL
   GROUP BY c.record_id`;
 
-/** When Draft was made with the kinds that everybody begins with (`0016_draft.sql`). */
-const BEGINNING_OF_DRAFT = '2026-12-30T00:00:00.000Z';
+interface Version {
+  kind: Kind;
+  changedAt: string;
+}
 
-/** Nobody has decided anything about it. Those of the main workspace are older, and never look like this. */
-const isUntouched = ({ createdAt, updatedAt }: Kind): boolean =>
-  createdAt === BEGINNING_OF_DRAFT && updatedAt === BEGINNING_OF_DRAFT;
+/** A new order does not change the date of a kind, so the log is asked as well. It knows nothing about what a backup has brought. */
+const BOTH = `
+  SELECT w.*, (
+    SELECT json_group_array(json_object('kind', json(${SQL[KINDS].record}), 'changedAt', max(t.updated_at, coalesce((
+      SELECT c.at FROM changes c INDEXED BY changes_by_record
+      WHERE c.workspace_id = t.workspace_id AND c.table_name = '${KINDS}' AND c.record_id = t.id AND c.kind = 'update' AND c.before IS NOT NULL
+      ORDER BY c.revision DESC LIMIT 1), ''))))
+    FROM relationship_types t WHERE t.workspace_id = w.id AND t.id <> '${ASKS_ABOUT_ID}'
+  ) AS kinds
+  FROM workspaces w WHERE w.status LIKE '%current%'`;
+
+/**
+ * What makes the kinds of both workspaces the same where they are not: they were separate for a day, and a backup of one workspace brings those of its time. Of two versions, the
+ * one that was changed last counts, and the other one is kept in the history. A kind that only one of both has comes to the other.
+ */
+export async function planAlignment(db: D1Database): Promise<Part[]> {
+  const { results } = await db.prepare(BOTH).all<WorkspaceRow & { kinds: string }>();
+  const sideOf = (space: Space) => {
+    const row = results.find((one) => spaceOf(one) === space);
+    if (!row) return null;
+    const { kinds, ...workspace } = row;
+    const versions = JSON.parse(kinds) as Version[];
+    return {
+      workspace,
+      db: databaseOf(space, db),
+      kinds: new Map(versions.map((version) => [version.kind.id, version])),
+      changes: [] as RecordChange[],
+      lost: [] as RecordChange[],
+    };
+  };
+  const [tech, life] = [sideOf('tech'), sideOf('life')];
+  if (!tech || !life) return [];
+
+  for (const id of new Set([...tech.kinds.keys(), ...life.kinds.keys()])) {
+    const [ofTech, ofLife] = [tech.kinds.get(id), life.kinds.get(id)];
+    if (ofTech && ofLife && looksSame(ofTech.kind, ofLife.kind)) continue;
+    const isFromLife = !ofTech || (ofLife !== undefined && isLater(ofLife, ofTech));
+    const [to, given, replaced] = isFromLife ? [tech, ofLife!, ofTech] : [life, ofTech, ofLife];
+    to.changes.push({ table: KINDS, id, value: given.kind });
+    if (replaced && !isUntouched(replaced.kind)) {
+      to.lost.push({ table: KINDS, id, value: replaced.kind });
+    }
+  }
+  return Promise.all(
+    [tech, life]
+      .filter(({ changes }) => changes.length > 0)
+      .map(async ({ workspace, db: own, changes, lost }) => ({
+        workspace,
+        changes: await planKinds(own, workspace, changes),
+        lost,
+      })),
+  );
+}
 
 /** The user sees no difference in the dates. */
 const looksSame = (a: Kind, b: Kind): boolean =>
   isSame({ ...a, createdAt: '', updatedAt: '' }, { ...b, createdAt: '', updatedAt: '' });
 
-const BOTH = `
-  SELECT w.*,
-    (SELECT json_group_array(json(${SQL[KINDS].record})) FROM relationship_types t WHERE t.workspace_id = w.id) AS kinds,
-    (SELECT json_group_array(DISTINCT r.type_id) FROM relationships r
-     WHERE r.workspace_id = w.id AND w.status = 'draft-current') AS used
-  FROM workspaces w WHERE w.status IN ('current', 'draft-current')`;
+/** It is as every workspace has it from the beginning, so nobody has decided anything about it. */
+const isUntouched = (kind: Kind): boolean =>
+  STARTING_RECORDS.tech.relationshipTypes.some((one) => isSame(one, kind));
 
-/**
- * What makes the kinds of both workspaces the same where they are not: they were separate at first, are so in a version from before, and a backup brings those of
- * its time. Of two versions, the one that was changed last counts, and the other one is kept in the history. A kind that only one of both has comes to the other. Only
- * what Draft has had from the beginning is no reason for anything: when the user has deleted that in the main workspace, it goes.
- */
-export async function planAlignment(db: D1Database): Promise<Part[]> {
-  const both = bothWorkspaces(db);
-  if (!both) return [];
-  const [mainDb, draftDb] = both;
-  // Only this one leaves the words of the question as they are.
-  const { results } = await mainDb
-    .prepare(BOTH)
-    .all<WorkspaceRow & { kinds: string; used: string }>();
-  const [main, draft] = (['main', 'draft'] as const).map((space) => {
-    const row = results.find((one) => spaceOf(one) === space);
-    if (!row) return null;
-    const { kinds, used, ...workspace } = row;
-    const list = JSON.parse(kinds) as Kind[];
-    return {
-      workspace,
-      kinds: new Map(list.map((kind) => [kind.id, kind])),
-      used: new Set(JSON.parse(used) as Id[]),
-    };
-  });
-  if (!main || !draft) return [];
-
-  const forMain: RecordChange[] = [];
-  const forDraft: RecordChange[] = [];
-  const lost = { main: [] as RecordChange[], draft: [] as RecordChange[] };
-  const put = (value: Kind): RecordChange => ({ table: KINDS, id: value.id, value });
-  for (const id of new Set([...main.kinds.keys(), ...draft.kinds.keys()])) {
-    const [ofMain, ofDraft] = [main.kinds.get(id), draft.kinds.get(id)];
-    if (!ofDraft) forDraft.push(put(ofMain!));
-    else if (!ofMain) {
-      if (!isUntouched(ofDraft) || draft.used.has(id)) forMain.push(put(ofDraft));
-      // The app makes that one itself wherever it is missing.
-      else if (id !== FALLBACK_RELATIONSHIP_TYPE_ID) {
-        forDraft.push({ table: KINDS, id, value: null });
-      }
-    } else if (!looksSame(ofMain, ofDraft)) {
-      if (!isUntouched(ofDraft) && ofDraft.updatedAt > ofMain.updatedAt) {
-        forMain.push(put(ofDraft));
-        lost.main.push(put(ofMain));
-      } else {
-        forDraft.push(put(ofMain));
-        if (!isUntouched(ofDraft)) lost.draft.push(put(ofDraft));
-      }
-    }
-  }
-  if (forMain.length + forDraft.length === 0) return [];
-
-  const [ofMain, ofDraft] = [main.workspace, draft.workspace];
-  return [
-    {
-      workspace: ofMain,
-      changes: forMain.length > 0 ? await planKinds(mainDb, ofMain, forMain) : [],
-      lost: lost.main,
-    },
-    {
-      workspace: ofDraft,
-      changes: forDraft.length > 0 ? await planKinds(draftDb, ofDraft, forDraft) : [],
-      lost: lost.draft,
-    },
-  ].filter(({ changes }) => changes.length > 0);
-}
-
-/** Those of these kinds that connections in the other workspace have. */
-export async function findKindsUsedByOther(db: D1Database, ids: readonly Id[]): Promise<Id[]> {
-  const other = otherWorkspace(db);
-  if (!other || ids.length === 0) return [];
-  const { results } = await other
-    .prepare(
-      `SELECT DISTINCT type_id AS id FROM relationships
-       WHERE workspace_id = (SELECT id FROM workspaces WHERE status = 'current') AND type_id IN (SELECT value FROM json_each(?1))`,
-    )
-    .bind(JSON.stringify(ids))
-    .all<{ id: Id }>();
-  return results.map(({ id }) => id);
-}
+const isLater = (one: Version, other: Version): boolean =>
+  !isUntouched(one.kind) && (isUntouched(other.kind) || one.changedAt > other.changedAt);

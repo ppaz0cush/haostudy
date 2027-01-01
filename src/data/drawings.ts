@@ -1,6 +1,7 @@
 import {
   createId,
   isSame,
+  joinDrawings,
   nowIso,
   type Attachment,
   type Drawing,
@@ -17,7 +18,7 @@ import { readAttachment } from './read-content';
 const cache = createContentCache('drawings');
 
 export const useDrawing: (id: Id | null) => ContentEntry<Drawing> = cache.use;
-export const useDrawings: (ids: readonly Id[]) => ContentEntry<Drawing>[] = cache.useAll;
+
 export const receiveDrawing = cache.receive;
 export const isDrawingKnown = cache.isKnown;
 export const getCachedDrawing = cache.get;
@@ -61,17 +62,8 @@ function create(
 export const createDrawing = (content: DrawingContent): Id => create(content, null, []);
 
 /**
- * Gives a board that has lost its drawing an empty one in its place, so that it stays what it is. That happens when undo
- * brings it back after the trash was emptied.
- */
-export function replaceLostDrawing(id: Id, content: DrawingContent): void {
-  const now = nowIso();
-  store({ id, content, preview: null, conflicts: [], createdAt: now, updatedAt: now }, undefined);
-}
-
-/**
  * Updates the drawing at once and queues it for saving. `basedOn` is the content that was edited:
- * when the drawing has got another one meanwhile, that is kept as a conflict.
+ * when the drawing has got another one meanwhile, both are joined, or that one is kept as a conflict.
  */
 export function saveDrawing(
   id: Id,
@@ -81,10 +73,12 @@ export function saveDrawing(
   const current = cache.get(id);
   if (!current) throw new Error('The drawing is not loaded');
   if (isSame(current.content, content)) return;
-  const conflicts = isSame(current.content, basedOn)
-    ? current.conflicts
-    : [...current.conflicts, current.content];
-  store({ ...current, content, conflicts, updatedAt: nowIso() }, current, newFiles.map(addFile));
+  const isLatest = isSame(current.content, basedOn);
+  const joined = isLatest ? null : joinDrawings(basedOn, content, current.content);
+  const conflicts =
+    isLatest || joined?.isComplete ? current.conflicts : [...current.conflicts, current.content];
+  const next = { ...current, content: joined?.content ?? content, conflicts, updatedAt: nowIso() };
+  store(next, current, newFiles.map(addFile));
 }
 
 /**

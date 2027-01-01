@@ -32,7 +32,7 @@ const ADDRESS = {
 type Variables = Readonly<Record<string, string | undefined>>;
 
 /** The placeholder in `wrangler.jsonc` consists of zeros. */
-const isDatabaseId = (text: string): boolean =>
+export const isDatabaseId = (text: string): boolean =>
   /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(text) && /[1-9a-f]/.test(text);
 
 /** A domain of one's own can only be a second address: the links of Render are beside this one (configuration.ts), and have to last. */

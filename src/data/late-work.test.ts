@@ -1,11 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
+  createRelationship,
   deleteConcepts,
-  deleteQuestions,
   markdownToBlocks,
-  recordReview,
+  QUESTION_TYPE_ID,
+  recordResult,
   updateConcepts,
-  updateQuestions,
   type Tx,
 } from '@/domain';
 import { runSql } from './testing-server';
@@ -102,14 +102,14 @@ it('is in the history if somebody had overruled it before', async () => {
   await a.persistence.flush();
   await b.checkNow();
   a.control.isOffline = true;
-  act(a, (tx) => updateConcepts(tx, [id], { description: 'Overruled' }));
+  act(a, (tx) => updateConcepts(tx, [id], { missed: 'Overruled' }));
   await later();
-  act(b, (tx) => updateConcepts(tx, [id], { description: 'Later' }));
+  act(b, (tx) => updateConcepts(tx, [id], { missed: 'Later' }));
   await replaceEverything(b);
   close(a);
 
   await bringBack();
-  expect(Object.entries(localStorage)).toEqual([]);
+  expect(Object.keys(localStorage).filter((key) => key.includes(':changes:'))).toEqual([]);
   const changes = await runSql("SELECT before FROM changes WHERE kind = 'lost'");
   expect(JSON.stringify(changes)).toContain('Overruled');
 });
@@ -117,16 +117,17 @@ it('is in the history if somebody had overruled it before', async () => {
 it('leaves everything that belongs to a record which is not deleted after all', async () => {
   const [a, b] = [await openApp(), await openApp({ on: 2 })];
   const concept = a.addConcept('Redis');
-  const { id } = a.addQuestion('What is Redis?', { conceptIds: [concept.id] });
-  act(a, (tx) => recordReview(tx, id, 4));
+  const { id } = a.addConcept('What is Redis?', { typeId: QUESTION_TYPE_ID });
+  act(a, (tx) => createRelationship(tx, { sourceId: id, targetId: concept.id, label: 'hỏi về' }));
+  act(a, (tx) => recordResult(tx, id, 'good'));
   await a.persistence.flush();
   await b.checkNow();
   for (const app of [a, b]) app.control.isOffline = true;
-  act(a, (tx) => deleteQuestions(tx, [id]));
+  act(a, (tx) => deleteConcepts(tx, [id]));
   act(a, (tx) => deleteConcepts(tx, [concept.id]));
   await later();
-  act(b, (tx) => updateQuestions(tx, [id], { title: 'What is Redis for?' }));
-  act(b, (tx) => updateConcepts(tx, [concept.id], { description: 'In memory' }));
+  act(b, (tx) => updateConcepts(tx, [id], { title: 'What is Redis for?' }));
+  act(b, (tx) => updateConcepts(tx, [concept.id], { missed: 'In memory' }));
   await replaceEverything(await openApp({ on: 3 }));
 
   for (const app of [a, b]) close(app);
@@ -134,28 +135,30 @@ it('leaves everything that belongs to a record which is not deleted after all', 
 
   // The later change arrives first, and it wins.
   for (const on of [2, 1]) await (await openApp({ on })).persistence.flush();
-  const { concepts, questions, questionReviews } = (await openApp()).useEntities.getState();
-  expect(concepts.get(concept.id)?.description).toBe('In memory');
-  expect(questions.get(id)).toMatchObject({
-    title: 'What is Redis for?',
-    conceptIds: [concept.id],
-    reviewCount: 1,
-  });
-  expect(questionReviews.size).toBe(1);
+  const { concepts, relationships, practiceResults } = (await openApp()).useEntities.getState();
+  expect(concepts.get(concept.id)?.missed).toBe('In memory');
+  expect(concepts.get(id)).toMatchObject({ title: 'What is Redis for?', practiceCount: 1 });
+  expect([...relationships.values()]).toMatchObject([
+    { sourceId: id, targetId: concept.id, label: 'hỏi về' },
+  ]);
+  expect(practiceResults.size).toBe(1);
 });
 
-it('is counted, although this browser had no space for the question of a review', async () => {
+it('is counted, although this browser had no space for the concept of a result', async () => {
   const app = await openApp();
-  const { id } = app.addQuestion('What is Redis?', { note: 'A long note. '.repeat(200) });
+  const { id } = app.addConcept('What is Redis?', {
+    typeId: QUESTION_TYPE_ID,
+    missed: 'A long note. '.repeat(200),
+  });
   await app.persistence.flush();
   const other = await openApp({ on: 2 });
   app.control.isOffline = true;
   app.place.computer.storage.limit(2000);
-  act(app, (tx) => recordReview(tx, id, 4));
+  act(app, (tx) => recordResult(tx, id, 'good'));
   close(app);
   await replaceEverything(other);
 
-  const { questions, questionReviews } = (await bringBack()).useEntities.getState();
-  expect(questionReviews.size).toBe(1);
-  expect(questions.get(id)?.reviewCount).toBe(1);
+  const { concepts, practiceResults } = (await bringBack()).useEntities.getState();
+  expect(practiceResults.size).toBe(1);
+  expect(concepts.get(id)?.practiceCount).toBe(1);
 });

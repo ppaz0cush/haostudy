@@ -2,19 +2,19 @@ import {
   branchesIn,
   findBranch,
   parentOf,
+  tonesOn,
   type Branch,
   type ColorName,
   type Mindmap,
   type Side,
 } from '@/domain';
 
+import { breakLines, type Measure } from '../text-lines';
+
 /** What has to be known about the branches to give each of them its size. */
 export interface Look {
-  /** The width of a line of text in pixels. */
-  measure: (text: string, size: number, weight: number) => number;
+  measure: Measure;
   wordsOf: (branch: Branch) => string;
-  /** Whether it has a mark in front, because it leads somewhere. */
-  isMarked: (branch: Branch) => boolean;
   /** What stands on the line to a branch. */
   labels: ReadonlyMap<string, string>;
 }
@@ -23,6 +23,7 @@ export interface PlacedBranch {
   branch: Branch;
   parentId: string | null;
   depth: number;
+  rank: Rank;
   side: Side;
   tone: ColorName;
   x: number;
@@ -39,65 +40,39 @@ const GAP = 52;
 const LABEL_SIZE = 10.5;
 const LABEL_ROOM = 26;
 export const LINE_HEIGHT = 1.4;
-export const MARK_WIDTH = 16;
 export const UNTITLED = 'New branch';
 
+/** How it looks: 0 in the middle, 1 in a box, 2 as text with a line. */
+type Rank = 0 | 1 | 2;
+const rankOf = ({ isBoxed }: Branch, depth: number): Rank =>
+  depth === 0 ? 0 : depth === 1 || isBoxed ? 1 : 2;
 const STYLES = [
   { size: 18, weight: 650, across: 42, down: 24 },
   { size: 14, weight: 600, across: 30, down: 14 },
   { size: 13, weight: 450, across: 30, down: 10 },
 ] as const;
-export const styleOf = (depth: number) => STYLES[Math.min(depth, 2) as 0 | 1 | 2];
+export const styleOf = (rank: Rank) => STYLES[rank];
 
-/** An emoji, or a letter with its accents, stays one. */
-const segmenter = new Intl.Segmenter();
-const lettersOf = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
-
-/** Breaks at spaces, and inside of a word only when it is wider than a branch can be. */
-function breakLines(text: string, widthOf: (text: string) => number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(/(?<=\s)/)) {
-      if (line && widthOf((line + word).trimEnd()) > MAX_WIDTH) {
-        lines.push(line.trimEnd());
-        line = '';
-      }
-      line += word;
-      while (widthOf(line.trimEnd()) > MAX_WIDTH) {
-        const letters = lettersOf(line);
-        let count = letters.length - 1;
-        while (count > 1 && widthOf(letters.slice(0, count).join('')) > MAX_WIDTH) count--;
-        lines.push(letters.slice(0, count).join(''));
-        line = letters.slice(count).join('');
-      }
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
-}
-
-type Size = Pick<PlacedBranch, 'width' | 'height' | 'lines'>;
+type Size = Pick<PlacedBranch, 'rank' | 'width' | 'height' | 'lines'>;
 /** Measuring is what takes longest, and most branches stay the same. */
 const known = new WeakMap<Look['measure'], Map<string, Size>>();
 const MOST_KNOWN = 5_000;
 
 function sizeOf(branch: Branch, depth: number, look: Look): Size {
   const words = look.wordsOf(branch) || UNTITLED;
-  const isMarked = look.isMarked(branch);
-  const key = `${Math.min(depth, 2)}${isMarked ? '+' : '-'}${words}`;
+  const rank = rankOf(branch, depth);
+  const key = `${rank}-${words}`;
   const sizes = known.get(look.measure) ?? new Map<string, Size>();
   known.set(look.measure, sizes);
   const existing = sizes.get(key);
   if (existing) return existing;
-  const { size, weight, across, down } = styleOf(depth);
+  const { size, weight, across, down } = styleOf(rank);
   const widthOf = (text: string) => look.measure(text, size, weight);
-  const lines = breakLines(words, widthOf);
+  const lines = breakLines(words, MAX_WIDTH, widthOf);
   const found = {
+    rank,
     lines,
-    width: Math.ceil(
-      Math.max(44, Math.max(...lines.map(widthOf)) + across + (isMarked ? MARK_WIDTH : 0)),
-    ),
+    width: Math.ceil(Math.max(44, Math.max(...lines.map(widthOf)) + across)),
     height: Math.ceil(lines.length * size * LINE_HEIGHT + down),
   };
   if (sizes.size > MOST_KNOWN) sizes.clear();
@@ -108,7 +83,9 @@ function sizeOf(branch: Branch, depth: number, look: Look): Size {
 const gapBelow = (depth: number) => (depth === 0 ? 26 : 9);
 
 /** Everything that is not folded away, with its place. A branch stands in the middle of what is below it. */
-export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBranch[] {
+export function layout(map: Mindmap, look: Look): PlacedBranch[] {
+  const { root, isFree, center } = map;
+  const tones = tonesOn(map);
   const placed: PlacedBranch[] = [];
   const heights = new Map<Branch, number>();
   const heightOf = (branch: Branch, depth: number): number => {
@@ -136,7 +113,7 @@ export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBra
       parentId: parent.branch.id,
       depth,
       side,
-      tone: branch.tone ?? parent.tone,
+      tone: tones.get(branch.id)!,
       x: side === 'right' ? edge : edge - size.width,
       y: middle - size.height / 2,
     };
@@ -183,7 +160,7 @@ export function layout({ root, isFree, center }: Mindmap, look: Look): PlacedBra
     parentId: null,
     depth: 0,
     side: 'right',
-    tone: 'gray',
+    tone: tones.get(root.id)!,
     x: x - size.width / 2,
     y: y - size.height / 2,
   };
@@ -349,17 +326,5 @@ export function curveBetween(from: PlacedBranch, to: PlacedBranch): BranchCurve 
     path: `M${start},${fromY} C${bend},${fromY} ${bend},${toY} ${end},${toY}`,
     x: (edge + end) / 2,
     y: from.depth === 0 ? (fromY + 3 * toY) / 4 : (fromY + toY) / 2,
-  };
-}
-
-/** What everything together needs. */
-export function boundsOf(placed: readonly PlacedBranch[]) {
-  const left = Math.min(...placed.map(({ x }) => x));
-  const top = Math.min(...placed.map(({ y }) => y));
-  return {
-    x: left,
-    y: top,
-    width: Math.max(...placed.map(({ x, width }) => x + width)) - left,
-    height: Math.max(...placed.map(({ y, height }) => y + height)) - top,
   };
 }

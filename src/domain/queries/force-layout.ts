@@ -1,6 +1,4 @@
-import type { BoardNode } from '../entities/board';
-
-type Box = Pick<BoardNode, 'x' | 'y' | 'width' | 'height'>;
+type Box = { x: number; y: number; width: number; height: number };
 
 export interface LayoutNode {
   id: string;
@@ -98,19 +96,6 @@ export function forceLayout(
   for (let pass = 0; pass < 80 && separate(bodies); pass++);
   freeWedged(bodies);
   return new Map(bodies.map((body) => [body.id, toBox(body)]));
-}
-
-/** Moves overlapping boxes apart and leaves everything else where it is. */
-export function separateBoxes(boxes: readonly Box[]): Box[] {
-  const bodies = boxes.map((box, index) =>
-    toBody(
-      { id: String(index), width: box.width, height: box.height },
-      (box.x + box.width / 2) / ASPECT,
-      box.y + box.height / 2,
-    ),
-  );
-  for (let pass = 0; pass < 200 && separate(bodies); pass++);
-  return bodies.map(toBox);
 }
 
 const toBody = (node: LayoutNode, x: number, y: number, radius: number | null = null): Body => ({
@@ -270,7 +255,7 @@ function separate(bodies: readonly Body[]): boolean {
 
 /** How far apart the places are that are tried for a box, in squeezed units. */
 const SEARCH_STEP = 12;
-/** Far more than the boxes of any board take up. Without room until there, a box stays where it is. */
+/** Far more than the boxes of any drawing take up. Without room until there, a box stays where it is. */
 const MAX_RINGS = 200;
 
 /**

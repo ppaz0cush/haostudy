@@ -1,6 +1,7 @@
 import type { ActivityStay, ActivityThing, ActivityType, AiJob } from '@/contract';
 import type { TakenBack, UndoDirection } from '@/data';
 import { sayAll } from '@/features/history';
+import type { Id } from '@/domain';
 import { areTexts, forSentence, titleOf } from './fields';
 import { sayCounts, totalOf } from './kinds';
 
@@ -31,9 +32,8 @@ export function nameOfDoer(job: Pick<AiJob, 'title' | 'actor'>): string {
 /** What has stayed, for a sentence. */
 function nameOfThing(thing: Pick<ActivityThing, 'type' | 'id' | 'title'>): string {
   const title = `“${shorten(titleOf(thing))}”`;
-  if (thing.type === 'document') return `the text of ${title}`;
+  if (thing.type === 'document') return `the page of ${title}`;
   if (thing.type === 'drawing') return `a drawing in ${title}`;
-  if (thing.type === 'node') return `the place of ${title}`;
   if (thing.type === 'setting') return `the setting ${title}`;
   return title;
 }
@@ -119,8 +119,29 @@ export function describeOutcome(
   }
   return {
     title: `${isUndo ? 'Undone' : 'Brought back'}: ${name}`,
-    description: sayDone(before, direction),
+    description: `${sayDone(before, direction)}${isUndo && before.deleted.concept ? PRIVATE_NOW : ''}`,
   };
+}
+/** Deleting has ended that, and nothing brings it back but he himself. */
+const PRIVATE_NOW =
+  ' Only you can read a concept that is back, also if it was shared before it was deleted.';
+
+/**
+ * Something that is back can be what was taken out before he has shared the page, and he is not looking at it now. Empty when nobody else can read anything of it. A job names only some of
+ * what it has changed, the most important first.
+ */
+export function sayWhoReads(
+  things: readonly ActivityThing[],
+  isShared: (conceptId: Id) => boolean,
+): string {
+  const concepts = things.flatMap((thing) => (thing.type === 'concept' ? thing : (thing.of ?? [])));
+  const shared = new Map(
+    concepts.flatMap(({ type, id, title }) =>
+      type === 'concept' && isShared(id) ? [[id, `“${shorten(title)}”`] as const] : [],
+    ),
+  );
+  if (shared.size === 0) return '';
+  return ` ${sayAll([...shared.values()])} ${shared.size === 1 ? 'is' : 'are'} shared: others see how ${shared.size === 1 ? 'it is' : 'they are'} now.`;
 }
 
 /** What has become of created, changed and deleted things, for one and for more. */

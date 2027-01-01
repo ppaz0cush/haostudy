@@ -1,12 +1,4 @@
-import {
-  BookText,
-  Check,
-  ChevronsUpDown,
-  Globe,
-  House,
-  NotebookPen,
-  type LucideIcon,
-} from 'lucide-react';
+import { Check, ChevronsUpDown, Globe, Leaf, SquareTerminal, type LucideIcon } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { TAB, type Tab } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
@@ -14,31 +6,25 @@ import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Kbd } from '@/shared/ui/Kbd';
 import { openPopover } from '@/shared/ui/overlays';
 import { Tooltip } from '@/shared/ui/Tooltip';
-import { switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
+import { OTHER_SPACE, switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
 
-const ORDER = ['main', 'draft', 'wiki', 'render'] as const;
+const ORDER = ['tech', 'life', 'render'] as const;
 /** Everything else looks the same in the workspaces, and what is in Render is public. So they have a color. */
-const TONES = { main: undefined, draft: 'amber', wiki: 'teal', render: 'purple' } as const;
+const TONES = { tech: 'blue', life: 'green', render: 'purple' } as const;
 const ICONS: Readonly<Record<Tab, LucideIcon>> = {
-  main: House,
-  draft: NotebookPen,
-  wiki: BookText,
+  tech: SquareTerminal,
+  life: Leaf,
   render: Globe,
 };
 const ABOUT: Readonly<Record<Tab, string>> = {
-  main: 'Everything you learn',
-  draft: 'Idea in life',
-  wiki: 'System design, with diagrams',
+  tech: 'What you learn and practice',
+  life: 'Everything outside of work',
   render: 'HTML pages with a public link',
 };
-/** The keys that lead to another one also lead back. */
-const KEYS = {
-  main: undefined,
-  draft: SHORTCUTS.switchWorkspace.keys,
-  wiki: SHORTCUTS.goWiki.keys,
-  render: SHORTCUTS.goRender.keys,
-} as const;
-const keysTo = (space: Tab) => (space === TAB ? undefined : (KEYS[space] ?? KEYS[TAB]));
+const keysTo = (space: Tab) => {
+  if (space === 'render') return TAB === 'render' ? undefined : SHORTCUTS.goRender.keys;
+  return space === OTHER_SPACE ? SHORTCUTS.switchWorkspace.keys : undefined;
+};
 
 /** Links, so that several workspaces can be open in tabs. */
 const follow = (event: MouseEvent, space: Tab, close: () => void) => {
@@ -93,8 +79,7 @@ function Tile({ space, className }: { space: Tab; className: string }) {
     <span
       data-tone={TONES[space]}
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-md',
-        space === 'main' ? 'bg-active text-fg-muted' : 'bg-tone-bg text-tone-fg',
+        'flex shrink-0 items-center justify-center rounded-md bg-tone-bg text-tone-fg',
         className,
       )}
     >

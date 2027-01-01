@@ -1,4 +1,5 @@
 import type { Production } from './production.ts';
+import { requireTables } from './same-tables.ts';
 import { AddressError } from './smoke-test.ts';
 import { tryMigrations, type MigrationFile } from './try-migrations.ts';
 
@@ -10,6 +11,8 @@ export interface Plan {
   /** For the name of the backup. */
   startedAt: Date;
   production: Production;
+  /** The database that the new version works with. */
+  databaseId: string;
   /** Fails when the published app does not work as it should. */
   checkServer: () => Promise<void>;
   /** Publishes the public address of Render, which belongs to another Worker, and looks whether it works. */
@@ -27,12 +30,31 @@ export async function release(plan: Plan): Promise<void> {
   const applied = await production.appliedMigrations();
   if (earlier && applied.length === 0) {
     throw new Error(
-      'The app was published before, but this database is empty. HAOSTUDY_DATABASE_ID probably names another one. Nothing was changed.',
+      'The app was published before, but this database is empty. Nothing was changed. Either HAOSTUDY_DATABASE_ID names the wrong one, or it is a new one that is not prepared yet: docs/deployment.md, "A new database".',
     );
   }
+  // Every version keeps the database that it was published with.
+  const before: VersionBefore | null = earlier
+    ? {
+        version: earlier,
+        data: compareDatabases(await production.databaseOf(earlier), plan.databaseId),
+      }
+    : null;
   const missing = findMissing(plan.migrations, applied);
   const waiting = missing.map(({ name }) => name);
   tell(earlier ? `Running until now: version ${earlier}` : 'This is the first release.');
+  if (before?.data === 'another') {
+    tell('It works with another database. After this release, its data is not shown any more.');
+    await requireTables(
+      production,
+      plan.migrations.filter(({ name }) => applied.includes(name)),
+    );
+    if ((await production.readRows('credentials')).length === 0) {
+      throw new Error(
+        'The new database has no password, so nobody could sign in. Nothing was changed. Prepare it first: docs/deployment.md, "A new database".',
+      );
+    }
+  }
 
   let bookmark: string | null = null;
   if (applied.length > 0) {
@@ -68,7 +90,7 @@ export async function release(plan: Plan): Promise<void> {
         ? `The new version was not published${earlier ? ', and the app runs as before' : ''}. ${
             waiting.length > 0 ? 'The migrations stay: earlier versions can work with them. ' : ''
           }Start the release again when the cause is fixed.`
-        : describeWayBack(earlier, bookmark),
+        : describeWayBack(before, bookmark),
   );
   tell(
     `Published: commit ${commit}${startUpTime ? `, whose server starts in ${startUpTime}` : ''}`,
@@ -77,7 +99,7 @@ export async function release(plan: Plan): Promise<void> {
   await orExplain(plan.checkServer(), async (error) =>
     error instanceof AddressError
       ? 'The new version is published, and only its address is unknown. When the secret HAOSTUDY_URL is right, start the release again.'
-      : describeWayBack(earlier, bookmark),
+      : describeWayBack(before, bookmark),
   );
   tell('The published app works as it should.');
 
@@ -95,7 +117,7 @@ function findMissing(known: readonly MigrationFile[], applied: readonly string[]
   const unknown = applied.filter((name) => !known.some((file) => file.name === name));
   if (unknown.length > 0) {
     throw new Error(
-      `This commit is older than the production database, which already has ${unknown.join(', ')}. Nothing was changed. To go back to an earlier version of the app, see docs/deployment.md, "Going back"`,
+      `This commit does not know the production database, which already has ${unknown.join(', ')}. Nothing was changed. Either the commit is an older one: docs/deployment.md, "Going back". Or it needs a new database, and HAOSTUDY_DATABASE_ID still names the one from before: "A new database" there.`,
     );
   }
   return known.filter(({ name }) => !applied.includes(name));
@@ -118,14 +140,30 @@ function describeMigrations(
   return `${failed} failed, and nothing of it was applied.${before} ${app} What to do: docs/deployment.md, "When a migration fails".`;
 }
 
-function describeWayBack(earlier: string | null, bookmark: string | null): string {
-  if (!earlier) {
+interface VersionBefore {
+  version: string;
+  /** Whether it works with the same database as the new one. */
+  data: 'same' | 'another' | 'unknown';
+}
+
+const compareDatabases = (before: string | null, now: string): VersionBefore['data'] =>
+  before === null ? 'unknown' : before === now ? 'same' : 'another';
+
+function describeWayBack(before: VersionBefore | null, bookmark: string | null): string {
+  if (!before) {
     return 'The app is published for the first time, so there is no earlier version to go back to. Start the release again when the cause is fixed.';
   }
+  const { version, data } = before;
   return [
-    'The new version is published, but something is wrong. To go back to the version before, which does not touch your data:',
-    `  In the Cloudflare dashboard: Workers & Pages, haostudy, Deployments, version ${earlier}, Rollback`,
-    `  Or on a computer: npx wrangler rollback ${earlier} --name haostudy`,
+    ...(data === 'same'
+      ? [
+          'The new version is published, but something is wrong. To go back to the version before, which does not touch your data:',
+        ]
+      : [
+          `The new version is published, but something is wrong. Correct the cause and start the release again. DO NOT simply go back: the version before ${data === 'another' ? 'works' : 'may work'} with another database. It would show the old data then, and nothing that was written since the new version. If that database was deleted, it would not work at all. Only when this is what the user wants (docs/deployment.md, "A new database"):`,
+        ]),
+    `  In the Cloudflare dashboard: Workers & Pages, haostudy, Deployments, version ${version}, Rollback`,
+    `  Or on a computer: npx wrangler rollback ${version} --name haostudy`,
     ...(bookmark
       ? [
           `Only when the data itself is damaged, the database can go back to its state before the release (${bookmark}). That removes everything saved since. See docs/deployment.md, "Going back".`,

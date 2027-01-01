@@ -3,9 +3,6 @@ import { useLocation } from 'react-router';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { closeHistory, useOpenHistory } from './history-session';
 
-const BoardHistoryDialog = lazy(() =>
-  import('./pages').then((module) => ({ default: module.BoardHistoryDialog })),
-);
 const HistoryDialog = lazy(() =>
   import('./pages').then((module) => ({ default: module.HistoryDialog })),
 );
@@ -17,17 +14,13 @@ export function HistoryHost() {
 
 /** Closes with the page that it was opened on. */
 function OpenHistory() {
-  const owner = useOpenHistory((state) => state.owner);
+  const conceptId = useOpenHistory((state) => state.conceptId);
   useEffect(() => closeHistory, []);
-  if (!owner) return null;
+  if (!conceptId) return null;
   return (
     <ErrorBoundary inDialog onClose={closeHistory}>
       <Suspense>
-        {owner.collection === 'boards' ? (
-          <BoardHistoryDialog key={owner.id} id={owner.id} />
-        ) : (
-          <HistoryDialog key={owner.id} owner={owner} />
-        )}
+        <HistoryDialog key={conceptId} conceptId={conceptId} />
       </Suspense>
     </ErrorBoundary>
   );

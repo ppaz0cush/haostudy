@@ -1,35 +1,30 @@
 import {
-  addConceptToBoard,
-  beginAttempt,
-  correctReview,
-  createBoard,
+  correctResult,
   createConcept,
-  createFrame,
-  createQuestion,
+  createField,
+  createFolder,
   createRelationship,
-  createSubpage,
+  createRelationshipType,
+  createTableView,
   createTopic,
-  deleteAttempts,
-  deleteBoard,
-  drawingOf,
   deleteConcepts,
-  deleteFrames,
-  deleteQuestions,
+  deleteField,
+  deleteFolder,
   deleteRelationships,
-  deleteSubpage,
+  deleteRelationshipType,
+  deleteTableView,
   deleteTopic,
-  moveSubpage,
-  putOnSubpages,
-  rateAttempt,
-  recordReview,
-  removeNodesFromBoard,
-  SUBPAGE_SCOPES,
-  updateBoardNodes,
+  moveFolder,
+  moveTableView,
+  moveTopic,
+  RATINGS,
+  recordResult,
+  setValue,
   updateConcepts,
-  updateFrames,
-  updateQuestions,
+  updateField,
   updateRelationship,
-  type Confidence,
+  updateRelationshipType,
+  type Rating,
   type Tx,
 } from '@/domain';
 import type { Random } from './random';
@@ -40,25 +35,14 @@ const FEW = 5;
 
 export const pickConcept = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).concepts.slice(0, FEW));
-export const pickQuestion = ({ random }: World, { app }: OpenTab) =>
-  random.pick(listsOf(app).questions.slice(0, FEW));
-/** Only those that are not finished, because the user can only write in these. */
-export const pickAttempt = ({ random }: World, { app }: OpenTab) =>
-  random.pick(
-    listsOf(app)
-      .attempts.filter(({ reviewId }) => !reviewId)
-      .slice(0, 3),
-  );
-const pickBoard = ({ random }: World, { app }: OpenTab) =>
-  random.pick(listsOf(app).boards.slice(0, 3));
 const pickTopic = ({ random }: World, { app }: OpenTab) =>
   random.pick(listsOf(app).topics.slice(0, 3));
+const pickFolder = ({ random }: World, { app }: OpenTab) =>
+  random.pick(listsOf(app).folders.slice(0, FEW));
+const pickTableView = ({ random }: World, { app }: OpenTab) =>
+  random.pick(listsOf(app).tableViews.slice(0, FEW));
 
-const pickSubpage = ({ random }: World, { app }: OpenTab) =>
-  random.pick(listsOf(app).subpages.slice(0, FEW));
-
-const placeOn = ({ below }: Random) => ({ x: below(500), y: below(500) });
-export const pickConfidence = ({ below }: Random) => (1 + below(5)) as Confidence;
+export const pickRating = (random: Random): Rating => random.pick(RATINGS)!;
 
 const change = (
   world: World,
@@ -80,66 +64,73 @@ export function addConcept(world: World, tab: OpenTab): void {
   );
 }
 
-export function addQuestion(world: World, tab: OpenTab): void {
-  const concept = pickConcept(world, tab);
-  const draft = {
-    title: world.words.invent('title'),
-    note: world.random.chance(0.5) ? world.words.invent('note') : '',
-    conceptIds: concept ? [concept.id] : [],
-  };
-  change(world, tab, 'creates a question', 'replaces', (tx) => createQuestion(tx, draft));
-}
-
 export function addTopic(world: World, tab: OpenTab): void {
+  const above = world.random.chance(0.5) ? pickTopic(world, tab) : undefined;
   const name = world.words.invent('topic');
-  change(world, tab, 'creates a topic', 'replaces', (tx) => createTopic(tx, { name }));
-}
-
-export function addSubpage(world: World, tab: OpenTab): void {
-  const parent = pickSubpage(world, tab);
-  const isInside = parent?.parentId === null && world.random.chance(0.6);
-  const place = isInside
-    ? { scope: parent.scope, parentId: parent.id }
-    : { scope: world.random.pick(SUBPAGE_SCOPES)!, parentId: null };
-  const name = world.words.invent('subpage');
-  change(world, tab, 'creates a subpage', 'replaces', (tx) =>
-    createSubpage(tx, { name, ...place }),
+  change(world, tab, 'creates a topic', 'replaces', (tx) =>
+    createTopic(tx, { name, parentId: above?.id ?? null }),
   );
 }
 
-export function moveAnySubpage(world: World, tab: OpenTab): void {
-  const [subpage, parent] = [pickSubpage(world, tab), pickSubpage(world, tab)];
-  if (!subpage) return;
-  const parentId = parent && parent.id !== subpage.id ? parent.id : null;
-  change(world, tab, `moves ${subpage.id} into ${parentId}`, 'replaces', (tx) =>
-    moveSubpage(tx, subpage.id, parentId),
+export function moveAnyTopic(world: World, tab: OpenTab): void {
+  const [topic, above] = [pickTopic(world, tab), pickTopic(world, tab)];
+  if (!topic) return;
+  const parentId = above && above.id !== topic.id ? above.id : null;
+  change(world, tab, `moves ${topic.id} into ${parentId}`, 'replaces', (tx) =>
+    moveTopic(tx, topic.id, parentId),
   );
 }
 
-export function putOnSubpage(world: World, tab: OpenTab): void {
-  const subpage = pickSubpage(world, tab);
-  if (!subpage) return;
-  const { scope } = subpage;
-  const pick = { concepts: pickConcept, questions: pickQuestion, boards: pickBoard }[scope];
-  const record = pick(world, tab);
-  if (!record) return;
-  const isOn = record.subpageIds.includes(subpage.id);
-  const patch = isOn ? { remove: [subpage.id] } : { add: [subpage.id] };
-  const label = `${isOn ? 'takes' : 'puts'} ${record.id} ${isOn ? 'off' : 'on'} ${subpage.id}`;
-  change(world, tab, label, 'replaces', (tx) => putOnSubpages(tx, scope, [record.id], patch));
+export function removeTopic(world: World, tab: OpenTab): void {
+  const topic = pickTopic(world, tab);
+  if (!topic) return;
+  change(world, tab, `deletes ${topic.id}`, 'deletes', (tx) => deleteTopic(tx, topic.id));
 }
 
-export function removeSubpage(world: World, tab: OpenTab): void {
-  const subpage = pickSubpage(world, tab);
-  if (!subpage) return;
-  change(world, tab, `deletes ${subpage.id}`, 'deletes', (tx) => deleteSubpage(tx, subpage.id));
+export function addFolder(world: World, tab: OpenTab): void {
+  const parent = world.random.chance(0.6) ? pickFolder(world, tab) : undefined;
+  const name = world.words.invent('folder');
+  change(world, tab, 'creates a folder', 'replaces', (tx) =>
+    createFolder(tx, { name, parentId: parent?.id ?? null }),
+  );
 }
 
-export function addBoard(world: World, tab: OpenTab): void {
-  const concept = pickConcept(world, tab);
-  const name = world.words.invent('board');
-  const places = new Map(concept ? [[concept.id, placeOn(world.random)]] : []);
-  change(world, tab, 'creates a board', 'replaces', (tx) => createBoard(tx, { name }, places));
+export function moveAnyFolder(world: World, tab: OpenTab): void {
+  const [folder, parent] = [pickFolder(world, tab), pickFolder(world, tab)];
+  if (!folder) return;
+  const parentId = parent && parent.id !== folder.id ? parent.id : null;
+  change(world, tab, `moves ${folder.id} into ${parentId}`, 'replaces', (tx) =>
+    moveFolder(tx, folder.id, parentId),
+  );
+}
+
+export function removeFolder(world: World, tab: OpenTab): void {
+  const folder = pickFolder(world, tab);
+  if (!folder) return;
+  change(world, tab, `deletes ${folder.id}`, 'deletes', (tx) => deleteFolder(tx, folder.id));
+}
+
+export function addTableView(world: World, tab: OpenTab): void {
+  const folder = pickFolder(world, tab);
+  if (!folder) return;
+  const name = world.words.invent('table view');
+  change(world, tab, 'creates a table view', 'replaces', (tx) =>
+    createTableView(tx, { folderId: folder.id, name }),
+  );
+}
+
+export function moveAnyTableView(world: World, tab: OpenTab): void {
+  const [view, folder] = [pickTableView(world, tab), pickFolder(world, tab)];
+  if (!view || !folder) return;
+  change(world, tab, `moves ${view.id} into ${folder.id}`, 'replaces', (tx) =>
+    moveTableView(tx, view.id, folder.id),
+  );
+}
+
+export function removeTableView(world: World, tab: OpenTab): void {
+  const view = pickTableView(world, tab);
+  if (!view) return;
+  change(world, tab, `deletes ${view.id}`, 'deletes', (tx) => deleteTableView(tx, view.id));
 }
 
 export function editConcept(world: World, tab: OpenTab): void {
@@ -151,27 +142,14 @@ export function editConcept(world: World, tab: OpenTab): void {
     .map(({ id }) => id);
   const patch = random.pick([
     { title: words.invent('title') },
-    { description: words.invent('description') },
+    // The last one is the name of whoever was first.
+    { otherNames: [...concept.otherNames, words.invent('other'), 'K8s'] },
+    { missed: words.invent('missed') },
     { status: 'solid' as const },
     { topicIds },
   ])!;
   const label = `changes ${Object.keys(patch).join()} of ${concept.id}`;
   change(world, tab, label, 'replaces', (tx) => updateConcepts(tx, [concept.id], patch));
-}
-
-export function editQuestion(world: World, tab: OpenTab): void {
-  const question = pickQuestion(world, tab);
-  if (!question) return;
-  const { words, random } = world;
-  const concept = pickConcept(world, tab);
-  const patch = random.pick([
-    { title: words.invent('title') },
-    { note: words.invent('note') },
-    { priority: 'high' as const },
-    { conceptIds: concept ? [concept.id] : [] },
-  ])!;
-  const label = `changes ${Object.keys(patch).join()} of ${question.id}`;
-  change(world, tab, label, 'replaces', (tx) => updateQuestions(tx, [question.id], patch));
 }
 
 export function removeConcept(world: World, tab: OpenTab): void {
@@ -180,158 +158,112 @@ export function removeConcept(world: World, tab: OpenTab): void {
   change(world, tab, `deletes ${concept.id}`, 'deletes', (tx) => deleteConcepts(tx, [concept.id]));
 }
 
-export function removeQuestion(world: World, tab: OpenTab): void {
-  const question = pickQuestion(world, tab);
-  if (!question) return;
-  change(world, tab, `deletes ${question.id}`, 'deletes', (tx) =>
-    deleteQuestions(tx, [question.id]),
-  );
-}
-
-export function removeTopic(world: World, tab: OpenTab): void {
-  const topic = pickTopic(world, tab);
-  if (!topic) return;
-  change(world, tab, `deletes ${topic.id}`, 'deletes', (tx) => deleteTopic(tx, topic.id));
-}
-
-export function removeBoard(world: World, tab: OpenTab): void {
-  const board = pickBoard(world, tab);
-  if (!board) return;
-  change(world, tab, `deletes ${board.id}`, 'deletes', (tx) => deleteBoard(tx, board.id));
-}
-
-export function connectConcepts(world: World, tab: OpenTab): void {
+export function drawLine(world: World, tab: OpenTab): void {
   const source = pickConcept(world, tab);
   const others = listsOf(tab.app).concepts.filter(({ id }) => id !== source?.id);
   const target = world.random.pick(others.slice(0, FEW));
   if (!source || !target) return;
-  const label = world.random.chance(0.4) ? world.words.invent('connection') : '';
-  change(world, tab, `connects ${source.id} with ${target.id}`, 'replaces', (tx) =>
-    createRelationship(tx, { sourceId: source.id, targetId: target.id, label }),
+  const label = world.random.chance(0.4) ? world.words.invent('line') : '';
+  const note = world.random.chance(0.2) ? world.words.invent('note') : '';
+  const typeId = world.random.pick(ownKinds(tab))?.id;
+  change(world, tab, `draws a line from ${source.id} to ${target.id}`, 'replaces', (tx) =>
+    createRelationship(tx, {
+      sourceId: source.id,
+      targetId: target.id,
+      label,
+      note,
+      ...(typeId && { typeId }),
+    }),
   );
 }
 
-export function editConnection(world: World, tab: OpenTab): void {
-  const connection = world.random.pick(listsOf(tab.app).relationships);
-  if (!connection) return;
-  const label = world.words.invent('connection');
-  change(world, tab, `names the connection ${connection.id}`, 'replaces', (tx) =>
-    updateRelationship(tx, connection.id, { label }),
+export function editLine(world: World, tab: OpenTab): void {
+  const line = world.random.pick(listsOf(tab.app).relationships);
+  if (!line) return;
+  const label = world.words.invent('line');
+  change(world, tab, `names the line ${line.id}`, 'replaces', (tx) =>
+    updateRelationship(tx, line.id, { label }),
   );
 }
 
-export function removeConnection(world: World, tab: OpenTab): void {
-  const connection = world.random.pick(listsOf(tab.app).relationships);
-  if (!connection) return;
-  change(world, tab, `deletes the connection ${connection.id}`, 'deletes', (tx) =>
-    deleteRelationships(tx, [connection.id]),
+export function removeLine(world: World, tab: OpenTab): void {
+  const line = world.random.pick(listsOf(tab.app).relationships);
+  if (!line) return;
+  change(world, tab, `deletes the line ${line.id}`, 'deletes', (tx) =>
+    deleteRelationships(tx, [line.id]),
   );
 }
 
-export function placeConcept(world: World, tab: OpenTab): void {
-  const board = pickBoard(world, tab);
+const ownKinds = ({ app }: OpenTab) =>
+  listsOf(app).relationshipTypes.filter(({ name }) => name.startsWith('«'));
+
+/** A kind of line of his own: a new one, or one that is renamed or deleted. */
+export function changeKinds(world: World, tab: OpenTab): void {
+  const { random, words } = world;
+  const kind = random.pick(ownKinds(tab));
+  if (!kind || random.chance(0.4)) {
+    const name = words.invent('kind');
+    change(world, tab, 'creates a kind of line', 'replaces', (tx) =>
+      createRelationshipType(tx, { name }),
+    );
+  } else if (random.chance(0.5)) {
+    const name = words.invent('kind');
+    change(world, tab, `renames the kind ${kind.id}`, 'replaces', (tx) =>
+      updateRelationshipType(tx, kind.id, { name, inverseName: name }),
+    );
+  } else {
+    change(world, tab, `deletes the kind ${kind.id}`, 'deletes', (tx) =>
+      deleteRelationshipType(tx, kind.id),
+    );
+  }
+}
+
+const ownFields = ({ app }: OpenTab) => listsOf(app).fields.filter(({ holds }) => holds === 'text');
+
+/** A field of his own, which holds text: a new one, or one that is renamed or deleted. */
+export function changeFields(world: World, tab: OpenTab): void {
+  const { random, words } = world;
+  const field = random.pick(ownFields(tab));
+  if (!field || random.chance(0.4)) {
+    const name = words.invent('field');
+    change(world, tab, 'creates a field', 'replaces', (tx) =>
+      createField(tx, { name, holds: 'text' }),
+    );
+  } else if (random.chance(0.5)) {
+    const name = words.invent('field');
+    change(world, tab, `renames the field ${field.id}`, 'replaces', (tx) =>
+      updateField(tx, field.id, { name }),
+    );
+  } else {
+    change(world, tab, `deletes the field ${field.id}`, 'deletes', (tx) =>
+      deleteField(tx, field.id),
+    );
+  }
+}
+
+export function writeInField(world: World, tab: OpenTab): void {
+  const [concept, field] = [pickConcept(world, tab), world.random.pick(ownFields(tab))];
+  if (!concept || !field) return;
+  const value = world.words.invent('value');
+  change(world, tab, `writes in ${field.id} of ${concept.id}`, 'replaces', (tx) =>
+    setValue(tx, [concept.id], field.id, value),
+  );
+}
+
+export function practice(world: World, tab: OpenTab): void {
   const concept = pickConcept(world, tab);
-  if (!board || drawingOf(board) || !concept) return;
-  const place = placeOn(world.random);
-  change(world, tab, `puts ${concept.id} on ${board.id}`, 'replaces', (tx) =>
-    addConceptToBoard(tx, board.id, concept.id, place),
+  if (!concept) return;
+  const rating = pickRating(world.random);
+  change(world, tab, `practices ${concept.id}`, 'replaces', (tx) =>
+    recordResult(tx, concept.id, rating),
   );
 }
 
-const pickNode = (world: World, tab: OpenTab) => world.random.pick(listsOf(tab.app).boardNodes);
-
-export function moveNode(world: World, tab: OpenTab): void {
-  const node = pickNode(world, tab);
-  if (!node) return;
-  const patch = { id: node.id, ...placeOn(world.random) };
-  change(world, tab, `moves ${node.id}`, 'replaces', (tx) =>
-    updateBoardNodes(tx, node.boardId, [patch]),
-  );
-}
-
-export function removeNode(world: World, tab: OpenTab): void {
-  const node = pickNode(world, tab);
-  if (!node) return;
-  change(world, tab, `takes ${node.id} from its board`, 'deletes', (tx) =>
-    removeNodesFromBoard(tx, node.boardId, [node.id]),
-  );
-}
-
-export function drawFrame(world: World, tab: OpenTab): void {
-  const board = pickBoard(world, tab);
-  if (!board) return;
-  const title = world.words.invent('frame');
-  const look = { title, color: 'blue' as const, width: 400, height: 300 };
-  const place = placeOn(world.random);
-  change(world, tab, `draws a frame on ${board.id}`, 'replaces', (tx) =>
-    createFrame(tx, board.id, { ...look, ...place }),
-  );
-}
-
-const pickFrame = (world: World, tab: OpenTab) =>
-  world.random.pick(listsOf(tab.app).boardFrames.slice(0, FEW));
-
-/** Moves it with everything in it, or makes it larger. */
-export function changeFrame(world: World, tab: OpenTab): void {
-  const frame = pickFrame(world, tab);
-  if (!frame) return;
-  const size = world.random.below(2) > 0 ? { width: frame.width + 100 } : {};
-  const patch = { id: frame.id, ...placeOn(world.random), ...size };
-  change(world, tab, `changes ${frame.id}`, 'replaces', (tx) =>
-    updateFrames(tx, frame.boardId, [patch]),
-  );
-}
-
-export function removeFrame(world: World, tab: OpenTab): void {
-  const frame = pickFrame(world, tab);
-  if (!frame) return;
-  change(world, tab, `takes ${frame.id} away`, 'deletes', (tx) =>
-    deleteFrames(tx, frame.boardId, [frame.id]),
-  );
-}
-
-export function reviewQuestion(world: World, tab: OpenTab): void {
-  const question = pickQuestion(world, tab);
-  if (!question) return;
-  const confidence = pickConfidence(world.random);
-  change(world, tab, `practices ${question.id}`, 'replaces', (tx) =>
-    recordReview(tx, question.id, confidence),
-  );
-}
-
-export function correctAnyReview(world: World, tab: OpenTab): void {
-  const review = world.random.pick(listsOf(tab.app).questionReviews);
-  if (!review) return;
-  const confidence = pickConfidence(world.random);
-  change(world, tab, `corrects ${review.id}`, 'replaces', (tx) =>
-    correctReview(tx, review.id, confidence, { atAnyTime: true }),
-  );
-}
-
-/** Begins to answer a question as in the interview. */
-export function attemptQuestion(world: World, tab: OpenTab): void {
-  const question = pickQuestion(world, tab);
-  if (!question) return;
-  world.act(tab, `attempts ${question.id}`, 'replaces', () =>
-    tab.app.transact({ label: 'Begin', undoable: false }, (tx) =>
-      beginAttempt(tx, { questionId: question.id, plannedMinutes: 45 }),
-    ),
-  );
-}
-
-export function finishAttempt(world: World, tab: OpenTab): void {
-  const attempt = pickAttempt(world, tab);
-  if (!attempt) return;
-  const confidence = pickConfidence(world.random);
-  change(world, tab, `rates ${attempt.id}`, 'replaces', (tx) =>
-    rateAttempt(tx, attempt.id, confidence),
-  );
-}
-
-export function throwAwayAttempt(world: World, tab: OpenTab): void {
-  const attempt = pickAttempt(world, tab);
-  if (!attempt) return;
-  change(world, tab, `throws ${attempt.id} away`, 'deletes', (tx) =>
-    deleteAttempts(tx, [attempt.id]),
+export function correctAnyResult(world: World, tab: OpenTab): void {
+  const result = world.random.pick(listsOf(tab.app).practiceResults);
+  if (!result) return;
+  const rating = pickRating(world.random);
+  change(world, tab, `corrects ${result.id}`, 'replaces', (tx) =>
+    correctResult(tx, result.id, rating),
   );
 }

@@ -9,19 +9,18 @@ import { getGraphTool } from './graph';
 import { getHistoryTool } from './history';
 import { listRecordsTool } from './list-records';
 import { getOverviewTool } from './overview';
-import { readTextTool } from './read-text';
 import { previewDeletionTool } from './preview-deletion';
+import { readTextTool } from './read-text';
 import { recordPracticeTool } from './record-practice';
+import { deleteRenderPageTool, listRenderPagesTool, saveRenderPageTool } from './render-pages';
 import { restoreTool } from './restore';
-import { saveBoardTool } from './save-board';
 import { saveConceptsTool } from './save-concepts';
-import { saveConnectionKindTool } from './save-connection-kind';
-import { saveQuestionsTool } from './save-questions';
-import { saveSearchTemplateTool } from './save-search-template';
-import { saveSubpageTool } from './save-subpage';
-import { saveTemplateTool } from './save-template';
+import { saveFieldTool } from './save-field';
+import { saveFolderTool } from './save-folder';
+import { saveLineKindTool } from './save-line-kind';
+import { saveLinesTool } from './save-lines';
+import { saveTableViewTool } from './save-table-view';
 import { saveTopicTool } from './save-topic';
-import { saveViewTool } from './save-view';
 import { searchTool } from './search';
 import { getSettingsTool } from './settings';
 import { listTrashTool } from './trash';
@@ -40,21 +39,22 @@ export const TOOLS: readonly Tool[] = [
   listTrashTool,
   previewDeletionTool,
   getSettingsTool,
+  listRenderPagesTool,
 
   saveConceptsTool,
   editTextTool,
-  saveQuestionsTool,
-  saveBoardTool,
+  saveLinesTool,
   saveTopicTool,
-  saveSubpageTool,
-  saveConnectionKindTool,
-  saveViewTool,
-  saveTemplateTool,
-  saveSearchTemplateTool,
+  saveFieldTool,
+  saveLineKindTool,
+  saveFolderTool,
+  saveTableViewTool,
   recordPracticeTool,
   uploadFileTool,
   changeSettingsTool,
   deleteRecordsTool,
+  saveRenderPageTool,
+  deleteRenderPageTool,
   restoreTool,
   listAiActivityTool,
   undoAiJobTool,

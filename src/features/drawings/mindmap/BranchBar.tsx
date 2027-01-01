@@ -1,19 +1,17 @@
-import { Link2, Network, Pencil, Plus, Spline, Unlink } from 'lucide-react';
-import { useEntities } from '@/data';
-import { isSameName, type Branch } from '@/domain';
+import { Network, Palette, Pencil, Spline } from 'lucide-react';
+import type { Branch } from '@/domain';
 import { Button, IconButton } from '@/shared/ui/Button';
-import type { MapSupport } from '../engine';
+import { openMenu } from '@/shared/ui/overlays';
+import { ConceptButtons } from '../nodes/ConceptButtons';
 import type { MapEditing } from './editing';
 import type { Target } from './knowledge';
-import type { BranchCommands } from './map-menus';
+import { colorMenu, type BranchCommands } from './map-menus';
 
 interface BranchBarProps {
   branch: Branch;
   target: Target | null;
   editing: MapEditing;
   commands: BranchCommands;
-  support: MapSupport | undefined;
-  onCreated: (link: string) => void;
   /** The button is gone after the click, and the keys are for the map again. */
   onDone: () => void;
 }
@@ -23,34 +21,25 @@ export function BranchBar({
   branch,
   target,
   editing,
-  commands: { open, link, related },
-  support,
-  onCreated,
+  commands: { link, related, note },
   onDone,
 }: BranchBarProps) {
   return (
     <>
-      {open ? (
-        <>
-          <Button size="sm" variant="ghost" className="min-w-0 shrink" onClick={open}>
-            <span className="max-w-56 truncate">
-              {target ? (target.title ?? `This ${target.type} no longer exists`) : branch.link}
-            </span>
-          </Button>
-          <IconButton
-            size="sm"
-            icon={Unlink}
-            label="Remove link"
-            onClick={() => {
-              editing.unlink(branch.id);
-              onDone();
-            }}
-          />
-        </>
-      ) : (
-        support &&
-        link && <LinkButtons branch={branch} support={support} link={link} onCreated={onCreated} />
-      )}
+      <ConceptButtons
+        words={branch.text}
+        conceptId={target && target.title !== null ? target.id : null}
+        isPointing={branch.link !== undefined}
+        hasNote={branch.note !== undefined}
+        onPoint={link}
+        onTakeOff={() => {
+          editing.unlink(branch.id);
+          onDone();
+        }}
+        onNote={note}
+        // A letter alone is written on the branch.
+        noteKey="alt+n"
+      />
       {related && (
         <Button
           size="sm"
@@ -76,52 +65,22 @@ export function BranchBar({
       </Button>
       <IconButton
         size="sm"
+        icon={Palette}
+        label="Color"
+        onClick={({ currentTarget }) => {
+          // The menu gives the keys back to where they are now, and the next Tab is for the map.
+          onDone();
+          const [{ items }, ...below] = colorMenu(editing, branch.id);
+          openMenu(currentTarget, [...items, ...below]);
+        }}
+      />
+      <IconButton
+        size="sm"
         icon={Pencil}
         label="Edit words"
         shortcut="f2"
         onClick={() => editing.write(branch.id)}
       />
-    </>
-  );
-}
-
-function LinkButtons({
-  branch,
-  support,
-  link,
-  onCreated,
-}: Pick<BranchBarProps, 'branch' | 'onCreated'> & {
-  support: MapSupport;
-  link: NonNullable<BranchCommands['link']>;
-}) {
-  const words = branch.text.trim();
-  const existing = useEntities(({ concepts }) =>
-    words
-      ? [...concepts.values()].find(
-          ({ title, archivedAt }) => archivedAt === null && isSameName(title, words),
-        )
-      : undefined,
-  );
-  return (
-    <>
-      {!existing && words && (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          onClick={() => onCreated(support.createConcept(words))}
-        >
-          Create concept
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={Link2}
-        onClick={({ currentTarget }) => link(currentTarget)}
-      >
-        Lead to…
-      </Button>
     </>
   );
 }

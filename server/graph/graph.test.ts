@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { RecordChange, WireRecords } from '@/contract';
+import type { RecordChange } from '@/contract';
 import {
   buildAdjacency,
   connectionsOf,
@@ -8,6 +8,7 @@ import {
   type Id,
   type Relationship,
 } from '@/domain';
+import { concept, kind } from '../testing/records';
 import { startProgram, type Program } from '../testing/program';
 import type { Graph } from './schema';
 
@@ -22,63 +23,33 @@ const upTo = (limit: number) => {
   return seed % limit;
 };
 
-const concepts = Array.from({ length: 60 }, (_, index): WireRecords['concepts'] => ({
-  id: `cpt_${String(index).padStart(2, '0')}`,
-  title: `Concept ${index}`,
-  description: '',
-  topicIds: [],
-  subpageIds: [],
-  status: 'new',
-  priority: 'medium',
-  documentId: null,
-  datesSetAt: null,
-  archivedAt: index % 9 === 8 ? T : null,
-  ...dates,
-}));
+const ids = Array.from({ length: 60 }, (_, index) => `cpt_${String(index).padStart(2, '0')}`);
 const relationships: Relationship[] = Array.from({ length: 90 }, (_, index) => {
   const source = upTo(60);
   return {
     id: `rel_${index}`,
-    sourceId: concepts[source]!.id,
-    targetId: concepts[(source + 1 + upTo(59)) % 60]!.id,
+    sourceId: ids[source]!,
+    targetId: ids[(source + 1 + upTo(59)) % 60]!,
     typeId: KINDS[upTo(2)]!,
     directed: upTo(3) > 0,
     label: `says ${index}`,
+    note: '',
     ...dates,
   };
 });
-const ATTACHED = ['cpt_03', 'cpt_08', 'cpt_20'];
-
 const records: RecordChange[] = [
-  ...KINDS.map((id, order): RecordChange => ({
-    table: 'relationshipTypes',
-    id,
-    value: {
-      id,
-      name: id,
-      inverseName: id,
-      directed: true,
-      color: 'gray',
-      line: 'solid',
-      order,
-      ...dates,
-    },
-  })),
-  ...concepts.map((value): RecordChange => ({ table: 'concepts', id: value.id, value })),
+  ...KINDS.map(kind),
+  ...ids.map((id) => concept(id)),
   ...relationships.map((value): RecordChange => ({ table: 'relationships', id: value.id, value })),
 ];
 
 let program: Program;
-let question: Id;
 beforeAll(async () => {
   program = await startProgram();
   await program.store(records);
-  question = await program.create('/questions', { title: 'Why?', conceptIds: ATTACHED });
 });
 
 const adjacency = buildAdjacency(relationships);
-const archived = new Set(concepts.filter(({ archivedAt }) => archivedAt).map(({ id }) => id));
-const isVisible = (id: Id) => !archived.has(id);
 
 describe.each([1, 2, 3, 4])('with %i steps', (depth) => {
   describe.each<Direction>(['any', 'outgoing', 'incoming'])('%s', (direction) => {
@@ -86,18 +57,11 @@ describe.each([1, 2, 3, 4])('with %i steps', (depth) => {
       ['all kinds', undefined],
       ['one kind', ['rlt_uses']],
     ])('finds what the app shows: %s', async (_, kindIds) => {
-      const options = { direction, isVisible, ...(kindIds && { typeIds: kindIds }) };
+      const options = { direction, ...(kindIds && { typeIds: kindIds }) };
       const query = `depth=${depth}&direction=${direction}${kindIds ? `&kindIds=${kindIds[0]}` : ''}`;
-      for (const centerId of ['cpt_00', 'cpt_11', question]) {
-        const isQuestion = centerId === question;
-        const { distances } = exploreFrom(adjacency, {
-          centerId,
-          depth,
-          ...options,
-          ...(isQuestion && { attachedIds: ATTACHED }),
-        });
+      for (const centerId of ['cpt_00', 'cpt_11']) {
+        const { distances } = exploreFrom(adjacency, { centerId, depth, ...options });
         const expected = new Map(distances);
-        if (isQuestion) expected.delete(question);
 
         const all = await program.ask<Graph>('GET', `/graph?of=${centerId}&limit=200&${query}`);
         expect(new Map(all.concepts.map(({ id, steps }) => [id, steps]))).toEqual(expected);
@@ -127,18 +91,18 @@ describe.each([1, 2, 3, 4])('with %i steps', (depth) => {
   });
 });
 
-it('has the connections between everything it found', async () => {
+it('has the lines between everything it found', async () => {
   const graph = await program.ask<Graph>('GET', `/graph?of=cpt_00&depth=2&limit=200`);
   const found = new Set(graph.concepts.map(({ id }) => id));
   const expected = relationships.filter(
     ({ sourceId, targetId }) => found.has(sourceId) && found.has(targetId),
   );
-  expect(graph.connections.map(({ says }) => says).toSorted()).toEqual(
+  expect(graph.lines.map(({ says }) => says).toSorted()).toEqual(
     expected.map(({ label }) => label).toSorted(),
   );
 });
 
 it('begins with something that exists', async () => {
   const answer = await program.ask('GET', '/graph?of=cpt_nope');
-  expect(answer.error?.message).toMatch(/There is no concept or question "cpt_nope"/);
+  expect(answer.error?.message).toMatch(/There is no concept "cpt_nope"/);
 });

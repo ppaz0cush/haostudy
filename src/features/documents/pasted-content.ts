@@ -4,6 +4,7 @@ import { toast } from '@/shared/ui/toast';
 import { toEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { NOTION_TYPE, readNotionBlocks } from './notion-blocks';
 import { translateHtml } from './pasted-html';
+import { pasteMermaid } from './pasted-mermaid';
 import { siblingsOf } from './turn-into';
 
 type DefaultPasteHandler = (options?: { prioritizeMarkdownOverHTML?: boolean }) => unknown;
@@ -16,11 +17,18 @@ export function pasteContent(
   event: ClipboardEvent,
   editor: DocumentEditor,
   pasteAsUsual: DefaultPasteHandler,
-): void {
+): void | Promise<void> {
   const box = editor.getTextCursorPosition().block;
   const outside = new Set(siblingsOf(editor, box).map(({ id }) => id));
-  insertContent(event, editor, pasteAsUsual);
-  if (box.type === CALLOUT_BLOCK) putIntoBox(editor, box.id, outside);
+  const finish = () => {
+    if (box.type === CALLOUT_BLOCK) putIntoBox(editor, box.id, outside);
+  };
+  const text = event.clipboardData?.getData('text/plain') ?? '';
+  const isOwn = event.clipboardData?.types.includes('blocknote/html');
+  const diagram = isOwn || isInCode(editor) ? null : pasteMermaid(editor, text);
+  if (diagram instanceof Promise) return diagram.then(finish);
+  if (!diagram) insertContent(event, editor, pasteAsUsual);
+  finish();
 }
 
 /**
@@ -100,7 +108,8 @@ const FROM_OFFICE =
   /docs-internal-guid-|google-sheets-html-origin|urn:schemas-microsoft-com|mso-list/;
 
 /** What the Markdown of the editor does not know, and ours does. For the editor, the stars in “5 * 3 * 2” are italics. */
-const OWN_MARKS = /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>])|\S \* \S.* \* \S/im;
+const OWN_MARKS =
+  /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>]|<columns>|(?:`{3,}|~{3,})\s*mermaid\b)|\S \* \S.* \* \S/im;
 
 const isInCode = (editor: DocumentEditor): boolean =>
   editor.getTextCursorPosition().block.type === 'codeBlock';

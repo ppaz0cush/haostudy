@@ -12,17 +12,7 @@ const SHOWN = `
     WHERE workspace_id = ${CURRENT_WORKSPACE} AND instr(blocks, '"drawingId"') > 0
   ),
   owners AS MATERIALIZED (
-    SELECT 'concept' AS type, id, title, document_id FROM concepts
-    WHERE workspace_id = ${CURRENT_WORKSPACE} AND document_id IN (SELECT id FROM showing)
-    UNION ALL
-    SELECT 'question', id, title, answer_document_id FROM questions
-    WHERE workspace_id = ${CURRENT_WORKSPACE} AND answer_document_id IN (SELECT id FROM showing)
-    UNION ALL
-    SELECT 'attempt', a.id, q.title, a.document_id FROM attempts a
-    JOIN questions q ON q.workspace_id = a.workspace_id AND q.id = a.question_id
-    WHERE a.workspace_id = ${CURRENT_WORKSPACE} AND a.document_id IN (SELECT id FROM showing)
-    UNION ALL
-    SELECT 'template', id, name, document_id FROM templates
+    SELECT id, title, document_id FROM concepts
     WHERE workspace_id = ${CURRENT_WORKSPACE} AND document_id IN (SELECT id FROM showing)
   )`;
 
@@ -31,15 +21,10 @@ const DRAWING = `json_object(
   'id', t.id,
   'version', ${versionIn('drawings')},
   'text', t.plain_text,
-  'shownIn', coalesce((
-    SELECT json_object('type', 'board', 'id', b.id, 'title', b.name)
-    FROM board_drawings l JOIN boards b ON b.workspace_id = l.workspace_id AND b.id = l.board_id
-    WHERE l.workspace_id = t.workspace_id AND l.drawing_id = t.id
-  ), (
-    SELECT json_object('type', o.type, 'id', o.id, 'title', o.title)
-    FROM showing s JOIN owners o ON o.document_id = s.id
+  'shownIn', (
+    SELECT json_object('id', o.id, 'title', o.title) FROM showing s JOIN owners o ON o.document_id = s.id
     WHERE instr(s.blocks, '"' || t.id || '"') > 0 LIMIT 1
-  )),
+  ),
   'picture', iif(t.preview IS NULL, NULL, json_object(
     'fileId', t.preview ->> 'attachmentId',
     'width', t.preview -> 'width',

@@ -2,48 +2,48 @@ import { expect, it } from 'vitest';
 import { createRecordingTx } from '@/data/entity-store';
 import { ai, has, he, notesOf, startWorking, state, takeBack, tryOut } from '@/data/testing-jobs';
 import {
-  addConceptToBoard,
   changeRelationshipType,
   COLLECTION_NAMES,
-  correctReview,
-  createBoard,
+  correctResult,
+  createChoice,
   createConcept,
-  createFrame,
-  createQuestion,
+  createField,
+  createFolder,
   createRelationship,
   createRelationshipType,
-  createSubpage,
+  createTableView,
   createTopic,
-  deleteBoard,
+  deleteChoice,
   deleteConcepts,
-  deleteFrames,
-  deleteQuestions,
+  deleteField,
+  deleteFolder,
   deleteRelationships,
   deleteRelationshipType,
-  deleteSubpage,
+  deleteTableView,
   deleteTopic,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   idsIn,
   isSameConnection,
-  linkConcepts,
   linkFieldsOf,
   listsOf,
-  moveSubpage,
-  putInFrame,
-  recordReview,
-  removeNodesFromBoard,
-  removeReview,
+  moveFolder,
+  moveTableView,
+  moveTopic,
+  PERMANENT_IDS,
+  RATINGS,
+  recordResult,
+  renameFolder,
   restoreEntry,
   reverseRelationship,
-  setRelationshipsHidden,
-  updateBoardNodes,
+  setValue,
+  takeBackResult,
+  TYPE_FIELD_ID,
+  updateChoice,
   updateConcepts,
-  updateFrames,
-  updateQuestions,
   updateRelationship,
+  updateTableView,
   updateTopic,
   type CollectionName,
-  type Confidence,
   type Id,
   type RecordRef,
   type Stay,
@@ -76,77 +76,65 @@ function doSomething(
     [...new Set([any(collection), any(collection)].slice(0, below(3)))].filter(
       (id) => id !== 'none',
     );
-  const rating = () => (1 + below(5)) as Confidence;
+  const rating = () => RATINGS[below(RATINGS.length)]!;
+  const none = (id: Id) => (id === 'none' ? null : id);
+  const type = () => {
+    const types = all('choices').filter(({ fieldId }) => fieldId === TYPE_FIELD_ID);
+    return types[below(types.length + 1)]?.id ?? null;
+  };
   const kind = () =>
     all('relationshipTypes').filter(({ id }) => id !== FALLBACK_RELATIONSHIP_TYPE_ID);
+  const own = (collection: 'fields' | 'choices') => {
+    const records = all(collection).filter(({ id }) => !PERMANENT_IDS.includes(id));
+    return records[below(Math.max(records.length, 1))]?.id ?? 'none';
+  };
   const actions: Record<string, () => unknown> = {
     createConcept: () =>
-      createConcept(tx, { title: words, topicIds: some('topics'), subpageIds: some('subpages') }),
-    createTopic: () => createTopic(tx, { name: words }),
-    createBoard: () => createBoard(tx, { name: words, topicIds: some('topics') }),
+      createConcept(tx, { title: words, topicIds: some('topics'), typeId: type() }),
+    createTopic: () =>
+      createTopic(tx, { name: words, parentId: below(2) > 0 ? none(any('topics')) : null }),
     createKind: () => createRelationshipType(tx, { name: words, directed: below(2) > 0 }),
-    createSubpage: () => {
-      const parentId = below(2) > 0 ? any('subpages') : null;
-      createSubpage(tx, { name: words, scope: 'concepts', parentId });
-    },
-    moveSubpage: () => {
-      moveSubpage(tx, any('subpages'), below(3) > 0 ? any('subpages') : null);
-    },
-    createQuestion: () => createQuestion(tx, { title: words, conceptIds: some('concepts') }),
-    place: () => addConceptToBoard(tx, any('boards'), any('concepts'), { x: below(9), y: 0 }),
+    createFolder: () =>
+      createFolder(tx, { name: words, parentId: below(2) > 0 ? none(any('folders')) : null }),
+    createTableView: () =>
+      tx.get('folders', any('folders')) &&
+      createTableView(tx, { folderId: any('folders'), name: words }),
+    createField: () => createField(tx, { name: words, holds: 'choices', isMultiple: below(2) > 0 }),
+    createChoice: () => createChoice(tx, { fieldId: any('fields'), name: words }),
+    moveTopic: () => moveTopic(tx, any('topics'), below(3) > 0 ? none(any('topics')) : null),
+    moveFolder: () => moveFolder(tx, any('folders'), below(3) > 0 ? none(any('folders')) : null),
+    moveTableView: () => moveTableView(tx, any('tableViews'), any('folders')),
     connect: () =>
       createRelationship(tx, {
         sourceId: any('concepts'),
         targetId: any('concepts'),
         typeId: any('relationshipTypes'),
       }),
-    review: () => recordReview(tx, any('questions'), rating()),
-    correct: () => correctReview(tx, any('questionReviews'), rating()),
-    removeReview: () => removeReview(tx, any('questionReviews')),
-    rate: () => updateQuestions(tx, some('questions'), { confidence: rating() }),
-    rename: () => updateConcepts(tx, some('concepts'), { title: words }),
-    renameQuestion: () => updateQuestions(tx, some('questions'), { title: words }),
+    practice: () => recordResult(tx, any('concepts'), rating()),
+    correct: () => correctResult(tx, any('practiceResults'), rating()),
+    takeBackResult: () => takeBackResult(tx, any('practiceResults')),
+    rename: () => updateConcepts(tx, some('concepts').slice(0, 1), { title: words }),
+    otherNames: () => updateConcepts(tx, some('concepts').slice(0, 1), { otherNames: [words] }),
     file: () => updateConcepts(tx, some('concepts'), { topicIds: some('topics') }),
-    fundamentals: () => updateTopic(tx, any('topics'), { fundamentalConceptIds: some('concepts') }),
+    changeType: () => updateConcepts(tx, some('concepts'), { typeId: type() }),
+    setValue: () => {
+      const choice = tx.get('choices', own('choices'));
+      if (choice) setValue(tx, some('concepts'), choice.fieldId, [choice.id]);
+    },
+    renameTopic: () => updateTopic(tx, any('topics'), { name: words }),
+    renameFolder: () => renameFolder(tx, any('folders'), words),
+    renameTableView: () => updateTableView(tx, any('tableViews'), { name: words }),
+    renameChoice: () => updateChoice(tx, any('choices'), { name: words }),
     label: () => updateRelationship(tx, any('relationships'), { label: words }),
     changeKind: () => changeRelationshipType(tx, any('relationships'), any('relationshipTypes')),
     reverse: () => reverseRelationship(tx, any('relationships')),
-    link: () => linkConcepts(tx, any('questions'), some('concepts')),
-    hide: () => setRelationshipsHidden(tx, any('boards'), some('relationships'), below(2) > 0),
-    move: () => {
-      const node = tx.get('boardNodes', any('boardNodes'));
-      if (node) updateBoardNodes(tx, node.boardId, [{ id: node.id, x: below(99), y: below(99) }]);
-    },
-    frame: () => {
-      const place = { x: below(99), y: 0, width: 200, height: 100 };
-      createFrame(tx, any('boards'), { title: words, color: 'red', ...place });
-    },
-    changeFrame: () => {
-      const frame = tx.get('boardFrames', any('boardFrames'));
-      const size = below(2) > 0 ? { width: 120 + below(200) } : {};
-      if (frame) updateFrames(tx, frame.boardId, [{ id: frame.id, x: below(99), ...size }]);
-    },
-    putInFrame: () => {
-      const [node, frame] = [
-        tx.get('boardNodes', any('boardNodes')),
-        tx.get('boardFrames', any('boardFrames')),
-      ];
-      if (node) putInFrame(tx, node.boardId, below(3) > 0 ? (frame?.id ?? null) : null, [node.id]);
-    },
-    deleteFrame: () => {
-      const frame = tx.get('boardFrames', any('boardFrames'));
-      if (frame) deleteFrames(tx, frame.boardId, [frame.id]);
-    },
-    takeOff: () => {
-      const node = tx.get('boardNodes', any('boardNodes'));
-      if (node) removeNodesFromBoard(tx, node.boardId, [node.id]);
-    },
     deleteConcepts: () => deleteConcepts(tx, some('concepts')),
     deleteTopic: () => deleteTopic(tx, any('topics')),
+    deleteFolder: () => deleteFolder(tx, any('folders')),
+    deleteTableView: () => deleteTableView(tx, any('tableViews')),
+    deleteField: () => deleteField(tx, own('fields')),
+    deleteChoice: () => deleteChoice(tx, own('choices')),
     deleteKind: () => kind()[0] && deleteRelationshipType(tx, kind()[below(kind().length)]!.id),
-    deleteSubpage: () => deleteSubpage(tx, any('subpages')),
-    deleteBoard: () => deleteBoard(tx, any('boards')),
-    deleteQuestions: () => deleteQuestions(tx, some('questions')),
     disconnect: () => deleteRelationships(tx, some('relationships')),
     restore: () => restoreEntry(tx, createRecordingTx(), trash[below(trash.length)] ?? []),
   };
@@ -161,7 +149,7 @@ const nameOf = (record: object) =>
     .flatMap(([field, value]) => (['title', 'name', 'label'].includes(field) ? String(value) : []))
     .join();
 
-/** Without what a review says about the one before: it follows the app's own rules, which guess when both are the same. */
+/** Without what a result says about the one before: it follows the app's own rules, which guess when both are the same. */
 const show = () =>
   COLLECTION_NAMES.flatMap((collection) =>
     [...state()[collection].values()].map((record) =>
@@ -170,13 +158,45 @@ const show = () =>
         ...record,
         updatedAt: undefined,
         createdAt: undefined,
-        previousConfidence: undefined,
+        previousRating: undefined,
       }),
     ),
   ).toSorted();
 
 const reasonsOf = (stays: Iterable<[RecordRef, Stay]>) =>
   [...stays].map(([{ id }, { because, fields }]) => [id, because, fields].join(' ')).toSorted();
+
+/**
+ * What `show` says without fields and choices that are named. One that has come back from the trash stays when concepts have a value in it, because a deletion leaves values where they are, and nobody can
+ * tell then whether somebody has given them since.
+ */
+const without = (named: ReadonlySet<Id>, records: readonly string[]) =>
+  records.filter((record) => {
+    const { collection, id, fieldId } = JSON.parse(record) as Record<string, string>;
+    const isField = collection === 'fields' || collection === 'choices';
+    return !isField || ![id!, fieldId!].some((one) => named.has(one));
+  });
+
+/** So few of each that both often do something to the same one. */
+function beginWith(tx: Tx): void {
+  const kinds = tx
+    .list('relationshipTypes')
+    .filter(({ id }) => id !== FALLBACK_RELATIONSHIP_TYPE_ID);
+  for (const { id } of kinds.slice(1)) deleteRelationshipType(tx, id);
+  const topics = ['T1', 'T2'].map((name) => createTopic(tx, { name }).id);
+  const concepts = ['C1', 'C2', 'C3', 'C4'].map(
+    (title, index) => createConcept(tx, { title, topicIds: topics.slice(0, index % 3) }).id,
+  );
+  concepts.forEach((sourceId, index) => {
+    const targetId = concepts[(index + 1) % concepts.length]!;
+    createRelationship(tx, { sourceId, targetId, typeId: kinds[index % 2]?.id });
+  });
+  const field = createField(tx, { name: 'F', holds: 'choices', isMultiple: true });
+  const choices = ['a', 'b'].map((name) => createChoice(tx, { fieldId: field.id, name })!.id);
+  setValue(tx, concepts.slice(0, 2), field.id, choices);
+  const folder = createFolder(tx, { name: 'O' })!;
+  createTableView(tx, { folderId: folder.id, name: 'V' });
+}
 
 type Records = ReturnType<typeof state>;
 
@@ -252,6 +272,9 @@ function startWatching(seed: number) {
   /** Until the job is taken back: who has done what is not that clear afterwards. */
   let links: ReturnType<typeof watchLinks> | undefined = watchLinks();
   startWorking();
+  const empty = state();
+  he(beginWith);
+  links.act('he', empty, () => false);
   return {
     below,
     /** `who` is he, or a job. */
@@ -294,9 +317,10 @@ function startWatching(seed: number) {
     /** Somebody can also have worked in texts, which only their owners know here. */
     undo(job: string, limit: number, isWorkedInTexts: boolean) {
       log.push('', ...show(), `undo ${job}, ${limit} at once`);
-      const texts = (['concepts', 'questions'] as const).flatMap((collection) =>
-        [...state()[collection].keys()].map((id): RecordRef => ({ collection, id })),
-      );
+      const texts = [...state().concepts.keys()].map((id): RecordRef => ({
+        collection: 'concepts',
+        id,
+      }));
       const any = () => texts[below(texts.length)]!;
       const some = <T>(most: number, one: () => T) =>
         Array.from({ length: isWorkedInTexts && texts.length > 0 ? below(most) : 0 }, one);
@@ -319,11 +343,7 @@ function startWatching(seed: number) {
       log.push(...show(), ...stays.map((stay) => JSON.stringify(stay)), '');
       const reasons = new Set(stays.map(([{ id }]) => id));
       const where = log.join('\n');
-      // Hiding a connection is only seen as work on a restored board as long as the connection is there.
-      const isHiding = inOne.reasons.some((reason) =>
-        reason.endsWith('changed hiddenRelationshipIds'),
-      );
-      if (!isHiding && !hasSeveralBetweenTwo) {
+      if (!hasSeveralBetweenTwo) {
         expect({ records: show(), reasons: reasonsOf(stays) }, where).toEqual(inOne);
       }
       const names = new Map<Id, string>();
@@ -349,11 +369,11 @@ function startWatching(seed: number) {
       links?.check((id) => reasons.has(id), where);
       links = undefined;
       for (const [, { by }] of stays) if (by) expect(names.has(by.id), where).toBe(true);
-      for (const { id, reviewCount, lastReviewedAt } of state().questions.values()) {
-        const dates = [...state().questionReviews.values()]
-          .filter((review) => review.questionId === id)
-          .map((review) => review.reviewedAt);
-        expect([reviewCount, lastReviewedAt], where).toEqual([
+      for (const { id, practiceCount, practicedAt } of state().concepts.values()) {
+        const dates = [...state().practiceResults.values()]
+          .filter((result) => result.conceptId === id)
+          .map((result) => result.practicedAt);
+        expect([practiceCount, practicedAt], where).toEqual([
           dates.length,
           dates.toSorted().at(-1) ?? null,
         ]);
@@ -365,14 +385,14 @@ function startWatching(seed: number) {
       // Bringing the job back takes away again what he had before, but nothing that he does from now on.
       his.clear();
       for (const last of deletedBy.values()) delete last.name;
-      return where;
+      return { where, named: reasons };
     },
   };
 }
 
 it('leaves nothing broken and loses nothing, whatever both have done', () => {
   const start = Number(process.env.FROM ?? 0);
-  const seeds = Number(process.env.SEEDS ?? 500);
+  const seeds = Number(process.env.SEEDS ?? 1000);
   for (let seed = start; seed < start + seeds; seed += 1) {
     const { below, act, undo } = startWatching(seed);
     for (let turn = 0; turn < 25; turn += 1) act('he');
@@ -381,11 +401,13 @@ it('leaves nothing broken and loses nothing, whatever both have done', () => {
     const others = [[], ['he'], ['he', 'other'], ['other']][below(4)]!;
     for (let count = 0; count < 15; count += 1) act(['job', ...others][below(others.length + 1)]!);
     const left = show();
-    const where = undo('job', limit, others.length > 0);
-    if (others.length === 0) expect(show(), where).toEqual(before);
+    const { where, named: staying } = undo('job', limit, others.length > 0);
+    if (others.length === 0) {
+      expect(without(staying, show()), where).toEqual(without(staying, before));
+    }
     if (below(2) === 0) {
-      undo('job/undo', limit, false);
-      expect(show(), where).toEqual(left);
+      const { named } = undo('job/undo', limit, false);
+      expect(without(named, show()), where).toEqual(without(named, left));
       continue;
     }
     for (let count = 0; count < 4; count += 1) act(['he', ...others][below(others.length + 1)]!);

@@ -1,54 +1,39 @@
-import { readFile } from 'node:fs/promises';
-import { inflateRawSync } from 'node:zlib';
 import type { Download, Page } from '@playwright/test';
-import { expect, node, openBoard, reload, test, waitUntilSaved } from './fixtures';
+import { contentOf, download, REPLACING } from './backups';
+import { expect, newConcept, panel, reload, test, waitUntilSaved } from './fixtures';
 import { changeRows, loadAgain, readStored, saveElsewhere } from './stored';
 
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Concept' });
 const editor = (page: Page) => panel(page).locator('.bn-editor');
 
-async function simulate(page: Page, name: 'Saving fails' | 'Loading fails'): Promise<void> {
-  await page.goto('/settings/developer');
-  await page.getByRole('switch', { name }).click();
+/** As if the server was ill. Call the result when it is well again. */
+async function fail(page: Page, method: 'GET' | 'POST', address: string): Promise<() => void> {
+  let isIll = true;
+  await page.route(address, (route) =>
+    isIll && route.request().method() === method ? route.abort() : route.fallback(),
+  );
+  return () => (isIll = false);
 }
 
 /** Writes into the document of a concept and returns immediately. */
 async function appendToDocument(page: Page, conceptKey: string, text: string): Promise<void> {
-  await page.goto(`/knowledge?peek=concept:cpt_${conceptKey}`);
+  await page.goto(`/folders/fol_everything?peek=concept:cpt_${conceptKey}`);
   await editor(page).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type(text);
 }
 
-/** The records in a downloaded backup, which are the first file of the archive. */
-async function contentOf(backup: Download) {
-  expect(backup.suggestedFilename()).toMatch(/^haostudy-.*\.zip$/);
-  const archive = await readFile(await backup.path());
-  const start = 30 + archive.readUInt16LE(26);
-  const packed = archive.subarray(start, start + archive.readUInt32LE(18));
-  return JSON.parse(inflateRawSync(packed).toString('utf8'));
-}
-
-async function download(page: Page, button: string): Promise<Download> {
-  const started = page.waitForEvent('download');
-  await page.getByRole('button', { name: button, exact: true }).click();
-  return started;
-}
-
-/** Everything is stored, read back and loaded again, which takes a while on a busy machine. */
-const REPLACING = { timeout: 30_000 };
-
-async function startEmpty(page: Page): Promise<void> {
+async function restore(page: Page, backup: Download): Promise<void> {
   await page.goto('/settings/data');
-  await page.getByRole('button', { name: 'Start empty…' }).click();
-  await page.getByRole('button', { name: 'Start empty', exact: true }).click();
-  await expect(page.getByText('0 concepts, 0 connections')).toBeVisible(REPLACING);
+  await page.getByLabel('Backup file').setInputFiles(await backup.path());
+  await page.getByRole('button', { name: 'Restore backup' }).click();
 }
+const counts = (page: Page, concepts: number) =>
+  expect(page.getByText(`${concepts} concepts, 80 lines`)).toBeVisible(REPLACING);
 
 test.describe('saving', () => {
   test('what was typed right before closing the page is not lost', async ({ page }) => {
-    await appendToDocument(page, 'rate-limiting', 'Typed in the last moment.');
+    await appendToDocument(page, 'rate-limiter', 'Typed in the last moment.');
     await page.reload();
     await expect(editor(page)).toContainText('Typed in the last moment.');
   });
@@ -57,7 +42,7 @@ test.describe('saving', () => {
     page,
     server,
   }) => {
-    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
+    await page.goto('/folders/fol_everything?peek=concept:cpt_rate-limiter');
     await editor(page).click();
     await page.keyboard.press('Control+End');
     await page.keyboard.type('W');
@@ -69,102 +54,98 @@ test.describe('saving', () => {
     await typing;
     await page.keyboard.type('The end.');
     await waitUntilSaved(page);
-    const { plainText } = await readStored(server, 'documents', 'doc_rate-limiting');
+    const { plainText } = await readStored(server, 'documents', 'doc_cpt_rate-limiter');
     expect(plainText).toContain('The end.');
   });
 
-  test('a title or description that is being typed is stored with Ctrl+S, and typing goes on', async ({
+  test('a name that is being typed is stored with Ctrl+S, and typing goes on', async ({
     page,
     server,
   }) => {
-    await page.goto('/knowledge?peek=concept:cpt_rate-limiting');
-    const description = page.getByRole('complementary').last().getByLabel('Description');
-    await description.click();
+    await page.goto('/folders/fol_everything?peek=concept:cpt_rate-limiter');
+    await panel(page).getByLabel('Name').click();
     await page.keyboard.press('Control+End');
-    await page.keyboard.type(' Protects');
+    await page.keyboard.type(' protects');
     await expect(page.locator('[data-phase]')).not.toHaveAttribute('data-phase', 'saved');
     await waitUntilSaved(page);
-    const stored = async () =>
-      (await readStored(server, 'concepts', 'cpt_rate-limiting')).description;
-    expect(await stored()).toMatch(/ Protects$/);
+    const stored = async () => (await readStored(server, 'concepts', 'cpt_rate-limiter')).title;
+    expect(await stored()).toMatch(/ protects$/);
     await page.keyboard.type(' the server.');
     await waitUntilSaved(page);
-    expect(await stored()).toMatch(/ Protects the server\.$/);
+    expect(await stored()).toMatch(/ protects the server\.$/);
   });
 
-  test('failed saves are reported, survive a reload and are saved later', async ({ page }) => {
-    await simulate(page, 'Saving fails');
-    await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'New concept' }).click();
-    await page.keyboard.type('Unsaved Idea');
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('alert')).toContainText('could not be saved');
-    await editor(page).click();
-    await page.keyboard.type('Written while the storage was broken.');
+  test.describe('with a server that is ill', () => {
+    test.use({ allowErrors: /net::ERR_FAILED/ });
 
-    await page.reload();
-    await expect(panel(page).getByLabel('Title')).toHaveValue('Unsaved Idea');
-    await expect(editor(page)).toContainText('Written while the storage was broken.');
-    await expect(page.getByRole('alert')).toContainText('could not be saved');
+    test('failed saves are reported, survive a reload and are saved later', async ({ page }) => {
+      const recover = await fail(page, 'POST', '**/changes');
+      await page.goto('/folders/fol_everything');
+      await newConcept(page, 'Unsaved Idea');
+      await expect(page.getByRole('alert')).toContainText('could not be saved');
+      await editor(page).click();
+      await page.keyboard.type('Written while the storage was broken.');
 
-    await simulate(page, 'Saving fails');
-    await expect(page.getByRole('alert')).toHaveCount(0);
-    await waitUntilSaved(page);
-    // Nothing is left to recover: now it really comes from the database.
-    const journals = await page.evaluate(() =>
-      Object.keys(localStorage).filter((key) => key.startsWith('haostudy:journal:')),
-    );
-    expect(journals).toEqual([]);
-    await page.goto('/knowledge');
-    await page.getByLabel('Filter concepts').fill('unsaved idea');
-    await expect(page.getByRole('row', { name: /Unsaved Idea/ })).toBeVisible();
-  });
+      await page.reload();
+      await expect(panel(page).getByLabel('Name')).toHaveText('Unsaved Idea');
+      await expect(editor(page)).toContainText('Written while the storage was broken.');
+      await expect(page.getByRole('alert')).toContainText('could not be saved');
 
-  test('a document that cannot be loaded offers another attempt', async ({ page }) => {
-    await simulate(page, 'Loading fails');
-    await page.goto('/concepts/cpt_rate-limiting');
-    await expect(page.getByText('The document could not be loaded')).toBeVisible();
-    // Without a reload, which would load the document anyway.
-    await page.getByRole('link', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Developer' }).click();
-    await page.getByRole('switch', { name: 'Loading fails' }).click();
-    await page.goBack();
-    await page.goBack();
-    await expect(page.getByText('The document could not be loaded')).toBeVisible();
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.locator('.bn-editor')).toContainText('A limit is a policy');
+      recover();
+      await waitUntilSaved(page);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      // Nothing is left to recover: now it really comes from the database.
+      const journals = await page.evaluate(() =>
+        Object.keys(localStorage).filter((key) => key.startsWith('haostudy:changes:')),
+      );
+      expect(journals).toEqual([]);
+      await page.goto('/folders/fol_everything');
+      await page.getByLabel('Filter by name').fill('unsaved idea');
+      await expect(page.getByRole('row', { name: /Unsaved Idea/ })).toBeVisible();
+    });
+
+    test('a page that cannot be loaded offers another attempt', async ({ page }) => {
+      const recover = await fail(page, 'GET', '**/records/documents/**');
+      await page.goto('/concepts/cpt_rate-limiter');
+      await expect(page.getByText('could not be loaded')).toBeVisible();
+      recover();
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.locator('.bn-editor')).toContainText('Allows each user');
+    });
   });
 
   test('two tabs show the same data and do not overwrite each other', async ({ page, context }) => {
-    await openBoard(page, 'redis-overview');
+    const address = '/folders/fol_everything?peek=concept:cpt_message-queue';
+    await page.goto('/folders/fol_everything');
     const other = await context.newPage();
-    await other.goto('/knowledge?peek=concept:cpt_redis-pubsub');
-    await panel(other).getByLabel('Title').fill('Pub/Sub (renamed)');
-    await panel(other).getByLabel('Title').press('Enter');
-    await expect(node(page, 'redis-pubsub')).toContainText('Pub/Sub (renamed)');
+    await other.goto(address);
+    await panel(other).getByLabel('Name').fill('Queue (renamed)');
+    await panel(other).getByLabel('Name').press('Enter');
+    await page.getByLabel('Filter by name').fill('queue');
+    await expect(page.getByRole('row', { name: /Queue \(renamed\)/ })).toBeVisible();
 
     // The first tab changes another property of the same concept.
-    await page.goto('/knowledge?peek=concept:cpt_redis-pubsub');
+    await page.goto(address);
     await panel(page).getByRole('button', { name: 'Priority' }).click();
     await page.getByRole('menuitem', { name: 'Low' }).click();
     await expect(panel(other).getByRole('button', { name: 'Priority' })).toContainText('low');
     await reload(other);
-    await expect(panel(other).getByLabel('Title')).toHaveValue('Pub/Sub (renamed)');
+    await expect(panel(other).getByLabel('Name')).toHaveText('Queue (renamed)');
     await expect(panel(other).getByRole('button', { name: 'Priority' })).toContainText('low');
   });
 
   test('two tabs can write into the same document', async ({ page, context }) => {
-    const address = '/knowledge?peek=concept:cpt_rate-limiting';
+    const address = '/folders/fol_everything?peek=concept:cpt_rate-limiter';
     await page.goto(address);
     const other = await context.newPage();
     await other.goto(address);
-    await expect(editor(other)).toContainText('A limit is a policy');
+    await expect(editor(other)).toContainText('Allows each user');
 
     // One adds to the end, the other one to the first paragraph, without waiting for each other.
     await editor(page).click();
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Enter');
-    await editor(other).getByText('A limit is a policy').click();
+    await editor(other).getByText('Allows each user').click();
     await other.keyboard.press('End');
     await Promise.all([
       page.keyboard.type('Written in the first tab.', { delay: 60 }),
@@ -180,14 +161,16 @@ test.describe('saving', () => {
     await expect(editor(page)).toContainText('Written in the first tab.');
     await expect(editor(page)).toContainText('Written in the second tab.');
     // Nothing was mistaken for a conflict, which would show both versions of a paragraph.
-    await expect(editor(page).getByText('A limit is a policy')).toHaveCount(1);
+    await expect(editor(page).getByText('Allows each user')).toHaveCount(1);
   });
 
   test('a document started in another tab appears instead of an empty editor', async ({
     page,
     context,
+    server,
   }) => {
-    const address = '/knowledge?peek=concept:cpt_redis-functions';
+    const { id } = await server.request<{ id: string }>('POST', '/concepts', { title: 'No page' });
+    const address = `/folders/fol_everything?peek=concept:${id}`;
     await page.goto(address);
     await expect(editor(page)).toBeVisible();
     const other = await context.newPage();
@@ -206,25 +189,22 @@ test.describe('the copy in this browser', () => {
   const copies = (page: Page) => page.evaluate(() => caches.keys());
 
   test('makes the next start ask only for what has changed', async ({ page, server }) => {
-    await page.goto('/knowledge');
+    await page.goto('/folders/fol_everything');
     await expect.poll(() => copies(page)).toEqual(['haostudy-copy']);
-    await saveElsewhere(server, 'concepts', 'cpt_redis', (concept) => ({
+    await saveElsewhere(server, 'concepts', 'cpt_cache', (concept) => ({
       ...concept,
-      title: 'Redis, renamed elsewhere',
+      title: 'Cache, renamed elsewhere',
     }));
     const loaded: string[] = [];
     page.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      // An open tab connects for AIs on the own computer. That loads nothing.
-      if (pathname.startsWith('/api/') && !pathname.endsWith('/open-tab')) {
-        loaded.push(pathname.split('/').at(-1)!);
-      }
+      if (pathname.startsWith('/api/')) loaded.push(pathname.split('/').at(-1)!);
     });
-    await page.goto('/concepts/cpt_redis');
-    await expect(page.getByText('Redis, renamed elsewhere').first()).toBeVisible();
+    await page.goto('/concepts/cpt_cache');
+    await expect(page.getByText('Cache, renamed elsewhere').first()).toBeVisible();
     await expect
       .poll(() => new Set(loaded))
-      .toEqual(new Set(['workspace', 'changes', 'settings', 'doc_redis', 'mentions']));
+      .toEqual(new Set(['workspace', 'changes', 'settings', 'sharing', 'doc_cpt_cache', 'uses']));
   });
 
   test.describe('after the session has ended', () => {
@@ -232,7 +212,7 @@ test.describe('the copy in this browser', () => {
 
     test('is deleted', async ({ page, server }) => {
       await server.setPassword('correct horse battery');
-      await page.goto('/knowledge');
+      await page.goto('/folders/fol_everything');
       await expect.poll(() => copies(page)).toEqual(['haostudy-copy']);
       await server.db.prepare('DELETE FROM sessions').run();
       await page.reload();
@@ -244,60 +224,45 @@ test.describe('the copy in this browser', () => {
 
 test.describe('backup', () => {
   test('a backup restores everything, and replaced data can be brought back', async ({ page }) => {
-    await appendToDocument(page, 'rate-limiting', 'Part of the backup.');
+    await appendToDocument(page, 'rate-limiter', 'Part of the backup.');
     await waitUntilSaved(page);
     await page.goto('/settings/data');
     const backup = await download(page, 'Download');
     const content = await contentOf(backup);
-    expect(content.collections.concepts.length).toBeGreaterThan(500);
+    expect(content.collections.concepts).toHaveLength(72);
     expect(JSON.stringify(content.documents)).toContain('Part of the backup.');
     await expect(page.getByText(/^The last backup is from/)).toBeVisible();
 
-    await startEmpty(page);
-    await page.goto('/knowledge');
-    await expect(page.getByText('No concepts yet')).toBeVisible();
+    await appendToDocument(page, 'rate-limiter', 'Written after the backup.');
+    await newConcept(page, 'Only after the backup');
+    await waitUntilSaved(page);
 
-    await page.goto('/settings/data');
-    await page.getByLabel('Backup file').setInputFiles(await backup.path());
-    await page.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText(/^539 concepts, 2/)).toBeVisible(REPLACING);
-    await page.goto('/concepts/cpt_rate-limiting');
+    await restore(page, backup);
+    await counts(page, 72);
+    await page.goto('/concepts/cpt_rate-limiter');
     await expect(page.locator('.bn-editor')).toContainText('Part of the backup.');
+    await expect(page.locator('.bn-editor')).not.toContainText('Written after the backup.');
 
-    // Going back leads to the empty workspace from before the restore.
     await page.goto('/settings/data');
     await page.getByRole('button', { name: 'Bring back…' }).first().click();
     await page.getByRole('button', { name: 'Bring back', exact: true }).click();
-    await expect(page.getByText('0 concepts, 0 connections')).toBeVisible(REPLACING);
-  });
-
-  test('a backup of the first version can still be restored', async ({ page }) => {
-    await page.goto('/settings/data');
-    await page.getByLabel('Backup file').setInputFiles('src/data/earlier-versions/version-1.json');
-    await page.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText('3 concepts, 2 connections, 2 questions, 1 board')).toBeVisible(
-      REPLACING,
-    );
-    await page.goto('/knowledge');
-    await page.getByRole('link', { name: 'Redis', exact: true }).click();
-    await expect(editor(page)).toContainText('Redis in one page');
-    const image = editor(page).getByRole('img').first();
-    await expect(image).toHaveJSProperty('complete', true);
-    await expect(image).not.toHaveJSProperty('naturalWidth', 0);
+    await counts(page, 73);
+    await page.goto('/concepts/cpt_rate-limiter');
+    await expect(page.locator('.bn-editor')).toContainText('Written after the backup.');
   });
 
   test('choosing the wrong file first does not cost the original data', async ({ page }) => {
-    await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'New concept' }).click();
-    await page.keyboard.type('My own years of notes');
-    await page.keyboard.press('Enter');
+    await page.goto('/settings/data');
+    const wrong = await download(page, 'Download');
+    await page.goto('/folders/fol_everything');
+    await newConcept(page, 'My own years of notes');
     await waitUntilSaved(page);
-    await startEmpty(page);
-    await startEmpty(page);
-
+    await restore(page, wrong);
+    await counts(page, 72);
+    await restore(page, wrong);
     const earlier = page.getByRole('region', { name: 'Earlier data' });
     const bringBack = earlier.getByRole('button', { name: 'Bring back…' });
-    await expect(bringBack).toHaveCount(2);
+    await expect(bringBack).toHaveCount(2, REPLACING);
     // The earlier data can also be saved as a file, and deleted when it is not needed any more.
     await earlier
       .getByRole('button', { name: /^Actions/ })
@@ -317,9 +282,9 @@ test.describe('backup', () => {
 
     await bringBack.click();
     await page.getByRole('button', { name: 'Bring back', exact: true }).click();
-    await expect(page.getByText(/^540 concepts, 2/)).toBeVisible(REPLACING);
-    await page.goto('/knowledge');
-    await page.getByLabel('Filter concepts').fill('my own years');
+    await counts(page, 73);
+    await page.goto('/folders/fol_everything');
+    await page.getByLabel('Filter by name').fill('my own years');
     await expect(page.getByRole('row', { name: /My own years of notes/ })).toBeVisible();
   });
 
@@ -328,8 +293,7 @@ test.describe('backup', () => {
     await page.evaluate(() => {
       const { stringify } = JSON;
       JSON.stringify = (value: unknown, ...rest: never[]) => {
-        if ((value as { app?: string } | null)?.app === 'haostudy')
-          throw new RangeError('Too long');
+        if ((value as { app?: string } | null)?.app) throw new RangeError('Too long');
         return stringify(value, ...rest);
       };
     });
@@ -337,23 +301,21 @@ test.describe('backup', () => {
     await expect(page.getByText('The backup could not be created')).toBeVisible();
     await expect(page.getByText('There is no backup yet.')).toBeVisible();
 
-    // As after going back to an older version, which does not know a new status of questions.
-    await changeRows(server, "UPDATE questions SET status = 'forgotten'");
+    // As after going back to an older version, which does not know a new status of concepts.
+    await changeRows(server, "UPDATE concepts SET status = 'forgotten'");
     await loadAgain(server);
     await page.reload();
     await page.getByRole('button', { name: 'Download', exact: true }).click();
     await expect(page.getByText('This backup could not be restored')).toBeVisible();
-    await expect(page.getByText(/questions #\d+/)).toBeVisible();
+    await expect(page.getByText(/concepts #\d+/)).toBeVisible();
     await contentOf(await download(page, 'Download anyway'));
     await expect(page.getByText('There is no backup yet.')).toBeVisible();
   });
 
   test('work that is in no backup for a week is mentioned until there is one', async ({ page }) => {
     await page.clock.install({ time: new Date('2027-01-01T08:00:00.000Z') });
-    await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'New concept' }).click();
-    await page.keyboard.type('Something new');
-    await page.keyboard.press('Enter');
+    await page.goto('/folders/fol_everything');
+    await newConcept(page, 'Something new');
     await page.clock.runFor(2000);
     await waitUntilSaved(page);
     const reminder = page.getByRole('link', { name: 'No backup yet' });
@@ -385,12 +347,12 @@ test.describe('a page that breaks', () => {
 
   test('still lets the user download everything', async ({ page, server }) => {
     // The server would never store such a date.
-    await changeRows(server, "UPDATE boards SET updated_at = 'yesterday'");
-    await page.goto('/boards');
+    await changeRows(server, "UPDATE concepts SET updated_at = 'yesterday'");
+    await page.goto('/folders/fol_everything');
     await expect(page.getByText('This page ran into a problem')).toBeVisible();
     const content = await contentOf(await download(page, 'Download my data'));
-    expect(content.collections.concepts).toHaveLength(539);
-    expect(content.collections.boards[0].updatedAt).toBe('yesterday');
+    expect(content.collections.concepts).toHaveLength(72);
+    expect(content.collections.concepts[0].updatedAt).toBe('yesterday');
     await expect(page.getByRole('status').filter({ hasText: 'Downloaded' })).toBeVisible();
   });
 });

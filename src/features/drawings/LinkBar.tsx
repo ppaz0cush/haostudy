@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import type { DrawnSelection } from './engine';
+
+/** In pixels from the upper left corner of the canvas. */
+export type BarPlace = Readonly<Record<'left' | 'top' | 'right' | 'bottom', number>>;
 
 const GAP = 12;
 /** Room for the tools of the canvas along its upper and lower edge. */
@@ -8,11 +10,11 @@ const EDGE = { top: 68, bottom: 60, side: 8 };
 /** Stands below what is selected, or above when there is no room, and follows it in every frame. So its content must not change with that. */
 export function LinkBar({
   box,
-  label = 'Link',
+  label,
   children,
 }: {
-  box: DrawnSelection['box'];
-  label?: string;
+  box: BarPlace;
+  label: string;
   children: ReactNode;
 }) {
   const [room, setRoom] = useState({ width: 0, height: 0, right: 0, bottom: 0 });

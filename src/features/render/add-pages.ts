@@ -7,7 +7,7 @@ import { mapInParallel } from '@/shared/lib/parallel';
 import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { addressOf, copyLink } from './page-actions';
+import { setPublic } from './page-actions';
 import { readPages, type PageDraft } from './read-pages';
 
 /** HTML that is on its way to the server, or has not arrived there. */
@@ -101,17 +101,17 @@ function announceNew(pages: readonly RenderPage[]): void {
   if (!page) return;
   if (others.length > 0) {
     toast({
-      id: 'added',
-      title: `${plural(pages.length, 'page')} are public now`,
-      description: 'Everybody who has the link can open them.',
+      id: 'access',
+      title: `Added ${plural(pages.length, 'page')}`,
+      description: 'Only you can open them, until you make them public.',
     });
     return;
   }
   toast({
-    id: 'added',
-    title: 'Public now',
-    description: addressOf(page),
-    action: { label: 'Copy link', onClick: () => void copyLink([page]) },
+    id: 'access',
+    title: `Added “${page.title}”`,
+    description: 'Only you can open it.',
+    action: { label: 'Make public', onClick: () => void setPublic([page], true) },
   });
 }
 
@@ -121,7 +121,9 @@ function announceReplaced(pages: readonly RenderPage[]): void {
   toast({
     id: 'replaced',
     title: `Replaced ${others.length > 0 ? plural(pages.length, 'page') : `“${page.title}”`}`,
-    description: 'The link is the same as before.',
+    description: pages.some(({ isPublic }) => isPublic)
+      ? 'The link is the same as before, and everybody who has it can see this.'
+      : 'The link is the same as before.',
   });
 }
 
@@ -157,7 +159,7 @@ async function addDrafts(drafts: readonly PageDraft[]): Promise<RenderPage[]> {
   return send(await jobs);
 }
 
-/** Makes pages of files or of a text. Everybody can open them then. Asks before one takes the place of another. */
+/** Makes pages of files or of a text. Only he can open them then. Asks before one takes the place of another. */
 export async function addFiles(files: readonly File[]): Promise<RenderPage[]> {
   const { drafts, problems } = await readPages(files);
   if (problems.length > 0) {
@@ -180,7 +182,7 @@ export async function replaceWith(page: RenderPage, file: File): Promise<void> {
   }
   const isSure = await confirm({
     title: `Replace the HTML of “${page.title}”?`,
-    description: `Everybody who has the link sees “${file.name}” then. What is there now is gone for good.`,
+    description: `${page.isPublic ? 'Everybody who has the link sees' : 'Its link shows'} “${file.name}” then. What is there now is gone for good, but not what you have ticked there.`,
     confirmLabel: 'Replace',
     danger: true,
   });

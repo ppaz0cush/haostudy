@@ -20,11 +20,7 @@ export interface EditableTimestamps extends Timestamps {
 /** What an ordinary edit cannot change. */
 export type ManagedFields = 'id' | keyof EditableTimestamps;
 
-export interface Archivable {
-  archivedAt: IsoDateTime | null;
-}
-
-/** Palette names. The design system maps each name to theme-aware colors. */
+/** Every color that can be chosen, whatever gets it: a topic, a line, a node, or words on a page. `tokens.css` says what each looks like in both themes. */
 export const COLORS = [
   'gray',
   'red',
@@ -38,6 +34,13 @@ export const COLORS = [
   'pink',
 ] as const;
 export type ColorName = (typeof COLORS)[number];
+
+/** Words, blocks and cells can have these from before there was one list, or from Notion. They keep them, and nobody can choose them any more. */
+export const FORMER_TEXT_COLORS = ['brown', 'yellow'] as const;
+export type TextColorName = ColorName | (typeof FORMER_TEXT_COLORS)[number];
+
+export const isTextColor = (value: unknown): value is TextColorName =>
+  [...COLORS, ...FORMER_TEXT_COLORS].some((name) => name === value);
 
 /** From just noted down, through writing about it and learning it, to known well. */
 export const STATUSES = ['new', 'editing', 'learning', 'solid'] as const;

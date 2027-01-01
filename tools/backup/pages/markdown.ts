@@ -1,12 +1,14 @@
 import {
   blocksToMarkdown,
   CALLOUT_BLOCK,
+  MERMAID_BLOCK,
   cellContent,
-  BOX_NOTE_BLOCK,
-  DIAGRAM_BLOCK,
+  COLUMN,
+  COLUMN_LIST,
   DRAWING_BLOCK,
   isTable,
   onOneLine,
+  withFittingColumns,
   type DocBlock,
   type DocInline,
   type DocText,
@@ -28,10 +30,12 @@ export function pageToMarkdown(
     `# ${plain(onOneLine(title)) || 'Untitled'}`,
     facts
       .filter(({ items }) => items.length > 0)
-      .map(({ name, items }) => `- ${name}: ${items.map(writeItem).join(', ')}`)
+      .map(({ name, items }) => `- ${plain(onOneLine(name))}: ${items.map(writeItem).join(', ')}`)
       .join('\n'),
     plain(text),
-    blocks.length > 0 ? blocksToMarkdown(prepare(blocks, addresses)).trim() : '',
+    blocks.length > 0
+      ? blocksToMarkdown(prepare(withFittingColumns(blocks), addresses)).trim()
+      : '',
     ...lists
       .filter(({ text: about, items }) => about || items.length > 0)
       .map(({ title: heading, text: about, items }) =>
@@ -67,8 +71,11 @@ const textItem = (text: string, styles: DocText['styles'] = {}): DocText => ({
         .replaceAll(/&(?=#?\w+;)/g, '&amp;')
         .replaceAll(/<(?=[a-z/!?])/gi, '&lt;')
         .replaceAll(/\r?\n/g, '  \n'),
-  styles,
+  styles: styles.note ? { ...styles, note: inMarkdown(styles.note) } : styles,
 });
+
+const inMarkdown = (note: string): string =>
+  note.replaceAll(/&(?=#?\w+;)/g, '&amp;').replaceAll(/<(?=[a-z/!?])/gi, '&lt;');
 
 /** Only what is expressed in another way is listed here. The rest is written as it is. */
 const FILES = ['image', 'video', 'audio', 'file'];
@@ -83,9 +90,9 @@ const PLAIN = [
   'checkListItem',
   'toggleListItem',
   CALLOUT_BLOCK,
-  DIAGRAM_BLOCK,
-  BOX_NOTE_BLOCK,
 ];
+
+const AS_THEY_ARE: readonly string[] = ['codeBlock', MERMAID_BLOCK, COLUMN_LIST, COLUMN];
 
 /** Lets a document refer to the files and pages of the backup, and says what Markdown cannot show. */
 function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] {
@@ -109,7 +116,7 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
   return blocks.flatMap((block): DocBlock[] => {
     const { type, props } = block;
     const children = prepare(block.children, addresses);
-    if (type === 'codeBlock') return [{ ...block, children }];
+    if (AS_THEY_ARE.includes(type)) return [{ ...block, children }];
     if (PLAIN.includes(type)) return [{ ...block, ...contentOf(block), children }];
     if (FILES.includes(type)) {
       const url = String(props.url ?? '');
@@ -117,11 +124,32 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
       return [{ ...block, props: { ...props, url: addresses.resolve(url) ?? url }, children }];
     }
     if (type === DRAWING_BLOCK) {
-      const { picture, text } = addresses.drawing(String(props.drawingId ?? ''));
+      const { picture, text, notes } = addresses.drawing(String(props.drawingId ?? ''));
       const caption = String(props.caption || 'Drawing');
-      return picture
-        ? [{ ...block, type: 'image', props: { url: picture, caption }, children }]
-        : [paragraph([textItem(`${caption} (without a picture): ${text}`)]), ...children];
+      return [
+        picture
+          ? {
+              ...block,
+              type: 'image',
+              props: { note: props.note, url: picture, caption },
+              children: [],
+            }
+          : paragraph([textItem(`${caption} (without a picture): ${text}`)]),
+        ...notes.map(({ on, note }) => ({
+          ...paragraph([textItem(on || 'Without words', { note })]),
+          type: 'bulletListItem',
+        })),
+        ...children,
+      ];
+    }
+    if (type === 'question') {
+      const href = String(props.href ?? '');
+      const name = textItem(addresses.title(href));
+      const address = addresses.resolve(href);
+      return [
+        paragraph(address ? [{ type: 'link', href: address, content: [name] }] : [name]),
+        ...children,
+      ];
     }
     const note = textItem(`“${type}” is not known to the version that made this page: `);
     const { content } = contentOf(block);

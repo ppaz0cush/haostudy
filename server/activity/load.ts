@@ -1,12 +1,12 @@
 import { isContentTable, migrateRecord, TABLE_NAMES, type TableName } from '@/contract';
-import type { CollectionName, Id, JobNote } from '@/domain';
-import { selectAll, selectNeighbours, type State } from '../shared/neighbours';
+import { isSame, namesOf, type CollectionName, type Id, type JobNote } from '@/domain';
+import { withNames } from '../shared/names';
+import { selectAll, selectNeighbours, selectTrees, type State } from '../shared/neighbours';
 import {
   all,
   belongsTo,
   parseRows,
   prepareSelection,
-  refersTo,
   select,
   withIds,
   type Found,
@@ -23,6 +23,8 @@ export interface Loaded {
   incomplete: JobNote[];
   /** They cannot return, because their text was deleted for good. */
   withoutText: Note[];
+  /** What topics were in that are deleted. */
+  parentOf: (topicId: Id) => Id | null | undefined;
 }
 
 /**
@@ -49,8 +51,8 @@ export async function loadRecords(
   };
 
   const touched = portion.filter((it) => !it.isCreated || !isAsLeft(it.notes));
-  // A review that goes leaves its question as if it had never been made, so it has to be known.
-  const practice = portion.filter(({ questionId }) => questionId);
+  // A result that goes leaves its concept as if it had never been, so it has to be known.
+  const practice = portion.filter(({ conceptId }) => conceptId);
   const incomplete = findIncomplete(notes, portion);
   const wanted = [...touched.flatMap((it) => it.notes), ...incomplete];
   const states = await load<StateRow>(
@@ -75,12 +77,26 @@ export async function loadRecords(
     notes: new Map([...read].filter(([{ id }]) => !lost.has(id) && !later.has(id))),
     incomplete: [...read.keys()].filter(({ id }) => later.has(id)),
     withoutText,
+    parentOf: await readParentsOfDeleted(db, workspace.id),
   };
 }
 
+/** Few topics are ever deleted, so asking which of them matter would take longer. */
+async function readParentsOfDeleted(db: D1Database, workspaceId: Id): Promise<Loaded['parentOf']> {
+  const { results } = await db
+    .prepare(
+      `SELECT c.record_id AS id, c.before->>'$.parentId' AS parentId FROM changes c INDEXED BY changes_deletions
+       WHERE c.workspace_id = ?1 AND c.table_name = 'topics' AND c.kind = 'delete' AND c.before IS NOT NULL
+       ORDER BY c.revision`,
+    )
+    .bind(workspaceId)
+    .all<{ id: Id; parentId: Id | null }>();
+  const parents = new Map(results.map(({ id, parentId }) => [id, parentId]));
+  return (topicId) => parents.get(topicId);
+}
+
 /**
- * What is back already gets what belonged to it back when that returns, although nothing else is to do with it now: topics,
- * which return before their fundamental concepts, and what somebody has restored.
+ * What is back already gets what belonged to it back when that returns, although nothing else is to do with it now: what somebody has restored.
  */
 function findIncomplete(notes: readonly Note[], portion: readonly Thing[]): Note[] {
   const ids = new Set(portion.map(({ id }) => id));
@@ -88,7 +104,7 @@ function findIncomplete(notes: readonly Note[], portion: readonly Thing[]): Note
     it.wasThere &&
     !it.isThere &&
     typeof it.now === 'number' &&
-    (it.table === 'topics' || it.undone !== 1) &&
+    it.undone !== 1 &&
     !isContentTable(it.table as TableName) &&
     !ids.has(it.id);
   const incomplete = new Set(notes.filter(isIncomplete).map(({ id }) => id));
@@ -145,26 +161,26 @@ function selectOthers(
         : records.map(({ value }) => [table, value] as State),
     ),
   ];
-  const connections = portion.flatMap((it) =>
-    it.table === 'relationships' && it.isCreated ? it.id : [],
+  const practiced = portion.flatMap(({ conceptId }) => conceptId ?? []);
+  const returning = notes.flatMap(({ collection, id, before, after }) =>
+    collection === 'concepts' && before && !after ? id : [],
   );
-  const questions = [
-    ...portion.flatMap(({ questionId }) => questionId ?? []),
-    ...notes.flatMap(({ collection, id, before, after }) =>
-      collection === 'questions' &&
-      before &&
-      after &&
-      before.lastReviewedAt !== after.lastReviewedAt
-        ? id
-        : [],
-    ),
-  ];
+  // Somebody else can have taken the name that a concept gets back.
+  const names = notes.flatMap(({ collection, before, after }) =>
+    collection === 'concepts' && before && !(after && isSame(namesOf(before), namesOf(after)))
+      ? namesOf(before)
+      : [],
+  );
   return [
     ...selectNeighbours(states),
-    select('boards', refersTo('boards', 'hiddenRelationshipIds', connections)),
-    withIds('questions', questions),
-    select('questionReviews', belongsTo(questions, 'question_reviews_by_question')),
-    select('attempts', belongsTo(questions, 'attempts_by_question')),
-    ...(portion.some(({ table }) => table === 'subpages') ? [all('subpages')] : []),
+    withIds('concepts', practiced),
+    withNames(names, { numbered: true }),
+    select(
+      'practiceResults',
+      belongsTo([...practiced, ...returning], 'practice_results_by_concept'),
+    ),
+    // Whether a value is a list depends on its field.
+    ...(states.some(([collection]) => collection === 'concepts') ? [all('fields')] : []),
+    ...selectTrees(portion.map(({ table }) => table)),
   ];
 }

@@ -5,7 +5,7 @@ it('finds the last change in everything that the user works on', () => {
   expect(
     lastChangeIn({
       concepts: [{ updatedAt: '2026-01-02' }, { updatedAt: '2026-03-01' }, {}],
-      questionReviews: [{ reviewedAt: '2026-04-01' }],
+      practiceResults: [{ updatedAt: '2026-04-01' }],
       relationshipTypes: [{ updatedAt: '2026-12-01' }],
     }),
   ).toBe('2026-04-01');

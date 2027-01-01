@@ -104,7 +104,7 @@ describe('mergeBlocks', () => {
 
   it('notices changes to properties that do matter', () => {
     const [plain] = blocks('a');
-    for (const props of [{ textColor: 'red' }, { level: 2 }, { start: 5 }, { width: 1 }]) {
+    for (const props of [{ textColor: 'red' }, { level: 2 }, { start: 5 }, { width: 300 }]) {
       const changed = { ...plain!, props } as DocBlock;
       expect(mergeBlocks([plain!], [plain!], [changed])).toEqual([changed]);
       expect(mergeBlocks([changed], [plain!], [changed])).toEqual([plain]);
@@ -138,10 +138,30 @@ describe('mergeBlocks', () => {
   it('gives a second version ids of its own, also for the blocks inside', () => {
     const [parent] = blocks('a');
     const version = (text: string): DocBlock => ({ ...parent!, children: blocks(`b:${text}`) });
-    const merged = mergeBlocks([parent!], [version('mine')], [version('theirs')]);
+    const merged = mergeBlocks([], [version('mine')], [version('theirs')]);
     expect(merged.map(({ id, children }) => [id, ...show(children)])).toEqual([
       ['a', 'b:mine'],
       ['a-2', 'b-2:theirs'],
+    ]);
+  });
+
+  it('combines what is indented below a block, and repeats nothing of it', () => {
+    const list = (words: string, ...points: string[]): DocBlock => ({
+      ...blocks(words)[0]!,
+      children: blocks(...points),
+    });
+    const base = [list('a', 'b', 'c', 'd')];
+    const shown = (mine: DocBlock, theirs: DocBlock) =>
+      mergeBlocks(base, [mine], [theirs]).map((block) => [...show([block]), show(block.children)]);
+    expect(shown(list('a', 'b:mine', 'c', 'd'), list('a', 'b', 'c', 'd:theirs', 'e'))).toEqual([
+      ['a', ['b:mine', 'c', 'd:theirs', 'e']],
+    ]);
+    expect(shown(list('a:mine', 'b', 'c', 'd'), list('a', 'b', 'd', 'c:theirs'))).toEqual([
+      ['a:mine', ['b', 'd', 'c:theirs']],
+    ]);
+    expect(shown(list('a:mine', 'b', 'd'), list('a:theirs', 'b', 'c', 'd:theirs'))).toEqual([
+      ['a:mine', ['b', 'd:theirs']],
+      ['a-2:theirs', []],
     ]);
   });
 

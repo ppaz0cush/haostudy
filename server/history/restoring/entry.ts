@@ -45,27 +45,13 @@ async function readRecords(
 }
 
 function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: Id): RestoredEntry {
-  const questions = new Set(
-    records.flatMap((it) => (it.collection === 'questions' && it.kind === 'delete' ? it.id : [])),
-  );
-  const isAlone = (it: TrashedEntity) =>
-    (it.collection === 'questionReviews' || it.collection === 'attempts') &&
-    !questions.has(it.value.questionId);
-  const [alone, wanted] = [records.filter(isAlone), records.filter((it) => !isAlone(it))];
-  const practice = alone.filter(({ kind }) => kind === 'delete');
-  if (!wanted.some(({ kind }) => kind === 'delete')) {
-    if (practice.length > 0) {
-      throw new ApiError(
-        'forbidden',
-        'This is only practice: reviews or attempts of a question that exists. Only the user can bring that back, in the app on the page "Trash"',
-      );
-    }
+  if (!records.some(({ kind }) => kind === 'delete')) {
     throw new ApiError(
       'not_found',
       `There is nothing with the id "${step}" in the trash: it was restored or deleted for good, or the id is not one of an entry`,
     );
   }
-  const outcome = restoreEntry(copy, copy.before, wanted);
+  const outcome = restoreEntry(copy, copy.before, records);
   if (outcome.restored.length === 0) throw nothingRestored(outcome);
   return {
     restored: outcome.restored.map(describe),
@@ -80,9 +66,9 @@ function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: I
         needs: needs.map(describe),
       })),
       ...outcome.replaced.map((it) => ({ ...describe(it), because: 'exists' as const })),
-      ...practice.map((it) => ({ ...describe(it), because: 'practice' as const })),
     ],
     unlinked: outcome.unlinked.map((it) => ({ ...describe(it), missing: it.missing })),
+    renamed: [...copy.numbered],
   };
 }
 

@@ -1,4 +1,13 @@
-import { CALLOUT_BLOCK, calloutOfSign, createId, DEFAULT_CALLOUT } from '@/domain';
+import {
+  CALLOUT_BLOCK,
+  calloutOfSign,
+  COLUMN,
+  COLUMN_LIST,
+  createId,
+  DEFAULT_CALLOUT,
+  isTextColor,
+  MERMAID_BLOCK,
+} from '@/domain';
 import type { DocBlock, DocInline, DocText } from '@/domain';
 
 /** Notion's own format. Only here, a folded part is something else than a point of a list. */
@@ -13,6 +22,7 @@ interface NotionBlock {
   properties?: Record<string, NotionText | undefined>;
   format?: Record<string, unknown>;
   content?: string[];
+  parent_id?: string;
 }
 
 type Records = Record<string, { value?: NotionBlock } | undefined>;
@@ -91,6 +101,9 @@ function readBlock(id: string, records: Records): DocBlock[] {
     }
     case 'code': {
       const language = plain(properties.language).toLowerCase() || 'text';
+      if (language === MERMAID_BLOCK) {
+        return block(MERMAID_BLOCK, { props: { code: plain(title), name: '' } });
+      }
       return block('codeBlock', { content: [text(plain(title))], props: { language } });
     }
     case 'equation':
@@ -105,8 +118,15 @@ function readBlock(id: string, records: Records): DocBlock[] {
     case 'table':
       return block('table', { content: readTable(source, records) });
     case 'column_list':
-    case 'column':
-      return children();
+      return block(COLUMN_LIST, { children: children() });
+    case 'column': {
+      const count = records[String(source.parent_id)]?.value?.content?.length ?? 0;
+      const ratio = Number(format.column_ratio);
+      return block(COLUMN, {
+        props: { width: ratio > 0 && count > 0 ? ratio * count : 1 },
+        children: children(),
+      });
+    }
     default:
       throw new NotReadable();
   }
@@ -157,11 +177,10 @@ function readText(source: NotionText): DocInline[] {
   });
 }
 
-const COLORS = ['gray', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
-
 function readColor(value: unknown): DocText['styles'] {
   if (typeof value !== 'string') return {};
+  // Notion writes “teal” for what it calls green.
   const [name = '', background] = value.replace('teal', 'green').split('_');
-  if (!COLORS.includes(name)) return {};
+  if (!isTextColor(name)) return {};
   return background ? { backgroundColor: name } : { textColor: name };
 }

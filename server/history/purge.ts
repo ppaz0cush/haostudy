@@ -3,7 +3,7 @@ import { nowIso, type Id } from '@/domain';
 import { ApiError } from '../http/errors';
 import { SQL } from '../records/statements';
 import { isCurrent, isRefusedByGuard, requireWorkspace } from '../workspaces/workspaces';
-import { deletions, documentsOfDeleted, drawingsOfDeleted } from './deleted';
+import { deletions, documentsOfDeleted } from './deleted';
 import { hasNoOwner, isShown, isShownNowhere, ownerlessBefore } from './ownerless';
 
 /**
@@ -61,7 +61,6 @@ export async function deleteForGood(
              AND record_id IN (SELECT value FROM json_each(?3))`,
           )
           .bind(id, table, list),
-        ...(table === 'drawings' ? [db.prepare(LEFT_BY_BOARDS).bind(id, list)] : []),
         db.prepare(SQL[table].remove).bind(id, list),
       ]),
       ...(request.content ? [] : forgetRecords(db, id, request)),
@@ -72,11 +71,6 @@ export async function deleteForGood(
     await deleteForGood(db, workspaceId, request, actor);
   }
 }
-
-/** What an earlier version of the app has left of a board that it has deleted: it does not know this table. */
-const LEFT_BY_BOARDS = `DELETE FROM board_drawings WHERE workspace_id = ?1
-  AND drawing_id IN (SELECT value FROM json_each(?2))
-  AND NOT EXISTS (SELECT 1 FROM boards b WHERE b.workspace_id = ?1 AND b.id = board_id)`;
 
 /** The deletions `c` that are meant. Without a step, these are all. */
 const MEANT = 'c.revision <= ?2 AND (?3 IS NULL OR c.step_id = ?3)';
@@ -125,7 +119,7 @@ async function findDocuments(
   return results.map(({ id }) => id);
 }
 
-/** Drawings that are only in these documents, belong to a board that is meant, or to nothing at all. */
+/** Drawings that are only in these documents, or that nothing shows at all. */
 async function findDrawings(
   db: D1Database,
   workspaceId: string,
@@ -137,12 +131,11 @@ async function findDrawings(
   const isMeant =
     request.content?.table === 'drawings'
       ? IS_NAMED
-      : `(${IS_LEFT_OVER} OR ${isShown(isIn('d.id'), isIn('v.record_id'))}
-          OR t.id IN (SELECT id FROM (${drawingsOfDeleted(MEANT)})))`;
+      : `(${IS_LEFT_OVER} OR ${isShown(isIn('d.id'), isIn('v.record_id'))})`;
   const { results } = await db
     .prepare(
       `SELECT t.id FROM drawings t WHERE ${MAY_BE_DELETED} AND ${isMeant}
-       AND ${isShownNowhere(isIn('d.id', 'NOT'), isIn('v.record_id', 'NOT'), request.content ? undefined : `NOT (${MEANT})`)}`,
+       AND ${isShownNowhere(isIn('d.id', 'NOT'), isIn('v.record_id', 'NOT'))}`,
     )
     .bind(...parametersOf(workspaceId, request), JSON.stringify(documents))
     .all<{ id: Id }>();

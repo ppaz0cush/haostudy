@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SPACES, type Space } from '@/domain';
 import { removeAtTheEnd } from '../unfinished.ts';
 
 export interface StoredFile {
@@ -10,26 +11,24 @@ export interface StoredFile {
   storedAt: Date | null;
 }
 
-export type Files = Pick<Source, 'readFile' | 'listFiles'>;
+export type Files = Pick<Source, 'readFile' | 'listFiles'> & Partial<Pick<Source, 'hasFiles'>>;
 
 /** Everything that is stored somewhere: in a data folder, on a server or in a backup. */
 export interface Source {
   description: string;
   /** Some places have only the present data, without history, kept data and the bookkeeping of the server. */
   contains: 'everything' | 'content';
-  /**
-   * Where the tools put what belongs to it, such as its backups. Null for a copy that nobody works with.
-   */
-  home: string | null;
+  /** The workspaces whose data it has. What Settings downloads has only one. */
+  spaces: readonly Space[];
   /** A copy of the database that belongs to this command alone, so nothing can change while it reads. */
   file: string;
   db: DatabaseSync;
+  /** Whether its files can be read. A database that somebody has exported comes without them. */
+  hasFiles: boolean;
   /** The content of a file; null when it is not there. */
   readFile: (sha256: string) => Promise<Uint8Array<ArrayBuffer> | null>;
   /** All content that is there, also what the database does not know; null when nobody can tell. */
   listFiles: () => Promise<StoredFile[] | null>;
-  /** Tells the app when a backup was made. Null where that is not possible now. */
-  tellApp: ((at: string) => Promise<void>) | null;
   close: () => Promise<void>;
 }
 
@@ -43,19 +42,19 @@ export function temporaryFolder(): { path: string; remove: () => void } {
 export function sourceFrom(
   description: string,
   file: string,
-  { readFile, listFiles }: Files,
+  { readFile, listFiles, hasFiles = true }: Files,
   close: () => Promise<void>,
 ): Source {
   const db = new DatabaseSync(file);
   return {
     description,
     contains: 'everything',
-    home: null,
+    spaces: SPACES,
     file,
     db,
+    hasFiles,
     readFile,
     listFiles,
-    tellApp: null,
     async close() {
       db.close();
       await close();

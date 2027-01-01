@@ -2,18 +2,22 @@ import type { newRenderPageSchema, RenderPage, renderPageChangeSchema } from '@/
 import { nowIso } from '@/domain';
 import type { z } from 'zod';
 import { ApiError } from '../http/errors';
+import { makePagePrivate, makePagePublic } from '../public/links';
 
-interface Row extends Omit<RenderPage, 'isArchived'> {
+interface Row extends Omit<RenderPage, 'isArchived' | 'isPublic'> {
   isArchived: number;
+  isPublic: number;
 }
 
 const PAGES = `SELECT p.id, p.link, p.title, p.sha256, coalesce(f.size, 0) AS size, p.archived_at IS NOT NULL AS isArchived,
-    p.created_at AS createdAt, p.updated_at AS updatedAt
-  FROM render_pages p LEFT JOIN files f ON f.sha256 = p.sha256`;
+    l.link IS NOT NULL AS isPublic, p.created_at AS createdAt, p.updated_at AS updatedAt
+  FROM render_pages p LEFT JOIN files f ON f.sha256 = p.sha256
+    LEFT JOIN public_links l ON l.link = p.link AND l.kind = 'render' AND l.target_id = p.id`;
 
-const toPage = ({ isArchived, ...page }: Row): RenderPage => ({
+const toPage = ({ isArchived, isPublic, ...page }: Row): RenderPage => ({
   ...page,
   isArchived: isArchived === 1,
+  isPublic: isPublic === 1,
 });
 
 export async function listPages(db: D1Database): Promise<RenderPage[]> {
@@ -26,9 +30,13 @@ async function save(
   db: D1Database,
   id: string,
   sha256: string | undefined,
-  change: D1PreparedStatement,
+  ...changes: D1PreparedStatement[]
 ): Promise<RenderPage> {
-  const [, found] = await db.batch<Row>([change, db.prepare(`${PAGES} WHERE p.id = ?1`).bind(id)]);
+  const results = await db.batch<Row>([
+    ...changes,
+    db.prepare(`${PAGES} WHERE p.id = ?1`).bind(id),
+  ]);
+  const found = results.at(-1);
   const page = found?.results[0];
   // The change has done nothing then: it asks for the file itself, because one that is missing would be noticed by a stranger first.
   if (sha256 && page?.sha256 !== sha256) {
@@ -41,7 +49,7 @@ async function save(
   return toPage(page);
 }
 
-/** Everybody can open it from now on. When the same request comes twice, because its answer was lost, there is one page. */
+/** Only the user can open it. When the same request comes twice, because its answer was lost, there is one page. */
 export function addPage(
   db: D1Database,
   page: z.output<typeof newRenderPageSchema>,
@@ -65,7 +73,7 @@ export function addPage(
 export function changePage(
   db: D1Database,
   id: string,
-  { link, title, sha256, isArchived }: z.output<typeof renderPageChangeSchema>,
+  { link, title, sha256, isArchived, isPublic }: z.output<typeof renderPageChangeSchema>,
 ): Promise<RenderPage> {
   return save(
     db,
@@ -85,14 +93,20 @@ export function changePage(
         isArchived === undefined ? null : Number(isArchived),
         nowIso(),
       ),
+    ...(isPublic === undefined
+      ? []
+      : [isPublic ? makePagePublic(db, id, sha256) : makePagePrivate(db, id)]),
   );
 }
 
 /** For good. Its HTML stays in the storage like every file that nothing uses any more, and nobody can open it there. */
 export async function removePage(db: D1Database, id: string): Promise<void> {
-  await db.prepare('DELETE FROM render_pages WHERE id = ?1').bind(id).run();
+  await db.batch([
+    db.prepare('DELETE FROM render_pages WHERE id = ?1').bind(id),
+    db.prepare('DELETE FROM render_memory WHERE page_id = ?1').bind(id),
+  ]);
 }
 
-/** The checksum of the HTML that a link leads to. */
-export const findContent = (db: D1Database, link: string): Promise<string | null> =>
-  db.prepare('SELECT sha256 FROM render_pages WHERE link = ?1').bind(link).first<string>('sha256');
+/** The checksum of its HTML. */
+export const findContent = (db: D1Database, id: string): Promise<string | null> =>
+  db.prepare('SELECT sha256 FROM render_pages WHERE id = ?1').bind(id).first<string>('sha256');

@@ -25,7 +25,7 @@ export const conceptRoutes = createRouter()
       tags,
       summary: 'List concepts',
       description:
-        'All filters together have to apply. Texts are not part of a list. To find a concept by its words, use GET /search',
+        'All filters together have to apply. Texts are not part of a list. To find a concept by its words, use GET /search. What to practice: due=true&sort=practice',
       request: { query: conceptQuery },
       responses: answers(conceptPageSchema, 'One page of concepts'),
     }),
@@ -38,7 +38,7 @@ export const conceptRoutes = createRouter()
       tags,
       summary: 'Create a concept',
       description:
-        'With its text, if you send one. Search first whether it exists already: a concept should exist only once, and nothing prevents a second one with the same title',
+        'With the text of its page, if you send one. Search first whether it exists already. No two concepts share a name, and `otherNames` count as well: a second one is refused, with the id of the first',
       request: { headers: creationHeaders, body: body(newConceptSchema) },
       responses: answers(conceptSchema, 'The new concept'),
     }),
@@ -54,7 +54,7 @@ export const conceptRoutes = createRouter()
       tags,
       summary: 'Read a concept',
       description:
-        'With everything around it: its text as Markdown, its connections, the boards that show it and the questions about it. `version` belongs to the concept itself; the others have their own',
+        'With everything around it: its text as Markdown, its lines, its topics, and the pages that lead to it. `version` belongs to the concept itself; the others have their own',
       request: { params, query: conceptParts },
       responses: answers(conceptDetailSchema, 'The concept'),
     }),
@@ -72,7 +72,8 @@ export const conceptRoutes = createRouter()
       path: '/concepts/{id}',
       tags,
       summary: 'Change a concept',
-      description: 'Only the fields that you send change',
+      description:
+        'Only the fields that you send change. A name that another concept has is refused, with the id of that one',
       request: { params, headers: changeHeaders, body: body(conceptChangeSchema) },
       responses: answers(conceptSchema, 'The concept as it is now'),
     }),
@@ -92,7 +93,7 @@ export const conceptRoutes = createRouter()
       tags,
       summary: 'Delete a concept',
       description:
-        'Its connections and its places on boards are deleted with it. Questions about it stay and only lose the reference. Its text is kept until the user removes it. If the user only wants it out of the way, set `archived` instead',
+        'Its page with all drawings, its lines and its results go with it. In drawings of other pages, its node stays as text. Everything is in the trash until the user empties it',
       request: { params, headers: changeHeaders },
       responses: answers(deletionSchema, 'What was deleted, and what has changed'),
     }),

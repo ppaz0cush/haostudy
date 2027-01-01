@@ -25,94 +25,64 @@ it('is read with everything around it', async () => {
     document: { markdown: 'Read from the cache **first**.' },
   });
   const redis = await program.create('/concepts', { title: 'Redis' });
-  const uses = await program.create('/connection-kinds', { name: 'uses', inverseName: 'used by' });
-  await program.connect(aside, redis, uses);
-  const board = await program.makeBoard({ name: 'Reading' }, [aside]);
-  await program.create('/questions', { title: 'When is it stale?', conceptIds: [aside] });
-  await program.ask('PATCH', `/topics/${caching}`, { fundamentalConceptIds: [aside] });
+  await program.connect(aside, redis);
 
   expect(await program.ask<ConceptDetail>('GET', `/concepts/${aside}`)).toMatchObject({
     title: 'Cache-aside',
-    topics: [{ id: caching, name: 'Caching', isFundamental: true }],
+    type: 'idea',
+    topics: [{ id: caching, name: 'Caching' }],
     document: { markdown: 'Read from the cache **first**.\n', isComplete: true },
-    connections: [{ reads: 'Cache-aside uses Redis', target: { id: redis, title: 'Redis' } }],
-    boards: [{ id: board, name: 'Reading' }],
-    questions: [{ title: 'When is it stale?' }],
+    lines: [{ reads: 'Cache-aside related to Redis', target: { id: redis, title: 'Redis' } }],
   });
-  const other = await program.ask<ConceptDetail>('GET', `/concepts/${redis}`);
-  expect(other).toMatchObject({
-    document: null,
-    connections: [{ reads: 'Cache-aside uses Redis' }],
-    boards: [],
-    questions: [],
-  });
-  const only = await program.ask<ConceptDetail>('GET', `/concepts/${aside}?include=boards`);
-  expect(only.boards).toHaveLength(1);
+  const only = await program.ask<ConceptDetail>('GET', `/concepts/${redis}?include=lines`);
+  expect(only.lines).toHaveLength(1);
   expect(only.document).toBeUndefined();
 });
 
-it('is marked wherever something refers to it when it is archived', async () => {
-  const old = await program.create('/concepts', { title: 'Old' });
-  const used = await program.create('/concepts', { title: 'Used' });
-  const connection = await program.connect(old, used);
-  const board = await program.makeBoard({ name: 'Board' }, [old, used]);
-  const question = await program.create('/questions', { title: 'Why?', conceptIds: [old, used] });
-  const { archivedAt } = await program.ask<ConceptAnswer>('PATCH', `/concepts/${old}`, {
-    archived: true,
-  });
-  expect(archivedAt).toEqual(expect.any(String));
-
-  const source = { id: old, title: 'Old', archivedAt };
-  const target = { id: used, title: 'Used', archivedAt: null };
-  const connections = [{ source, target }];
-  expect(await program.ask('GET', `/concepts/${used}`)).toMatchObject({ connections });
-  expect(await program.ask('GET', `/questions/${question}`)).toMatchObject({
-    concepts: [source, target],
-  });
-  expect(await program.ask('GET', `/boards/${board}`)).toMatchObject({
-    nodes: expect.arrayContaining([
-      expect.objectContaining({ conceptId: old, title: 'Old', archivedAt }),
-      expect.objectContaining({ conceptId: used, title: 'Used', archivedAt: null }),
-    ]),
-    connections,
-  });
-  expect(await program.ask('GET', `/connections/${connection}`)).toMatchObject({ source, target });
-});
-
-it('is deleted with its connections and its places on boards, but not with its questions', async () => {
+it('is deleted with its lines and results, and its text stays for the trash', async () => {
   const doomed = await program.create('/concepts', {
     title: 'Doomed',
     document: { markdown: 'Words that stay' },
   });
   const other = await program.create('/concepts', { title: 'Other' });
-  const connection = await program.connect(doomed, other);
-  const hidden = { name: 'Board', hiddenRelationshipIds: [connection] };
-  const board = await program.makeBoard(hidden, [doomed, other]);
-  const question = await program.create('/questions', { title: 'Why?', conceptIds: [doomed] });
-  const topic = await program.create('/topics', { name: 'T', fundamentalConceptIds: [doomed] });
+  const line = await program.connect(doomed, other);
+  const result = await program.create(`/concepts/${doomed}/results`, { rating: 'good' });
 
-  const deletion = await program.ask<Deletion>('DELETE', `/concepts/${doomed}`);
-  expect(deletion.deleted).toEqual(
+  const { deleted } = await program.ask<Deletion>('DELETE', `/concepts/${doomed}`);
+  expect(deleted).toHaveLength(3);
+  expect(deleted).toEqual(
     expect.arrayContaining([
       { type: 'concept', id: doomed },
-      { type: 'connection', id: connection },
+      { type: 'line', id: line },
+      { type: 'result', id: result },
     ]),
   );
-  expect(deletion.changed).toEqual(expect.arrayContaining([{ type: 'question', id: question }]));
-
-  expect(await program.ask('GET', `/boards/${board}`)).toMatchObject({
-    nodes: [{ conceptId: other }],
-    hiddenConnectionIds: [],
-  });
-  expect(await program.ask('GET', `/questions/${question}`)).toMatchObject({
-    title: 'Why?',
-    conceptIds: [],
-  });
-  expect(await program.ask('GET', `/topics/${topic}`)).toMatchObject({ fundamentalConceptIds: [] });
+  expect(await program.ask('GET', `/concepts/${other}`)).toMatchObject({ lines: [] });
   expect(await program.ask('GET', `/documents/doc_${doomed}?format=text`)).toMatchObject({
     owner: null,
     text: 'Words that stay',
   });
+});
+
+it('has fields, which a program names as the user does', async () => {
+  await program.create('/fields', {
+    name: 'Level',
+    holds: 'choices',
+    choices: [{ name: 'hard' }, { name: 'easy' }],
+  });
+  const create = (value: string) =>
+    program.ask<ConceptAnswer>('POST', '/concepts', {
+      title: value,
+      type: 'question',
+      fields: [{ field: 'level', value: [value] }],
+    });
+  expect(await create('hard')).toMatchObject({
+    type: 'question',
+    fields: [{ name: 'Level', value: ['hard'] }],
+  });
+  expect((await create('odd')).error?.message).toContain('easy');
+  const where = encodeURIComponent('[{"field":"Level","operator":"any","value":["hard"]}]');
+  expect(await titles(`where=${where}`)).toEqual(['hard']);
 });
 
 describe('the list', () => {
@@ -129,22 +99,17 @@ describe('the list', () => {
       await program.create('/topics', { name: 'One' }),
       await program.create('/topics', { name: 'Two' }),
     ];
-    const text = { document: { markdown: 'Text' } };
-    await program.create('/concepts', { title: 'A', topicIds: [one], status: 'solid' });
-    const b = await program.create('/concepts', { title: 'B', topicIds: [one, two], ...text });
+    await program.create('/concepts', { title: 'A', topicIds: [one] });
+    const b = await program.create('/concepts', { title: 'B', topicIds: [one, two] });
     const c = await program.create('/concepts', { title: 'C', priority: 'high' });
-    const old = await program.create('/concepts', { title: 'Old', topicIds: [two] });
-    await program.ask('PATCH', `/concepts/${old}`, { archived: true });
+    await program.create('/concepts', { title: 'Design', type: 'template' });
     await program.connect(b, c);
 
     expect(await titles('sort=title')).toEqual(['A', 'B', 'C']);
-    expect(await titles('sort=title&archived=any')).toEqual(['A', 'B', 'C', 'Old']);
-    expect(await titles('archived=yes')).toEqual(['Old']);
+    expect(await titles('type=template')).toEqual(['Design']);
     expect(await titles(`topicIds=${one},${two}&sort=title`)).toEqual(['A', 'B']);
-    expect(await titles(`topicIds=${two}&document=with`)).toEqual(['B']);
-    expect(await titles('status=solid,learning')).toEqual(['A']);
+    expect(await titles('status=solid,learning')).toEqual([]);
     expect(await titles('priority=high')).toEqual(['C']);
-    expect(await titles('isolated=true')).toEqual(['A']);
   });
 
   it('says which filters there are', async () => {
@@ -159,16 +124,15 @@ it('changes only what is sent', async () => {
   const topic = await program.create('/topics', { name: 'Caching' });
   const id = await program.create('/concepts', {
     title: 'Redis',
-    description: 'A store',
     topicIds: [topic],
   });
-  const before = await program.ask<ConceptAnswer>('GET', `/concepts/${id}?include=boards`);
-  const after = await program.ask<ConceptAnswer>('PATCH', `/concepts/${id}`, { status: 'solid' });
-  const { boards, ...content } = before as ConceptDetail;
-  expect(boards).toEqual([]);
+  const before = await program.ask<ConceptAnswer>('GET', `/concepts/${id}?include=lines`);
+  const after = await program.ask<ConceptAnswer>('PATCH', `/concepts/${id}`, { priority: 'high' });
+  const { lines, ...content } = before as ConceptDetail;
+  expect(lines).toEqual([]);
   expect(after).toEqual({
     ...content,
-    status: 'solid',
+    priority: 'high',
     version: after.version,
     updatedAt: after.updatedAt,
   });

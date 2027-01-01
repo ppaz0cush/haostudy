@@ -14,9 +14,8 @@ const trash = (input: object = {}) => ai.ask('list_trash', input);
 describe('list_trash', () => {
   it('shows what was deleted together, and everything as it was', async () => {
     const kafka = await program.create('/concepts', { title: 'Kafka 🐘' });
-    const topic = await program.create('/concepts', { title: 'Hàng đợi' });
-    const connection = await program.connect(kafka, topic);
-    const question = await program.create('/questions', { title: 'Why?', conceptIds: [kafka] });
+    const queue = await program.create('/concepts', { title: 'Hàng đợi' });
+    const line = await program.connect(kafka, queue);
     await program.ask('DELETE', `/concepts/${kafka}`);
 
     const { entries, total, next } = await trash();
@@ -28,8 +27,8 @@ describe('list_trash', () => {
         by: 'key: Copilot',
         items: [{ type: 'concept', id: kafka, name: 'Kafka 🐘' }],
         itemCount: 1,
-        deleted: { concept: 1, connection: 1 },
-        changed: { question: 1 },
+        deleted: { concept: 1, line: 1 },
+        changed: {},
         texts: 0,
       },
     ]);
@@ -37,13 +36,21 @@ describe('list_trash', () => {
     const { records } = await trash({ entry: entries[0].entry });
     const byId = new Map(records.map((record: { id: string }) => [record.id, record]));
     expect(byId.get(kafka)).toMatchObject({ was: 'deleted', before: { title: 'Kafka 🐘' } });
-    expect(byId.get(connection)).toMatchObject({ before: { kindId: 'rlt_related' } });
-    expect(byId.get(question)).toMatchObject({ was: 'changed', before: { conceptIds: [kafka] } });
+    expect(byId.get(line)).toMatchObject({ before: { typeId: 'rlt_related' } });
   });
 
   it('turns the pages, and says when there is nothing', async () => {
-    expect(await trash()).toEqual({ entries: [], total: 0, next: null });
-    expect(await trash({ withoutOwner: true })).toEqual({ withoutOwner: [], total: 0 });
+    expect(await trash()).toEqual({
+      workspace: 'tech',
+      entries: [],
+      total: 0,
+      next: null,
+    });
+    expect(await trash({ withoutOwner: true })).toEqual({
+      workspace: 'tech',
+      withoutOwner: [],
+      total: 0,
+    });
     await expect(trash({ entry: 'unknown' })).rejects.toThrow();
     const names = Array.from({ length: 30 }, (_, index) => `${index} ${'đ'.repeat(300)}`);
     for (const name of names) {

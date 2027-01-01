@@ -16,13 +16,11 @@ describe('get_graph', () => {
     const cache = await program.create('/concepts', { title: 'Cache-aside' });
     const redis = await program.create('/concepts', { title: 'Redis' });
     const slots = await program.create('/concepts', { title: 'Hash slots' });
-    const names = { name: 'uses', inverseName: 'used by', directed: true };
-    const kindId = await program.create('/connection-kinds', names);
-    await program.connect(cache, redis, kindId);
-    await program.connect(redis, slots, kindId);
+    await program.connect(cache, redis);
+    await program.connect(redis, slots);
     const near = await ai.ask('get_graph', { of: `/explore/${cache}`, depth: 1 });
-    expect(near.connections.map(({ reads }: { reads: string }) => reads)).toEqual([
-      'Cache-aside uses Redis',
+    expect(near.lines.map(({ reads }: { reads: string }) => reads)).toEqual([
+      'Cache-aside related to Redis',
     ]);
     const far = await ai.ask('get_graph', { of: cache, depth: 2 });
     expect(far.concepts.map(({ id }: { id: string }) => id)).toEqual([cache, redis, slots]);
@@ -37,7 +35,7 @@ describe('get_graph', () => {
     await program.store(
       ids.map((id) => {
         const change = concept(id);
-        const words = { title: `${id} ${'tiêu đề '.repeat(8)}`, description: 'mô tả '.repeat(60) };
+        const words = { title: `${id} ${'tiêu đề '.repeat(55)}` };
         return { ...change, value: { ...change.value, ...words, ...stamps } } as typeof change;
       }),
     );
@@ -50,11 +48,11 @@ describe('get_graph', () => {
       text: string;
     }[];
     expect(sent!.text.length).toBeLessThanOrEqual(MAX_ANSWER);
-    const { concepts, connections, total } = JSON.parse(sent!.text);
+    const { concepts, lines, total } = JSON.parse(sent!.text);
     expect(total).toBe(181);
     expect(concepts.length).toBeGreaterThan(60);
     expect(concepts.length).toBeLessThan(181);
     // All but the one in the middle are connected with one that is nearer.
-    expect(connections).toHaveLength(concepts.length - 1);
+    expect(lines).toHaveLength(concepts.length - 1);
   });
 });

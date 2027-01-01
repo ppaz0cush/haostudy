@@ -127,7 +127,7 @@ describe('the copy of the workspace in this browser', () => {
     await app.persistence.flush();
     await renewCopy();
     const complete = (await copyOn(1).read())!;
-    const { questions: _, ...collections } = complete.collections;
+    const { folders: _, ...collections } = complete.collections;
     const damaged: (() => Promise<unknown>)[] = [
       () => Promise.reject(new Error('Damaged')),
       async () => ({}),

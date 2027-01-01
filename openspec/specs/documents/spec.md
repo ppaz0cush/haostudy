@@ -2,18 +2,23 @@
 
 ## Purpose
 
-Rich text for explanations and answers. Each concept, question, attempt and template owns at most one document, which is created with the first thing written into it.
+The page of a concept: rich text for explanations and answers, with pictures and [drawings](../drawings/spec.md). Each concept has at most one document, which is created with the first thing written into it.
 
 ## Requirements
 
 ### Requirement: Rich-text editing
 
-The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, parts that can be folded, callouts, quotes, dividers, tables, code blocks with highlighting, links and images.
+The app SHALL offer headings, bold, italic, underline, strikethrough, inline code, nested bullet, numbered and check lists, parts that can be folded, callouts, quotes, dividers, tables, code blocks with highlighting, links, images and columns.
 
 #### Scenario: Keyboard only
 
 - **WHEN** the user types Markdown shortcuts such as "## " or "- ", or "/" for the block menu
 - **THEN** the corresponding block is created without touching the mouse
+
+#### Scenario: Chosen words
+
+- **WHEN** the user chooses words anywhere, also in the side panel, at the right edge or in a table
+- **THEN** the bar with everything that can be done with them is completely in the window, in two rows where one is not enough
 
 #### Scenario: Finding a block
 
@@ -94,7 +99,7 @@ The app SHALL offer lines and headings that hide and show what is nested below t
 
 ### Requirement: A page for reading
 
-The full page of a concept, a wiki or a template SHALL show its text either in full or with its outline beside it, and the open diagram beside either of them (see `diagrams`). At most two of the three are beside each other. The page SHALL remember in this browser which layout was chosen and whether it is for reading or for writing. At first it is the full text for writing, and in the Wiki the outline for reading.
+The full page of a concept SHALL show its text either in full or with its outline beside it. It SHALL remember in this browser which of both was chosen and whether it is for reading or for writing. At first it is the full text for writing.
 
 #### Scenario: Outline or full text
 
@@ -104,7 +109,7 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 #### Scenario: Only reading
 
 - **WHEN** the user switches from "Edit" to "View"
-- **THEN** the text, its headings and its diagrams can only be read, on this and on every other such page, until he switches back
+- **THEN** the text and its headings can only be read, on this and on every other page, until he switches back
 
 #### Scenario: Only this section
 
@@ -114,7 +119,7 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 
 #### Scenario: Full page
 
-- **WHEN** the user chooses "Full page" for the text or the diagram
+- **WHEN** the user chooses "Full page"
 - **THEN** it covers the app, and Escape leads back
 
 #### Scenario: Coming back
@@ -129,12 +134,12 @@ The full page of a concept, a wiki or a template SHALL show its text either in f
 
 ### Requirement: Outline
 
-The outline SHALL list all headings of the text with the diagrams of each and the names of their layers, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there, to add a diagram to one, and to rename diagrams. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
+The outline SHALL list all headings of the text, and mark the section that is being read. While the page is for writing, the user SHALL be able to add, rename, move and delete sections there. Each change SHALL be a step that can be undone, and SHALL keep everything else in the text.
 
 #### Scenario: Moving a section
 
 - **WHEN** the user moves a heading up, down, in or out in the outline
-- **THEN** everything below it moves with it, with its smaller headings, texts and diagrams
+- **THEN** everything below it moves with it, with its smaller headings, texts and drawings
 
 #### Scenario: Deleting a section
 
@@ -146,41 +151,19 @@ The outline SHALL list all headings of the text with the diagrams of each and th
 - **WHEN** the user folds a heading in the outline
 - **THEN** the smaller ones below it are hidden there, and the text stays as it is
 
-### Requirement: Headings at the side
-
-The page of a question, and the full text of a concept without an outline beside it, SHALL list the headings of a long text next to it: from about one and a half screens and
-three headings on, with the three highest levels that the text uses. The list stays in view while the user scrolls, and marks
-the section that is being read. It appears together with the text, and therefore never with an answer that is hidden. It is
-left out where the page has no room beside the text, and in the side panel.
-
-#### Scenario: Going to a section
-
-- **WHEN** the user clicks a heading at the side
-- **THEN** the page scrolls to it, closed parts around it open, and Back still leads to where the user came from
-
-#### Scenario: Reading on
-
-- **WHEN** the user scrolls into another section
-- **THEN** that section is marked at the side
-
-#### Scenario: Hidden answer
-
-- **WHEN** the user opens a question whose answer is long
-- **THEN** no headings appear until the answer is revealed
-
 ### Requirement: Links between texts
 
-The app SHALL offer concepts and questions by title after "@" in every text, and SHALL insert the chosen one as a normal link to its address. The app SHALL NOT change the words of a link on its own.
+The app SHALL offer concepts by name after "@" in every text, and SHALL insert the chosen one as a normal link to its address. The app SHALL NOT change the words of a link on its own.
 
 #### Scenario: Link while writing
 
-- **WHEN** the user types "@flash" into an answer, presses Enter on "Flash sale", and goes on typing
+- **WHEN** the user types "@flash" on a page, presses Enter on "Flash sale", and goes on typing
 - **THEN** the text contains a link with the title, and what follows is normal text
 
 #### Scenario: Something that does not exist yet
 
 - **WHEN** no concept has the title that was typed after "@"
-- **THEN** the last entry of the list creates it, with the topics of the text it is mentioned in, and in the Wiki on the same pages
+- **THEN** the last entry of the list creates it, with the topics of the page it is mentioned on
 - **AND** when nothing else fits, the entry is not chosen in advance, because Enter without a choice only starts a new line
 
 #### Scenario: Another reason for "@"
@@ -196,13 +179,13 @@ The app SHALL offer concepts and questions by title after "@" in every text, and
 #### Scenario: Open a link
 
 - **WHEN** the user clicks such a link, in the editor or where a text is only read
-- **THEN** the concept or question opens in the side panel, and a wiki on a page of its own
+- **THEN** the concept opens in the side panel
 
 #### Scenario: An address that was copied in the app
 
-- **WHEN** the user pastes the address of a concept or question, with or without the website and `/main`
-- **THEN** it is a link like any other: it opens the side panel, and the concept says that it is mentioned there
-- **AND** its words stay as they are, and it is stored without `/main`, so that a version from before `/main` still understands it
+- **WHEN** the user pastes the address of a concept, with or without the website and the workspace
+- **THEN** it is a link like any other: it opens the side panel, and the concept says that it appears there
+- **AND** its words stay as they are
 
 #### Scenario: Renamed
 
@@ -238,6 +221,11 @@ The app SHALL keep everything that is written into a document that is open in mo
 
 - **WHEN** a block was changed in two places before either knew of the other
 - **THEN** both versions are kept, one below the other
+
+#### Scenario: Different points of one list
+
+- **WHEN** the user writes in one point of a list while another tab, computer or AI changes another point of it, however deep they are indented
+- **THEN** the list has both changes, and is there once
 
 #### Scenario: Undo
 
@@ -336,7 +324,7 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 #### Scenario: Text that got lost
 
-- **WHEN** something was written for a concept or question, and the server does not have it any more
+- **WHEN** something was written for a concept, and the server does not have it any more
 - **THEN** the app says that the text is missing, wherever it would be shown, instead of looking as if nothing had been written
 - **AND** it offers the version history, and an empty editor only when the user chooses to write a new text
 
@@ -347,12 +335,7 @@ The app SHALL load a document only when it is shown and SHALL keep recently used
 
 ### Requirement: Reading without the editor
 
-The app SHALL show documents in reading contexts, such as fundamentals and practice, completely and with the same appearance as in the editor.
-
-#### Scenario: Many documents
-
-- **WHEN** the fundamentals of a topic are opened
-- **THEN** all of their documents are readable as one continuous text
+The app SHALL show documents in reading contexts, such as practice and earlier versions, completely and with the same appearance as in the editor.
 
 #### Scenario: Nested content
 
@@ -363,6 +346,65 @@ The app SHALL show documents in reading contexts, such as fundamentals and pract
 
 - **WHEN** text, a whole block or a table cell has a color or an alignment
 - **THEN** the reader shows both like the editor, in both themes
+
+### Requirement: Columns
+
+The user SHALL be able to put blocks of every kind beside each other, in two or more columns. Everything that can be done with a block or a line SHALL be the same in a column. There SHALL be no columns in columns. What stands in them SHALL be shown wherever the page is, and beside each other where there is room.
+
+#### Scenario: Make them
+
+- **WHEN** the user types "/column" and chooses two or three, or drops a block at the right or left edge of another one
+- **THEN** they stand beside each other, and he goes on writing in the first one or where he was
+
+#### Scenario: Move a block
+
+- **WHEN** the user drags a block by its handle into a column, out of it, or straight up or down
+- **THEN** it stands where the line was shown, and only a line at the edge of a block makes a column
+
+#### Scenario: Change the width
+
+- **WHEN** the user drags the border between two columns
+- **THEN** both change, nothing is selected, and one Ctrl+Z takes it back
+
+#### Scenario: Nothing in it any more
+
+- **WHEN** the last block of a column is moved or removed, by the user, by another computer, by an AI or by taking a step back
+- **THEN** the column is gone, and one that is left alone becomes ordinary lines of the page with everything that stands in it
+
+#### Scenario: Copy a part
+
+- **WHEN** the user copies from the middle of one column to the middle of another one and pastes it
+- **THEN** exactly that is there in columns, or as ordinary lines if he pastes it into a column or if it is from only one
+
+#### Scenario: No room
+
+- **WHEN** the text is too narrow for so many columns, such as in the side panel
+- **THEN** they stand below each other, in their order, and become columns again with more room
+
+#### Scenario: Two computers
+
+- **WHEN** two computers change the same columns without knowing of each other
+- **THEN** every word of both is there, each block once unless both have changed it, and the shape is that of columns
+
+#### Scenario: From Notion
+
+- **WHEN** a part with columns is copied in Notion and pasted
+- **THEN** it has the same columns with the same widths
+
+### Requirement: Colors
+
+Words, whole blocks and the cells of a table SHALL be able to have a color for the letters and one behind them. Everything that offers one SHALL offer "Default" and then the same ten as for topics, lines and nodes, in the same order. Every color SHALL be readable on every other one, in both themes.
+
+#### Scenario: Choose one
+
+- **WHEN** the user chooses words and presses "Colors", or opens "Colors" in the menu of a block, a cell, a row or a column
+- **THEN** he can choose letters and background one after the other, the present colors are marked, and every choice is saved
+
+#### Scenario: A color that is not offered any more
+
+- **WHEN** words, a block or a cell are brown or yellow, from before or from Notion
+- **THEN** they stay so while the user writes around them, copies them or brings back an old version, and are shown in this color everywhere
+- **AND** the menu shows it as the present one, as long as they have it
 
 #### Scenario: Files
 
@@ -399,95 +441,64 @@ The app SHALL keep an error in the side panel from affecting anything else.
 - **THEN** the panel says why and offers "Try again" and "Close"
 - **AND** the page, the sidebar and stepping to the next item keep working
 
-### Requirement: Drawings
+### Requirement: Beginning with a template
 
-New drawings in a text are the layers of a [diagram](../diagrams/spec.md). Drawings of their own from before SHALL stay as they are, and can still be changed, resized and copied. The app SHALL let the user draw boxes, arrows, lines and text, and place images, on a canvas that belongs to the document, and SHALL show the result as a picture within the text.
+An empty page SHALL offer the concepts of the type "template", and insert a copy of the text of the chosen one.
 
-#### Scenario: Insert a drawing
+#### Scenario: Choose one
 
-- **WHEN** the user types "/drawing"
-- **THEN** the block menu offers "Diagram", and no drawing of its own
+- **WHEN** the user presses Tab on an empty page, or types "/" and the name of a template
+- **THEN** its text is there as a copy with its drawings and notes, and one Ctrl+Z takes it back
 
-#### Scenario: Change a drawing
+#### Scenario: A template with a question
 
-- **WHEN** the user clicks on a picture, in the editor or while reading
-- **THEN** the canvas opens with everything as it was left
-- **AND** after closing it, the keyboard continues where it was, or at the picture when the text was loaded meanwhile
+- **WHEN** the template has a question in its text
+- **THEN** the page gets a question of its own, with the answer of the other one, a number behind its name and a line to this page
+- **AND** the same Ctrl+Z takes it back
 
-#### Scenario: Images take a moment
+### Requirement: Questions on a page
 
-- **WHEN** a drawing with images is opened, or an image was just pasted and the user presses "Done"
-- **THEN** the canvas appears when its images are there, and closes when the new one is part of the drawing
+The user SHALL be able to put a question on a page with "/". It SHALL be a concept of the type "question" that is connected with this page by a line (see [lines](../lines/spec.md)).
 
-#### Scenario: Wide drawing
+#### Scenario: Reading on
 
-- **WHEN** a drawing, or the width that was chosen for it, is wider than the text around it
-- **THEN** the picture is as wide as the text, on the page and in the side panel
-- **AND** the chosen width is kept for a wider window
+- **WHEN** the user clicks the question on the page
+- **THEN** it opens with its own page, which is the answer
 
-#### Scenario: Going back
+### Requirement: Diagrams in Mermaid
 
-- **WHEN** the user presses Back in the browser while the canvas is open
-- **THEN** the canvas closes as with "Done", and the page behind it is still the same
+The user SHALL be able to put a diagram on a page that is written in Mermaid, mostly by an AI. On the page it SHALL be a quiet label with the name that he has given it, or its kind, wherever the page is shown. What is stored SHALL be the code as he has pasted it. The app SHALL NOT draw it or contain anything that does.
 
-#### Scenario: Themes
+#### Scenario: Add one
 
-- **WHEN** the theme is changed
-- **THEN** the picture follows it, and images in it keep their colors
+- **WHEN** the user chooses "Mermaid" in the "/" menu, pastes the code or a link of mermaid.live, and presses Ctrl+Enter
+- **THEN** the label is on the page, and a name is not needed
+- **AND** without code, or with a link that cannot be read, nothing is added
 
-#### Scenario: Delete and undo
+#### Scenario: Open it
 
-- **WHEN** a drawing is deleted from the text and the deletion is undone
-- **THEN** the drawing is back
+- **WHEN** the user clicks the label, or presses Enter while it is selected
+- **THEN** the diagram is open in a new tab at mermaid.live, where he can zoom and move it
 
-#### Scenario: Unknown format
+#### Scenario: Code with the usual mistakes of an AI
 
-- **WHEN** a drawing was made with something this version cannot open
-- **THEN** its picture is still shown, and opening it explains the reason without changing it
+- **WHEN** the code has something that Mermaid refuses or leaves out, such as brackets in a box or a semicolon in a message, and it is clear what is meant
+- **THEN** the diagram that opens has the words as they were meant
+- **AND** the stored code stays as it was pasted, and code that works is opened as it is
 
-### Requirement: The picture of a drawing that others have changed
+#### Scenario: Paste onto the page
 
-After a drawing was changed on another computer, or an AI has brought back an earlier version, the app SHALL NOT show the picture from before once it knows of the change, and SHALL make the new one by itself.
+- **WHEN** the user pastes the code alone, in a `mermaid` code block, in the tags that ChatGPT puts around it, or as a link of mermaid.live
+- **THEN** it becomes a diagram, and one Ctrl+Z gives back the text that he pasted
+- **AND** what is not certainly a diagram stays text, a link that cannot be read stays a link, and inside of a code block nothing is changed
 
-#### Scenario: Visible in a tab
+#### Scenario: Change it
 
-- **WHEN** a drawing that is visible in a tab is changed elsewhere
-- **THEN** within 10 seconds the tab shows that the picture is being made, and then the new one
+- **WHEN** the user right-clicks the label
+- **THEN** he can change the code and the name, copy the code, and delete the diagram
+- **AND** where the page can only be read, he can only copy the code
 
-#### Scenario: No browser was open
+#### Scenario: Find, save and export
 
-- **WHEN** an AI has brought back an earlier version of a drawing while no browser was open
-- **THEN** the next one that shows the drawing makes the picture
-
-#### Scenario: Taken back
-
-- **WHEN** the change is undone, brought back, or an earlier version is restored
-- **THEN** the picture fits what the drawing is then
-
-### Requirement: Copying drawings
-
-The app SHALL copy a drawing as a whole, and SHALL make every copy independent.
-
-#### Scenario: Duplicate
-
-- **WHEN** the user duplicates a drawing, or copies it and pastes it into any document
-- **THEN** changing or deleting one of the two does not affect the other
-
-#### Scenario: Copy elements
-
-- **WHEN** elements are copied on one canvas and pasted on another
-- **THEN** they are added there, including connections and images
-
-### Requirement: Drawings stay on the computer
-
-The app SHALL NOT request anything from other servers for drawing.
-
-#### Scenario: Only the own server can be reached
-
-- **WHEN** a drawing is opened and nothing but the server of HaoStudy can be reached
-- **THEN** all tools and fonts are available
-
-#### Scenario: The canvas cannot be loaded
-
-- **WHEN** a drawing is opened without a connection, and the canvas was not used since the page was opened
-- **THEN** the app says so, and "Try again" opens the drawing once the server can be reached
+- **WHEN** the user searches for the name or for a word of the code, or the page is put into a backup, exported or read by a program
+- **THEN** the search leads to the label, and everywhere else the code is there, in Markdown as a `mermaid` code block

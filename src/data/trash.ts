@@ -24,7 +24,7 @@ export interface RestoreResult {
   incomplete: Counts;
   /** What stays in the trash, because the same has been created again since. */
   replaced: Counts;
-  /** Links between a topic, concept or question that is back and another one that is still deleted. */
+  /** Links between a topic or concept that is back and another one that is still deleted. */
   lostLinks: number;
 }
 
@@ -38,7 +38,7 @@ export async function restoreFromTrash(step: string, label: string): Promise<Res
   await check();
   const records = await trash().readTrashEntry(step);
   if (!records) return null;
-  const { restored, incomplete, replaced, unlinked } = transact({ label }, (tx) =>
+  const { restored, incomplete, replaced, unlinked } = transact({ label, bringsBack: true }, (tx) =>
     restoreEntry(tx, createRecordingTx(), records),
   );
   const { get } = createRecordingTx();

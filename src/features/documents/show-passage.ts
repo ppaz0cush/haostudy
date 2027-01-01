@@ -1,18 +1,11 @@
-import { useEffect, useEffectEvent } from 'react';
-import { placeInDiagram, visibleDiagrams, type DocBlock, type Id } from '@/domain';
+import { useEffect } from 'react';
+import type { DocBlock, Id } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { scrollTo } from '@/shared/lib/scroll-to';
-import { openDiagram, type TextPlace } from './open-diagram';
 
 const MARK_TIME = 2600;
 
-/** The diagram that is in the text itself, for one that is in a note of another. */
-const outermost = (blocks: readonly DocBlock[], id: Id): Id =>
-  visibleDiagrams(blocks).find(
-    (diagram) => diagram.id === id || diagram.notes.some((note) => hasBlock(note.blocks, id)),
-  )?.id ?? id;
-
-const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
+export const hasBlock = (blocks: readonly DocBlock[], id: Id): boolean =>
   blocks.some((block) => block.id === id || hasBlock(block.children, id));
 
 /** What a block shows itself, without the blocks that are nested below it. A drawing is empty for a moment. */
@@ -39,14 +32,6 @@ export function openFolded(content: HTMLElement): void {
   }
 }
 
-/** Goes to the beginning of a block, wherever it is. */
-export function goToBlock(text: HTMLElement, id: Id): void {
-  const content = contentOf(text, id);
-  if (!content) return;
-  openFolded(content);
-  scrollTo(text, content);
-}
-
 /** Not with a class: the editor would take a change of its elements for something that was written. */
 function mark(content: HTMLElement): void {
   const look = {
@@ -66,11 +51,8 @@ export function useShownPassage(
   text: HTMLElement | null,
   passage: PassageTarget | null | undefined,
   stored: readonly DocBlock[] | null,
-  place: TextPlace,
 ): void {
-  const { blockId: wanted, request } = passage ?? {};
-  const found = (wanted && stored && placeInDiagram(stored, wanted)) || null;
-  const blockId = found && stored ? outermost(stored, found.diagram.id) : wanted;
+  const { blockId, request } = passage ?? {};
   const isThere = blockId !== undefined && stored !== null && hasBlock(stored, blockId);
   useEffect(() => {
     const content = isThere && request !== undefined && text && contentOf(text, blockId);
@@ -80,13 +62,4 @@ export function useShownPassage(
     const isLong = content.offsetHeight > window.innerHeight / 2;
     return scrollTo(text, content, isLong ? 'start' : 'center');
   }, [text, blockId, request, isThere]);
-
-  // Beside the text, the page has opened it already.
-  const isInside = found !== null && wanted !== found.diagram.id && !place.open;
-  const openInside = useEffectEvent((id: Id) => {
-    if (found) openDiagram(place, found.diagram, id);
-  });
-  useEffect(() => {
-    if (isInside && wanted !== undefined && request !== undefined) openInside(wanted);
-  }, [isInside, wanted, request]);
 }

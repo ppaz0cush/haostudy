@@ -27,7 +27,7 @@ function installWithCheck(check: string, checkOfDocuments = check): void {
   writeFileSync(
     join(folder, 'package.json'),
     JSON.stringify({
-      scripts: { check, 'check:docs': checkOfDocuments, prepare: scripts.prepare },
+      scripts: { 'check:quick': check, 'check:docs': checkOfDocuments, prepare: scripts.prepare },
     }),
   );
   expect(run('npm', 'run', 'prepare').status).toBe(0);

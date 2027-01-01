@@ -2,7 +2,8 @@ import type {
   ContentTable,
   FoundPage,
   KeptWorkspace,
-  Mention,
+  Leads,
+  PlaceToLookAt,
   Position,
   RefusedRecord,
   Settings,
@@ -11,7 +12,7 @@ import type {
   WorkspaceCollections,
   WorkspaceSnapshot,
 } from '@/contract';
-import type { Attachment, Id, IsoDateTime, Leading, SearchFilter } from '@/domain';
+import type { Attachment, Id, IsoDateTime, SearchFilter, Space } from '@/domain';
 import type { ActivityGateway } from './activity';
 import type { HistoryGateway } from './history';
 
@@ -179,10 +180,14 @@ export interface DataGateway {
   deleteKept(keptId: string): Promise<void>;
   history: HistoryGateway;
   activity: ActivityGateway;
-  /** Everything whose stored text links to a concept or question. Nothing when that is not stored itself. */
-  findMentions(id: Id): Promise<Mention[]>;
-  /** The stored texts and drawings that lead to any of these concepts, by what they belong to. */
-  findLeading(conceptIds: readonly Id[]): Promise<Leading[]>;
+  /** What the stored texts and drawings lead to: those that were stored since a position, or all of them. */
+  readLeads(since: Position | null): Promise<Leads>;
+  /** For each of these places the first block or node that leads to the concept, or null. */
+  findParts(places: readonly PlaceToLookAt[]): Promise<(Id | null)[]>;
+  /** Which of these texts have something besides drawings. */
+  findWritten(documentIds: readonly Id[]): Promise<Id[]>;
+  /** How many lines of this kind each workspace has. Fails soon when there is no connection, because somebody is waiting for it. */
+  countLines(kindId: Id): Promise<Record<Space, number>>;
   /** What is in use, fits the filter and has all of the words, but not all of them in its title. `query` as `LONGEST_QUERY` allows. */
   searchTexts(query: string, limit: number, filter: SearchFilter): Promise<FoundPage>;
   /** What the user has chosen. It does not belong to a workspace. */

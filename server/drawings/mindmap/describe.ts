@@ -1,7 +1,16 @@
-import { branchesIn, linkedItem, readMindmap, type Branch, type DrawingContent } from '@/domain';
+import {
+  branchesIn,
+  conceptBranches,
+  conceptOfLink,
+  linesBetween,
+  readMindmap,
+  type Branch,
+  type DrawingContent,
+} from '@/domain';
 import type { DrawnElement } from '../schema';
+import { namesOf, section, tellArrow, tellLine, tellThing, type Knowledge } from '../telling';
 
-const linkTo = ({ link }: Branch) => (link && linkedItem(link)?.id) || undefined;
+const conceptOf = ({ link }: Branch) => (link ? conceptOfLink(link) : null);
 
 /** Every branch with the one above it, and the lines that are only drawn. */
 export function describeBranches({ scene }: DrawingContent): DrawnElement[] {
@@ -14,54 +23,63 @@ export function describeBranches({ scene }: DrawingContent): DrawnElement[] {
   );
   return [
     ...branchesIn(root).map((branch): DrawnElement => {
-      const [parent, target] = [parents.get(branch.id), linkTo(branch)];
+      const [parent, target] = [parents.get(branch.id), conceptOf(branch)];
       return {
         id: branch.id,
         kind: 'branch',
         ...(branch.text && { words: branch.text }),
+        ...(branch.note && { note: branch.note }),
         ...(parent && { parent }),
         ...(target && { linkTo: target }),
       };
     }),
-    ...lines.map(({ id, from, to, text }): DrawnElement => ({
+    ...lines.map(({ id, from, to, text, note }): DrawnElement => ({
       id,
       kind: 'line',
       ...(text && { words: text }),
+      ...(note && { note }),
       from,
       to,
     })),
   ];
 }
 
-/** As a list, which an AI understands better than places. `titleOf` says what something that a branch leads to is called now. */
-export function outlineOf(
+/** As a list, which an AI understands better than places. */
+export function tellMindmap(
   { scene }: DrawingContent,
-  titleOf: (id: string) => string | undefined,
-): string {
-  const { root, lines } = readMindmap(scene);
-  const wordsOf = (branch: Branch | undefined): string => {
-    const target = branch && linkTo(branch);
-    const title = target && titleOf(target);
-    return ((branch?.isNamed && title) || branch?.text || 'Untitled').replace(/\s*\n\s*/g, ' ');
+  { titleOf, adjacency, kindOf }: Knowledge,
+): string[] {
+  const map = readMindmap(scene);
+  const { root, lines } = map;
+  const wordsOf = (branch: Branch): string => {
+    const conceptId = conceptOf(branch);
+    return (branch.isNamed && conceptId && titleOf(conceptId)) || branch.text;
   };
-  const list = (branch: Branch, depth: number): string[] => {
-    const target = linkTo(branch);
-    const about = target ? ` (leads to ${target})` : '';
-    return [
-      `${'  '.repeat(depth)}- ${wordsOf(branch)}${about}`,
-      ...branch.children.flatMap((child) => (child.isLoose ? [] : list(child, depth + 1))),
-    ];
-  };
-  const loose = root.children.filter(({ isLoose }) => isLoose);
-  const byId = new Map(branchesIn(root).map((branch) => [branch.id, branch]));
+  const tell = (branch: Branch, depth: number): string[] => [
+    tellThing({ words: wordsOf(branch), conceptId: conceptOf(branch), note: branch.note }, titleOf)
+      .split('\n')
+      .map((line) => '  '.repeat(depth) + line)
+      .join('\n'),
+    ...branch.children.flatMap((child) => (child.isLoose ? [] : tell(child, depth + 1))),
+  ];
+  const names = namesOf(branchesIn(root).map((one) => ({ id: one.id, words: wordsOf(one) })));
+  const nameOf = (id: string) => names.get(id) ?? 'a branch that is gone';
   return [
-    ...list(root, 0),
-    ...(loose.length > 0 ? ['', 'Beside it, without a branch:'] : []),
-    ...loose.flatMap((branch) => list(branch, 0)),
-    ...(lines.length > 0 ? ['', 'Lines that he has drawn between branches:'] : []),
-    ...lines.map(
-      ({ from, to, text }) =>
-        `- ${wordsOf(byId.get(from))} → ${wordsOf(byId.get(to))}${text && `: ${text}`}`,
+    'This is a mindmap. What is further to the right belongs to what is above it. What has an id after its words is a concept.',
+    ...section('Branches:', tell(root, 0)),
+    ...section(
+      'Beside it, without a branch:',
+      root.children.filter(({ isLoose }) => isLoose).flatMap((branch) => tell(branch, 0)),
     ),
-  ].join('\n');
+    ...section(
+      `Lines between its concepts. They are the same wherever these two are${map.hidesConnections ? ', and the user does not show them here' : ''}:`,
+      linesBetween(conceptBranches(map), adjacency).map((line) => tellLine(line, nameOf, kindOf)),
+    ),
+    ...section(
+      'Lines that are only drawn between branches:',
+      lines.map(({ from, to, text, note }) =>
+        tellArrow({ from: nameOf(from), to: nameOf(to), words: text, note }),
+      ),
+    ),
+  ];
 }

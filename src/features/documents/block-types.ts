@@ -2,6 +2,8 @@ import {
   AudioLines,
   ChevronsDownUp,
   Code,
+  Columns2,
+  Columns3,
   File,
   Heading,
   Heading1,
@@ -14,17 +16,15 @@ import {
   List,
   ListOrdered,
   Minus,
-  Network,
   Pilcrow,
   Smile,
   SquareCheck,
   Table,
   TextQuote,
   Video,
-  Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { CALLOUT_BLOCK, CALLOUT_KINDS, DIAGRAM_BLOCK } from '@/domain';
+import { CALLOUT_BLOCK, CALLOUT_KINDS, COLUMN_LIST } from '@/domain';
 import { CALLOUT_LOOK } from './callout-look';
 
 /** Something that the "/" menu offers. */
@@ -107,6 +107,8 @@ const PARTS: readonly BlockType[] = [
     type: 'table',
     aliases: ['grid', 'columns', 'rows', 'comparison'],
   },
+  columns(Columns2, 2, 'two'),
+  columns(Columns3, 3, 'three'),
   {
     label: 'Quote',
     icon: TextQuote,
@@ -123,26 +125,8 @@ const PARTS: readonly BlockType[] = [
   },
 ];
 
-/** In the text, it is a drawing like any other. */
-export const MINDMAP = 'mindmap';
-
-const DIAGRAM: BlockType = {
-  label: 'Diagram',
-  icon: Workflow,
-  type: DIAGRAM_BLOCK,
-  hint: 'With layers and notes',
-  aliases: ['layers', 'boxes', 'levels', 'drawing'],
-};
-
+/** `BlockMenu.tsx` has an entry for each kind of drawing in front of them. */
 const MEDIA: readonly BlockType[] = [
-  DIAGRAM,
-  {
-    label: 'Mindmap',
-    icon: Network,
-    type: MINDMAP,
-    hint: 'Branches and concepts',
-    aliases: ['mind map', 'brainstorm', 'tree', 'branches', 'xmind', 'ideas'],
-  },
   {
     label: 'Image',
     icon: Image,
@@ -229,6 +213,18 @@ export function findBlockTypes(query: string, templates: readonly BlockType[] = 
     .filter(({ rank }) => rank < 5)
     .toSorted((a, b) => a.rank - b.rank)
     .map(({ type }) => type);
+}
+
+/** `BlockMenu.tsx` makes them, because each has an empty line from the beginning. */
+function columns(icon: LucideIcon, number: number, name: string): BlockType {
+  return {
+    label: `${number} columns`,
+    icon,
+    type: COLUMN_LIST,
+    props: { number },
+    hint: 'Beside each other',
+    aliases: [name, `${name} columns`, 'side by side', 'layout', 'split'],
+  };
 }
 
 function heading(icon: LucideIcon, level: number, ...others: string[]): BlockType {

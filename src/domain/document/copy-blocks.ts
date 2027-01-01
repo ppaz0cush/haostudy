@@ -1,6 +1,6 @@
 import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
-import { DIAGRAM_BLOCK } from './diagrams';
+import { COLUMN_LIST } from './columns';
 import { DRAWING_BLOCK } from './drawings';
 import { isFoldable } from './vocabulary';
 
@@ -21,11 +21,19 @@ export const copyBlocks = (
 
 /**
  * What remains of a text without what was written below its headings: an empty line in each of those places. It is
- * inside of a heading that folds, like the text was.
+ * inside of a heading that folds, like the text was. Columns stay when there is a heading in one of them.
  */
 export const headingsOf = (blocks: readonly DocBlock[]): DocBlock[] =>
   blocks.flatMap((block, index) => {
-    if (block.type === DIAGRAM_BLOCK) return [];
+    if (block.type === COLUMN_LIST) {
+      const columns = block.children.map((column) => headingsOf(column.children));
+      if (columns.every((headings) => headings.length === 0)) return [];
+      const children = columns.map((headings, at) => ({
+        ...block.children[at]!,
+        children: headings.length > 0 ? headings : [emptyLine()],
+      }));
+      return [{ ...block, children }];
+    }
     if (block.type !== 'heading') return headingsOf(block.children);
     const next = block.children[0] ?? blocks[index + 1];
     const below = [

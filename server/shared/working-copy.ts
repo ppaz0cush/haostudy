@@ -1,5 +1,5 @@
 import { TABLE_NAMES, type RecordChange, type TableName, type WireRecords } from '@/contract';
-import type { Id, Space, Tx } from '@/domain';
+import type { Id, NumberedName, Space, Tx } from '@/domain';
 import { spaceOf, type WorkspaceRow } from '../workspaces/workspaces';
 import { versionAt, type Found } from './selection';
 
@@ -14,6 +14,8 @@ export class WorkingCopy implements Tx {
   readonly #workspace: WorkspaceRow;
   readonly #loaded = new Map<TableName, Map<Id, Found>>();
   readonly #records = new Map<TableName, Map<Id, AnyRecord>>();
+  /** Names that were taken, so that these concepts got a number. */
+  readonly numbered: NumberedName[] = [];
 
   constructor(
     workspace: WorkspaceRow,
@@ -33,6 +35,16 @@ export class WorkingCopy implements Tx {
 
   get space(): Space {
     return spaceOf(this.#workspace);
+  }
+
+  /** Topics that were deleted by this change. Whoever has to know about earlier ones says so to the rules (`activity/load.ts`). */
+  parentOfDeleted(topicId: Id): Id | null | undefined {
+    return (this.#loaded.get('topics')?.get(topicId)?.value as WireRecords['topics'] | undefined)
+      ?.parentId;
+  }
+
+  noteNumbered(name: NumberedName): void {
+    this.numbered.push(name);
   }
 
   get<K extends TableName>(table: K, id: Id): WireRecords[K] | undefined {

@@ -1,53 +1,41 @@
 import type {
-  Attempt,
-  Board,
-  BoardFrame,
-  BoardNode,
+  Choice,
   Concept,
+  Field,
+  Folder,
   Id,
-  Question,
-  QuestionReview,
+  PracticeResult,
   Relationship,
   RelationshipType,
-  SavedView,
-  Subpage,
-  Template,
+  TableView,
   Topic,
 } from './entities';
 
 /** Every metadata collection. Documents, drawings and attachments are loaded on demand instead. */
 export interface Collections {
   topics: Topic;
-  subpages: Subpage;
   concepts: Concept;
   relationshipTypes: RelationshipType;
   relationships: Relationship;
-  boards: Board;
-  boardFrames: BoardFrame;
-  boardNodes: BoardNode;
-  questions: Question;
-  questionReviews: QuestionReview;
-  attempts: Attempt;
-  savedViews: SavedView;
-  templates: Template;
+  fields: Field;
+  choices: Choice;
+  folders: Folder;
+  tableViews: TableView;
+  practiceResults: PracticeResult;
 }
 
 export type CollectionName = keyof Collections;
 
 export const COLLECTION_NAMES = [
   'topics',
-  'subpages',
   'concepts',
   'relationshipTypes',
   'relationships',
-  'boards',
-  'boardFrames',
-  'boardNodes',
-  'questions',
-  'questionReviews',
-  'attempts',
-  'savedViews',
-  'templates',
+  'fields',
+  'choices',
+  'folders',
+  'tableViews',
+  'practiceResults',
 ] as const satisfies readonly CollectionName[];
 
 /** What has become of a record. */
@@ -70,4 +58,18 @@ export interface Tx {
   put<K extends CollectionName>(collection: K, entity: Collections[K]): void;
   update<K extends CollectionName>(collection: K, id: Id, patch: Partial<Collections[K]>): void;
   remove(collection: CollectionName, id: Id): void;
+  /** What a topic was in that does not exist any more, as far as that is known. What was filed under it belongs there then. */
+  parentOfDeleted?: (topicId: Id) => Id | null | undefined;
+  /** Hears that a concept could not be called as it was wanted, because another one is. */
+  noteNumbered?: (name: NumberedName) => void;
+}
+
+/** A concept could not be called as it was `wanted`, and nobody could be asked for another name. */
+export interface NumberedName {
+  id: Id;
+  wanted: string;
+  /** What it is called now: with a number behind it, if that was its name. */
+  title: string;
+  /** It was one of its other names, which it does not have any more. */
+  isOther: boolean;
 }

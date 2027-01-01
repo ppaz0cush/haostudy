@@ -10,7 +10,7 @@ const CHOICES: readonly { value: Permission; label: string; hint: string }[] = [
   {
     value: 'write',
     label: 'Read and write',
-    hint: 'Also adds, changes and deletes. Only you can draw, delete for good, change the password and connect AIs.',
+    hint: 'Also does what you do in the app, when you ask for it. Only you can draw, make something public, delete for good and connect AIs.',
   },
 ];
 

@@ -14,11 +14,11 @@ const CPU_LIMIT = {
 const RARE = 'AI, at most';
 const RARE_LIMIT = 8;
 /**
- * An AI may read everything that there is, one after the other, and the free plan allows 5 million rows a day. So what it reads one by one must not
- * look through everything each time.
+ * An AI may read everything that there is, one after the other, and the free plan allows 5 million rows a day. Which pages lead to a concept is found among all pages with links or
+ * drawings (`server/uses`), so this grows with them: with 2,200 concepts, reading all of them takes nearly a whole day's amount.
  */
-const ONE_BY_ONE = ['AI: a concept with everything', 'AI: a question with everything'];
-const MOST_ROWS = 500;
+const ONE_BY_ONE = 'AI: a concept with everything';
+const MOST_ROWS = { demo: 500, stress: 2_200 };
 const RUNS = 15;
 /** Something that happens once may have been slow for any reason. */
 const ENOUGH = 5;
@@ -38,7 +38,7 @@ for (const dataset of ['demo', 'stress'] as const) {
     }>('src/data/testing-costs.ts');
     const keyOf = ({ action, request }: Cost) => `${action.padEnd(36)} ${request.padEnd(48)}`;
     const times = Map.groupBy(await measureCosts(dataset, RUNS), keyOf);
-    const rows = Map.groupBy(await measureCosts(dataset, 1, server.db), keyOf);
+    const rows = Map.groupBy(await measureCosts(dataset, 2, server.db), keyOf);
 
     const lines = [...times].map(([key, costs]) => {
       const counted = rows.get(key) ?? [];
@@ -50,8 +50,8 @@ for (const dataset of ['demo', 'stress'] as const) {
         key,
         isSlow: costs.length >= ENOUGH && typical(cpu) > limit,
         readsTooMuch:
-          ONE_BY_ONE.some((action) => key.startsWith(action)) &&
-          largest(counted, 'rowsRead') > MOST_ROWS,
+          // Not the first one, which also notes what was stored before it.
+          key.startsWith(ONE_BY_ONE) && counted.at(-1)!.rowsRead > MOST_ROWS[dataset],
         text: [
           `${costs.length}`.padStart(5),
           ...[cpu[0]!, typical(cpu), Math.max(...cpu)].map((time) => time.toFixed(1).padStart(7)),

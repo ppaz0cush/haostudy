@@ -4,6 +4,15 @@ import { z } from '@hono/zod-openapi';
 export const named = <T extends z.ZodType>(name: string, schema: T, example: z.input<T>): T =>
   schema.openapi(name, { example });
 
+/** For what somebody could send although it is not possible: the reason instead of "there is no such field". Goes into `z.strictObject`. */
+export const explaining = (reasons: Readonly<Record<string, string>>) => ({
+  error: (issue: z.core.$ZodRawIssue): string | undefined => {
+    if (issue.code !== 'unrecognized_keys') return undefined;
+    const known = issue.keys.flatMap((key) => (Object.hasOwn(reasons, key) ? reasons[key]! : []));
+    return known.length > 0 ? known.join('. ') : undefined;
+  },
+});
+
 /** Ids of other records. The database keeps each of them only once. */
 export const idList = z
   .array(z.string())

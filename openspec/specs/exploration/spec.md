@@ -2,18 +2,23 @@
 
 ## Purpose
 
-Shows how a concept or a question is connected across all boards, step by step, without showing everything at once.
+Shows which lines lead from a concept to others, whatever drawings they are on, step by step, without showing everything at once.
 
 ## Requirements
 
 ### Requirement: Surroundings of a concept
 
-The app SHALL show the concepts connected to a chosen concept regardless of boards, up to four steps away.
+The app SHALL show the concepts that have lines to a chosen concept, up to four steps away. The menu of a concept and every concept that Ctrl+K finds SHALL lead there.
 
-#### Scenario: Across boards
+#### Scenario: Across all drawings
 
-- **WHEN** the user explores Rate Limiting from a Redis board
-- **THEN** connected concepts from other boards and from no board at all are shown
+- **WHEN** the user explores a concept
+- **THEN** concepts from other drawings and from no drawing at all are shown
+
+#### Scenario: No line
+
+- **WHEN** the user explores a concept without lines
+- **THEN** it is shown alone, with one sentence that says so and how to draw one
 
 #### Scenario: Too many
 
@@ -22,19 +27,19 @@ The app SHALL show the concepts connected to a chosen concept regardless of boar
 
 ### Requirement: Narrowing
 
-The app SHALL filter an exploration by direction, by kind of connection, and by the labels that the user has written on connections.
+The app SHALL filter an exploration by direction, by kind of line, and by the words that the user has written on lines.
 
 #### Scenario: Incoming only
 
 - **WHEN** the user chooses "Incoming"
-- **THEN** only concepts whose connection points towards the explored one are followed
+- **THEN** only concepts whose line points towards the explored one are followed
 
 #### Scenario: Labels of the user
 
-- **WHEN** the user has written labels of his own on connections and opens the filter for kinds
+- **WHEN** the user has written words of his own on lines and opens the filter for kinds
 - **THEN** each label in the present picture is listed once below the kinds, whether it is written with capitals or not
-- **AND** choosing it shows only connections with this label, together with those of the chosen kinds
-- **AND** a connection with a label is still found by its kind
+- **AND** choosing it shows only lines with this label, together with those of the chosen kinds
+- **AND** a line with a label is still found by its kind
 
 ### Requirement: Progressive steps
 
@@ -43,7 +48,7 @@ The app SHALL let the user expand or hide single concepts and make another conce
 #### Scenario: Expand
 
 - **WHEN** a concept is expanded
-- **THEN** its further connections appear, cover nothing, and everything that was visible keeps its place
+- **THEN** its further lines appear, cover nothing, and everything that was visible keeps its place
 
 #### Scenario: Go back
 
@@ -66,12 +71,12 @@ The app SHALL undo and redo expanding, hiding, moving and starting over together
 
 ### Requirement: Leaving without traces
 
-The app SHALL not change any board while exploring, and SHALL offer the way back to the board the user came from.
+Exploring SHALL change no drawing and no concept, unless the user draws a line or changes a concept himself.
 
-#### Scenario: Keep the result
+#### Scenario: A line
 
-- **WHEN** the user saves an exploration
-- **THEN** a new board contains the visible concepts in the same arrangement
+- **WHEN** the user draws a line while exploring
+- **THEN** it is a line like every other one, and every graph that has both concepts shows it
 
 ### Requirement: Keys while exploring
 
@@ -82,27 +87,3 @@ The app SHALL apply keys to the selected concepts wherever the focus is, except 
 - **WHEN** a concept is selected in the graph and the user presses Delete on a button in the side panel
 - **THEN** the concept stays in the graph
 - **AND** Escape closes the panel and keeps the selection
-
-### Requirement: Graph of a question
-
-The app SHALL show a question together with the concepts it is about and the connections between them, and let the user explore further from there.
-
-#### Scenario: Open
-
-- **WHEN** the user chooses "Open graph" on a question
-- **THEN** the question is in the center, surrounded by all its concepts, whatever direction or kind of connection is chosen
-
-#### Scenario: One direction only
-
-- **WHEN** the user explores a concept
-- **THEN** the questions about it are not drawn
-
-#### Scenario: Answer stays hidden
-
-- **WHEN** the user opens the question from the graph
-- **THEN** its answer is hidden until it is asked for
-
-#### Scenario: Nothing linked
-
-- **WHEN** a question has no related knowledge
-- **THEN** the graph offers to link some

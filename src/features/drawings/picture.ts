@@ -6,8 +6,8 @@ import {
   saveDrawingPreview,
 } from '@/data';
 import type { Drawing, DrawingContent, DrawingPreview, Id } from '@/domain';
-import { toDataUrl } from '@/shared/lib/data-url';
 import { loadEngine } from './engines';
+import { originOf, urlOf, type ShownPicture } from './picture-address';
 
 async function render(drawing: Drawing): Promise<void> {
   const { id, content } = drawing;
@@ -46,19 +46,19 @@ export function updatePicture(id: Id, { isLost = false } = {}): Promise<void> {
   return promise;
 }
 
-const urls = new Map<string, Promise<string>>();
+const urls = new Map<string, Promise<ShownPicture>>();
 
 /** Pictures never change, so each one is prepared once per theme. */
 export function pictureUrl(
   { attachmentId }: DrawingPreview,
   theme: 'light' | 'dark',
-): Promise<string> {
+): Promise<ShownPicture> {
   const key = `${attachmentId} ${theme}`;
   const existing = urls.get(key);
   if (existing) return existing;
   const loading = readAttachment(attachmentId)
     .then((blob) => blob.text())
-    .then((svg) => urlOf(svg, theme));
+    .then(async (svg) => ({ url: await urlOf(svg, theme), origin: originOf(svg) }));
   urls.set(key, loading);
   loading.catch(() => urls.delete(key));
   return loading;
@@ -72,19 +72,4 @@ export async function drawPicture(
   const engine = await loadEngine(content.format);
   const { svg, width } = await engine.renderPicture(content, readAttachment);
   return { url: await urlOf(svg, theme), width };
-}
-
-/** An address that belongs to no website, for the same reason as in `data/attachments.ts`: the picture may contain a script. */
-const urlOf = (svg: string, theme: 'light' | 'dark'): Promise<string> =>
-  toDataUrl(new Blob([theme === 'dark' ? darken(svg) : svg], { type: 'image/svg+xml' }));
-
-const INVERT = 'invert(93%) hue-rotate(180deg)';
-/** Undoes the above, so that photos and screenshots keep their colors. */
-const RESTORE = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
-
-function darken(svg: string): string {
-  const picture = new DOMParser().parseFromString(svg, 'image/svg+xml');
-  picture.documentElement.setAttribute('filter', INVERT);
-  for (const image of picture.querySelectorAll('image')) image.setAttribute('filter', RESTORE);
-  return new XMLSerializer().serializeToString(picture);
 }

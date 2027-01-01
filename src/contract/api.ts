@@ -174,8 +174,7 @@ export interface FoundRecord {
 
 export interface WorkspaceSize {
   concepts: number;
-  questions: number;
-  boards: number;
+  folders: number;
 }
 
 /** An earlier state of all data. */
@@ -198,8 +197,7 @@ export interface WorkspaceInfo extends Position {
 export const importRequestSchema = z.object({
   table: z.enum(TABLE_NAMES),
   part: z.enum(['records', 'lists']).meta({
-    description:
-      'First the records of all tables, then their lists of ids once more: topics and concepts refer to each other',
+    description: 'First the records of all tables, then their lists of ids once more',
   }),
   records: z.array(z.record(z.string(), z.unknown())).max(5000),
 });
@@ -226,7 +224,7 @@ export const activateRequestSchema = z.object({
 });
 
 /** One that is larger would keep all others from being stored, because they are sent together. */
-export const isSettingSmall = (value: unknown): boolean => JSON.stringify(value).length <= 10_000;
+const isSettingSmall = (value: unknown): boolean => JSON.stringify(value).length <= 10_000;
 
 /** What the user has chosen, for example `preferences.theme`. The server does not know what the names mean. */
 export const settingsSchema = z.record(

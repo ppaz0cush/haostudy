@@ -9,14 +9,7 @@ import { isForTheApp, readApi, type Api } from '../../testing/openapi';
 import { describeTool } from '../describe';
 import { LIST_KINDS, LISTS } from '../lists';
 import { TOOLS } from '../tools';
-import {
-  FINDS,
-  FOR_OPEN_TABS,
-  NO_INPUT,
-  ONLY_THE_APP,
-  ONLY_THE_USER,
-  OPERATIONS,
-} from './exceptions';
+import { FINDS, NO_INPUT, ONLY_THE_APP, ONLY_THE_USER, OPERATIONS } from './exceptions';
 
 let api: Api;
 let known: string[];
@@ -63,10 +56,7 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
       .map(({ method, path }) => `${method} ${path.slice(API_PATH.length)}`)
       .map((route) => route.replaceAll(/:(\w+)/g, '{$1}'));
     expect(
-      routes.filter(
-        (route) =>
-          route !== 'GET /openapi.json' && !FOR_OPEN_TABS.includes(route) && !known.includes(route),
-      ),
+      routes.filter((route) => route !== 'GET /openapi.json' && !known.includes(route)),
       'Make these routes with `createRoute`, like all others',
     ).toEqual([]);
   });

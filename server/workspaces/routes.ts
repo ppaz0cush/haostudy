@@ -16,11 +16,9 @@ import {
   type WireRecord,
   type WorkspaceInfo,
 } from '@/contract';
-import type { Leading } from '@/domain';
 import { actorOf, requireBrowser } from '../auth/access';
 import { ApiError } from '../http/errors';
 import { answers, body, createRouter, described, sendJson, type AppEnv } from '../http/router';
-import { parseLeading, prepareLeading } from '../mentions/leading';
 import { findRecords, readPage, readRecords } from '../records/read';
 import { requireValid } from '../records/validate';
 import { readDelta } from './delta';
@@ -44,7 +42,7 @@ const record = described<WireRecord>('A record as it is stored');
 const sizeOf = (c: Context<AppEnv>) =>
   Number(c.req.header('Content-Length') ?? Number.POSITIVE_INFINITY);
 
-/** When the app is opened, the main workspace and Draft get the same kinds of connection. Nothing may keep it from opening. */
+/** When the app is opened, Tech and Life get the same kinds of line. Nothing may keep it from opening. */
 async function alignWhenOpening(c: Context<AppEnv>): Promise<boolean> {
   const session = c.get('session');
   if (session.kind !== 'browser') return false;
@@ -54,7 +52,7 @@ async function alignWhenOpening(c: Context<AppEnv>): Promise<boolean> {
   });
 }
 
-/** What the app itself uses. Programs are better served by the endpoints for concepts, questions and so on. */
+/** What the app itself uses. Programs are better served by the endpoints for concepts, topics and so on. */
 export const workspaceRoutes = createRouter()
   .openapi(
     createRoute({
@@ -210,27 +208,6 @@ export const workspaceRoutes = createRouter()
     async (c) => {
       const { records } = c.req.valid('json');
       return sendJson(c, await findRecords(c.env.DB, c.req.valid('param').id, records));
-    },
-  )
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/workspaces/{id}/links',
-      tags,
-      summary: 'The texts and drawings that lead to any of these concepts, by what they belong to',
-      request: {
-        params: z.object({ id }),
-        body: body(z.object({ conceptIds: z.array(z.string()).max(20_000) })),
-      },
-      responses: answers(
-        z.object({ links: z.array(described<Leading>('What leads to some of them')) }),
-        'Only of what exists, and without what is in the trash. The same can be named twice',
-      ),
-    }),
-    async (c) => {
-      const { conceptIds } = c.req.valid('json');
-      const query = prepareLeading(c.env.DB, c.req.valid('param').id, conceptIds);
-      return c.json({ links: parseLeading(await query.all()) }, 200);
     },
   )
   .openapi(

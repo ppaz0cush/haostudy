@@ -48,16 +48,6 @@ it('what an AI wants to show from another website becomes a link in every new te
   expect(text.markdown).toContain('[Sơ đồ](https://pictures.example.org/a.png?note=');
   // Code only looks like an image.
   expect(text.markdown).toContain(`\`\`\`md\n![x](${STRANGER})\n\`\`\``);
-
-  const answer = await ai.use<Answer & { questions: Created[] }>('save_questions', {
-    questions: [{ title: 'Why?', answer: markdown }],
-  });
-  expect(answer.notes![0]).toContain('questions.0.answer');
-  expect(await shownIn(answer.questions[0]!.id)).toEqual([]);
-
-  const template = await ai.use<Answer & Created>('save_template', { name: 'Mẫu', markdown });
-  expect(template.notes).toHaveLength(2);
-  expect(await shownIn(template.id)).toEqual([]);
 });
 
 it('also in a text that exists, however deep it is nested and whatever it shows', async () => {
@@ -119,11 +109,10 @@ it('no tool that takes a text is forgotten here', async () => {
     ({ annotations, inputSchema }) =>
       !annotations?.readOnlyHint && JSON.stringify(inputSchema).includes('Markdown'),
   );
-  // A new one needs `textFrom` or `textEdit`, and a line in the tests above.
+  // A new one needs `textFrom` or `textEdit`, and a line in the tests above. A line only has a note, which shows no images.
   expect(taking.map(({ name }) => name).toSorted()).toEqual([
     'edit_text',
     'save_concepts',
-    'save_questions',
-    'save_template',
+    'save_lines',
   ]);
 });
