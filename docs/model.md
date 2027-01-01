@@ -135,6 +135,18 @@ A kind from a list, such as "uses", or his own words, as today. A line can have 
 - There is no archive.
 - A table view with "used in 0 places" finds what is not used. Texts in drawings are in no list and need no cleaning.
 
+## Sharing
+
+Decided on 2027-01-02. Everything is private until he makes it public, and only he does that, no AI.
+
+- **A concept** has "Share" in its three dots. Then everybody with the link can read its page, without a password: `https://render.<name>.workers.dev/<id of the concept>`. It is the real page, read-only, as it is saved at that moment, no copy. A shared concept says so at the top of its page, with "Copy link" and "Stop sharing". Sharing it again gives the same link.
+- **Visible** are its name, text, tables, images, drawings, Mermaid, and his notes. **Never visible** are status, priority, fields, topics, results, "Missed", other names, the list of lines, earlier versions, and any other page. A link to another concept is plain text, unless that one is shared as well. A graph shows the names that are on it.
+- One link opens one concept, never a folder. Deleting the concept ends it, and a concept from the trash is private.
+- **A page of Render** is public or private. New ones are private, those from before stay public. For a stranger, a private page looks as if it did not exist. Its readable link stays the same. A click on it in HaoStudy, in Render or on the page of a concept, opens it for him.
+- **A private page of Render remembers what he ticks and fills in,** on every computer, apart from the HTML: a new version of the HTML keeps it, and deleting the page deletes it. A public page does not. "Download all pages" has only the HTML.
+
+What is public stands in one list for all kinds, so something else can become public later.
+
 ## AI
 
 - It reads everything, also drawings. It makes, changes and deletes concepts, pages, topics, fields, folders and table views, and writes notes on words and blocks.
