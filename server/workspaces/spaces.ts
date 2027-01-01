@@ -46,6 +46,9 @@ function databaseOf(space: Space, db: D1Database): D1Database {
   return only;
 }
 
+/** Which workspace the database of a request is about. */
+export const spaceIn = (db: D1Database): Space => originOf(db).space;
+
 export const inSpace = (env: Env, space: Space): Env =>
   space === 'main' ? env : { ...env, DB: databaseOf(space, env.DB) };
 

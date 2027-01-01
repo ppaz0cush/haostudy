@@ -35,3 +35,23 @@ FROM workspaces w CROSS JOIN (VALUES
   ('rlt_asks-about', 'asks about', 'asked in', 1, 'gray', 'solid', 11)
 ) t
 WHERE w.status = 'current-tech' OR (w.status = 'current-life' AND t.column1 <> 'rlt_asks-about');
+
+-- To which concepts each text and each drawing leads, and which drawings a text shows, so that nobody has to take all of them apart to say where a concept is used.
+-- It is derived, and server/uses keeps it up to date with the log of changes. As with search_texts (0002_search_texts.sql), there are no references to other tables.
+CREATE TABLE uses (
+  workspace_id TEXT NOT NULL,
+  table_name TEXT NOT NULL,              -- "documents" or "drawings"
+  record_id TEXT NOT NULL,
+  concept_ids TEXT NOT NULL,             -- JSON, each of them once. Nobody has looked whether they exist
+  drawing_ids TEXT NOT NULL,             -- JSON, the same. Empty for a drawing
+  format TEXT,                           -- of a drawing, such as "graph"
+  PRIMARY KEY (workspace_id, table_name, record_id)
+) STRICT, WITHOUT ROWID;
+
+-- Which batch of the workspace "uses" has seen last. A workspace without a row here has none there.
+CREATE TABLE uses_progress (
+  workspace_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  head TEXT NOT NULL,
+  form INTEGER NOT NULL                  -- raised when something else is taken for a use: then all of it is made again
+) STRICT, WITHOUT ROWID;

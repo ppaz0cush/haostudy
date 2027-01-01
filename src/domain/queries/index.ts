@@ -17,3 +17,4 @@ export * from './question-filter';
 export * from './search-filter';
 export * from './text';
 export * from './tidying';
+export * from './uses';

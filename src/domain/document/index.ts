@@ -1,4 +1,5 @@
 export * from './callouts';
+export * from './concept-links';
 export * from './copy-blocks';
 export * from './diagrams';
 export * from './drawings';
