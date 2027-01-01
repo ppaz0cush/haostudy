@@ -1,5 +1,7 @@
 export { changeConcepts } from './concept-changes';
 export { ChoiceTags, PriorityBadge, ResultBadge, StatusBadge, TopicTags } from './badges';
+export { defaultEntry } from './concept-defaults';
+export { openDatesEditor } from './DatesEditor';
 export { useFacts, type ConceptFact } from './facts';
 export { fieldActions } from './field-actions';
 export { fieldMenu, openNewField } from './field-editors';

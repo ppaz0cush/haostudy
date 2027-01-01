@@ -90,3 +90,6 @@ export function edgeGeometry(
 /** Sideways offsets for parallel connections: 0, or spread evenly around the straight line. */
 export const bendFor = (index: number, count: number): number =>
   count === 1 ? 0 : (index - (count - 1) / 2) * 26;
+
+/** Of an arrow that is only drawn, and says nothing about the knowledge. */
+export const DRAWN_DASHES = '7 5';

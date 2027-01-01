@@ -56,10 +56,8 @@ export const FIRST_COLUMNS: readonly string[] = [
 ];
 /** Not by when something was changed: rows would jump away while they are edited. */
 export const FIRST_LAYOUT: TableView['layout'] = {
-  display: 'table',
   sorting: [{ id: 'title', desc: false }],
   columnWidths: {},
-  groupBy: null,
 };
 
 const everything: TableView = {
@@ -69,6 +67,7 @@ const everything: TableView = {
   filter: EMPTY_TABLE_FILTER,
   columns: FIRST_COLUMNS,
   layout: FIRST_LAYOUT,
+  defaults: {},
   practiceOrder: 'random',
   order: 0,
   ...stamps,

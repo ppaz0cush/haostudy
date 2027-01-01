@@ -69,7 +69,8 @@ interface TableView {
   name: string;
   filter: TableFilter;
   columns: readonly string[];
-  layout: TableLayout;
+  layout: TableViewLayout; // sorting and columnWidths
+  defaults: ConceptDefaults; // what a concept gets that is made in it, where the filter asks for nothing else
   practiceOrder: 'random' | 'weak';
   order: number;
 } // tbv_
