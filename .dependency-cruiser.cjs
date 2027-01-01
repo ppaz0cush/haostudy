@@ -149,10 +149,10 @@ module.exports = {
     {
       name: 'page-script-is-alone',
       comment:
-        'It goes into pages that are not the app, runs before everything else there, and has to be small.',
+        'It goes into pages that are not the app, runs before everything else there, and has to be small. It shares one thing with the server: how two changes are brought together.',
       severity: 'error',
       from: { path: '^src/page-script/', pathNot: '\\.test\\.tsx?$' },
-      to: { pathNot: '^src/page-script/' },
+      to: { pathNot: '^src/(page-script/|domain/remembered\\.ts$)' },
     },
     {
       name: 'nobody-uses-the-page-script',

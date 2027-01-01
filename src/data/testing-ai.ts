@@ -9,9 +9,9 @@ const CODE =
 const SECTION = `## How it works\n\n${paragraph.repeat(4)}It is **fast**, but \`stale\`.\n\n- one\n- two\n  - inner\n\n${CODE}\n\n`;
 const textOf = (characters: number) =>
   SECTION.repeat(characters / SECTION.length + 1).slice(0, characters);
-/** As many characters as one call takes, with what JSON has to escape. */
+/** As many characters as one call takes, with what JSON has to escape. Another one each time: what the database knows is not stored again, and a second measurement has a storage of its own. */
 const pageOf = (run: number) => {
-  const row = `<li class="done" data-id="${run}">\n  <b>Bước ${run}</b>: đọc “cache” trước 🎯\n</li>\n`;
+  const row = `<li class="done" data-id="${run}-${crypto.randomUUID()}">\n  <b>Bước ${run}</b>: đọc “cache” trước 🎯\n</li>\n`;
   return `${row.repeat(200_000 / row.length).slice(0, 199_000)}<!-- more -->`;
 };
 const numbers = (count: number) => Array.from({ length: count }, (_, index) => index);

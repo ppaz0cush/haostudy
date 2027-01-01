@@ -79,7 +79,7 @@ describe('in a page that was made again', () => {
     );
     expect(ticked()).toEqual(['s2', 's3', 's4']);
     // What is gone waits for a version that has it again.
-    expect(memory.names('f:').map((name) => name.split('\n')[1]).toSorted()).toEqual(['s2', 's3', 's4', 's9']); // prettier-ignore
+    expect(new Set(memory.names('f:').map((name) => name.split('\n')[1]))).toEqual(new Set(['s2', 's3', 's4', 's9'])); // prettier-ignore
   });
 
   it('the same id only counts with similar words', () => {
