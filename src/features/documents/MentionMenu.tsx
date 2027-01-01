@@ -11,12 +11,14 @@ import { flushSync } from 'react-dom';
 import { createNewConcept, transact, useEntities } from '@/data';
 import { onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
-import { CONCEPT_WORDS, IS_WIKI } from '@/shared/config/space';
+import { CONCEPT_WORDS, IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
 import { Kbd } from '@/shared/ui/Kbd';
+import { wordsAt } from './editor-notes';
 import type { DocumentEditor } from './editor-schema';
 import { ItemIcon } from './ItemIcon';
 import { continuesWord, mentionOptions, type MentionOption } from './mention-options';
+import type { TextSteps } from './text-steps';
 
 const TRIGGER = '@';
 /** The editor refers to the list, and to its options, with these ids for screen readers. */
@@ -49,7 +51,15 @@ export function startsWord({ selection }: Pick<Transaction, 'selection'>): boole
 }
 
 /** The list behind “@”, which links the text to a concept or question. */
-export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; ownerId: Id }) {
+export function MentionMenu({
+  editor,
+  ownerId,
+  steps,
+}: {
+  editor: DocumentEditor;
+  ownerId: Id;
+  steps: TextSteps;
+}) {
   return (
     <SuggestionMenuController<(query: string) => Promise<MentionOption[]>>
       triggerCharacter={TRIGGER}
@@ -61,11 +71,23 @@ export function MentionMenu({ editor, ownerId }: { editor: DocumentEditor; owner
         return options;
       }}
       onItemClick={(option) => {
-        if (option.type !== 'none') insertLink(editor, option, ownerId);
+        if (option.type === 'new' && IS_NEW) makeConceptOf(editor, option.title, steps);
+        else if (option.type !== 'none') insertLink(editor, option, ownerId);
       }}
       suggestionMenuComponent={MentionOptions}
     />
   );
+}
+
+/** First the words, and then the concept of them: so the words stay when that is taken back. */
+function makeConceptOf(editor: DocumentEditor, title: string, steps: TextSteps): void {
+  const { from } = editor.prosemirrorState.selection;
+  const text = onOneLine(title);
+  editor.insertInlineContent([{ type: 'text', text, styles: editor.getActiveStyles() }], {
+    updateSelection: true,
+  });
+  const words = wordsAt(editor.prosemirrorState.doc, { from, to: from + text.length });
+  if (words) steps.makeConcept(words, '');
 }
 
 type Linkable = Exclude<MentionOption, { type: 'none' }>;

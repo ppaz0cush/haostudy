@@ -1,6 +1,7 @@
 import type { Concept } from '../entities/concept';
 import type { Id } from '../entities/common';
-import type { Adjacency } from './graph';
+import { ASKS_ABOUT_ID } from '../entities/relationship';
+import type { Adjacency, Connection } from './graph';
 
 /** What a text leads to, each of it once. */
 export interface TextLead {
@@ -69,6 +70,20 @@ export function findPlaces(pages: ReadonlyMap<Id, PageLead>): Map<Id, UsePlace[]
   }
   return places;
 }
+
+/** Without the pages that a question asks about: it stands in their text, and its line says the same. So it is there once. */
+export const withoutAsked = <T extends UsePlace>(
+  places: readonly T[],
+  lines: readonly Connection[],
+): T[] =>
+  places.filter(
+    ({ kind, conceptId }) =>
+      kind !== 'link' ||
+      !lines.some(
+        ({ otherId, outgoing, relationship }) =>
+          outgoing && otherId === conceptId && relationship.typeId === ASKS_ABOUT_ID,
+      ),
+  );
 
 type Line = Extract<UsePlace, { kind: 'line' }>;
 export const linesOfConcept = (lines: Adjacency, id: Id): Line[] =>

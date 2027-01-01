@@ -31,7 +31,7 @@ export async function restoreVersion(world: World, tab: OpenTab): Promise<void> 
   const version = world.random.pick(earlier);
   if (!version) return;
   world.noteAuthor(id, tab.name);
-  await tab.app.restoreText(owner, version.revision);
+  await tab.app.restorePage(owner, version.revision);
   world.log(`has restored version ${version.revision} of ${id}`, tab.name);
 }
 
