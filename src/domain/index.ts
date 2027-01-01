@@ -9,6 +9,7 @@ export * from './field-values';
 export * from './ids';
 export * from './lines';
 export * from './mindmap';
+export * from './notes';
 export * from './operations';
 export * from './page-link';
 export * from './preferences';

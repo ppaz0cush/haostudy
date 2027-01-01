@@ -1,7 +1,9 @@
 import type { DocBlock } from '../entities/document';
 import { BOX_NOTE_BLOCK, DIAGRAM_BLOCK } from './diagrams';
 import { DRAWING_BLOCK } from './drawings';
-import { inlineContent, inlineToText } from './plain-text';
+import { inlineToText } from './inline-text';
+import { mergeNotes } from './notes-in-text';
+import { inlineContent } from './plain-text';
 import { isSameContent } from './same-content';
 
 const byId = (blocks: readonly DocBlock[]) => new Map(blocks.map((block) => [block.id, block]));
@@ -88,7 +90,8 @@ function combineInside(
 /**
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
- * that one side deleted remains if the other side changed it.
+ * that one side deleted remains if the other side changed it. A note is changed on its own, also while
+ * somebody else writes in the same block.
  */
 export const mergeBlocks = (
   base: readonly DocBlock[],
@@ -121,7 +124,8 @@ function combine(
     if (own.type === other.type && (isPart || hasDiagram(own) || hasDiagram(other))) {
       return combineInside(original, own, other, isPart);
     }
-    return [own, other];
+    const withBoth = original && mergeNotes(original, own, other);
+    return withBoth ? [withBoth] : [own, other];
   };
 
   // Follow the side that moved blocks around; additions of the other side are filled in.
