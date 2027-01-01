@@ -1,9 +1,10 @@
 import { QUESTION_TYPE_ID } from './entities/field';
+import { ASKS_ABOUT_ID } from './entities/relationship';
 import type { CollectionName } from './transaction';
 
 /**
- * There are two workspaces: Tech, which is practiced, and Life. They share everything that the app can do, and no data: nothing of one is ever found, counted or linked in the
- * other (docs/model.md).
+ * There are two workspaces: Tech, which is practiced, and Life. They share everything that the app can do, and of the data only the kinds of line: nothing else of one is ever
+ * found, counted or linked in the other (docs/model.md).
  */
 export const SPACES = ['tech', 'life'] as const;
 export type Space = (typeof SPACES)[number];
@@ -46,9 +47,9 @@ export const pathIn = (space: Space, inside: string): string =>
 /** Those that are about practice, which Life does not have. */
 const PRACTICE: readonly CollectionName[] = ['practiceResults'];
 
-/** Whether a record can never be in Life, because nothing is practiced there: results, the type "question", and concepts of that type. */
+/** Whether a record can never be in Life, because nothing is practiced there: results, the type "question", concepts of that type, and the kind of line "asks about". */
 export const isAboutPractice = (table: string, record: object | null): boolean =>
   (PRACTICE as readonly string[]).includes(table) ||
   (record !== null &&
-    (('id' in record && record.id === QUESTION_TYPE_ID) ||
+    (('id' in record && (record.id === QUESTION_TYPE_ID || record.id === ASKS_ABOUT_ID)) ||
       ('typeId' in record && record.typeId === QUESTION_TYPE_ID)));

@@ -48,7 +48,7 @@ function readOwn({ space, part }: { space: string; part: JsonValue }): Graph {
   if (!isRight) throw new Error('Not written by this app');
   for (const node of graph.nodes) {
     if (!node.link) continue;
-    // Tech and Life have nothing in common, so what is a concept there is only its name here.
+    // Tech and Life have no concept in common, so what is one there is only its name here.
     if (space === SPACE && conceptOfLink(node.link)) continue;
     delete node.link;
     delete node.isNamed;

@@ -8,7 +8,7 @@ The frame around all capabilities: the two workspaces, navigation, side panel, k
 
 ### Requirement: Two separate workspaces
 
-The app SHALL have two workspaces, Tech and Life, with the same features, except that Life has no practice. Nothing in one SHALL find, count, link or connect anything of the other. Each has its own folders, topics, fields, kinds of line, trash and backups. Settings and access are the same for both.
+The app SHALL have two workspaces, Tech and Life, with the same features, except that Life has no practice. Nothing in one SHALL find, count, link or connect anything of the other. Each has its own folders, topics, fields, trash and backups. The kinds of line are one list for both ([lines](../lines/spec.md)). Settings and access are the same for both.
 
 #### Scenario: Going to the other one
 

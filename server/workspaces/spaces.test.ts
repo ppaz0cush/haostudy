@@ -288,7 +288,7 @@ describe('Life has nothing to practice, whoever wants to put it there', () => {
   });
 });
 
-it('each has kinds of line of its own', async () => {
+it('only the kinds of line are the same in both, and no line is', async () => {
   const kind = { ...ONE_OF_EACH.relationshipTypes, id: 'rlt_caches', name: 'caches' };
   await program.store([{ table: 'relationshipTypes', id: kind.id, value: kind }]);
   await program.connect(
@@ -297,7 +297,13 @@ it('each has kinds of line of its own', async () => {
     kind.id,
   );
   expect(await program.ask('GET', '/lines')).toMatchObject({ total: 1 });
-  expect((await life.ask('GET', `/line-kinds/${kind.id}`)).error?.code).toBe('not_found');
+  expect(await life.ask('GET', '/lines')).toMatchObject({ total: 0 });
+  for (const { ask } of [program, life]) {
+    expect(await ask('GET', `/line-kinds/${kind.id}`)).toMatchObject({
+      name: 'caches',
+      lineCounts: { tech: 1, life: 0 },
+    });
+  }
 });
 
 describe('an AI', () => {

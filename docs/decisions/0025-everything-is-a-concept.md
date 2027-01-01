@@ -10,7 +10,7 @@ wished for nearly always had to be built several times, and he could not explain
 - _One root._ A question, a wiki and a template are concepts of a type. A concept has one page, and everything that is drawn is on one. Folders and table views only find concepts and hold none.
 - _A new fact is a field, a new kind of thing is a type,_ both made by him without code. Everything else that can be added plugs into one of a few lists ([features](../../src/features/README.md#what-is-plugged-in)) and can be taken away again.
 - _A node is text first._ It becomes a concept only when he says so, so his lists stay clean. A line between two concepts is one record that every graph shows, and only he makes one.
-- _Two workspaces, Tech and Life,_ with the same code and one set of routes. A workspace is one row in `workspaces`, and the address decides which one a page shows, so going to the other one loads anew and nothing in memory can belong to both. They share nothing. Life has no practice.
+- _Two workspaces, Tech and Life,_ with the same code and one set of routes. A workspace is one row in `workspaces`, and the address decides which one a page shows, so going to the other one loads anew and nothing in memory can belong to both. They share nothing but the kinds of line ([0026](0026-shared-kinds.md)). Life has no practice.
 - _A new database with one migration,_ and no way for old data. He has an export of everything as one HTML file and copies by hand what he wants.
 
 **Considered**

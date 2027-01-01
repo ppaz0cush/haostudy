@@ -10,7 +10,7 @@ import type { Overview } from './schema';
 
 const MEANING = {
   workspace:
-    'There are two, which are never mixed: Tech, and Life for everything else, such as finances. Each has its own concepts, topics, fields, folders and kinds of line. Nothing is practiced in Life',
+    'There are two, which are never mixed: Tech, and Life for everything else, such as finances. Each has its own concepts, topics, fields, folders and lines. Only the kinds of line are one list for both. Nothing is practiced in Life',
   concept:
     'One thing to learn, practice or keep. Everything is a concept: an idea, a question, a wiki, a template. It has a name, one page, a type, topics and fields. It exists once, and lines, links and drawings lead to it',
   type: 'What a concept is. idea: one thing to understand. question: its name is an interview question, and its page is the answer. wiki: a long text about something big. template: headings that new pages can start with, and no knowledge; lists leave it out unless they ask for it. The user can have more',

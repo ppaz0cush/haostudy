@@ -26,3 +26,4 @@ context, decision, consequences.
 | [0023](0023-mindmaps.md)                | A mindmap is a drawing with a format of its own       |
 | [0024](0024-only-on-the-website.md)     | The app is on the website only, tools run its code    |
 | [0025](0025-everything-is-a-concept.md) | One root, two workspaces, a new database              |
+| [0026](0026-shared-kinds.md)            | Tech and Life share the kinds of line                 |

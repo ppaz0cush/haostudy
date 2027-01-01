@@ -44,7 +44,8 @@ export HAOSTUDY=http://localhost:5181/api/v1 HAOSTUDY_KEY=hsk_…
 api() { curl -sS -H "Authorization: Bearer $HAOSTUDY_KEY" -H 'Content-Type: application/json' -X "$1" "$HAOSTUDY$2" "${@:3}"; }
 ```
 
-**That is Tech. Life has the same routes below `/life/api/v1`,** and neither knows what is in the other one. Nothing is practiced in Life, so it has no results and no concepts of the type `question`.
+**That is Tech. Life has the same routes below `/life/api/v1`,** and neither knows what is in the other one. Only the kinds of line are the same in both: `GET /line-kinds/<id>` says how many lines each has (`lineCounts`). Nothing is practiced in Life, so it has no
+results, no concepts of the type `question` and no lines "asks about".
 The pages of the app are somewhere else: the user opens `/tech/concepts/<id>`, and you ask for `/api/v1/concepts/<id>`.
 
 ## Reading

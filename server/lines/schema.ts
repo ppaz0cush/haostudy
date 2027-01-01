@@ -44,6 +44,15 @@ export const lineKindSchema = named(
   },
 );
 export type LineKindAnswer = z.output<typeof lineKindSchema>;
+/** The kinds are the same in Tech and Life, so whoever looks at one learns where it is used. */
+export const lineKindDetailSchema = lineKindSchema.extend({
+  lineCounts: z.object({ tech: z.int(), life: z.int() }).meta({
+    description:
+      'How many lines of this kind there are in each workspace. Both have the same kinds',
+    example: { tech: 24, life: 3 },
+  }),
+});
+export type LineKindDetail = z.output<typeof lineKindDetailSchema>;
 export const lineKindPageSchema = pageOf(lineKindSchema);
 
 export const toLineKind = ({ version, value }: Found<'relationshipTypes'>): LineKindAnswer => {

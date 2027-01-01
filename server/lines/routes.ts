@@ -5,7 +5,7 @@ import { idParam, pageQuery } from '../http/schemas';
 import { getLine, getLineKind, listLineKinds, listLines } from './lines';
 import {
   lineKindPageSchema,
-  lineKindSchema,
+  lineKindDetailSchema,
   linePageSchema,
   lineQuery,
   lineSchema,
@@ -46,7 +46,8 @@ export const lineRoutes = createRouter()
       path: '/line-kinds',
       tags,
       summary: 'List the kinds of line',
-      description: 'What a line can say, in the order that the user has given them',
+      description:
+        'What a line can say, in the order that the user has given them. Tech and Life have the same ones, except "asks about", which is for questions',
       request: { query: z.strictObject(pageQuery) },
       responses: answers(lineKindPageSchema, 'One page of kinds'),
     }),
@@ -60,7 +61,7 @@ export const lineRoutes = createRouter()
       summary: 'Read a kind of line',
       description: 'GET /lines?kindIds=… lists the lines of this kind',
       request: { params: idParam('kind of line', 'rlt_uses') },
-      responses: answers(lineKindSchema, 'The kind'),
+      responses: answers(lineKindDetailSchema, 'The kind'),
     }),
     async (c) => c.json(withVersion(c, await getLineKind(c.env.DB, c.req.valid('param').id)), 200),
   );

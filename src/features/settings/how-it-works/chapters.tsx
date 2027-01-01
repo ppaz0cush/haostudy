@@ -41,7 +41,7 @@ const WORDS: readonly Word[] = [
   {
     name: 'Workspace',
     example: IS_PRACTICED ? 'Tech' : 'Life',
-    means: 'Tech or Life. They are completely separate.',
+    means: 'Tech or Life. They share only the kinds of line.',
     leadsTo: { Folder: '' },
   },
   {
@@ -90,7 +90,7 @@ const WORDS: readonly Word[] = [
     name: 'Line',
     example: 'uses',
     means:
-      'How two concepts relate. You see it as a solid arrow in a knowledge graph. Only you make it.',
+      'How two concepts relate. You see it as a solid arrow in a knowledge graph. Only you make it. Its kinds are the same in Tech and Life.',
     leadsTo: { Concept: 'joins two' },
   },
   {
@@ -276,8 +276,8 @@ export const CHAPTERS: readonly Chapter[] = [
           </li>
         )}
         <li>
-          <b>Tech and Life are completely separate.</b> Each has its own folders, topics and fields.
-          Nothing in one finds or links to the other.
+          <b>Tech and Life are separate.</b> Each has its own folders, topics and fields. Nothing in
+          one finds or links to the other. Only the kinds of line are the same in both.
         </li>
       </ul>
     ),
@@ -603,7 +603,8 @@ export const CHAPTERS: readonly Chapter[] = [
             <Kbd>{formatShortcut(SHORTCUTS.search.keys)}</Kbd> finds.
           </li>
           <li>
-            You change the kinds in <To to={routes.settings('relationships')}>Lines</To>.
+            <b>The kinds are the same in Tech and Life.</b> You change them in{' '}
+            <To to={routes.settings('relationships')}>Lines</To>, and it counts in both.
           </li>
         </ul>
       </>

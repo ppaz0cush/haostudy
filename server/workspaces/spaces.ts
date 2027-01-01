@@ -21,7 +21,7 @@ const originOf = (db: D1Database): Origin => origins.get(db) ?? { space: FIRST_S
  * that of Tech, and gets that of Life for it here. So whatever works in one workspace works in both without knowing of it, and nobody who
  * answers such a request can reach other data by accident. What has to see all of them must not name a status like that: `LIKE '%current%'`.
  */
-function databaseOf(space: Space, db: D1Database): D1Database {
+export function databaseOf(space: Space, db: D1Database): D1Database {
   const { whole } = originOf(db);
   if (space === FIRST_SPACE) return whole;
   const only = new Proxy(whole, {
@@ -41,6 +41,9 @@ function databaseOf(space: Space, db: D1Database): D1Database {
 
 /** Which workspace the database of a request is about. */
 export const spaceIn = (db: D1Database): Space => originOf(db).space;
+
+/** Only for what both share, which is nothing but the kinds of line (`shared-kinds.ts`). */
+export const otherSpace = (space: Space): Space => (space === 'tech' ? 'life' : 'tech');
 
 export const inSpace = (env: Env, space: Space): Env =>
   space === FIRST_SPACE ? env : { ...env, DB: databaseOf(space, env.DB) };

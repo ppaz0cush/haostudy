@@ -9,8 +9,8 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 2. **Create with a name, refine later.** No forms with required fields. Everything has a default.
 3. **Do not lose the place.** Details open beside the current page. Filters, scroll position and zoom survive.
 4. **Undo instead of asking.** Deleting is immediate and offers Undo. Only replacing the whole workspace and
-   deleting for good ask first. Deleting a concept that is used elsewhere shows a list of these places before, and there is
-   Undo as well.
+   deleting for good ask first. Deleting a concept that is used elsewhere shows a list of these places before, and deleting a kind of line says
+   how many lines change in Tech and in Life, because one of them is not on the screen. There is Undo as well.
 5. **Explain consequences in place.** "Its concepts get the topic above it."
 6. **Answers stay hidden** in practice until the user asks. Nothing may reveal them by accident, for example a preview.
 
