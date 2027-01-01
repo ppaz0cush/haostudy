@@ -1,0 +1,8 @@
+/* They are a part of an SVG, where utility classes cannot say all of it. */
+.drawing-sign {
+  cursor: pointer;
+  pointer-events: all;
+}
+.drawing-sign:hover circle:first-of-type {
+  stroke: var(--accent) !important;
+}

@@ -42,14 +42,15 @@ import { openMenu } from '@/shared/ui/overlays';
 import { toast, toastUndo } from '@/shared/ui/toast';
 import type { DrawingDraft, DrawingEditorProps } from '../engine';
 import { LinkBar } from '../LinkBar';
+import { loadFont } from '../text-lines';
 import { BranchBar } from './BranchBar';
 import { BranchActionsContext, BranchView } from './BranchView';
 import { copyBranchTo, MOST_PASTED, readPasted } from './clipboard';
-import { PAGE_COLORS } from './colors';
+import { PAGE_COLORS } from '../colors';
 import { createEditing, shownMap } from './editing';
 import {
   connectionsOn,
-  loadFont,
+
   lookOf,
   relatedTo,
   targetOf,
