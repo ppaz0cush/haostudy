@@ -4,6 +4,7 @@ import { createCalloutBlock } from './CalloutBlock';
 import { createDiagramSpec, readInside } from './DiagramBlock';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
+import { createPluggedBlocks } from './PluggedBlock';
 
 const code = createCodeBlockSpec({
   defaultLanguage: 'text',
@@ -33,6 +34,8 @@ export const schema = BlockNoteSchema.create().extend({
     callout: createCalloutBlock(),
     drawing: createDrawingBlock(),
     diagram: createDiagramSpec(),
+    // Only whoever brings them knows their types.
+    ...(createPluggedBlocks() as object),
   },
 });
 

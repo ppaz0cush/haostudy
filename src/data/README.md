@@ -32,6 +32,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 | `history.ts`                                             | Earlier versions of a text or drawing, earlier values, and putting them back                                                                                    |
 | `linked-concepts.ts`                                     | Which concepts the drawings of High boards lead to, for "Clean up" in Draft                                                                                     |
 | `only-here.ts`                                           | Which concepts of boards are nowhere else. Saves before it asks, and fails instead of missing something                                                         |
+| `uses.ts`                                                | Where a concept appears, in Tech and Life. Until the server can say it, only its lines                                                                          |
 | `trash.ts`, `ownerless.ts`                               | What was deleted, texts without an owner, restoring, and deleting for good                                                                                      |
 | `ai-activity.ts`                                         | What AIs have done, and taking it back. Saves before it asks, and shows the result                                                                              |
 | `publish.ts`                                             | Shows changes and queues them, as one step when something is deleted                                                                                            |
@@ -98,7 +99,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 
 **Replacing everything**
 
-- This tab has one workspace, the main one, Draft or the Wiki, from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of Draft and the Wiki has a name of its own (`draft` or `wiki` in `lib/persisted-store.ts`,
+- This tab has one workspace from its address (`SPACE` in `src/shared/config/space.ts`), and asks the API of that one (`API_BASE`). What this browser remembers of every other one than the main one has a name of its own (such as `draft` in `lib/persisted-store.ts`,
   `sync.ts`, `server/copy.ts`), and the journal has the id of the workspace anyway. Whatever else is kept in the browser needs that, too, unless it is the same for all.
 - The Wiki has no connections, so nothing may create the kind of connection there that the others always have: the server refuses it, and with it everything that is sent together with it.
 - A workspace has an id. After it was replaced, tabs that still show the old one cannot write into the new one. They finish saving into the

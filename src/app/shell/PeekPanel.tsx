@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, ExternalLink, Maximize2, X } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router';
-import { ConceptPanel } from '@/features/knowledge';
+import { ConceptPanel as OldConceptPanel } from '@/features/knowledge';
 import {
   openTab,
   peekHref,
@@ -10,6 +10,7 @@ import {
   type PassageTarget,
   type PeekTarget,
 } from '@/navigation';
+import { IS_NEW } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { IconButton } from '@/shared/ui/Button';
@@ -21,6 +22,11 @@ import { useShell } from './shell-store';
 const QuestionPanel = lazy(() =>
   import('@/features/questions').then((module) => ({ default: module.QuestionPanel })),
 );
+
+const NewConceptPanel = lazy(() =>
+  import('@/features/concepts/pages').then((module) => ({ default: module.ConceptPanel })),
+);
+const ConceptPanel = IS_NEW ? NewConceptPanel : OldConceptPanel;
 
 /** Shows a concept or question next to the current page, which keeps its state. */
 export function PeekPanel() {

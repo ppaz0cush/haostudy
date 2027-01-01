@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, Ref } from 'react';
 import type { DrawingContent, Id, JsonValue } from '@/domain';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
@@ -127,6 +128,24 @@ interface DrawingPicture {
   svg: string;
   width: number;
   height: number;
+}
+
+/**
+ * A kind of drawing, as it is offered wherever something new can be drawn. Everything of it is in a folder of its own here, and a line in engines.ts. It stays as long as
+ * there are drawings in its format.
+ */
+export interface DrawingKind {
+  /** `DrawingContent.format` of everything that is drawn with it. */
+  format: string;
+  /** What the user calls it: “Mindmap”. */
+  label: string;
+  icon: LucideIcon;
+  /** Other names by which somebody could look for it. */
+  aliases: readonly string[];
+  /** What a new one begins with. */
+  empty: DrawingContent;
+  /** Its engine is a chunk of its own, because that is large. */
+  load: () => Promise<DrawingEngine>;
 }
 
 /**

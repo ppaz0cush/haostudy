@@ -15,7 +15,7 @@ import {
 import { MINDMAP_FORMAT } from '@/domain';
 import { loadEngine } from '@/features/drawings';
 import { downloadUnreadable } from '@/features/settings';
-import { IS_WIKI, SPACE } from '@/shared/config/space';
+import { HAS_BOARDS, IS_NEW, SPACE } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { toast } from '@/shared/ui/toast';
@@ -38,7 +38,7 @@ const gateway = withSimulation(createServerGateway(connection, browserCopy));
 export async function startApp(): Promise<StartState> {
   try {
     if (!(await startWorkspace(gateway))) {
-      // The others are there from the beginning (server/migrations/0016_draft.sql, 0019_wiki.sql), and nobody has to choose what is in them.
+      // The others are there from the beginning (server/migrations/0016_draft.sql, 0019_wiki.sql, 0022_one_model.sql), and nobody has to choose what is in them.
       if (SPACE !== 'main') throw new Error(`The workspace “${SPACE}” is missing on the server.`);
       return { step: 'welcome' };
     }
@@ -99,14 +99,20 @@ export function preloadFeatures(): void {
       import('@/features/settings/pages'),
       import('@/features/documents').then(({ loadEditor }) => loadEditor()),
       import('./shell/ShortcutsDialog'),
-      import('@/features/knowledge/pages'),
       import('@/features/history/pages'),
       import('@/features/ai-activity/pages'),
       // For mindmaps, which are in the texts of every workspace.
       loadEngine(MINDMAP_FORMAT),
       import('@/features/boards/pages'),
-      ...(IS_WIKI ? [] : loadOthers()),
+      ...(IS_NEW ? loadNew() : [import('@/features/knowledge/pages')]),
+      ...(HAS_BOARDS ? loadOthers() : []),
     ]);
+  const loadNew = () => [
+    import('@/features/tables/pages'),
+    import('@/features/concepts/pages'),
+    import('@/features/practice/pages'),
+    import('@/features/exploration/pages'),
+  ];
   const loadOthers = () => [
     import('@/features/questions/pages'),
     import('@/features/revision/pages'),

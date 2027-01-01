@@ -2,7 +2,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
 import { askAgain, blockIn, useRequests, type PassageTarget } from './passage';
-import { IS_WIKI } from '@/shared/config/space';
+import { IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { routes } from './routes';
 
 export type PeekType = 'concept' | 'question';
@@ -27,10 +27,15 @@ const formatPeek = ({ type, id, blockId }: PeekTarget): string =>
 export const peekHref = ({ type, id, blockId }: PeekTarget): string =>
   type === 'concept' ? routes.concept(id, blockId) : routes.question(id, blockId);
 
+/** In Tech and Life, what was a question, a board or a template is a concept with the same id, and texts from before still have its address. */
+const ADDRESS = IS_NEW
+  ? /^\/(concept|question|board|template)s\/([\w-]+)(#.*)?$/
+  : /^\/(concept|question)s\/([\w-]+)(#.*)?$/;
+
 /** The concept or question that an address leads to, the opposite of `peekHref`. */
 export function peekTargetOf(href: string): PeekTarget | null {
-  const [, type, id, hash = ''] = /^\/(concept|question)s\/([\w-]+)(#.*)?$/.exec(href) ?? [];
-  return id ? { type: type as PeekType, id, blockId: blockIn(hash) } : null;
+  const [, type, id, hash = ''] = ADDRESS.exec(href) ?? [];
+  return id ? { type: IS_NEW ? 'concept' : (type as PeekType), id, blockId: blockIn(hash) } : null;
 }
 
 /**

@@ -6,8 +6,10 @@ import { useOpenDiagram } from '@/features/documents';
 import { CleanUpDialog } from '@/features/draft';
 import { DrawingHost, useOpenDrawing } from '@/features/drawings';
 import { HistoryHost } from '@/features/history';
+import { NoteHost } from '@/features/notes';
 import { useOpenTab } from '@/features/open-tab';
 import { DiagramHost, useIsAlone } from '@/features/reading';
+import { useConnectedRouter } from '@/navigation';
 import { SPACE } from '@/shared/config/space';
 import { SHORTCUTS, useShortcut } from '@/shared/shortcuts';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
@@ -37,6 +39,7 @@ export function AppShell() {
   const isDrawing = useOpenDrawing((state) => state.id !== null);
   const isDiagramOpen = useOpenDiagram((state) => state.open !== null);
   const isAlone = useIsAlone();
+  useConnectedRouter();
   useGlobalShortcuts();
   useOpenTab();
 
@@ -58,6 +61,7 @@ export function AppShell() {
       </div>
       <DiagramHost notice={<SaveErrorBar />} />
       <DrawingHost notice={<SaveErrorBar />} loadMapSupport={loadMapSupport} />
+      <NoteHost />
       <OverlayHost />
       <HistoryHost />
       {SPACE === 'draft' && <CleanUpDialog />}

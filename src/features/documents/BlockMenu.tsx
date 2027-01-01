@@ -14,6 +14,7 @@ import {
   DRAWING_BLOCK,
   freeName,
   readDiagram,
+  type Id,
   type Template,
 } from '@/domain';
 import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
@@ -24,12 +25,24 @@ import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 import { openDiagram, TextPlaceContext } from './open-diagram';
+import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
   group?: string;
   template?: Template;
 }
+
+/** What other features bring. */
+const pluggedTypes = (): BlockType[] =>
+  PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
+
+/** All of them, in groups. */
+const allGroups = (templates: readonly Entry[]) =>
+  BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).map(({ name, types }) => ({
+    name,
+    types: name === 'Blocks' ? [...types, ...pluggedTypes()] : types,
+  }));
 
 /** It begins with one empty layer. */
 function newDiagram(editor: DocumentEditor) {
@@ -70,14 +83,13 @@ export function BlockMenu({
       shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr) && !isAfterMethod(tr)}
       getItems={async (query) =>
         query
-          ? findBlockTypes(query, templates)
-          : BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).flatMap(
-              ({ name, types }) =>
-                types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
+          ? findBlockTypes(query, [...pluggedTypes(), ...templates])
+          : allGroups(templates).flatMap(({ name, types }) =>
+              types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry, addDiagram)}
+      onItemClick={(entry) => insert(editor, entry, addDiagram, place?.ownerId ?? null)}
     />
   );
 }
@@ -93,8 +105,12 @@ function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
   onDiagram: () => void,
+  pageOf: Id | null,
 ): void {
-  if (template) {
+  const plugged = PAGE_BLOCKS.find(type);
+  if (plugged) {
+    void insertPlugged(editor, plugged, pageOf);
+  } else if (template) {
     void insertTemplate(editor, template);
   } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
@@ -109,6 +125,15 @@ function insert(
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
   }
+}
+
+async function insertPlugged(
+  editor: DocumentEditor,
+  { id, begin }: PageBlock,
+  pageOf: Id | null,
+): Promise<void> {
+  const props = begin ? await begin(pageOf) : {};
+  if (props) insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
 }
 
 /** The editor keeps the focus and refers to the entries by these ids. */

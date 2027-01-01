@@ -53,7 +53,7 @@ function OpenAttempt({ question, attempt }: OpenAttemptProps) {
   // Whoever opens an attempt from last month reads it. A key must not change how it was rated then.
   const [isJustWritten] = useState(attempt.reviewId === null);
   const origin = usePlaceInPractice(question);
-  const wayBack = origin ? routes.practice : routes.question(question.id);
+  const wayBack = origin ? routes.revisionPractice : routes.question(question.id);
 
   const compare = () => show('compare');
   useShortcut(SHORTCUTS.revealWhileWriting.keys, compare, {
@@ -125,7 +125,7 @@ function OpenAttempt({ question, attempt }: OpenAttemptProps) {
             const reviewId = attemptActions.rate(attempt, confidence);
             if (!reviewId || !origin) return;
             finishQuestion({ reviewId });
-            void navigate(routes.practice, { replace: true });
+            void navigate(routes.revisionPractice, { replace: true });
           }}
         />
       ) : (

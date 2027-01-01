@@ -15,7 +15,7 @@ import {
 import { showConceptsWith } from '@/features/knowledge';
 import { PLACES } from '@/features/subpages';
 import { openTab, peekHref, routes, usePeek, type PeekTarget } from '@/navigation';
-import { IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { IS_NEW, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
 import type { TextSearch } from './text-search';
@@ -157,7 +157,8 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     find(
       'topic',
       TOPIC_WORDS.title,
-      topics,
+      // In Tech and Life, a topic has no page.
+      IS_NEW ? [] : topics,
       4,
       ({ name }) => name,
       ({ id, name, color }) => ({

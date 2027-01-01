@@ -104,7 +104,10 @@ describe('what the editor does not know', () => {
   it('is everything that the domain does not list', () => {
     const { blockSpecs, styleSpecs, inlineContentSpecs } = schema;
     // It is only within a diagram, whose parts are no blocks of the editor.
-    const { boxNote: _, ...kinds } = BLOCK_KINDS;
+    const { boxNote: _, ...kinds } = Object.fromEntries(
+      // For the others, src/app/plugged-in.test.tsx does the same.
+      Object.entries(BLOCK_KINDS).filter(([, { isPluggedIn }]) => !isPluggedIn),
+    );
     expect(Object.keys(kinds).toSorted()).toEqual(Object.keys(blockSpecs).toSorted());
     expect(Object.keys(TEXT_STYLES).toSorted()).toEqual(Object.keys(styleSpecs).toSorted());
     expect([...INLINE_KINDS].toSorted()).toEqual(Object.keys(inlineContentSpecs).toSorted());

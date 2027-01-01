@@ -3,7 +3,8 @@ import { NavLink } from 'react-router';
 import { DraftActions } from '@/features/draft';
 import { TemplateLinks } from '@/features/knowledge';
 import { BackupReminder, UpdateNotice } from '@/features/settings';
-import { IS_WIKI, SPACE } from '@/shared/config/space';
+import { FolderSection } from '@/features/tables';
+import { IS_NEW, IS_WIKI, SPACE } from '@/shared/config/space';
 import { UI } from '@/shared/config/ui-config';
 import { cn } from '@/shared/lib/cn';
 import { setPreferences, useResolvedTheme } from '@/shared/preferences';
@@ -100,16 +101,7 @@ export function Sidebar() {
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-3">
-        {MAIN_PAGES.map((page) => {
-          const { path, label, icon: Icon, scope } = page;
-          if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
-          return (
-            <NavLink key={path} to={path} className={itemClass}>
-              <Icon size={15} aria-hidden />
-              {label}
-            </NavLink>
-          );
-        })}
+        {IS_NEW ? <FolderSection /> : <MainPages />}
         {SPACE === 'draft' && <DraftActions />}
         {IS_WIKI && <TemplateLinks />}
       </div>
@@ -136,6 +128,18 @@ export function Sidebar() {
     </nav>
   );
 }
+
+const MainPages = () =>
+  MAIN_PAGES.map((page) => {
+    const { path, label, icon: Icon, scope } = page;
+    if (scope) return <SubpageLinks key={path} page={page} scope={scope} />;
+    return (
+      <NavLink key={path} to={path} className={itemClass}>
+        <Icon size={15} aria-hidden />
+        {label}
+      </NavLink>
+    );
+  });
 
 function IconLink({ page, side }: { page: AppPage; side: 'top' | 'right' }) {
   const { path, label, icon: Icon, shortcut } = page;

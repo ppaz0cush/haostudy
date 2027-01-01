@@ -10,7 +10,7 @@ Building blocks without any knowledge of concepts, questions or boards.
 | `shortcuts/`     | `registry.ts`: every keyboard shortcut; the help page is generated from it                                                                                                          |
 | `ui/`            | The design system. Base UI is wrapped here and nowhere else                                                                                                                         |
 | `ui/data-table`  | Virtualized table, and the same rows as cards (`CardBoard`); `table-model.ts` holds sorting, grouping and column rules without React. A page with one uses `useTableKeys`           |
-| `lib/`, `hooks/` | Small helpers: formats, persisted view state, debouncing, `useLoaded` and `useRecheck` for what is not in memory                                                                    |
+| `lib/`, `hooks/` | Small helpers: formats, persisted view state, debouncing, `useLoaded` and `useRecheck` for what is not in memory. `registry.ts`: a list that one feature reads and others fill      |
 
 ## Conventions
 

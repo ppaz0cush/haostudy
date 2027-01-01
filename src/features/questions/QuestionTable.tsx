@@ -74,7 +74,7 @@ export function QuestionTable({ topicId, subpage }: QuestionTableProps) {
     const [first, ...others] = topicId ? [topicId] : inherited;
     const topic = others.length === 0 ? topics.get(first ?? '')?.name : undefined;
     startPractice(subpage?.name ?? topic ?? 'Selected questions', questionIds);
-    void navigate(routes.practice);
+    void navigate(routes.revisionPractice);
   };
 
   return (

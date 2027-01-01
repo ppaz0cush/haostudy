@@ -2,6 +2,8 @@ import type { Direction, Id, Subpage } from '@/domain';
 
 /** What is shown together with a passage of a text. */
 export interface PassageView {
+  /** One of its drawings, on the full screen. Only in Tech and Life. */
+  drawingId?: Id | undefined;
   /** A box in the layer of a diagram that the passage is. */
   boxId?: string | undefined;
   /** The layer of a diagram that stays beside the text. */
@@ -9,8 +11,9 @@ export interface PassageView {
 }
 
 /** A passage in a text. */
-function at(blockId?: Id, { boxId, besideId }: PassageView = {}): string {
+function at(blockId?: Id, { boxId, besideId, drawingId }: PassageView = {}): string {
   const query = new URLSearchParams();
+  if (drawingId) query.set('drawing', drawingId);
   if (boxId) query.set('box', boxId);
   if (besideId) query.set('beside', besideId);
   return `${query.size > 0 ? `?${query}` : ''}${blockId ? `#${encodeURIComponent(blockId)}` : ''}`;
@@ -25,6 +28,13 @@ const MAIN = {
 
 /** Every internal URL is built here. Paths are stable: they contain ids, never titles. */
 export const routes = {
+  /** In Tech and Life: the folder that was open last. */
+  start: '/',
+  /** In Tech and Life. With a table view, the folder opens with that one. */
+  folder: (id: Id, viewId?: Id) =>
+    `/folders/${id}${viewId ? `?${new URLSearchParams({ view: viewId })}` : ''}`,
+  /** In Tech: what is being practiced. */
+  practice: '/practice',
   knowledge: '/knowledge',
   /** A page that the user has put into Knowledge, Questions or Boards. */
   subpage: ({ scope, id }: Pick<Subpage, 'scope' | 'id'>) => `${MAIN[scope]}/pages/${id}`,
@@ -48,7 +58,7 @@ export const routes = {
   },
   topic: (id: Id, tab: TopicTab = 'fundamentals') => `/topics/${id}/${tab}`,
   revision: '/revision',
-  practice: '/revision/practice',
+  revisionPractice: '/revision/practice',
   trash: '/trash',
   /** What AIs have done: all of it, or what this one has done, or what has changed this. */
   aiActivity: ({ actor, record }: { actor?: string; record?: Id } = {}) => {
@@ -64,8 +74,8 @@ export const routes = {
 
 const FIRST_PARTS = new Set(
   Object.entries(routes).flatMap(([name, route]) =>
-    // Its pages are below the main ones.
-    name === 'subpage'
+    // Its pages are below the main ones. And an address without a page is none.
+    name === 'subpage' || name === 'start'
       ? []
       : (typeof route === 'string'
           ? route

@@ -21,6 +21,8 @@ import { CodeView } from './CodeView';
 import { FileView } from './FileView';
 import { FoldedPart, ShowsEverything } from './FoldedPart';
 import { InlineContent } from './InlineContent';
+import { PAGE_BLOCKS } from './page-blocks';
+import { PluggedBlock } from './PluggedBlock';
 import { TableView } from './TableView';
 
 /**
@@ -219,6 +221,9 @@ function BlockContent({ block }: { block: DocBlock }) {
       );
     }
     default:
+      if (PAGE_BLOCKS.find(type)) {
+        return <PluggedBlock id={type} blockId={block.id} props={props} onChange={null} />;
+      }
       return (
         <div role="note" className="doc-unknown">
           <p className="doc-unknown-name">“{type}” cannot be shown completely in this version</p>

@@ -158,7 +158,7 @@ function UnfinishedSession() {
         size="sm"
         variant="primary"
         icon={ArrowRight}
-        onClick={() => void navigate(routes.practice)}
+        onClick={() => void navigate(routes.revisionPractice)}
       >
         Continue
       </Button>
