@@ -1,12 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange, TableName, WireRecords } from '@/contract';
-import {
-  EMPTY_TABLE_FILTER,
-  FIRST_LAYOUT,
-  FIRST_SPACE,
-  type DocBlock,
-  type Space,
-} from '@/domain';
+import { EMPTY_TABLE_FILTER, FIRST_LAYOUT, FIRST_SPACE, type DocBlock, type Space } from '@/domain';
 import { whyNever } from '../workspaces/spaces';
 import type { Program } from './program';
 import { sceneOf } from './scene';

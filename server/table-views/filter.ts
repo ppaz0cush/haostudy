@@ -24,7 +24,13 @@ import {
   type TableRule,
   type Topic,
 } from '@/domain';
-import { findChoice, findOwnField, nameOfChoice, publicName, type KnownNames } from '../fields/names';
+import {
+  findChoice,
+  findOwnField,
+  nameOfChoice,
+  publicName,
+  type KnownNames,
+} from '../fields/names';
 import { describeIssues } from '../http/issues';
 import { ApiError } from '../http/errors';
 import { dateFilterFrom, FORM_OF_DATES, textOfDates } from '../shared/dates';
@@ -174,7 +180,10 @@ export function toTableFilter(
   };
   // The database takes a limited number of values with one request.
   if (rulesOf(filter).length > MOST_CONDITIONS) {
-    refuse('where', `there can be ${MOST_CONDITIONS} conditions at most, together with \`advanced\``);
+    refuse(
+      'where',
+      `there can be ${MOST_CONDITIONS} conditions at most, together with \`advanced\``,
+    );
   }
   return filter;
 }
@@ -241,7 +250,10 @@ function toRule(
   const field = findField(named, known);
   const { name, own, operators } = field;
   if (!operators.includes(operator)) {
-    refuse('operator', `"${named}" can be asked with ${operators.join(', ')}, not with ${operator}`);
+    refuse(
+      'operator',
+      `"${named}" can be asked with ${operators.join(', ')}, not with ${operator}`,
+    );
   }
   const done = (converted: readonly (string | number)[]): TableRule => ({
     field: own ? nameOfField(own.id) : name,
@@ -259,7 +271,10 @@ function toRule(
     case 'within': {
       const number = Number(first);
       if (!Number.isFinite(number) || (operator === 'within' && number < 1)) {
-        refuse('value', operator === 'within' ? 'has to be a number of days' : 'has to be a number');
+        refuse(
+          'value',
+          operator === 'within' ? 'has to be a number of days' : 'has to be a number',
+        );
       }
       return done([number]);
     }
@@ -281,7 +296,9 @@ function toValues({ name, own, holds }: TableField, value: string[], known: Know
   if (name === 'topics') return topicsFrom(value, known, 'value');
   const allowed = VALUES[name];
   const wrong = allowed && value.find((one) => !allowed.includes(one));
-  return wrong === undefined ? value : refuse('value', `"${wrong}" is none of ${allowed!.join(', ')}`);
+  return wrong === undefined
+    ? value
+    : refuse('value', `"${wrong}" is none of ${allowed!.join(', ')}`);
 }
 
 /** The other way round: the filters of `filterFields` that say the same. Only those that are set, and nothing about what was deleted. */

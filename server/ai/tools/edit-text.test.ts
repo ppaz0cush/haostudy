@@ -3,7 +3,7 @@ import type { RecordChange } from '@/contract';
 import type { DocBlock } from '@/domain';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
-import { attempt, text } from '../../testing/records';
+import { drawing } from '../../testing/records';
 
 interface Edited {
   id: string;
@@ -68,7 +68,7 @@ it('makes several changes in one step, each after the one before', async () => {
   );
   expect(answer).toMatchObject({
     title: 'Rebalancing',
-    url: `http://localhost/main/concepts/${id}`,
+    url: `http://localhost/tech/concepts/${id}`,
     written: { count: 4 },
     removed: { count: 1 },
   });
@@ -78,12 +78,12 @@ it('makes several changes in one step, each after the one before', async () => {
 });
 
 it('writes the first text of what has none', async () => {
-  const question = await program.create('/questions', { title: 'Why?' });
+  const question = await program.create('/concepts', { title: 'Why?', type: 'question' });
   const answer = await ai.use<Edited>('edit_text', {
     id: question,
     changes: [{ action: 'add_at_end', markdown: 'Because.' }],
   });
-  expect(answer.url).toBe(`http://localhost/main/questions/${question}`);
+  expect(answer.url).toBe(`http://localhost/tech/concepts/${question}`);
   expect(await program.ask('GET', `/documents/${question}?format=markdown`)).toMatchObject({
     markdown: 'Because.\n',
   });
@@ -126,17 +126,12 @@ describe('what the user has written is protected', () => {
     expect(await texts()).toEqual(['Remember']);
   });
 
-  it('when he practiced: it can only be read', async () => {
-    const questionId = await program.create('/questions', { title: 'Why?' });
-    await program.store([
-      text('doc_attempt', 'My try'),
-      attempt('att_1', { questionId, documentId: 'doc_attempt' }),
-    ]);
-    const answer = await ai.use('edit_text', {
-      id: 'doc_attempt',
-      changes: [{ action: 'add_at_end', markdown: 'x' }],
-    });
-    expect(answer.error).toBeTruthy();
+  it('when it is a drawing, or the block of a question', async () => {
+    await program.store([drawing('drw_1')]);
+    const markdown = '![](drawing:drw_1)';
+    expect((await edit([{ action: 'add_at_end', markdown }])).error).toContain('only the user');
+    const blocks = JSON.stringify([{ type: 'question', props: { href: `/concepts/${id}` } }]);
+    expect((await edit([{ action: 'add_at_end', blocks }])).error).toContain('only the user');
     expect(await ai.steps()).toBe(0);
   });
 });

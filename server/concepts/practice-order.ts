@@ -1,14 +1,15 @@
-import { COMES_AGAIN_AFTER, forgottenSince, moveDay, PRIORITIES, RATINGS, STRENGTH } from '@/domain';
+import {
+  COMES_AGAIN_AFTER,
+  forgottenSince,
+  moveDay,
+  PRIORITIES,
+  RATINGS,
+  STRENGTH,
+} from '@/domain';
 import { dayAt, isWithin } from '../shared/dates';
 import { toPage, type Page } from '../shared/pages';
 import { read } from '../shared/read';
-import {
-  allOf,
-  CURRENT_WORKSPACE,
-  withIds,
-  type Condition,
-  type Found,
-} from '../shared/selection';
+import { allOf, CURRENT_WORKSPACE, withIds, type Condition, type Found } from '../shared/selection';
 import { RESULT } from '../shared/table-filter';
 
 /*
@@ -25,10 +26,7 @@ export function isDue(timeZone: string, now = Date.now()): Condition {
       ...isWithin('t.practiced_at', { type: 'between', from: null, to: last }, timeZone),
     ]);
   });
-  const conditions = [
-    { sql: `${RESULT} = 'never'`, values: [forgottenSince(now)] },
-    ...again,
-  ];
+  const conditions = [{ sql: `${RESULT} = 'never'`, values: [forgottenSince(now)] }, ...again];
   return {
     sql: conditions.map(({ sql }) => `(${sql})`).join(' OR '),
     values: conditions.flatMap(({ values }) => values),

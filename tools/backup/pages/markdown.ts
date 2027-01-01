@@ -26,7 +26,7 @@ export function pageToMarkdown(
     `# ${plain(onOneLine(title)) || 'Untitled'}`,
     facts
       .filter(({ items }) => items.length > 0)
-      .map(({ name, items }) => `- ${name}: ${items.map(writeItem).join(', ')}`)
+      .map(({ name, items }) => `- ${plain(onOneLine(name))}: ${items.map(writeItem).join(', ')}`)
       .join('\n'),
     plain(text),
     blocks.length > 0 ? blocksToMarkdown(prepare(blocks, addresses)).trim() : '',
@@ -116,18 +116,23 @@ function prepare(blocks: readonly DocBlock[], addresses: Addresses): DocBlock[] 
       return [{ ...block, props: { ...props, url: addresses.resolve(url) ?? url }, children }];
     }
     if (type === DRAWING_BLOCK) {
-      const { picture, text } = addresses.drawing(String(props.drawingId ?? ''));
+      const { picture, text, notes } = addresses.drawing(String(props.drawingId ?? ''));
       const caption = String(props.caption || 'Drawing');
-      return picture
-        ? [
-            {
+      return [
+        picture
+          ? {
               ...block,
               type: 'image',
               props: { note: props.note, url: picture, caption },
-              children,
-            },
-          ]
-        : [paragraph([textItem(`${caption} (without a picture): ${text}`)]), ...children];
+              children: [],
+            }
+          : paragraph([textItem(`${caption} (without a picture): ${text}`)]),
+        ...notes.map(({ on, note }) => ({
+          ...paragraph([textItem(on || 'Without words', { note })]),
+          type: 'bulletListItem',
+        })),
+        ...children,
+      ];
     }
     if (type === 'question') {
       const href = String(props.href ?? '');

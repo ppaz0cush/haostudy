@@ -16,14 +16,7 @@ import { hasDrawing, USE_COUNTS } from '../uses/places';
 import { bringUpToDate } from '../uses/table';
 import { dayAt, isWithin } from './dates';
 import { read } from './read';
-import {
-  allOf,
-  CURRENT_WORKSPACE,
-  isOneOf,
-  refersTo,
-  withIds,
-  type Condition,
-} from './selection';
+import { allOf, CURRENT_WORKSPACE, isOneOf, refersTo, withIds, type Condition } from './selection';
 
 interface Options {
   /** Where the user is. */

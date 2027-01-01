@@ -45,7 +45,17 @@ interface List<K extends TableName, T> extends PageRequest {
 /** One page of the records that meet all conditions. */
 export async function listPage<K extends TableName, T>(
   db: D1Database,
-  { table, conditions = [], before = [], order, also, isComplete, limit, offset, convert }: List<K, T>,
+  {
+    table,
+    conditions = [],
+    before = [],
+    order,
+    also,
+    isComplete,
+    limit,
+    offset,
+    convert,
+  }: List<K, T>,
 ): Promise<Page<T>> {
   const { sql, values } = allOf(conditions);
   const matching = `FROM ${DEFINITIONS[table].table} t WHERE t.workspace_id = ${CURRENT_WORKSPACE} AND ${sql}`;

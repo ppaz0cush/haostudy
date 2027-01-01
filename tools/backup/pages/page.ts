@@ -25,6 +25,10 @@ export interface Addresses {
   resolve: (url: string) => string | null;
   /** What the page there is called. */
   title: (url: string) => string;
-  /** The picture of a drawing, and its text in case there is none. */
-  drawing: (id: Id) => { picture: string | null; text: string };
+  /** The picture of a drawing, its text in case there is none, and the notes on it, which no picture shows. */
+  drawing: (id: Id) => {
+    picture: string | null;
+    text: string;
+    notes: { on: string; note: string }[];
+  };
 }

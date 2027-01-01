@@ -76,6 +76,6 @@ export type SettingsSection =
   | 'fields'
   | 'relationships'
   | 'data'
-  | 'account'
   | 'ai'
+  | 'account'
   | 'shortcuts';

@@ -15,8 +15,7 @@ const tags = ['Documents'];
 
 const params = z.object({
   id: z.string().meta({
-    description:
-      'The id of the concept whose page it is, or of the document itself (`documentId`)',
+    description: 'The id of the concept whose page it is, or of the document itself (`documentId`)',
     example: 'cpt_cache_aside',
   }),
 });

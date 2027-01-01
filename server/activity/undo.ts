@@ -82,7 +82,10 @@ function requireAllowed({ isBringingBack, isUndoneByUser, notes }: Outline): voi
       throw refuse('The user has undone this himself. Only he can bring it back:');
     return;
   }
-  const hasPractice = notes.some(({ table, isThere }) => isThere && table === 'practiceResults');
+  // Not one that the job has only deleted and restored, together with its concept.
+  const hasPractice = notes.some(
+    ({ table, wasThere, isThere }) => table === 'practiceResults' && isThere && !wasThere,
+  );
   if (hasPractice) {
     throw refuse('This job has recorded practice, which only the user can take back:');
   }

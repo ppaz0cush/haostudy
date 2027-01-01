@@ -62,7 +62,7 @@
 }
 
 /*
- * Tones: named hues for topics, statuses, kinds of line and nodes.
+ * Tones: named hues for topics, statuses, choices, kinds of line and nodes.
  * Put data-tone="blue" on an element, then style it with bg-tone-bg, text-tone-fg,
  * border-tone-line or bg-tone-solid. Both themes derive from the hue and chroma given here.
  */

@@ -48,8 +48,7 @@ export const graphSchema = named(
       title: z.string(),
     }),
     concepts: z.array(graphConceptSchema).meta({
-      description:
-        'The nearest first, beginning with the start itself',
+      description: 'The nearest first, beginning with the start itself',
     }),
     lines: z.array(graphLineSchema).meta({
       description: 'All lines between these concepts, of the kinds that you asked for',

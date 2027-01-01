@@ -8,14 +8,14 @@ afterEach(() => vi.unstubAllEnvs());
 describe('the port of the app', () => {
   it('comes from the option, then from PORT, and is the usual one otherwise', () => {
     vi.stubEnv('PORT', '5191');
-    expect(choosePort('5192', 5180)).toBe(5192);
-    expect(choosePort(undefined, 5180)).toBe(5191);
+    expect(choosePort('5192', 5190)).toBe(5192);
+    expect(choosePort(undefined, 5190)).toBe(5191);
     vi.stubEnv('PORT', '');
-    expect(choosePort(undefined, 5180)).toBe(5180);
+    expect(choosePort(undefined, 5190)).toBe(5190);
   });
 
-  it.each(['abc', '', '80', '99999', '5180.5'])('is not “%s”', (chosen) => {
-    expect(() => choosePort(chosen, 5180)).toThrow(`“${chosen}” cannot be used as a port`);
+  it.each(['abc', '', '80', '99999', '5190.5'])('is not “%s”', (chosen) => {
+    expect(() => choosePort(chosen, 5190)).toThrow(`“${chosen}” cannot be used as a port`);
   });
 
   it.each(['127.0.0.1', '::1'])('is in use when another program listens at %s', async (host) => {

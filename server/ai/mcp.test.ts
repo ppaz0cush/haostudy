@@ -74,7 +74,7 @@ describe('the address for AIs', () => {
       results: [
         {
           title: 'Cache-aside',
-          url: expect.stringMatching(/^http:\/\/localhost\/main\/concepts\/cpt_/),
+          url: expect.stringMatching(/^http:\/\/localhost\/tech\/concepts\/cpt_/),
         },
       ],
     });
@@ -90,7 +90,7 @@ it('sends neither too much, nor what has gone wrong inside', async () => {
     const tool = { ...TOOLS[0]!, run };
     const { content, isError } = await callTool(
       tool,
-      { env, session, origin: '', space: 'main' },
+      { env, session, origin: '', space: 'tech' },
       {},
     );
     return { isError, text: (content[0] as { text: string }).text };
@@ -108,7 +108,7 @@ it('writes down what has failed on the server, but not what the AI has asked for
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const fail = (error: Error) => {
     const tool = { ...TOOLS[0]!, run: () => Promise.reject(error) };
-    return callTool(tool, { env, session, origin: '', space: 'main' }, {});
+    return callTool(tool, { env, session, origin: '', space: 'tech' }, {});
   };
   await fail(new ApiError('bad_request', 'id: is needed'));
   await fail(new ApiError('not_found', 'It is gone'));

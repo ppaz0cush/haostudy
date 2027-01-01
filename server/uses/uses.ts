@@ -38,6 +38,8 @@ export async function readLeads(db: D1Database, since: Position | null): Promise
   ]);
   const [position, ...found] = results.slice(steps.length);
   const { isKnown, ...now } = position!.results[0] as Position & { isKnown: number };
-  const leads = found.flatMap(({ results: rows }) => (rows as { lead: string }[]).map((it) => it.lead));
+  const leads = found.flatMap(({ results: rows }) =>
+    (rows as { lead: string }[]).map((it) => it.lead),
+  );
   return `${JSON.stringify({ ...now, isAll: !isKnown }).slice(0, -1)},"leads":[${leads.join(',')}]}`;
 }

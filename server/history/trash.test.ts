@@ -2,16 +2,14 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PurgeRequest, TrashedRecord } from '@/contract';
 import {
-  board,
   concept,
   connection,
   drawing,
   kind,
-  place,
-  question,
   removal,
   startSaving,
   text,
+  topic,
 } from '../testing/records';
 import { startProgram } from '../testing/program';
 import { createWorkspace, activateWorkspace, requireWorkspace } from '../workspaces/workspaces';
@@ -51,23 +49,21 @@ const idsIn = async (table: 'documents' | 'drawings') =>
       }>()
   ).results.map(({ id }) => id);
 
-/** Kafka and Redis with a connection, a board, a question and a text. Kafka is deleted as the app does it. */
+/** Kafka and Redis with a line, a topic and a text. Kafka and the topic are deleted in one step, as the app does it. */
 async function deleteKafka(step = 'step-kafka') {
   await user.save([
+    topic('top_queues'),
     text('doc_kafka', 'About Kafka'),
     concept('cpt_kafka', { title: 'Kafka', documentId: 'doc_kafka' }),
-    concept('cpt_redis', { title: 'Redis' }),
+    concept('cpt_redis', { title: 'Redis', topicIds: ['top_queues'] }),
     kind('rlt_uses'),
     connection('rel_1', 'cpt_kafka', 'cpt_redis'),
-    board('brd_1'),
-    place('nod_1', 'brd_1', 'cpt_kafka'),
-    question('qst_1', { conceptIds: ['cpt_redis', 'cpt_kafka'] }),
   ]);
   await user.save([
-    { ...question('qst_1', { conceptIds: ['cpt_redis'] }), step },
-    removal('boardNodes', 'nod_1', step),
+    { ...concept('cpt_redis', { title: 'Redis' }), step },
     removal('relationships', 'rel_1', step),
     removal('concepts', 'cpt_kafka', step),
+    removal('topics', 'top_queues', step),
   ]);
 }
 
@@ -83,26 +79,29 @@ describe('the trash', () => {
           step: 'step-kafka',
           at: expect.any(String) as string,
           actor: 'Chrome on Windows',
-          items: [{ table: 'concepts', id: 'cpt_kafka', name: 'Kafka', isBack: false }],
-          itemCount: 1,
-          deleted: { boardNodes: 1, concepts: 1, relationships: 1 },
-          changed: { questions: 1 },
+          items: [
+            { table: 'concepts', id: 'cpt_kafka', name: 'Kafka', isBack: false },
+            { table: 'topics', id: 'top_queues', name: 'top_queues', isBack: false },
+          ],
+          itemCount: 2,
+          deleted: { concepts: 1, relationships: 1, topics: 1 },
+          changed: { concepts: 1 },
           texts: 1,
         },
       ],
     });
   });
 
-  it('separates two steps that were saved at once, and names connections by their ends', async () => {
+  it('separates two steps that were saved at once, and names lines by their ends', async () => {
     await deleteKafka();
-    await user.save([connection('rel_2', 'cpt_redis', 'cpt_redis')]);
+    await user.save([connection('rel_2', 'cpt_redis', 'cpt_redis'), concept('cpt_why')]);
     await user.save([
       removal('relationships', 'rel_2', 'step-a'),
-      removal('questions', 'qst_1', 'step-b'),
+      removal('concepts', 'cpt_why', 'step-b'),
     ]);
     const { entries } = await list();
     expect(entries.map(({ step, items }) => [step, items[0]?.name])).toEqual([
-      ['step-b', 'qst_1'],
+      ['step-b', 'cpt_why'],
       ['step-a', 'Redis → Redis'],
       ['step-kafka', 'Kafka'],
     ]);
@@ -123,12 +122,9 @@ describe('the trash', () => {
     await deleteKafka();
     await user.save([concept('cpt_kafka', { title: 'Kafka', documentId: 'doc_kafka' })]);
     expect((await list()).entries).toMatchObject([
-      { items: [{ name: 'Kafka', isBack: true }], deleted: { boardNodes: 1, relationships: 1 } },
+      { items: [{ name: 'Kafka', isBack: true }, {}], deleted: { relationships: 1, topics: 1 } },
     ]);
-    await user.save([
-      connection('rel_1', 'cpt_kafka', 'cpt_redis'),
-      place('nod_1', 'brd_1', 'cpt_kafka'),
-    ]);
+    await user.save([connection('rel_1', 'cpt_kafka', 'cpt_redis'), topic('top_queues')]);
     expect((await list()).entries).toEqual([]);
     await expect(entry('step-kafka')).rejects.toMatchObject({ code: 'not_found' });
   });
@@ -141,26 +137,20 @@ describe('the trash', () => {
     expect((await list()).entries).toMatchObject([{ step: 'step-2', items: [{ name: 'Second' }] }]);
   });
 
-  it('does not list what was only taken off a board', async () => {
-    await user.save([concept('cpt_1'), board('brd_1'), place('nod_1', 'brd_1', 'cpt_1')]);
-    await user.save([removal('boardNodes', 'nod_1', 'step-1')]);
-    expect((await list()).entries).toEqual([]);
-  });
-
   it('has everything that is needed to bring an entry back', async () => {
     await deleteKafka();
     const records = await entry('step-kafka');
     expect(records.map(({ table, id, kind: what }) => `${what} ${table} ${id}`).toSorted()).toEqual(
       [
-        'delete boardNodes nod_1',
         'delete concepts cpt_kafka',
         'delete relationships rel_1',
-        'update questions qst_1',
+        'delete topics top_queues',
+        'update concepts cpt_redis',
       ],
     );
-    expect(records.find(({ id }) => id === 'qst_1')).toMatchObject({
+    expect(records.find(({ id }) => id === 'cpt_redis')).toMatchObject({
       dataVersion: expect.any(Number) as number,
-      value: { conceptIds: ['cpt_redis', 'cpt_kafka'] },
+      value: { topicIds: ['top_queues'] },
     });
   });
 
@@ -367,9 +357,7 @@ it('has one entry for what a program deletes with one request', async () => {
     await program.create('/concepts', { title: 'Kafka', document: { markdown: 'A log' } }),
     await program.create('/concepts', { title: 'Redis' }),
   ];
-  await program.makeBoard({ name: 'Messaging' }, [kafka]);
   await program.connect(kafka, redis);
-  const questionId = await program.create('/questions', { title: 'Why?', conceptIds: [kafka] });
   await program.ask('DELETE', `/concepts/${kafka}`);
 
   const { entries } = await readTrash(
@@ -381,11 +369,5 @@ it('has one entry for what a program deletes with one request', async () => {
   const { records } = JSON.parse(await readEntry(db, program.workspaceId, entries[0]!.step)) as {
     records: TrashedRecord[];
   };
-  expect(records.map(({ table }) => table).toSorted()).toEqual([
-    'boardNodes',
-    'concepts',
-    'questions',
-    'relationships',
-  ]);
-  expect(records.find(({ table }) => table === 'questions')).toMatchObject({ id: questionId });
+  expect(records.map(({ table }) => table).toSorted()).toEqual(['concepts', 'relationships']);
 });
