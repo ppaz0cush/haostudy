@@ -1,9 +1,10 @@
 import { FALLBACK_RELATIONSHIP_TYPE_ID, type Id, type Relationship } from '../entities';
 import { indexBy } from '../queries/indexes';
+import { isSameName } from '../queries/text';
 import { circleWith } from '../queries/tree';
 import { idsIn, linkFieldsOf } from '../references';
 import type { CollectionName, Collections, Tx } from '../transaction';
-import { createConcept, updateConcepts } from './concepts';
+import { createConcept, numberNames, updateConcepts } from './concepts';
 import { summarizeResults } from './practice-results';
 import { deleteRelationships, indexedDuplicateFinder } from './relationships';
 
@@ -15,7 +16,12 @@ type Lookup = Pick<Tx, 'get'>;
  * that has changed since, so that the rules in docs/domain.md hold again. What cannot exist any more
  * stays as it is `now`, before undoing.
  */
-export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[]): void {
+export function fitRestored(
+  tx: Tx,
+  now: Lookup,
+  restored: readonly RecordRef[],
+  { keepsNames = false }: { keepsNames?: boolean } = {},
+): void {
   const idsOf = (collection: CollectionName) =>
     restored.filter((record) => record.collection === collection).map(({ id }) => id);
 
@@ -24,6 +30,7 @@ export function fitRestored(tx: Tx, now: Lookup, restored: readonly RecordRef[])
     for (const id of idsOf(collection)) fitPlace(tx, collection, id, now);
   for (const collection of PARTS) for (const id of idsOf(collection)) fitPart(tx, collection, id);
   for (const id of idsOf('concepts')) fitType(tx, id);
+  if (!keepsNames) fitNames(tx, now, idsOf('concepts'));
   recountResults(tx, now, idsOf('concepts'));
   for (const { collection, id } of restored) dropMissingIds(tx, collection, id);
 }
@@ -48,6 +55,15 @@ function fitRelationships(tx: Tx, now: Lookup, ids: readonly Id[]): void {
     if (current && isComplete(current)) tx.put('relationships', current);
     else deleteRelationships(tx, [id]);
   }
+}
+
+/** Another concept can have been given the name in the meantime. */
+function fitNames(tx: Tx, now: Lookup, ids: readonly Id[]): void {
+  const isBack = (id: Id) => {
+    const [before, after] = [now.get('concepts', id), tx.get('concepts', id)];
+    return after !== undefined && !(before && isSameName(before.title, after.title));
+  };
+  numberNames(tx, ids.filter(isBack), { together: true });
 }
 
 /** Two tabs can have created the same connection. That must not prevent undoing a new label. */

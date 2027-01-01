@@ -5,6 +5,7 @@ import {
   type Collections,
   type EntityChange,
   type Id,
+  type NumberedName,
   type Tx,
 } from '@/domain';
 import type { WorkspaceCollections } from '@/contract';
@@ -53,11 +54,14 @@ export function applyEntityChanges(
 export interface RecordingTx extends Tx {
   /** What the operation changed so far, compared with the state it started from. */
   changes: () => EntityChange[];
+  /** Names that were taken, so that these concepts got a number. */
+  numbered: readonly NumberedName[];
 }
 
 /** Collects writes on top of the current state. Nothing is visible until they are applied. */
 export function createRecordingTx(state: EntityState = useEntities.getState()): RecordingTx {
   const writes = new Map<CollectionName, Map<Id, unknown>>();
+  const numbered: NumberedName[] = [];
   const written = (collection: CollectionName) => {
     const existing = writes.get(collection);
     if (existing) return existing;
@@ -95,6 +99,8 @@ export function createRecordingTx(state: EntityState = useEntities.getState()): 
     },
     parentOfDeleted: (topicId) =>
       state.topics.get(topicId)?.parentId ?? parentsOfDeleted.get(topicId),
+    numbered,
+    noteNumbered: (name) => void numbered.push(name),
     changes: () =>
       [...writes].flatMap(([collection, entities]) =>
         [...entities].flatMap(([id, after]) => {

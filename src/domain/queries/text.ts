@@ -28,8 +28,13 @@ export function foldLetters(text: string): { folded: string; positions: number[]
   return { folded, positions };
 }
 
-export const isSameName = (a: string, b: string): boolean =>
-  normalizeText(onOneLine(a)) === normalizeText(onOneLine(b));
+/**
+ * What counts in a name: all of its words, whether they are written large or small and however the accents are stored. With accents, because "má" and "ma" are two names. Empty for a name without
+ * words.
+ */
+export const nameKey = (name: string): string => onOneLine(name).normalize().toLowerCase();
+
+export const isSameName = (a: string, b: string): boolean => nameKey(a) === nameKey(b);
 
 export const queryWords = (query: string): string[] =>
   normalizeText(query).split(/\s+/).filter(Boolean);

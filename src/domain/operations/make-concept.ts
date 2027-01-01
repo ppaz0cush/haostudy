@@ -4,6 +4,7 @@ import type { RichDocument } from '../entities/document';
 import { documentToPlainText } from '../document/plain-text';
 import { documentIdFor } from '../ids';
 import { noteToBlocks } from '../notes';
+import { conceptCalled } from '../queries/concept-names';
 import type { Tx } from '../transaction';
 import { createConcept } from './concepts';
 
@@ -23,19 +24,25 @@ export interface MadeConcept {
   link: string;
   /** The new page, which has to be stored in the same step. Null when there was no note: the page is empty then. */
   document: RichDocument | null;
+  /** False: there is one with this name already, and this is it. The note has to stay where it is then, because it is nowhere else. */
+  isNew: boolean;
 }
 
 /**
- * “Make it a concept”, for all places that offer it. It always makes a new one, also when another one has the same name, and changes records only. Whoever calls it does
- * the rest in the same step, so that one Ctrl+Z takes all of it back: puts `link` where the text was, takes the note away there, and stores `document`.
+ * Makes a concept of what is only text until now, or gives the one that is called like that already. It changes records only. Whoever calls it does the rest in the same step, so that one Ctrl+Z takes
+ * all of it back: puts `link` where the text was, and for a new one takes the note away there and stores `document`.
  */
 export type MakeConcept = (tx: Tx, from: MakeConceptFrom) => MadeConcept;
 
+const linkTo = ({ id }: Concept) => `/concepts/${id}`;
+
 export const makeConcept: MakeConcept = (tx, { text, note, pageOf }) => {
+  const existing = conceptCalled(tx.list('concepts'), text);
+  if (existing) return { concept: existing, link: linkTo(existing), document: null, isNew: false };
   const topicIds = tx.get('concepts', pageOf)?.topicIds ?? [];
   const concept = createConcept(tx, { title: text, topicIds });
-  const link = `/concepts/${concept.id}`;
-  if (!note.trim()) return { concept, link, document: null };
+  const link = linkTo(concept);
+  if (!note.trim()) return { concept, link, document: null, isNew: true };
   const { createdAt, updatedAt } = concept;
   const blocks = noteToBlocks(note);
   const document: RichDocument = {
@@ -48,5 +55,10 @@ export const makeConcept: MakeConcept = (tx, { text, note, pageOf }) => {
     updatedAt,
   };
   tx.update('concepts', concept.id, { documentId: document.id });
-  return { concept: tx.get('concepts', concept.id) ?? concept, link, document };
+  return {
+    concept: tx.get('concepts', concept.id) ?? concept,
+    link,
+    document,
+    isNew: true,
+  };
 };
