@@ -30,6 +30,9 @@ What is unfinished or untested, by package, for the agent who tests and cleans u
   drawings are not built.
 - **N, second part:** after "Make it a concept" is taken back, one more Ctrl+Z seems to do nothing. Not tried: taking it back after somebody has written on the new page, notes in mindmaps and Excalidraw. Pasting a copied
   picture logs `ERR_UNKNOWN_URL_SCHEME` once.
+- **M (How it works):** no tests; the new entries for `settings` in `.dependency-cruiser.cjs` are unchecked. A test should say when a ready-made field, type or block has no meaning there. Names of fields and buttons inside
+  the sentences are written by hand. Not clicked through: copying and moving notes, moving and deleting topics. Package E has to change the chapter "ai" and `FIELDS.status.by`: **at present an AI can still set the
+  status, which the model forbids.** One 409 in the console while the example content was added in Life, reason unknown. `openspec` says nothing about this page.
 - **Not built, decided by the user for now:** table views as cards, the block `tableView` on a page.
 - **To remove when he says so, after his check:** everything old (S), and from the list that he got: the old example content, the app on his own computer with "AI sees your screen", exploration, search
   templates, defaults for new records, changing dates by hand.
