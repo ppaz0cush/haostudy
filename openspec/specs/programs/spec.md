@@ -2,18 +2,18 @@
 
 ## Purpose
 
-A script or an agent in a terminal can do with a key what the user can do in the app, except drawing and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
+A script or an agent in a terminal can do with a key what the user can do in the app, except [what only he does](../ai-access/spec.md#requirement-what-only-the-user-does) and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read and search everything, and create, change and delete concepts with their pages, topics, fields, folders, table views and kinds of line, and record practice, and SHALL apply the same rules as the app. Drawings and lines can only be read, and the status and "Missed" are the user's.
+The server SHALL let a program with a key read and search everything, and create, change and delete concepts with their pages, topics, fields and choices, folders and table views, SHALL let it record practice, and SHALL apply the same rules as the app. Drawings, lines and their kinds can only be read, and so can the status of a concept and what the user has missed.
 
 #### Scenario: One concept with everything
 
 - **WHEN** a program asks for a concept
-- **THEN** it gets its page, its fields and its lines with one request
+- **THEN** it gets its page, fields, topics, lines and the places where it appears with one request
 
 #### Scenario: Searching
 
@@ -24,18 +24,18 @@ The server SHALL let a program with a key read and search everything, and create
 #### Scenario: What mentions a concept
 
 - **WHEN** a program asks what mentions a concept
-- **THEN** it gets every concept whose page links to it, with the blocks that contain the link
+- **THEN** it gets every concept whose page links to it or has it in a drawing, with the blocks
 
 #### Scenario: What was changed lately
 
-- **WHEN** a program or an AI asks for the concepts that were changed or created in the last days, or from one day to another
+- **WHEN** a program or an AI asks for the concepts that were changed, created or practiced in the last days, or from one day to another
 - **THEN** it gets those that the app shows with the same filter, when it names the time zone of the user
 - **AND** without a time zone, days begin and end in UTC
 
 #### Scenario: Deleting a concept
 
 - **WHEN** a program deletes a concept
-- **THEN** its lines and results are deleted with it, and the answer names all of that
+- **THEN** its lines and results are deleted with it, and the answer names them
 
 #### Scenario: Visible in the app
 
@@ -47,7 +47,7 @@ The server SHALL let a program with a key read and search everything, and create
 
 - **WHEN** a program puts `/life` in front of the path of a route
 - **THEN** the route is about Life, and knows nothing of Tech
-- **AND** a question or a result of practice is refused there with the reason
+- **AND** a question or a result is refused with the reason
 
 #### Scenario: Tech
 
@@ -103,17 +103,17 @@ A program SHALL not be able to do anything that the user cannot undo, even when 
 
 ### Requirement: Bringing back
 
-A program SHALL be able to bring back an entry of the trash, an earlier version of a text or a drawing, and earlier values of a record, by the same rules as the app.
+A program SHALL be able to bring back an entry of the trash, an earlier version of a text, and earlier values of a record, by the same rules as the app.
 
 #### Scenario: An entry of the trash
 
 - **WHEN** a program restores a deleted concept
-- **THEN** its page, its lines and its results are back, and the answer names what could not come back and why
+- **THEN** its page with its drawings, its lines and its results are back, and the answer names what could not come back and why
 
 #### Scenario: An earlier text
 
-- **WHEN** a program restores an earlier version of a text or a drawing
-- **THEN** the present one is a version in its history
+- **WHEN** a program restores an earlier version of a text
+- **THEN** the present one is a version in its history, and the drawings on the page stay as they are
 - **AND** an AI has to say which present one it has read, so that nothing is replaced that the user has written since
 
 #### Scenario: Practice

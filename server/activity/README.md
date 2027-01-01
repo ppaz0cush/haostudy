@@ -20,7 +20,6 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
 | How far it has come, and what has stayed                                   | `progress.ts`                                               |
 | Records, with what they refer to and what needs them                       | `records.ts`, `load.ts`, `uses.ts`                          |
 | Texts and drawings, settings                                               | `contents.ts`, `settings.ts`                                |
-| What the templates of the search are called, and what is different in one  | `search-settings.ts`                                        |
 | Which other job is the reason why something stays                          | `reasons.ts`                                                |
 | What programs and the page see: the list, one job, and why something stays | `list.ts`, `detail.ts`, `stays.ts`, `schema.ts`             |
 | How things are called in it, and where to find them                        | `names.ts`, `owners.ts`, `things.ts`, `differences.ts`      |

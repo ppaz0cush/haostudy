@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what is drawn, as far as the user lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
+Every AI that speaks the open standard, on a website or in a terminal, can read everything in HaoStudy and change everything except what only the user does, as far as he lets it. [Render](../render/spec.md) is closed for it. He sees who has access, and only he decides about it.
 
 ## Requirements
 
@@ -85,8 +85,8 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 #### Scenario: An address from the app
 
-- **WHEN** an AI is given an address that was copied in the app, with or without the workspace in it
-- **THEN** it gets what that address shows, and the passage if it names one
+- **WHEN** an AI is given an address that was copied in the app, also of one paragraph, one drawing or one table view
+- **THEN** it gets what that address shows
 
 #### Scenario: Something long
 
@@ -115,7 +115,7 @@ A connected AI SHALL be able to read all records, documents, drawings and files,
 
 ### Requirement: Both workspaces
 
-An AI SHALL be able to use Tech and Life with one connection, and SHALL never get them mixed. Every tool is about Tech, unless the AI names Life or gives an address of it. Nothing is practiced in Life.
+An AI SHALL be able to use Tech and Life with one connection, and SHALL never get them mixed. Every tool is about Tech, unless the AI names Life or gives an address of it. The settings are the same for both.
 
 #### Scenario: An address of Life
 
@@ -124,17 +124,22 @@ An AI SHALL be able to use Tech and Life with one connection, and SHALL never ge
 
 #### Scenario: Knowing where it is
 
-- **WHEN** a tool was used in Life
-- **THEN** the answer says so, and its addresses lead to Life
+- **WHEN** a tool was used
+- **THEN** the answer says in which workspace, and its addresses lead there
 
 #### Scenario: Something of the other workspace
 
 - **WHEN** an AI looks for something that is only in the other workspace
 - **THEN** it does not get it, and is told that there is another one
 
+#### Scenario: Practice in Life
+
+- **WHEN** an AI wants to make a question, record practice or list results in Life
+- **THEN** nothing is stored, and the answer says that nothing is practiced there
+
 ### Requirement: Writing
 
-An AI that may write SHALL be able to create, change and delete concepts with their pages and notes, topics, fields, folders, table views and kinds of line, without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
+An AI that may write SHALL be able to create, change and delete everything that the user can, except for [what only he does](#requirement-what-only-the-user-does), without his approval for each change. Whatever belongs to one request SHALL be done completely or not at all.
 
 #### Scenario: One of many is wrong
 
@@ -148,7 +153,7 @@ An AI that may write SHALL be able to create, change and delete concepts with th
 
 #### Scenario: Changed in the meantime
 
-- **WHEN** the user has changed a page or a list after the AI has read it
+- **WHEN** the user has changed a text or a list after the AI has read it
 - **THEN** the change of the AI is refused, and what he has written stays
 
 #### Scenario: The answer got lost
@@ -164,38 +169,63 @@ An AI that may write SHALL be able to create, change and delete concepts with th
 #### Scenario: Practice
 
 - **WHEN** the user practices with an AI
-- **THEN** it can record how well he has answered, and can change nothing from the past
+- **THEN** it finds what is due by the same rule as the app
+- **AND** it records how well he knew it only when he has asked for that, and can change nothing from the past
 
-#### Scenario: A table view
+#### Scenario: Notes
 
-- **WHEN** the user asks for a table view, such as all Kafka questions that he has not practiced for a month
-- **THEN** it is a tab in the folder at once, and what a filter cannot ask is refused with a sentence that says what there is
+- **WHEN** an AI writes a note on words or on a block of a page
+- **THEN** the user sees it there like one of his own
+
+#### Scenario: Fields and choices
+
+- **WHEN** an AI fills in a field that the user has made, or asks for what has a certain choice
+- **THEN** it can use the names that he sees, and a name that does not exist is refused with those that do
+
+#### Scenario: A folder with a table view
+
+- **WHEN** the user asks for a list, such as all Kafka questions that he does not know well
+- **THEN** it is a tab in a folder at once, and shows the same concepts as the AI gets with the same filter
 
 #### Scenario: A template
 
 - **WHEN** an AI creates a concept of the type "template"
 - **THEN** every empty page offers it
 
+#### Scenario: What goes along
+
+- **WHEN** the user asks an AI to delete a concept with what is only used on its page
+- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
+- **AND** it only deletes concepts that it has named
+
+#### Scenario: Something that is not there any more
+
+- **WHEN** an AI asks for a tool that it knows from before, such as one for boards
+- **THEN** nothing is changed, and it is told what to use instead
+
 ### Requirement: What only the user does
 
-An AI SHALL see everything that is drawn, and SHALL NOT draw, and it SHALL NOT create, change or delete lines between concepts, set the status, or write into "Missed". The user does all of this himself, and the AI is told how it can help him instead.
+An AI SHALL see everything that is drawn, and SHALL NOT draw or make lines between concepts, because the user learns by it. It SHALL NOT set the status of a concept, which is his judgement, or write what he has missed. This SHALL hold for programs with a key as well.
 
 #### Scenario: Looking at a drawing
 
-- **WHEN** an AI reads a knowledge graph, a mindmap or a drawing in Excalidraw
-- **THEN** it learns every node with its words, its note and the concept that it leads to, what the arrows and lines connect, and what is there that it cannot be told
+- **WHEN** an AI reads a knowledge graph, a mindmap or a drawing of Excalidraw
+- **THEN** it learns in words every node with its note and the concept that it leads to, and what the lines and arrows connect and say
 
 #### Scenario: Asked to draw
 
-- **WHEN** an AI wants to draw or to connect concepts, also with a tool that it knows from before
+- **WHEN** an AI wants to draw, to connect concepts, or to put the block of a question on a page
 - **THEN** nothing is changed, and it is told that only the user does this and how it can help him
 
-#### Scenario: Deleting with what is only used there
+#### Scenario: A page with a drawing
 
-- **WHEN** the user asks an AI to delete a concept with everything that is only used on its page
-- **THEN** it can see beforehand which concepts would go and why the others stay, by the same rule as in the app, and it is told to name them to the user first
-- **AND** it only deletes concepts that it has named, and leaves out those that something needs in the meantime
-- **AND** what is too much to be restored at once is refused, with the way to do it in the app
+- **WHEN** an AI rewrites a page or brings back an earlier text of it
+- **THEN** no drawing disappears from it, comes to it or changes
+
+#### Scenario: The status
+
+- **WHEN** an AI wants to set the status, also by bringing back an earlier value
+- **THEN** it is refused, and told to say what is missing on the page instead
 
 ### Requirement: See what an AI has done
 

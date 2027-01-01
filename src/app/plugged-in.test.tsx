@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BLOCK_KINDS, fitsRule } from '@/domain';
 import type { PageBlock } from '@/features/documents';
-import { AS_PLANNED, compareWithPlan } from '../../tests/not-yet';
 
 const PLUGGED = Object.entries(BLOCK_KINDS).filter(([, { isPluggedIn }]) => isPluggedIn);
 
@@ -18,12 +17,7 @@ describe('the blocks that features bring', () => {
 
   it('are those that the domain knows, and so the server', () => {
     const missing = PLUGGED.filter(([type]) => !blocks.some(({ id }) => id === type));
-    expect(
-      compareWithPlan(
-        'blocks',
-        missing.map(([type]) => type),
-      ),
-    ).toEqual(AS_PLANNED);
+    expect(missing.map(([type]) => type)).toEqual([]);
     const unknown = blocks.filter(({ id }) => !PLUGGED.some(([type]) => type === id));
     expect(
       unknown.map(({ id }) => id),

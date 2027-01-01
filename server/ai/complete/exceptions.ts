@@ -70,6 +70,7 @@ const partsOfBlocks = [
     'A block contains blocks, which not every AI can be told about. So edit_text takes `blocks` as JSON',
   ]),
 );
+const HIS_DRAWINGS = 'Only the user brings back how something was drawn';
 const AS_MARKDOWN = 'A new text is Markdown, and edit_text adds what that cannot say';
 
 /** What a route can be asked, and its tool cannot. */
@@ -80,6 +81,8 @@ export const NO_INPUT: Readonly<Record<string, string>> = {
   'POST /documents/{id}/blocks after': 'edit_text has `blockId` for everything that it does',
   'POST /files sha256': 'Only for more than an AI can send',
   'POST /settings settings': 'change_settings has an input for each of them',
+  'POST /documents/{id}/restore drawings': HIS_DRAWINGS,
+  'POST /documents/{id}/restore drawnAt': HIS_DRAWINGS,
   'GET /search partial': 'Only for the app, which asks again by itself until everything is there',
   'GET /concepts/{id} include': 'fetch always has everything that belongs to it',
 };
@@ -88,6 +91,7 @@ const AS_TEXT = 'fetch and read_text tell the text itself, and how it goes on';
 const AS_ELEMENTS =
   'fetch tells what is drawn, with what connects it, and get_file has its picture';
 
+const WHEN_SET = 'A table view says only the filters that it has';
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
 const NOT_BACK = 'restore says it about what could not come back';
@@ -100,6 +104,10 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   markdown: AS_TEXT,
   isComplete: AS_TEXT,
   says: 'It is called `reads` everywhere else',
+  sourceId: 'get_graph says a line as a sentence with both names',
+  targetId: 'get_graph says a line as a sentence with both names',
+  as: 'fetch says it of a concept that is in a drawing',
+  drawingId: 'fetch says it of a concept that is in a drawing',
   elements: AS_ELEMENTS,
   parent: 'fetch tells a mindmap as a list, in which it is the entry above',
   format: AS_ELEMENTS,
@@ -108,16 +116,35 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   files: AS_ELEMENTS,
   plainText: AS_ELEMENTS,
   more: AS_ELEMENTS,
+  words: AS_ELEMENTS,
+  inside: AS_ELEMENTS,
+  linkTo: AS_ELEMENTS,
+  x: AS_ELEMENTS,
+  y: AS_ELEMENTS,
+  choice: COUNTED,
+  folder: COUNTED,
+  'table view': COUNTED,
   'kind of line': COUNTED,
   drawing: COUNTED,
   file: COUNTED,
   setting: COUNTED,
+  topicMatch: WHEN_SET,
+  updated: WHEN_SET,
+  created: WHEN_SET,
+  practiced: WHEN_SET,
+  where: WHEN_SET,
+  advanced: WHEN_SET,
+  operator: WHEN_SET,
+  muted: WHEN_SET,
   because: STAYED,
   fields: STAYED,
   excerpts: STAYED,
   neededBy: STAYED,
   needs: NOT_BACK,
   missing: NOT_BACK,
+  undo: 'restore says it about an earlier text',
+  drawings: HIS_DRAWINGS,
+  drawnAt: HIS_DRAWINGS,
 };
 
 /** The test looks into the code whether this is true. */

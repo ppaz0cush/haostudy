@@ -2,7 +2,7 @@
   "get_overview": {
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "search": {
@@ -12,24 +12,14 @@
     },
     "types": {
       "type": "string[]",
-      "values": "concept question topic board"
+      "values": "concept topic"
     },
     "topicIds": {
-      "type": "string[]"
-    },
-    "boardIds": {
-      "type": "string[]"
-    },
-    "subpageIds": {
       "type": "string[]"
     },
     "titles": {
       "type": "string",
       "values": "yes no only"
-    },
-    "archived": {
-      "type": "string",
-      "values": "no yes any"
     },
     "offset": {
       "type": "integer"
@@ -39,7 +29,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "fetch": {
@@ -52,14 +42,27 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "list_records": {
     "kind": {
       "type": "string",
       "isRequired": true,
-      "values": "concepts questions boards topics subpages connections connection_kinds board_nodes board_frames reviews attempts mentions views templates drawings files"
+      "values": "concepts topics fields folders table_views lines line_kinds results mentions drawings files"
+    },
+    "tableViewId": {
+      "type": "string"
+    },
+    "due": {
+      "type": "boolean"
+    },
+    "timeZone": {
+      "type": "string"
+    },
+    "sort": {
+      "type": "string",
+      "values": "modified created title practice"
     },
     "text": {
       "type": "string"
@@ -71,15 +74,8 @@
       "type": "string",
       "values": "any none empty filled"
     },
-    "conceptIds": {
+    "type": {
       "type": "string[]"
-    },
-    "conceptMatch": {
-      "type": "string",
-      "values": "any none empty filled"
-    },
-    "subpageId": {
-      "type": "string"
     },
     "status": {
       "type": "string[]",
@@ -89,25 +85,9 @@
       "type": "string[]",
       "values": "high medium low"
     },
-    "confidence": {
-      "type": "integer[]"
-    },
-    "needsPractice": {
-      "type": "boolean"
-    },
-    "notReviewedForDays": {
-      "type": "integer"
-    },
-    "document": {
-      "type": "string",
-      "values": "any with without"
-    },
-    "answer": {
-      "type": "string",
-      "values": "any with without"
-    },
-    "isolated": {
-      "type": "boolean"
+    "result": {
+      "type": "string[]",
+      "values": "no partly good never"
     },
     "updated": {
       "type": "string"
@@ -115,31 +95,44 @@
     "created": {
       "type": "string"
     },
-    "timeZone": {
+    "practiced": {
       "type": "string"
     },
-    "archived": {
-      "type": "string",
-      "values": "no yes any"
+    "where": {
+      "type": "object[]"
     },
-    "kindIds": {
+    "where[].field": {
+      "type": "string",
+      "isRequired": true
+    },
+    "where[].operator": {
+      "type": "string",
+      "isRequired": true,
+      "values": "any none empty filled equal more less before after within"
+    },
+    "where[].value": {
       "type": "string[]"
     },
-    "questionId": {
-      "type": "string"
-    },
-    "boardId": {
-      "type": "string"
-    },
-    "of": {
-      "type": "string"
+    "where[].muted": {
+      "type": "boolean"
     },
     "advanced": {
       "type": "string"
     },
-    "sort": {
-      "type": "string",
-      "values": "modified created title practice"
+    "folderId": {
+      "type": "string"
+    },
+    "conceptIds": {
+      "type": "string[]"
+    },
+    "kindIds": {
+      "type": "string[]"
+    },
+    "conceptId": {
+      "type": "string"
+    },
+    "of": {
+      "type": "string"
     },
     "onlyTitles": {
       "type": "boolean"
@@ -152,7 +145,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "get_graph": {
@@ -175,7 +168,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "read_text": {
@@ -192,7 +185,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "get_file": {
@@ -205,7 +198,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "get_history": {
@@ -224,7 +217,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "list_trash": {
@@ -242,17 +235,20 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "preview_deletion": {
-    "boardIds": {
+    "conceptIds": {
       "type": "string[]",
       "isRequired": true
     },
+    "keep": {
+      "type": "string[]"
+    },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "get_settings": {},
@@ -270,25 +266,26 @@
     "concepts[].title": {
       "type": "string"
     },
-    "concepts[].description": {
+    "concepts[].type": {
       "type": "string"
     },
     "concepts[].topicIds": {
       "type": "string[]"
     },
-    "concepts[].subpageIds": {
-      "type": "string[]"
-    },
-    "concepts[].status": {
-      "type": "string",
-      "values": "new editing learning solid"
-    },
     "concepts[].priority": {
       "type": "string",
       "values": "high medium low"
     },
-    "concepts[].archived": {
-      "type": "boolean"
+    "concepts[].fields": {
+      "type": "object[]"
+    },
+    "concepts[].fields[].field": {
+      "type": "string",
+      "isRequired": true
+    },
+    "concepts[].fields[].value": {
+      "type": "string[]",
+      "isRequired": true
     },
     "concepts[].createdAt": {
       "type": "string"
@@ -305,7 +302,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "edit_text": {
@@ -343,101 +340,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
-    }
-  },
-  "save_questions": {
-    "questions": {
-      "type": "object[]",
-      "isRequired": true
-    },
-    "questions[].id": {
-      "type": "string"
-    },
-    "questions[].version": {
-      "type": "string"
-    },
-    "questions[].title": {
-      "type": "string"
-    },
-    "questions[].note": {
-      "type": "string"
-    },
-    "questions[].topicIds": {
-      "type": "string[]"
-    },
-    "questions[].subpageIds": {
-      "type": "string[]"
-    },
-    "questions[].conceptIds": {
-      "type": "string[]"
-    },
-    "questions[].status": {
-      "type": "string",
-      "values": "new editing learning solid"
-    },
-    "questions[].priority": {
-      "type": "string",
-      "values": "high medium low"
-    },
-    "questions[].confidence": {
-      "type": "number null",
-      "values": "1 2 3 4 5"
-    },
-    "questions[].archived": {
-      "type": "boolean"
-    },
-    "questions[].createdAt": {
-      "type": "string"
-    },
-    "questions[].updatedAt": {
-      "type": "string"
-    },
-    "questions[].answer": {
-      "type": "string"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    }
-  },
-  "save_board": {
-    "id": {
-      "type": "string",
-      "isRequired": true
-    },
-    "version": {
-      "type": "string"
-    },
-    "name": {
-      "type": "string"
-    },
-    "description": {
-      "type": "string"
-    },
-    "topicIds": {
-      "type": "string[]"
-    },
-    "subpageIds": {
-      "type": "string[]"
-    },
-    "priority": {
-      "type": "string",
-      "values": "high medium low"
-    },
-    "createdAt": {
-      "type": "string"
-    },
-    "updatedAt": {
-      "type": "string"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    },
-    "workspace": {
-      "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "save_topic": {
@@ -450,15 +353,12 @@
     "name": {
       "type": "string"
     },
-    "description": {
-      "type": "string"
+    "parentId": {
+      "type": "string null"
     },
     "color": {
       "type": "string",
       "values": "gray red orange amber green teal blue indigo purple pink"
-    },
-    "fundamentalConceptIds": {
-      "type": "string[]"
     },
     "order": {
       "type": "number"
@@ -469,10 +369,58 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
-  "save_subpage": {
+  "save_field": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "holds": {
+      "type": "string",
+      "values": "choices text number date"
+    },
+    "isMultiple": {
+      "type": "boolean"
+    },
+    "choices": {
+      "type": "object[]"
+    },
+    "choices[].id": {
+      "type": "string"
+    },
+    "choices[].name": {
+      "type": "string"
+    },
+    "choices[].color": {
+      "type": "string",
+      "values": "gray red orange amber green teal blue indigo purple pink"
+    },
+    "choices[].order": {
+      "type": "number"
+    },
+    "tableViewId": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number"
+    },
+    "job": {
+      "type": "string",
+      "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "tech life"
+    }
+  },
+  "save_folder": {
     "id": {
       "type": "string"
     },
@@ -488,95 +436,47 @@
     "order": {
       "type": "number"
     },
-    "of": {
-      "type": "string",
-      "values": "concepts questions boards"
-    },
     "job": {
       "type": "string",
       "isRequired": true
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
-  "save_connection_kind": {
+  "save_table_view": {
     "id": {
       "type": "string"
     },
     "version": {
+      "type": "string"
+    },
+    "folderId": {
       "type": "string"
     },
     "name": {
       "type": "string"
-    },
-    "inverseName": {
-      "type": "string"
-    },
-    "directed": {
-      "type": "boolean"
-    },
-    "color": {
-      "type": "string",
-      "values": "gray red orange amber green teal blue indigo purple pink"
-    },
-    "line": {
-      "type": "string",
-      "values": "solid dashed dotted"
-    },
-    "order": {
-      "type": "number"
-    },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    },
-    "workspace": {
-      "type": "string",
-      "values": "main draft wiki tech life"
-    }
-  },
-  "save_view": {
-    "id": {
-      "type": "string"
-    },
-    "version": {
-      "type": "string"
-    },
-    "display": {
-      "type": "string",
-      "values": "table board"
     },
     "columns": {
       "type": "string[]"
     },
-    "sorting": {
+    "sortBy": {
       "type": "object[]"
     },
-    "sorting[].column": {
+    "sortBy[].column": {
       "type": "string",
       "isRequired": true
     },
-    "sorting[].descending": {
-      "type": "boolean",
-      "isRequired": true
+    "sortBy[].descending": {
+      "type": "boolean"
     },
-    "groupBy": {
-      "type": "string null"
+    "practiceOrder": {
+      "type": "string",
+      "values": "random weak"
     },
     "order": {
       "type": "number"
-    },
-    "name": {
-      "type": "string"
-    },
-    "of": {
-      "type": "string",
-      "values": "concepts questions boards"
-    },
-    "subpageId": {
-      "type": "string"
     },
     "text": {
       "type": "string"
@@ -588,12 +488,8 @@
       "type": "string",
       "values": "any none empty filled"
     },
-    "conceptIds": {
+    "type": {
       "type": "string[]"
-    },
-    "conceptMatch": {
-      "type": "string",
-      "values": "any none empty filled"
     },
     "status": {
       "type": "string[]",
@@ -603,22 +499,9 @@
       "type": "string[]",
       "values": "high medium low"
     },
-    "confidence": {
-      "type": "integer[]"
-    },
-    "notReviewedForDays": {
-      "type": "integer"
-    },
-    "document": {
-      "type": "string",
-      "values": "any with without"
-    },
-    "answer": {
-      "type": "string",
-      "values": "any with without"
-    },
-    "isolated": {
-      "type": "boolean"
+    "result": {
+      "type": "string[]",
+      "values": "no partly good never"
     },
     "updated": {
       "type": "string"
@@ -626,82 +509,50 @@
     "created": {
       "type": "string"
     },
-    "archived": {
+    "practiced": {
+      "type": "string"
+    },
+    "where": {
+      "type": "object[]"
+    },
+    "where[].field": {
       "type": "string",
-      "values": "no yes"
+      "isRequired": true
+    },
+    "where[].operator": {
+      "type": "string",
+      "isRequired": true,
+      "values": "any none empty filled equal more less before after within"
+    },
+    "where[].value": {
+      "type": "string[]"
+    },
+    "where[].muted": {
+      "type": "boolean"
     },
     "advanced": {
       "type": "string"
     },
-    "job": {
-      "type": "string",
-      "isRequired": true
-    },
-    "workspace": {
-      "type": "string",
-      "values": "main draft wiki tech life"
-    }
-  },
-  "save_template": {
-    "id": {
+    "newType": {
       "type": "string"
     },
-    "version": {
-      "type": "string"
-    },
-    "name": {
-      "type": "string"
-    },
-    "topicIds": {
+    "newTopicIds": {
       "type": "string[]"
     },
-    "order": {
-      "type": "number"
+    "newPriority": {
+      "type": "string",
+      "values": "high medium low"
     },
-    "markdown": {
-      "type": "string"
+    "newFields": {
+      "type": "object[]"
     },
-    "job": {
+    "newFields[].field": {
       "type": "string",
       "isRequired": true
     },
-    "workspace": {
-      "type": "string",
-      "values": "main draft wiki tech life"
-    }
-  },
-  "save_search_template": {
-    "id": {
-      "type": "string"
-    },
-    "name": {
-      "type": "string"
-    },
-    "types": {
+    "newFields[].value": {
       "type": "string[]",
-      "values": "concept question board topic subpage"
-    },
-    "topicIds": {
-      "type": "string[]"
-    },
-    "boardIds": {
-      "type": "string[]"
-    },
-    "subpageIds": {
-      "type": "string[]"
-    },
-    "titles": {
-      "type": "string",
-      "values": "yes only"
-    },
-    "order": {
-      "type": "number"
-    },
-    "isDefault": {
-      "type": "boolean"
-    },
-    "delete": {
-      "type": "boolean"
+      "isRequired": true
     },
     "job": {
       "type": "string",
@@ -709,26 +560,30 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "record_practice": {
-    "answers": {
+    "results": {
       "type": "object[]",
       "isRequired": true
     },
-    "answers[].questionId": {
+    "results[].conceptId": {
       "type": "string",
       "isRequired": true
     },
-    "answers[].confidence": {
-      "type": "number",
+    "results[].rating": {
+      "type": "string",
       "isRequired": true,
-      "values": "1 2 3 4 5"
+      "values": "no partly good"
     },
     "job": {
       "type": "string",
       "isRequired": true
+    },
+    "workspace": {
+      "type": "string",
+      "values": "tech life"
     }
   },
   "upload_file": {
@@ -752,7 +607,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "change_settings": {
@@ -814,14 +669,11 @@
     "records[].type": {
       "type": "string",
       "isRequired": true,
-      "values": "connection kind concept question board topic view subpage template"
+      "values": "concept topic choice field table view folder"
     },
     "records[].id": {
       "type": "string",
       "isRequired": true
-    },
-    "keepNeeded": {
-      "type": "boolean"
     },
     "job": {
       "type": "string",
@@ -829,7 +681,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "restore": {
@@ -857,7 +709,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "list_ai_activity": {
@@ -878,7 +730,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
+      "values": "tech life"
     }
   },
   "undo_ai_job": {
@@ -891,20 +743,7 @@
     },
     "workspace": {
       "type": "string",
-      "values": "main draft wiki tech life"
-    }
-  },
-  "get_screen": {},
-  "navigate": {
-    "id": {
-      "type": "string"
-    },
-    "view": {
-      "type": "string",
-      "values": "page side_panel graph"
-    },
-    "path": {
-      "type": "string"
+      "values": "tech life"
     }
   }
 }
