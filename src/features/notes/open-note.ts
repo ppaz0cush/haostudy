@@ -1,14 +1,9 @@
 import { create } from 'zustand';
 import { handOverInput } from '@/shared/lib/waiting-input';
-import type { PopupAnchor } from '@/shared/ui/menu-types';
-import { placeOfNote, type NotePlace } from './note-place';
+import { placeOfNote, type NoteAnchor, type NotePlace } from './note-place';
 
 export interface NoteRequest {
-  /**
-   * What it is a note on. It opens beside it. A rectangle on the screen, where that is no element, as on the canvas of Excalidraw. A function, where the elements can be
-   * others at any time, as in an editor.
-   */
-  anchor: PopupAnchor | DOMRect | (() => readonly Element[]);
+  anchor: NoteAnchor;
   /** As it is stored: Markdown with the few things that a note can have (`src/domain/notes`). Empty when there is none yet. */
   value: string;
   /** What screen readers call it, such as “Note on Redis”. */

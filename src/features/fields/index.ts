@@ -8,4 +8,4 @@ export { fieldMenu, openNewField } from './field-editors';
 export { FIELD_KINDS, fieldKindOf, type FieldKind, type ValueProps } from './field-kinds';
 export { PRIORITY_CHOICES, RESULT_CHOICES, STATUS_CHOICES } from './labels';
 export { topicActions } from './topic-actions';
-export { TopicPicker } from './TopicPicker';
+export { TopicPicker, treeOf as topicTree } from './TopicPicker';

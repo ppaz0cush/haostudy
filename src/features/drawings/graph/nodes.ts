@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react';
 import type { ColorName, Graph, Id, NodeShape } from '@/domain';
-import type { ArrowEdge, FrameNode } from '@/features/graph-canvas';
+import type { ArrowEdge } from '@/features/graph-canvas';
+import type { FrameNode } from './FrameView';
 import { arrowsOn, existingConcept, wordsOf, type Knowledge } from './knowledge';
 import { asDrawn } from './sizes';
 
@@ -42,7 +43,7 @@ export function toCanvas(
       dragHandle: '.frame-handle',
       connectable: false,
       selectable: !isSelecting,
-      data: { title, color, dimmed: false },
+      data: { title, color },
     }));
   for (const node of graph.nodes) {
     const isWriting = node.id === writingId;

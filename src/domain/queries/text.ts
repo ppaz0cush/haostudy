@@ -41,7 +41,7 @@ export function containsWords(text: string, words: readonly string[]): boolean {
 }
 
 /** Relevance of `text` for `query`: 0 means no match, higher is better. */
-export function matchScore(query: string, text: string): number {
+function matchScore(query: string, text: string): number {
   const needle = normalizeText(onOneLine(query));
   if (!needle) return 0;
   const haystack = normalizeText(onOneLine(text));

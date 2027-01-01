@@ -1,27 +1,5 @@
-import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
-
-/** One "label: value" line in a detail panel. */
-export function Property({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: LucideIcon;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid min-h-7 grid-cols-[7.5rem_1fr] items-start">
-      <span className="flex h-7 items-center gap-1.5 text-fg-faint">
-        <Icon size={13} aria-hidden />
-        {label}
-      </span>
-      <div className="flex min-h-7 min-w-0 items-center">{children}</div>
-    </div>
-  );
-}
 
 /** A value that opens its choices when clicked. Looks like text until hovered. */
 export function ValueButton({

@@ -14,13 +14,13 @@ export function HistoryHost() {
 
 /** Closes with the page that it was opened on. */
 function OpenHistory() {
-  const owner = useOpenHistory((state) => state.owner);
+  const conceptId = useOpenHistory((state) => state.conceptId);
   useEffect(() => closeHistory, []);
-  if (!owner) return null;
+  if (!conceptId) return null;
   return (
     <ErrorBoundary inDialog onClose={closeHistory}>
       <Suspense>
-        <HistoryDialog key={owner.id} owner={owner} />
+        <HistoryDialog key={conceptId} conceptId={conceptId} />
       </Suspense>
     </ErrorBoundary>
   );

@@ -20,7 +20,7 @@ export function StartPage() {
     <EmptyState
       icon={Folder}
       title="There is no folder"
-      description="A folder has table views, which are lists of your concepts. The concepts are all still there, with or without one."
+      description="No concept is lost: a folder only shows them."
       action={
         <Button
           variant="primary"

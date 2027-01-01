@@ -32,13 +32,8 @@ export function around(boxes: readonly Box[]): Box {
   };
 }
 
-export const middleOf = ({ x, y, width, height }: Box): Point => ({
-  x: x + width / 2,
-  y: y + height / 2,
-});
-
-/** The left end of the first row beneath everything that is already on the board. */
-export const belowAll = (nodes: readonly Box[]): Point =>
+/** The left end of the first row beneath everything that is already there. */
+const belowAll = (nodes: readonly Box[]): Point =>
   nodes.length === 0
     ? { x: 0, y: 0 }
     : {
@@ -66,7 +61,7 @@ export function findFreeCenter(others: readonly Box[], wanted: Point, size: Size
   return wanted;
 }
 
-/** Positions for new nodes in rows beneath everything that is already on the board. */
+/** Positions for new nodes in rows beneath everything that is already there. */
 export function findFreeSpots(nodes: readonly Box[], count: number): { x: number; y: number }[] {
   const { x: left, y: top } = belowAll(nodes);
   const perRow = 5;

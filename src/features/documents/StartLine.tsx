@@ -2,7 +2,7 @@ import { useEditorState } from '@blocknote/react';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, type Ref } from 'react';
 import { useEntities } from '@/data';
-import type { Id } from '@/domain';
+import type { Id, Tx } from '@/domain';
 import { openMenu } from '@/shared/ui/overlays';
 import type { DocumentEditor } from './editor-schema';
 import { insertTemplate, isUntouched } from './insert-template';
@@ -28,7 +28,7 @@ export function StartLine({
   editor: DocumentEditor;
   steps: TextSteps;
   pageOf: Id;
-  onStart?: ((template: StartingText) => void) | undefined;
+  onStart?: ((tx: Tx, template: StartingText) => void) | undefined;
   ref: Ref<HTMLDivElement>;
 }) {
   const templates = useEntities(selectStartingTexts)
@@ -37,8 +37,10 @@ export function StartLine({
       id: template.id,
       name: template.name,
       onStart: () =>
-        void insertTemplate(editor, template, { steps, pageOf }).then((isDone) => {
-          if (isDone) onStart?.(template);
+        void insertTemplate(editor, template, {
+          steps,
+          pageOf,
+          also: (tx) => onStart?.(tx, template),
         }),
     }));
   const isShown = useEditorState({ editor, selector: () => isUntouched(editor), on: 'change' });

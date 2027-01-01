@@ -1,16 +1,10 @@
-import { SPACE } from '@/shared/config/space';
 import type { DrawingEngine, DrawingKind } from './engine';
 import { excalidraw } from './excalidraw/kind';
 import { graph } from './graph/kind';
 import { mindmap } from './mindmap/kind';
 
 /** In the order in which they are offered. Keep one as long as drawings in its format exist. */
-const DRAWING_KINDS: readonly DrawingKind[] = [graph, mindmap, excalidraw];
-
-/** Those that can be made in this workspace, for “/” and “+ New”. */
-export const OFFERED_DRAWINGS = DRAWING_KINDS.filter(
-  ({ spaces }) => spaces?.includes(SPACE) ?? true,
-);
+export const DRAWING_KINDS: readonly DrawingKind[] = [graph, mindmap, excalidraw];
 
 export const kindOf = (format: string): DrawingKind | undefined =>
   DRAWING_KINDS.find((kind) => kind.format === format);

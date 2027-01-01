@@ -5,10 +5,9 @@ import {
 import { SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import type { Transaction } from '@tiptap/pm/state';
 import { LayoutTemplate } from 'lucide-react';
-import { use } from 'react';
 import { createDrawing, useEntities } from '@/data';
 import { DRAWING_BLOCK, type DrawingContent, type Id } from '@/domain';
-import { OFFERED_DRAWINGS, openDrawing } from '@/features/drawings';
+import { DRAWING_KINDS, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { isEditable } from '@/shared/shortcuts';
@@ -20,7 +19,6 @@ import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
 import { selectStartingTexts, type StartingText } from './starting-texts';
-import { TextPlaceContext } from './text-place';
 import type { TextSteps } from './text-steps';
 
 interface Entry extends BlockType {
@@ -34,7 +32,7 @@ const pluggedTypes = (): BlockType[] =>
   PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
 
 /** Each kind of drawing has an entry of its own. */
-const DRAWN: readonly BlockType[] = OFFERED_DRAWINGS.map(({ format, label, icon, aliases }) => ({
+const DRAWN: readonly BlockType[] = DRAWING_KINDS.map(({ format, label, icon, aliases }) => ({
   type: `${DRAWING_BLOCK}:${format}`,
   label,
   icon,
@@ -56,20 +54,21 @@ const allGroups = (templates: readonly Entry[]) =>
 /** What "/" offers: everything in groups, or what fits to the letters behind it. */
 export function BlockMenu({
   editor,
+  ownerId,
   steps,
   onInserted,
 }: {
   editor: DocumentEditor;
+  ownerId: Id;
   steps: TextSteps;
   /** Stores the text, before something opens that is a part of it. */
   onInserted: () => void;
 }) {
-  const place = use(TextPlaceContext);
   const addDrawing = (empty: DrawingContent) => {
     const drawingId = createDrawing(empty);
     insertOrUpdateBlockForSlashMenu(editor, { type: DRAWING_BLOCK, props: { drawingId } });
     onInserted();
-    openDrawing(drawingId, place?.ownerId);
+    openDrawing(drawingId, ownerId);
   };
   const templates = useEntities(selectStartingTexts).map((template) => ({
     label: template.name,
@@ -91,11 +90,11 @@ export function BlockMenu({
       }
       suggestionMenuComponent={Menu}
       onItemClick={(entry) => {
-        const kind = OFFERED_DRAWINGS.find(
+        const kind = DRAWING_KINDS.find(
           ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
         );
         if (kind) addDrawing(kind.empty);
-        else insert(editor, entry, { steps, pageOf: place?.ownerId ?? null });
+        else insert(editor, entry, { steps, pageOf: ownerId });
       }}
     />
   );
@@ -111,11 +110,11 @@ const BY_EDITOR = ['table', 'image', 'file', 'video', 'audio', EMOJI];
 function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
-  { steps, pageOf }: { steps: TextSteps; pageOf: Id | null },
+  { steps, pageOf }: { steps: TextSteps; pageOf: Id },
 ): void {
   const plugged = PAGE_BLOCKS.find(type);
   if (plugged) {
-    if (pageOf) void insertPlugged(editor, plugged, { steps, pageOf });
+    void insertPlugged(editor, plugged, { steps, pageOf });
   } else if (template) {
     void insertTemplate(editor, template, { steps, pageOf });
   } else if (BY_EDITOR.includes(type)) {

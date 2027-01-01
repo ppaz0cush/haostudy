@@ -17,7 +17,7 @@ const pathOf = (topics: ReadonlyMap<Id, Topic>, id: Id): string =>
     .join(' / ');
 
 /** The tree from top to bottom, without what is in `left`. */
-function treeOf(topics: ReadonlyMap<Id, Topic>, left: ReadonlySet<Id> = new Set()): Option[] {
+export function treeOf(topics: ReadonlyMap<Id, Topic>, left: ReadonlySet<Id> = new Set()): Option[] {
   const seen = new Set(left);
   const below = (parentId: Id | null, level: number): Option[] =>
     itemsIn(topics, parentId).flatMap(({ id, name, color }) => {

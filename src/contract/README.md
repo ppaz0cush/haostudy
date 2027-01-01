@@ -6,13 +6,16 @@ What the app, the server and backup files have to agree on. Both sides import it
 | ---------------------------- | ------------------------------------------------------------------------------------------- |
 | `stored.ts`                  | The kinds of records: metadata, content that is loaded on demand, and files                 |
 | `schemas.ts`                 | Checks for records that come from outside. The compiler reports when an entity has changed  |
-| `migrations.ts`              | Upgrades records of every earlier data version. Append-only                                 |
+| `migrations.ts`              | Upgrades records of every earlier data version, from 22 on. Append-only                     |
 | `wire.ts`                    | Records as they travel: the content of documents and drawings is JSON within a string       |
 | `api.ts`, `account.ts`       | Requests, answers and error codes of the API                                                |
 | `activity.ts`                | What AIs have changed for the user, and what became of it when that was undone              |
 | `ai.ts`                      | What an AI may do, and the addresses for it                                                 |
 | `connect.ts`, `ai-client.ts` | What an AI asks for before it is let in, whether that is possible, and who it is            |
-| `mentions.ts`                | What links to a concept or question                                                         |
+| `mentions.ts`                | Which pages lead to a concept, for programs                                                 |
+| `uses.ts`                    | To which concepts pages and drawings lead, and which drawings a page shows                  |
+| `render.ts`                  | The pages of Render                                                                         |
+| `history.ts`                 | Earlier versions, and the trash                                                             |
 | `search.ts`                  | What a search finds, and how much it can look for at once                                   |
 | `password.ts`                | Derives the proof of a password. The browser, the tools and the tests use the same function |
 

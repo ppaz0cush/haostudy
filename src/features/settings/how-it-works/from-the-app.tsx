@@ -15,7 +15,7 @@ import {
   type TablePracticeOrder,
 } from '@/domain';
 import { PAGE_BLOCKS } from '@/features/documents';
-import { OFFERED_DRAWINGS } from '@/features/drawings';
+import { DRAWING_KINDS } from '@/features/drawings';
 import {
   ChoiceTags,
   FIELD_KINDS,
@@ -42,7 +42,7 @@ const listed = (type: 'conjunction' | 'disjunction', names: readonly string[]): 
 export const DrawingNames = ({ or = false }: { or?: boolean }) =>
   listed(
     or ? 'disjunction' : 'conjunction',
-    OFFERED_DRAWINGS.map(({ format, label }) =>
+    DRAWING_KINDS.map(({ format, label }) =>
       format === 'excalidraw' ? label : label.toLowerCase(),
     ),
   );
@@ -151,7 +151,7 @@ export const Blocks = ({ ready, drawings, meanings }: BlocksProps) => (
       ...ready,
       [
         <span key="name" className="flex flex-wrap gap-x-4 gap-y-1">
-          {OFFERED_DRAWINGS.map(({ format, label, icon }) => (
+          {DRAWING_KINDS.map(({ format, label, icon }) => (
             <Named key={format} icon={icon}>
               {label}
             </Named>
