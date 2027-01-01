@@ -42,6 +42,10 @@ export interface PageBlock<P extends BlockProps = BlockProps> {
   spaces?: readonly Space[];
 }
 
+/** Makes an entry of the list whose `Content` knows the types of its properties: `definePageBlock({ props: { count: 0 }, … })`. */
+export const definePageBlock = <P extends BlockProps>(block: PageBlock<P>): PageBlock =>
+  block as unknown as PageBlock;
+
 /** For the editor, for reading and for “/”. `src/app/plugged-in.ts` fills it. */
 export const PAGE_BLOCKS = createRegistry<PageBlock>();
 

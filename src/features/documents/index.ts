@@ -4,6 +4,12 @@ export { EditableDocument, EditablePart, loadEditor } from './EditableDocument';
 export { diagramInWords, layerCount, LayerNumber, layerTab } from './layer-look';
 export { MentionedIn, MentionList } from './MentionedIn';
 export { closeDiagram, useOpenDiagram, type TextPlace } from './open-diagram';
-export { PAGE_BLOCKS, type BlockProps, type PageBlock, type PageBlockProps } from './page-blocks';
+export {
+  definePageBlock,
+  PAGE_BLOCKS,
+  type BlockProps,
+  type PageBlock,
+  type PageBlockProps,
+} from './page-blocks';
 export { StoredReader } from './StoredReader';
 export { useMentions } from './use-mentions';

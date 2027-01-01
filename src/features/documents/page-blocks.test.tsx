@@ -3,30 +3,26 @@ import userEvent from '@testing-library/user-event';
 import { Box } from 'lucide-react';
 import { beforeAll, expect, it, vi } from 'vitest';
 import type { BlockKind, DocBlock } from '@/domain';
-import type { PageBlock, PageBlockProps } from './page-blocks';
+import { definePageBlock } from './page-blocks';
 
 /** What a feature would bring. */
-const COUNTER: PageBlock = {
+const COUNTER = definePageBlock({
   id: 'counter',
   label: 'Counter',
   icon: Box,
   aliases: ['tally'],
   props: { count: 0, name: '' },
-  Content: ({ props, pageOf, onChange }: PageBlockProps) => {
+  Content: ({ props, pageOf, onChange }) => {
     const { count, name } = props;
     if (name === 'broken') throw new Error('It is broken.');
     return (
-      <button
-        type="button"
-        disabled={!onChange}
-        onClick={() => onChange?.({ count: Number(count) + 1 })}
-      >
+      <button type="button" disabled={!onChange} onClick={() => onChange?.({ count: count + 1 })}>
         {`${name} ${count} on ${pageOf}`}
       </button>
     );
   },
   inWords: ({ name }) => `Counter ${name}`,
-};
+});
 const block = (props: DocBlock['props']): DocBlock => ({
   id: 'b_1',
   type: 'counter',
