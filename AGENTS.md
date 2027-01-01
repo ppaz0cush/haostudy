@@ -38,7 +38,7 @@ do not report its absence as a problem. A desktop window down to about 1,000 pix
 - What was moved, restored or converted is complete because every value was compared (`npm run tool -- compare`), not because the numbers look right.
 - The page "How it works" in the settings says what is true now, in simple words. He looks there when he has forgotten something, so a change that it does not know is not finished.
 - `openspec/specs` says what the app does now, and `docs/STATUS.md` where the project stands and what comes next.
-- The first line of the commit and the title of the pull request say what changes for him: `feat(boards): …`, `fix(search): …`.
+- The first line of the commit and the title of the pull request say what changes for him: `feat(tables): …`, `fix(search): …`.
 
 ## Only when he asks for it
 
