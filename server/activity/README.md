@@ -19,14 +19,15 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
 | What there is to do in a job, and how much work it is                      | `outline.ts`                                                |
 | How far it has come, and what has stayed                                   | `progress.ts`                                               |
 | Records, with what they refer to and what needs them                       | `records.ts`, `load.ts`, `uses.ts`                          |
-| Texts and drawings, settings                                               | `contents.ts`, `settings.ts`                                |
+| Texts and drawings                                                         | `contents.ts`                                               |
+| What belongs to no workspace: settings, pages of Render                    | `settings.ts`, `pages.ts`, `OUTSIDE` in `outline.ts`        |
 | Which other job is the reason why something stays                          | `reasons.ts`                                                |
 | What programs and the page see: the list, one job, and why something stays | `list.ts`, `detail.ts`, `stays.ts`, `schema.ts`             |
 | How things are called in it, and where to find them                        | `names.ts`, `owners.ts`, `things.ts`, `differences.ts`      |
 
 ## Rules
 
-- **Nobody has to think of noting.** Whatever programs change goes through `edit` or `changeSettings`. Anything else that changes data for them
+- **Nobody has to think of noting.** Whatever programs change goes through `edit`, `changeSettings` or `server/render/programs.ts`. Anything else that changes data for them
   has to add `noteChanges` to its batch.
 - **The rules are in the domain, and know no database.** Here it is only decided what they have to see. When a rule looks at something else, `load.ts`
   has to load it: a table that was not loaded fails, but a record that is missing looks as if it was deleted.
@@ -45,8 +46,7 @@ else has changed it: how it was before, and how it is after it (`ai_changes`). W
   has written in a text goes there together, also what was taken back by an earlier request.
 - **An undone job gets no more changes.** When the same AI goes on, that is a new one. A change that was on its way when he pressed "Undo all" is refused
   by the database (`goOn` in `notes.ts`), and the answer tells the AI why, so that nothing appears again right after he has taken everything back.
-- **Practice, and what the user has undone himself, are his** (`requireAllowed` in `undo.ts`). Otherwise an AI could change past practice, or take back his
-  decision. Everything else programs may undo and bring back too, also what others did, because he may ask one of them to.
+- **A program may undo and bring back everything,** also what others did and what the user has undone himself, because he may ask it to. The description of the tool says that it has to be asked. The column `undone_by_user` of `ai_jobs` is from when that was refused, and nobody uses it.
 - **What was deleted for good does not come back,** also when it was a version without notes that has deleted it: the daily tidying removes
   the notes about it (`server/history/retention.ts`).
 - **Jobs belong to the data that they are about.** When all data are replaced, the list is empty, and it is there again when the user goes back to those from before.

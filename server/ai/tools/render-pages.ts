@@ -20,7 +20,7 @@ import { defineChange, defineTool, type ToolContext } from '../tool';
 import { withNotes } from './saving';
 
 /** With everything around it, a call with so much needs nearly all of the computing that the free plan allows: see docs/testing.md. */
-const LONGEST = 400_000;
+const LONGEST = 200_000;
 
 type Place = Pick<ToolContext, 'env' | 'origin'>;
 
@@ -138,9 +138,7 @@ The link of a page that is public cannot be changed here, because others may hav
     },
     {
       error: ({ code, keys }) =>
-        code === 'unrecognized_keys' && (keys as string[]).includes('isPublic')
-          ? ONLY_HE_PUBLISHES
-          : undefined,
+        code === 'unrecognized_keys' && keys.includes('isPublic') ? ONLY_HE_PUBLISHES : undefined,
     },
   ),
   covers: ['POST /render/pages', 'PATCH /render/pages/{id}'],

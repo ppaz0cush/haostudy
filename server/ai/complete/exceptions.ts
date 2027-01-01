@@ -26,7 +26,7 @@ export const ONLY_THE_USER: readonly Route[] = [
   'DELETE /workspaces/{id}',
   // How the app saves. It could change everything, also what is not allowed.
   'POST /workspaces/{id}/changes',
-  // Only he makes something public, and nobody else reads what is (docs/model.md, “Sharing”).
+  // Only he makes something public (docs/model.md, “Sharing”). fetch and edit_text say of a concept that it is.
   'GET /sharing',
   'PUT /sharing/{id}',
   'DELETE /sharing/{id}',

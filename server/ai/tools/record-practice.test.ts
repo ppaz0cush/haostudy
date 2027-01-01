@@ -21,10 +21,7 @@ beforeEach(async () => {
 const record = (...results: object[]) =>
   ai.use<{ recorded: Result[] }>('record_practice', { results });
 const known = async () => {
-  const { result, practicedAt, practiceCount } = await program.ask<Record<string, unknown>>(
-    'GET',
-    '/concepts/cpt_lock',
-  );
+  const { result, practicedAt, practiceCount } = await program.ask('GET', '/concepts/cpt_lock');
   return { result, practicedAt, practiceCount };
 };
 const conceptId = 'cpt_lock';

@@ -37,6 +37,9 @@ const read = async (id: string) => {
   return JSON.parse((content as { text: string }[])[0]!.text) as Page;
 };
 const pages = async () => (await user.ask<RenderPages>('GET', '/render/pages')).pages;
+/** Without what every change does, and without who can open it. */
+const asMade = ({ id, title, link, sha256, isArchived, createdAt }: RenderPage) =>
+  [id, title, link, sha256, isArchived, createdAt].join(' ');
 const change = (id: string, patch: object) =>
   user.ask<RenderPage>('PATCH', `/render/pages/${id}`, patch);
 const undo = (job: string, bringBack = false) =>
@@ -138,7 +141,7 @@ describe('its job is taken back', () => {
       await add({ link: 'b', html: '<p>Xoá 🗑️</p>' }),
     ];
     await change(deleted.id, { isPublic: true });
-    const before = (await pages()).map(({ updatedAt: _, isPublic: __, ...page }) => page);
+    const before = (await pages()).map(asMade);
 
     const job = 'Clean up';
     await save({ id: changed.id, title: 'Khác', link: 'khac', isArchived: true }, job);
@@ -149,7 +152,7 @@ describe('its job is taken back', () => {
 
     expect((await undo(gone.job)).stays).toEqual([]);
     const after = await pages();
-    expect(after.map(({ updatedAt: _, isPublic: __, ...page }) => page)).toEqual(before);
+    expect(after.map(asMade)).toEqual(before);
     expect(after.every(({ isPublic }) => !isPublic)).toBe(true);
     expect(await stranger('b')).toBe(404);
     expect((await read('a')).html).toBe(HTML);
@@ -190,11 +193,9 @@ describe('its job is taken back', () => {
     await change(old.id, { title: 'Tôi đặt' });
 
     const { stays } = await undo(mine.job);
-    expect(stays.map(({ title, stays: { fields } }) => [title, fields]).toSorted()).toEqual([
-      ['Của tôi', ['title']],
-      ['Shared', ['isPublic']],
-      ['Tôi đặt', ['title']],
-    ]);
+    expect(
+      stays.map(({ title, stays: { fields } }) => `${title}: ${fields.join()}`).toSorted(),
+    ).toEqual(['Của tôi: title', 'Shared: isPublic', 'Tôi đặt: title']);
     expect((await pages()).map(({ title, link }) => `${title}: ${link}`).toSorted()).toEqual([
       'Của tôi: new',
       'Shared: shared',

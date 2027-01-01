@@ -17,9 +17,11 @@ import {
   type NewText,
 } from '../../documents/schema';
 import { ApiError } from '../../http/errors';
+import { findAllPublic } from '../../public/links';
 import { edit } from '../../shared/edit';
 import { within } from '../../shared/steps';
 import { PATHS, urlOf } from '../addresses';
+import { READ_BY_OTHERS } from '../things/knowledge';
 import { defineChange } from '../tool';
 import { aboutLinks, MOST_CHARACTERS, requireShortEnough, withNotes } from './saving';
 
@@ -83,7 +85,7 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
     'PUT /documents/{id}/blocks/{blockId}',
     'DELETE /documents/{id}/blocks/{blockId}',
   ],
-  run({ editor, origin, space }, { id, version: seen, changes }) {
+  async run({ editor, origin, space }, { id, version: seen, changes }) {
     requireShortEnough(changes.flatMap(({ markdown, blocks }) => [markdown, blocks]));
     const { load, change } = textEdit(
       editor,
@@ -95,12 +97,14 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
       }),
       { version: seen },
     );
-    return edit(editor, {
+    let pageOf: string | undefined;
+    const answer = await edit(editor, {
       load,
       change: (copy) => {
         const { id: documentId, version, owner, before, after, linked } = change(copy);
+        pageOf = owner?.id;
         const { written, removed } = comparedBlocks(before, after);
-        const answer = {
+        const saved = {
           id: documentId,
           // As in `saveOne`: only for who knows what was there.
           version: seen !== undefined || isEmptyDocument(before) ? version : undefined,
@@ -109,9 +113,11 @@ Some texts have formatting that Markdown cannot express, such as colors. A chang
           written: name(written),
           removed: name(removed),
         };
-        return withNotes(answer, aboutLinks(linked));
+        return withNotes(saved, aboutLinks(linked));
       },
     });
+    const isPublic = pageOf && (await findAllPublic(editor.db, [pageOf])).size > 0;
+    return isPublic ? { ...answer, isPublic: READ_BY_OTHERS } : answer;
   },
 });
 

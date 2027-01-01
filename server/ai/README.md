@@ -32,8 +32,8 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **Every tool is there for Tech and Life.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address decides by itself, and without both it is about Tech. `isForAll` is for what
   belongs to neither: the settings. A tool about practice says in Life why there is none, before anything happens (`about`).
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
-- **AIs see what is the user's, and never change it:** [drawings and lines](../../docs/decisions/0017-only-the-user-draws.md), the status, and what he has missed. He wants something drawn: then they offer Mermaid, which is a text. The block of a question makes a line, so an AI makes a concept of this type, and he joins it with what it is about.
-  `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool, `server/documents/his.ts`, `ONLY_HIS` in `server/concepts/schema.ts`).
+- **An AI can do everything that the user can do, except draw,** because that takes [too much computing](../../docs/decisions/0017-only-the-user-draws.md). Whoever tries it gets the reason and the offer to write Mermaid instead (`ONLY_HE_DRAWS` in `server/documents/text.ts`, `tools/gone.ts`). What needs his password is refused as well, above all making something public.
+- **Only when he asks for it.** What he would not want behind his back, such as a line, a status or a deletion, says so in its description, and `instructions.ts` asks every AI to propose it first.
 - **The words of the model are explained in `instructions.ts` and `get_overview`,** because nobody knows them from elsewhere: concept, type, topic, field, table view, line, status, due.
 - **At most 40,000 characters for an answer**, 2,000 for a description, 80,000 for the list of all tools. A tool makes pages (`fitting`) or parts (`partOf`)
   itself and says how to go on. `mcp.ts` refuses what is still too long, instead of letting the AI cut it off unseen.
@@ -50,6 +50,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **Everything belongs to a `job`,** which is what the user has asked for. He can take it back as a whole.
 - **A text that exists is only changed by `edit_text`,** block by block or as a whole. What is left out of a block that is sent back stays as it is, also what is nested in it.
 - **Whatever takes the place of something needs the `version` that was read:** blocks of a text, every list. So nobody writes over what the user has added meanwhile. Titles and choices do not need it, and adding neither.
+  - The same goes for what he writes down for himself: a note on a line, and "Missed" (`HIS_WORDS` in `tools/saving.ts`).
   - Whatever shows such a thing says its version, unless it was shortened.
   - A change that was made with the version answers with the next one, for another change without reading again. One that was made without it does not, because the AI may not know what else is there. A refusal
     never says the version either, but how to read.
@@ -59,6 +60,7 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 - **A call that creates something and is repeated within ten minutes creates nothing twice,** because an AI repeats a call when its answer was lost. It gets the same answer, as long as nothing
   of it was changed or deleted since ([server/shared/remembered-answers.ts](../shared/remembered-answers.ts)).
 - **30,000 characters of text for a call,** and 50 concepts. More does not fit into the computing time of the free plan ([measured](../../docs/testing.md#performance)).
+- **Pages of Render are no records,** so they have a service of their own, and notes in the job of their own (`server/render/programs.ts`, `server/activity/pages.ts`). 200,000 characters for a call: a longer page is made in several, with `find`.
 - `startWriter` ([server/testing/ai-writer.ts](../testing/ai-writer.ts)) is an AI for the tests.
 
 ## Adding something
@@ -83,7 +85,7 @@ curl -s "$(cat .wrangler/address)mcp" -H "Authorization: Bearer $KEY" -H 'Conten
 
 ## How it stays complete
 
-An AI has to be able to do whatever the user can do, except what is his (above) and what is in Render. So the tests compare the app with the tools and name everything that no tool has:
+An AI has to be able to do whatever the user can do, except draw and what needs his password (above). So the tests compare the app with the tools and name everything that no tool has:
 
 | What is new                                          | Who notices                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------- |

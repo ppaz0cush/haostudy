@@ -49,7 +49,9 @@ describe('from the trash', () => {
 
   it('can be a line that was deleted on its own, and a kind of line', async () => {
     const reads = async () =>
-      ((await ai.ask('list_records', { kind: 'lines' })).items as Item[]).map((it) => it['reads']);
+      ((await ai.ask('list_records', { kind: 'lines' })).items as Item[]).map(
+        ({ reads: words }) => words,
+      );
     await ai.ask('delete_records', {
       job: 'Weg',
       records: [{ type: 'kind of line', id: 'rlt_uses' }],

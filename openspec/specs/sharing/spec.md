@@ -9,7 +9,7 @@ The user can show the page of a single concept to others, by a link and without 
 ### Requirement: Sharing a concept
 
 The app SHALL offer "Share" in the menu of a concept, on its page, in the side panel and in every table, for one concept at a time. Sharing SHALL copy the link `https://render.<name>.workers.dev/<id of the concept>` and say in one sentence that everybody who has it can read the page, also what is
-written there later. No AI and no program SHALL be able to share something, to stop that, or to know what is shared.
+written there later. No AI and no program SHALL be able to share something or to stop that. An AI that reads or changes the page of a shared concept SHALL be told that others can read it.
 
 #### Scenario: A shared concept says so
 

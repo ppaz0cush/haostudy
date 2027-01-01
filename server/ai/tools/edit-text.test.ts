@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
 import { STARTING_RECORDS, type DocBlock } from '@/domain';
 import { startWriter, type Writer } from '../../testing/ai-writer';
+import { signedInClient } from '../../testing/client';
 import { startProgram, type Program } from '../../testing/program';
 import { drawing } from '../../testing/records';
 
@@ -189,7 +190,7 @@ it('puts a question on a page with the line that belongs to it, and takes both b
     {
       table: 'relationshipTypes',
       id: 'rlt_asks-about',
-      value: STARTING_RECORDS.tech.relationshipTypes.find((it) => it.id === 'rlt_asks-about')!,
+      value: STARTING_RECORDS.tech.relationshipTypes.find((kind) => kind.id === 'rlt_asks-about')!,
     },
   ]);
   const ask = (of: string) => edit([{ action: 'add_at_end', question: of }]);
@@ -342,6 +343,17 @@ describe('blocks that are sent back', () => {
     const answer = await edit([{ action: 'remove', blockId: 'point' }], { version });
     expect(answer).toMatchObject({ written: { count: 0 }, removed: { count: 4 } });
   });
+});
+
+it('says when others can read the page, which only the user decides', async () => {
+  const add = (markdown: string) =>
+    ai.use<Edited & { isPublic?: string }>('edit_text', {
+      id,
+      changes: [{ action: 'add_at_end', markdown }],
+    });
+  expect((await add('Riêng')).isPublic).toBeUndefined();
+  await (await signedInClient()).ask('PUT', `/sharing/${id}`);
+  expect((await add('Công khai 🌏')).isPublic).toContain('everybody who has its link');
 });
 
 it('writes a diagram in Mermaid, reads it in the same form, and changes it', async () => {

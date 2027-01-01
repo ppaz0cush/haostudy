@@ -66,7 +66,10 @@ function metered(db: Database) {
       bind: (...bound: unknown[]) => wrap(sql, statement.bind(...bound), bound),
       all,
       run: all,
-      first: async () => (await all()).results[0] ?? null,
+      first: async (column?: string) => {
+        const row = ((await all()).results[0] ?? null) as Record<string, unknown> | null;
+        return column === undefined ? row : (row?.[column] ?? null);
+      },
       sql,
       values,
     };
