@@ -12,4 +12,4 @@ How the facts about a concept look and how they are changed: the same in a table
 - **Dates are filled in by the app, and he can correct them** (`DatesEditor.tsx`): Created, Modified, and Practiced, which is the date of the last result. Such a fact has `isCorrection`, so nobody offers to add it.
 - **`openNewField`** asks for a name and for what a new field holds. `fieldMenu` is what can be done with one.
 
-What a filter can ask of each, and how it sorts, is in the domain (`queries/table-fields.ts`, `queries/table-sorting.ts`).
+What a filter can ask of each, and how it sorts, is in the domain (`domain/queries/table-fields.ts`, `domain/queries/table-sorting.ts`).
