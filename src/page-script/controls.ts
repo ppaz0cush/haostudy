@@ -74,11 +74,23 @@ const NUMBERED = new RegExp(
   `^[^\\p{L}\\p{N}]*(\\d+(?:\\.\\d+)*\\s*(?:[.)](?!\\d)|[:–—-](?=\\s))|(?:${UNITS})\\s+\\d+(?![\\p{L}\\p{N}]))(?=.*\\p{L})`,
   'iu',
 );
-/** What is left of the words in a page: "learn java streams". A number in front is set apart: "2. learn java streams". */
-export function asLabel(text: string): string {
+/** How many are done: "3 tasks left", "done: 3". */
+const COUNTED = new RegExp(
+  ['(?<=(?<!\\p{L})(?:done|completed?|finished|solved|learned|left|remaining|total|progress|score|points|xp|streak|xong|hoàn thành|đã học|còn|còn lại|điểm|tiến độ) )\\d+(?= |$)',
+   '(?<= |^)\\d+(?= (?:\\p{L}+ ){0,2}(?:done|completed|finished|solved|learned|left|remaining|to go|xp|points|xong|hoàn thành|còn lại|điểm)(?!\\p{L}))'].join('|'), // prettier-ignore
+  'gu',
+);
+/** What is left of the words in a page: "learn java streams". A number in front is set apart: "2. learn java streams". `isAround`: these are the words of a whole card, in which something can be counted. */
+export function asLabel(text: string, isAround = false): string {
   const [whole = '', number = ''] = NUMBERED.exec(text.replace(/\s+/g, ' ')) ?? [];
-  const words = normalize(normalize(text.replace(/\s+/g, ' ').slice(whole.length)).replace(STATE, ' ')); // prettier-ignore
-  return number && words ? `${normalize(number)}. ${words}` : normalize(normalize(text).replace(STATE, ' ')); // prettier-ignore
+  const clean = (words: string): string =>
+    normalize(
+      normalize(words)
+        .replace(isAround ? COUNTED : '', ' ')
+        .replace(STATE, ' '),
+    );
+  const words = clean(text.replace(/\s+/g, ' ').slice(whole.length));
+  return number && words ? `${normalize(number)}. ${words}` : clean(text);
 }
 export const withoutNumber = (label: string): string => label.replace(/^[^.]*\d\. /, '');
 
@@ -169,16 +181,10 @@ function labelOf(control: Control): string {
   return 'value' in control ? '' : asLabel(wordsIn(control)).slice(0, LONGEST);
 }
 
-/** How many are done, in a heading: "3 tasks left", "done: 3". */
-const COUNTED_IN_HEADING = new RegExp(
-  ['(?<=(?<!\\p{L})(?:done|completed?|finished|solved|learned|left|remaining|total|progress|score|points|xp|streak|xong|hoàn thành|đã học|còn|còn lại|điểm|tiến độ) )\\d+(?= |$)',
-   '(?<= |^)\\d+(?= (?:\\p{L}+ ){0,2}(?:done|completed|finished|solved|learned|left|remaining|to go|xp|points|xong|hoàn thành|còn lại|điểm)(?!\\p{L}))'].join('|'), // prettier-ignore
-  'gu',
-);
 const asHeading = (words: string): string =>
-  normalize(normalize(words).replace(COUNTED_IN_HEADING, ' ')).slice(0, 80);
+  normalize(normalize(words).replace(COUNTED, ' ')).slice(0, 80);
 const COUNTER = new RegExp(`(?<!(?:${UNITS}) )(?<= |^)\\d+(?= |$)`, 'gu');
-const withoutCounter = (heading: string): string => heading.replace(COUNTER, '#');
+const withoutCounter = (words: string): string => words.replace(COUNTER, '#');
 /** What the headings were when somebody has looked last, and for those that have only counted since, what they were first. */
 let headings: readonly string[] = [];
 const firstHeadings = new Map<string, string>();
@@ -302,19 +308,29 @@ function depthOf(control: Control, others: readonly (Control | undefined)[]): nu
   }
   return depth;
 }
-/** As with its own words, those around it can say something more after the click, such as when that was. */
+/** As with its own words, those around it can say something more after the click, such as when that was, or how many are done by now. */
 const contexts = new WeakMap<Control, string>();
+/** Those that were there when somebody has looked last, by what they are without numbers. A page can have drawn everything anew since. */
+let lastContexts = new Map<string, Set<string>>();
 function contextOf(control: Control, label: string, depth: number): string {
   let element: Element | null = control;
   for (let level = 0; level < depth && element; level++) element = element.parentElement;
-  const words = element && element !== document.body ? asLabel(wordsIn(element, false)) : '';
+  const words = element && element !== document.body ? asLabel(wordsIn(element, false), true) : '';
   const own = words.replace(label, '').trim().slice(0, 80);
+  const now = own && `${depth}:${own}`;
   const known = contexts.get(control) ?? '';
-  const isKnown = known !== '' && (control === used?.control || isMore(wordsOfContext(known), own));
-  const context = isKnown ? known : own && `${depth}:${own}`;
+  const isKnown =
+    known !== '' &&
+    (control === used?.control ||
+      isMore(wordsOfContext(known), own) ||
+      (isOnlyTicked && withoutCounter(known) === withoutCounter(now)));
+  const similar = lastContexts.get(shapeOf(label, now));
+  const [only] = similar?.size === 1 ? similar : [];
+  const context = isKnown ? known : ((isOnlyTicked ? only : undefined) ?? now);
   contexts.set(control, context);
   return context;
 }
+const shapeOf = (label: string, context: string): string => `${label}\n${withoutCounter(context)}`;
 
 /** Everything that is on the page at this moment, by its key. */
 export function findControls(): Map<string, Found> {
@@ -345,6 +361,11 @@ export function findControls(): Map<string, Found> {
     const depth = repeated.get(`${one.kind}\n${one.label}`);
     return { ...one, context: depth ? contextOf(one.control, one.label, depth) : '' };
   });
+  lastContexts = new Map();
+  for (const { label, context } of whole) {
+    const shape = shapeOf(label, context);
+    lastContexts.set(shape, (lastContexts.get(shape) ?? new Set()).add(context));
+  }
   const found = new Map<string, Found>();
   const [nameless, same, numbered] = [new Count(), new Count(), new Count()];
   for (const one of whole) {

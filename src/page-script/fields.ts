@@ -317,14 +317,14 @@ export function createFields(memory: Memory, { html, isLooping, onFill, onCounte
     const ticked = strangers.filter(
       ([, one]) => one.kind === 'checkbox' && isTickedByScript(one.control),
     );
+    const unticked = [...disputed].filter(([key, value]) => value === false && isTicked(present.get(key)!.control)); // prettier-ignore
     // It has the number that another step had before, or there are as many as are missing among the others.
     const wrong = ticked.filter(([, { id, section }]) =>
-      id ? movedIds.has(id) : ticked.length === missing && sections.has(section),
+      id ? movedIds.has(id) : ticked.length + unticked.length === missing && sections.has(section),
     );
     const said = new Set([...disputed.values()].filter((value) => typeof value === 'string' && value !== '')); // prettier-ignore
     const words = strangers.filter(([, { kind, control }]) => kind === 'text' && said.has(valueOf(control))); // prettier-ignore
-    const isUnticked = [...disputed].some(([key, value]) => value === false && isTicked(present.get(key)!.control)); // prettier-ignore
-    if (wrong.length + words.length === 0 && !isUnticked) return new Map();
+    if (wrong.length + words.length + unticked.length === 0) return new Map();
     return new Map<string, Value>([
       ...disputed,
       ...wrong.map(([key]) => [key, false] as const),

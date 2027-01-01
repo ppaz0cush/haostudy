@@ -28,7 +28,8 @@ replaced by a longer version.
 
 **Consequences.**
 
-- A page that keeps only its points, and not for what, shows by counting them again that it does. They are put right, it begins anew once, and from then on it is filled in without hearing of it: its progress bar can be too low until he ticks something.
+- A page that keeps only its points, and not for what, shows by counting them again that it does. They are put right, it begins anew once, and from then on it is filled in without hearing of it: its progress bar can be too low until he ticks something, and unticking a step there can take two clicks.
+- When he writes a note of up to three words on two computers at the same time, and the page keeps it itself, the last one stays: it could also be the name of a column, and that must not become two lines.
 - A field for a day into which the page writes today itself shows today. What he had chosen there counts until the page writes another day.
 - Of a page that keeps more than 500 steps itself, only the first 500 are noted for a later version.
 - Steps that he adds to a page with a button, and cards that are ticked by a click on them without any field, are only there again when the page keeps them in `localStorage`.

@@ -153,7 +153,7 @@ export function examine(written: Written): Evidence {
   const differences = differencesIn(written);
   const days = differences.filter((one) => isDay(one.isItem ? itemOf(one) : one.name));
   const named = differences.flatMap((one) => [one.name, ...one.near, ...(one.isItem ? [itemOf(one)] : [])]); // prettier-ignore
-  const [ids, words] = [new Set(named.map(plain)), new Set(named.map(asLabel))];
+  const [ids, words] = [new Set(named.map(plain)), new Set(named.map((one) => asLabel(one)))];
   const said = new Set(differences.flatMap(({ to }) => (isNothing(to) ? [] : [String(to)])));
   const answers = written.after?.match(/\b(true|false)\b/g)?.length ?? 0;
   const isStep = differences.some((one) => isOneStep(one, written.place));
