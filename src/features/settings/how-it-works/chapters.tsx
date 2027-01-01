@@ -317,6 +317,11 @@ export const CHAPTERS: readonly Chapter[] = [
           <li>
             <b>On the page of a concept,</b> you see all fields that have a value.
           </li>
+          <li>
+            <b>You can correct dates.</b> Click one in a table, or choose “Created and modified” in
+            the menu of a concept.
+            {IS_PRACTICED && ' “Practiced” is the date of the last result.'}
+          </li>
         </ul>
       </>
     ),
@@ -344,8 +349,11 @@ export const CHAPTERS: readonly Chapter[] = [
             <b>You can filter by a column that is hidden.</b>
           </li>
           <li>
-            You rename and delete fields and types in <To to={routes.settings('fields')}>Fields</To>
-            .
+            <b>The order of choices is the order of sorting.</b> Drag one in its list to change it.
+          </li>
+          <li>
+            You rename, move and delete fields and types in{' '}
+            <To to={routes.settings('fields')}>Fields</To>.
           </li>
         </ul>
       </>
@@ -448,7 +456,8 @@ export const CHAPTERS: readonly Chapter[] = [
             your own. “Advanced” has and, or, not and groups.
           </li>
           <li>
-            <b>A new concept gets what the filter asks for,</b> for example the topic Kafka.
+            <b>A new concept gets what the filter asks for,</b> for example the topic Kafka. For the
+            rest, right-click a column and choose “New concepts get”.
           </li>
           <li>
             <b>A folder gives no filter</b> to what is in it. Its place is only for order.

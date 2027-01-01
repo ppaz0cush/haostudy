@@ -3,7 +3,7 @@ import { memo, type MouseEvent } from 'react';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../controls';
 import { Dot } from '../Tag';
-import { cellStyle } from './cell-style';
+import { cellStyle, PINNED, PINNED_COLUMN } from './cell-style';
 import type { DataTableColumn, TableItem } from './table-model';
 
 interface RowProps<T> {
@@ -53,12 +53,21 @@ function Row<T>({
       className={cn(
         // A name that is being edited can become higher than its row. It covers the next ones, which stay where they are.
         'group/row absolute top-0 left-0 flex w-full border-b border-line pr-(--row-end) has-[textarea]:z-1',
-        active ? 'bg-hover' : 'hover:bg-hover',
-        (open || selected) && 'bg-accent-soft hover:bg-accent-soft',
-        active && 'shadow-[inset_2px_0_0_var(--accent)]',
+        open || selected
+          ? 'bg-accent-soft [--row-tint:var(--accent-soft)]'
+          : active
+            ? 'bg-hover [--row-tint:var(--hover)]'
+            : 'hover:bg-hover hover:[--row-tint:var(--hover)]',
       )}
     >
-      <div role="gridcell" className="flex w-9 shrink-0 items-center justify-center">
+      <div
+        role="gridcell"
+        className={cn(
+          PINNED,
+          'left-0 flex w-9 shrink-0 items-center justify-center',
+          active && 'shadow-[inset_2px_0_0_var(--accent)]',
+        )}
+      >
         <Checkbox
           label="Select row"
           checked={selected}
@@ -88,6 +97,7 @@ function Row<T>({
             'has-[textarea]:items-start has-[textarea]:overflow-visible has-[textarea]:pt-(--cell-top)',
             column.align === 'end' && 'justify-end tabular-nums',
             column.edit && 'hover:bg-active',
+            column.hideable === false && [PINNED, PINNED_COLUMN],
           )}
         >
           {column.render(row, itemKey)}
