@@ -8,8 +8,8 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { flushSync } from 'react-dom';
-import { createNewConcept, transact, useEntities } from '@/data';
-import { onOneLine, type Id } from '@/domain';
+import { transact, useEntities } from '@/data';
+import { createConcept, onOneLine, type Id } from '@/domain';
 import { peekHref } from '@/navigation';
 import { CONCEPT_WORDS, IS_WIKI } from '@/shared/config/space';
 import { cn } from '@/shared/lib/cn';
@@ -98,7 +98,7 @@ function createInSameTopics(title: string, ownerId: Id): Id {
   const { topicIds, subpageIds } = concepts.get(ownerId) ?? questions.get(ownerId) ?? {};
   return transact({ label: `Create ${CONCEPT_WORDS.one}` }, (tx) =>
     // In the Wiki, one that a text mentions stays with it.
-    createNewConcept(tx, { title, topicIds, ...(IS_WIKI && { subpageIds }) }),
+    createConcept(tx, { title, topicIds }),
   ).id;
 }
 

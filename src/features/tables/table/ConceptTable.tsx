@@ -1,6 +1,6 @@
 import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
-import type { Concept, Id, TableContext, TableLayout } from '@/domain';
+import type { Concept, Id, TableContext } from '@/domain';
 import { nameOf, type NewConceptGiven } from '@/features/concepts';
 import {
   changeConcepts,
@@ -16,9 +16,9 @@ import { IconButton } from '@/shared/ui/Button';
 import {
   CELL_TEXT,
   DataTable,
-  type ArrangedRows,
   type DataTableColumn,
   type DataTableHandle,
+  type TableLayout,
 } from '@/shared/ui/data-table';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 import { openMoreColumns } from '../ColumnsButton';
@@ -75,7 +75,7 @@ const titleColumn = (renamedId: Id | null, onRenamed: () => void): DataTableColu
 });
 
 const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Concept> => {
-  const { name, label, width, align, text, render, isEmpty, edit, own } = fact;
+  const { name, label, width, align, text, render, edit, own } = fact;
   return {
     id: name,
     header: label,
@@ -83,7 +83,6 @@ const columnOf = (fact: ConceptFact, view: OpenTableView): DataTableColumn<Conce
     align,
     text,
     render,
-    isEmpty,
     compare: SORTED_ALREADY,
     descendingFirst: DESCENDING_FIRST.includes(name),
     ...(edit && { edit: ({ id }, anchor) => edit(anchor, [id]) }),
@@ -140,23 +139,14 @@ export function ConceptTable({
       }),
     [names, facts, renamedId, view],
   );
-  const rows = useMemo(
-    (): ArrangedRows<Concept> => ({
-      items: concepts.map((row) => ({ kind: 'row', key: row.id, row })),
-      orderedIds: concepts.map(({ id }) => id),
-    }),
-    [concepts],
-  );
   const { sorting, columnWidths } = view.layout;
   const layout = useMemo(
     (): TableLayout => ({
-      display: 'table',
       sorting: [...sorting],
       columnWidths: { ...columnWidths },
       // The columns are only those that are shown, and in their order.
       hiddenColumns: [],
       columnOrder: [],
-      groupBy: null,
     }),
     [sorting, columnWidths],
   );
@@ -186,7 +176,7 @@ export function ConceptTable({
     <DataTable<Concept>
       ref={handle}
       label={view.name}
-      rows={rows}
+      rows={concepts}
       columns={columns}
       layout={layout}
       onLayoutChange={change}

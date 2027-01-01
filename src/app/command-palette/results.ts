@@ -26,16 +26,24 @@ import {
   WIKI_TYPE_ID,
   type Concept,
   type Id,
+  type SearchFilter,
 } from '@/domain';
 import { goTo, openConcept, openTab, routes } from '@/navigation';
 import { useCommands } from '../shell/commands';
 import type { Result } from './ResultRow';
-import type { TitleResults, TitleSearch } from './results';
 import type { TextSearch } from './text-search';
 
-/*
- * What Ctrl+K finds in Tech and Life, where everything is a concept (`results.ts` is for the other workspaces).
- */
+interface TitleSearch {
+  query: string;
+  filter: SearchFilter;
+  hasCommands: boolean;
+}
+
+interface TitleResults {
+  results: Result[];
+  /** How many things the filter leaves, as long as no words are typed. Null when nothing is filtered. */
+  total: number | null;
+}
 
 const LIMIT = 12;
 /** When only a filter says what is looked for. More than somebody would look through. */
@@ -97,7 +105,7 @@ export function useTitleResults(search: TitleSearch): TitleResults {
     return { results: [...itemsIn(folders, null).map(toFolder), ...listed], total: null };
   }
 
-  const fits = matchSearch(filter, new Set());
+  const fits = matchSearch(filter);
   const fitting = [...concepts.values()].filter((concept) => fits('concept', concept));
   const words = queryWords(query);
   const toConcept = (concept: Concept): Result => {
@@ -163,9 +171,9 @@ export function useTextResults(found: TextSearch | null, titles: readonly Result
     // Something that another computer has just created is not here yet, and could not be opened.
     const concept = concepts.get(item.id);
     if (item.type !== 'concept' || !concept) return [];
-    const { foundIn, drawing, description, excerpt } = item;
-    const isMissed = foundIn === 'description';
-    const text = isMissed ? description : (excerpt ?? description);
+    const { foundIn, drawing, missed, excerpt } = item;
+    const isMissed = foundIn === 'missed';
+    const text = isMissed ? missed : (excerpt ?? missed);
     const blockId = isMissed ? undefined : (item.blockId ?? undefined);
     const drawingId = foundIn === 'drawing' ? drawing?.id : undefined;
     return [
@@ -191,7 +199,7 @@ const DRAWN: Readonly<Record<string, string>> = {
 
 /** Where the words are. Nothing for the text of the page itself, because the passage shows it. */
 function placeOf({ foundIn, noteOn, drawing }: FoundItem): string | undefined {
-  if (foundIn === 'description') return 'In “Missed”';
+  if (foundIn === 'missed') return 'In “Missed”';
   if (foundIn === 'drawing') return DRAWN[drawing?.format ?? ''] ?? 'In the drawing';
   if (noteOn === null) return undefined;
   const on = onOneLine(noteOn);

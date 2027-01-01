@@ -5,7 +5,6 @@ import {
   type WorkspaceSnapshot,
 } from '@/contract';
 import {
-  applyListChange,
   documentToPlainText,
   gatherRecord,
   isSame,
@@ -15,8 +14,6 @@ import {
   SUMMARY,
   type Concept,
   type Drawing,
-  type Id,
-  type Question,
   type RichDocument,
 } from '@/domain';
 import type { FoundChange, UnsavedChange } from './gateway/types';
@@ -68,16 +65,9 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   ];
   const merged: Fields = { ...theirs };
   for (const key of new Set([...Object.keys(mine), ...ownNamesIn(before)])) {
-    if (COMBINED.has(key)) {
-      merged[key] = applyListChange(before[key] as Id[], mine[key] as Id[], theirs[key] as Id[]);
-      continue;
-    }
     const changedHere = !isSame(mine[key], before[key]);
     const changedThere = !isSame(theirs[key], before[key]);
     if (changedHere && (!changedThere || isNewer)) merged[key] = mine[key];
-  }
-  if (table === 'questions') {
-    Object.assign(merged, mergeReviews(base as Question, value, stored as Question));
   }
   if (table === 'concepts') {
     Object.assign(merged, mergeResults(base as Concept, value, stored as Concept));
@@ -85,15 +75,10 @@ export function resolveChange(change: UnsavedChange, stored: Row | undefined | n
   return isSame(merged, mine) ? value : (gatherRecord(stored, merged) as Row);
 }
 
-/** Lists of which both changes are kept: a concept that was put on different pages in two places is on both of them. */
-const COMBINED = new Set(['subpageIds']);
-
 /** Kept up to date by the app itself. Nobody misses an earlier value. */
 const BOOKKEEPING = new Set([
   'updatedAt',
   'datesSetAt',
-  'reviewCount',
-  'lastReviewedAt',
   'order',
   'previousRating',
   ...SUMMARY,
@@ -114,7 +99,6 @@ export function losesEdit({ table, value, base }: UnsavedChange, resolved: Row |
   return [...new Set([...Object.keys(mine), ...ownNamesIn(before)])].some(
     (key) =>
       !BOOKKEEPING.has(key) &&
-      !COMBINED.has(key) &&
       !isSame(mine[key], before[key]) &&
       !isSame(mine[key], result[key]),
   );
@@ -236,18 +220,7 @@ function mergeDrawings(
   return isSame(merged, mine) ? mine : merged;
 }
 
-/** Reviews made on both sides all count, and the latest one determines the confidence. */
-function mergeReviews(base: Question, mine: Question, theirs: Question): Partial<Question> {
-  if (mine.reviewCount === base.reviewCount || theirs.reviewCount === base.reviewCount) return {};
-  const latest = (mine.lastReviewedAt ?? '') > (theirs.lastReviewedAt ?? '') ? mine : theirs;
-  return {
-    confidence: latest.confidence,
-    lastReviewedAt: latest.lastReviewedAt,
-    reviewCount: theirs.reviewCount + mine.reviewCount - base.reviewCount,
-  };
-}
-
-/** The same for a concept. Once both sides have all results, `summarizeResults` counts them anyway. */
+/** Results from both sides all count, and the latest one is the last. Once both sides have all of them, `summarizeResults` counts them anyway. */
 function mergeResults(base: Concept, mine: Concept, theirs: Concept): Partial<Concept> {
   if (mine.practiceCount === base.practiceCount || theirs.practiceCount === base.practiceCount) {
     return {};

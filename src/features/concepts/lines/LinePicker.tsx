@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { createNewConcept, selectRelationshipTypes, transact, useEntities } from '@/data';
+import { selectRelationshipTypes, transact, useEntities } from '@/data';
 import {
+  createConcept,
   createRelationship,
   FALLBACK_RELATIONSHIP_TYPE_ID,
   updateRelationship,
@@ -100,7 +101,7 @@ function LinePicker({ conceptId, onDone }: { conceptId: Id; onDone: () => void }
         onCreate={(title) =>
           draw((tx) => {
             const topicIds = tx.get('concepts', conceptId)?.topicIds ?? [];
-            return createNewConcept(tx, { title, topicIds }).id;
+            return createConcept(tx, { title, topicIds }).id;
           })
         }
         onDone={onDone}

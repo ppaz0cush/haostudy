@@ -2,10 +2,13 @@ import {
   ArrowLeftRight,
   BookOpen,
   Bot,
-  Folder,
+  Compass,
+  Globe,
   GraduationCap,
-  Settings,
-  Trash2,
+  Keyboard,
+  Moon,
+  PanelLeft,
+  Sun,
   type LucideIcon,
 } from 'lucide-react';
 import { useMatch, useSearchParams } from 'react-router';
@@ -21,16 +24,25 @@ import {
 } from '@/domain';
 import { NEW_ENTRIES } from '@/features/concepts';
 import { startPractice } from '@/features/practice';
-import { goTo, routes } from '@/navigation';
+import { goTo, routes, usePeek } from '@/navigation';
 import { IS_PRACTICED } from '@/shared/config/space';
+import { setPreferences, useResolvedTheme } from '@/shared/preferences';
 import { SHORTCUTS } from '@/shared/shortcuts';
-import type { Command } from './commands';
-import {
-  OTHER_NEW_SPACE,
-  switchWorkspace,
-  VIA_WIKI_KEYS,
-  WORKSPACES,
-} from './switch-workspace';
+import { FOLDERS, OTHER_PAGES } from './pages';
+import { toggleSidebar, useDialogs } from './shell-store';
+import { OTHER_SPACE, switchWorkspace, WORKSPACES } from './switch-workspace';
+
+export interface Command {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut?: string;
+  /** The shortcut also works while something is being typed. */
+  whileTyping?: boolean;
+  /** Only found by its words, and not in the list of all commands. */
+  isHidden?: boolean;
+  run: () => void;
+}
 
 /** The table view that is open: the one that the address names, or the first one of the folder. */
 function useOpenTableView(): TableView | undefined {
@@ -71,10 +83,21 @@ const nameOfEntry = (id: string, label: string): string => {
   return `New ${label === 'Excalidraw' ? label : label.toLowerCase()}`;
 };
 
-/** What can be done from everywhere in Tech and Life, in addition to what all workspaces have. Folders are found by their names like everything else. */
-export function useCommandsOfSpace(): Command[] {
+/** The concept that is shown: the one in the side panel, or else the one that fills the window. */
+function useOpenConcept() {
+  const pageOf = useMatch('/concepts/:id')?.params.id;
+  const beside = usePeek().target?.id;
+  return useEntities(({ concepts }) => concepts.get(beside ?? pageOf ?? ''));
+}
+
+/**
+ * What can be done on every page. The command palette lists it, and the shell listens to the shortcuts. Folders are found by their names like everything else.
+ */
+export function useCommands(): Command[] {
   const view = useOpenTableView();
   const tableViews = useEntities((state) => state.tableViews);
+  const concept = useOpenConcept();
+  const theme = useResolvedTheme();
   /** A new concept appears in the table view that is open. */
   const given = () => (view ? givenByFilter(view.filter, tableContext()) : {});
   const create = NEW_ENTRIES.all().map(({ id, label, icon, start }) => ({
@@ -102,34 +125,72 @@ export function useCommandsOfSpace(): Command[] {
     },
   }));
 
-  const page = (path: string, label: string, icon: LucideIcon, shortcut?: string): Command => ({
-    id: path,
-    label,
-    icon,
-    ...(shortcut && { shortcut }),
-    run: () => goTo(path),
-  });
-  const workspace = (
-    space: keyof typeof WORKSPACES,
-    more: Pick<Command, 'shortcut' | 'isHidden'> = {},
-  ): Command => ({
-    id: `go-${space}`,
-    label: `Go to ${WORKSPACES[space].name}`,
-    icon: ArrowLeftRight,
-    ...more,
-    run: () => void switchWorkspace(space),
-  });
   return [
     ...create,
     ...practice,
-    page(routes.start, 'Go to the last folder', Folder),
-    page(routes.aiActivity(), 'Open AI activity', Bot),
-    page(routes.trash, 'Open trash', Trash2),
-    page(routes.settings(), 'Open settings', Settings, SHORTCUTS.goSettings.keys),
-    page(routes.settings('how-it-works'), 'How it works', BookOpen),
-    workspace(OTHER_NEW_SPACE, { shortcut: SHORTCUTS.switchWorkspace.keys }),
-    workspace(VIA_WIKI_KEYS, { shortcut: SHORTCUTS.goWiki.keys }),
-    workspace('main'),
-    workspace('draft'),
+    ...(concept
+      ? [
+          {
+            id: 'explore',
+            label: `Explore “${onOneLine(concept.title)}”`,
+            icon: Compass,
+            run: () => goTo(routes.explore(concept.id)),
+          },
+        ]
+      : []),
+    ...[FOLDERS, ...OTHER_PAGES].map(({ path, command, icon, shortcut }) => ({
+      id: path,
+      label: command,
+      icon,
+      ...(shortcut && { shortcut }),
+      run: () => goTo(path),
+    })),
+    {
+      id: 'how-it-works',
+      label: 'How it works',
+      icon: BookOpen,
+      run: () => goTo(routes.settings('how-it-works')),
+    },
+    {
+      id: 'ai-access',
+      label: 'Open AI access',
+      icon: Bot,
+      run: () => goTo(routes.settings('ai')),
+    },
+    {
+      id: 'switch-workspace',
+      label: `Go to ${WORKSPACES[OTHER_SPACE].name}`,
+      icon: ArrowLeftRight,
+      shortcut: SHORTCUTS.switchWorkspace.keys,
+      run: () => void switchWorkspace(OTHER_SPACE),
+    },
+    {
+      id: 'go-render',
+      label: `Go to ${WORKSPACES.render.name}`,
+      icon: Globe,
+      shortcut: SHORTCUTS.goRender.keys,
+      run: () => void switchWorkspace('render'),
+    },
+    {
+      id: 'theme',
+      label: theme === 'dark' ? 'Use light theme' : 'Use dark theme',
+      icon: theme === 'dark' ? Sun : Moon,
+      run: () => setPreferences({ theme: theme === 'dark' ? 'light' : 'dark' }),
+    },
+    {
+      id: 'sidebar',
+      label: 'Toggle sidebar',
+      icon: PanelLeft,
+      shortcut: SHORTCUTS.toggleSidebar.keys,
+      whileTyping: true,
+      run: toggleSidebar,
+    },
+    {
+      id: 'shortcuts',
+      label: 'Keyboard shortcuts',
+      icon: Keyboard,
+      shortcut: SHORTCUTS.help.keys,
+      run: () => useDialogs.setState({ open: 'shortcuts' }),
+    },
   ];
 }

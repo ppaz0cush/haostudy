@@ -8,27 +8,26 @@ export interface RowControlProps<T extends { id: string }> {
   onOpen: (row: T) => void;
   selection: ReadonlySet<string>;
   onSelectionChange: (selection: ReadonlySet<string>) => void;
-  /** Actions for the row that was clicked. `key` is the same as for `render` of a column. */
-  getMenu?: (row: T, anchor: PopupAnchor, key: string) => MenuEntry[];
+  /** Actions for the row that was clicked. */
+  getMenu?: (row: T, anchor: PopupAnchor) => MenuEntry[];
   /** Extra keys for the active row. `cell` finds the element an editor should attach to. */
   onRowKey?: (
     event: KeyboardEvent,
     row: T,
     cell: (columnId: string) => HTMLElement,
-    key: string,
   ) => void;
 }
 
 interface RowControlOptions<T extends { id: string }> extends RowControlProps<T> {
   orderedIds: readonly string[];
-  /** Makes the place with this key the active one. */
-  activate: (key: string, row: T) => void;
+  /** Makes this row the active one. */
+  activate: (id: string) => void;
   /** Gives the keyboard to the table. */
   focus: () => void;
-  cellOf: (key: string, columnId: string) => HTMLElement;
+  cellOf: (id: string, columnId: string) => HTMLElement;
 }
 
-/** What a click and the keys do with a row, whether it is drawn as a line or as a card. */
+/** What a click and the keys do with a row. */
 export function useRowControl<T extends { id: string }>({
   orderedIds,
   selection,
@@ -57,26 +56,26 @@ export function useRowControl<T extends { id: string }>({
     onSelectionChange(next);
   };
 
-  const showMenu = (row: T, key: string, anchor: PopupAnchor) => {
-    if (getMenu) openMenu(anchor, getMenu(row, anchor, key));
+  const showMenu = (row: T, anchor: PopupAnchor) => {
+    if (getMenu) openMenu(anchor, getMenu(row, anchor));
   };
 
   const doWithRow: RowActions<T> = {
     select: (row, event) => toggle(row.id, 'shiftKey' in event && Boolean(event.shiftKey)),
-    click: (row, key, event) => {
+    click: (row, event) => {
       if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey) return toggle(row.id, false);
       if (event.shiftKey) return toggle(row.id, true);
-      activate(key, row);
+      activate(row.id);
       onOpen(row);
     },
-    openMenu: (row, key, event) => {
+    openMenu: (row, event) => {
       if (!getMenu) return;
       event.preventDefault();
-      activate(key, row);
+      activate(row.id);
       // The menu gives the focus back to it, and the keys act on this row.
       focus();
-      showMenu(row, key, { x: event.clientX, y: event.clientY });
+      showMenu(row, { x: event.clientX, y: event.clientY });
     },
   };
   const latest = useRef(doWithRow);
@@ -95,7 +94,7 @@ export function useRowControl<T extends { id: string }>({
     extendTo: (from: T | undefined, to: T) =>
       onSelectionChange(new Set([...selection, ...(from ? [from.id] : []), to.id])),
     /** The keys that do not move to another row. */
-    onKey: (event: KeyboardEvent, active: { key: string; row: T } | null) => {
+    onKey: (event: KeyboardEvent, active: T | undefined) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'a') {
         event.preventDefault();
         onSelectionChange(new Set(orderedIds));
@@ -103,19 +102,18 @@ export function useRowControl<T extends { id: string }>({
         event.preventDefault();
         onSelectionChange(new Set());
       } else if (active) {
-        const { key, row } = active;
         if (event.key === 'Enter') {
           event.preventDefault();
-          onOpen(row);
+          onOpen(active);
         } else if (keyOf(event.nativeEvent) === SHORTCUTS.tableSelect.keys) {
           event.preventDefault();
-          toggle(row.id, false);
+          toggle(active.id, false);
         } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
           event.preventDefault();
-          const rect = cellOf(key, '').getBoundingClientRect();
-          showMenu(row, key, { x: rect.left + 24, y: rect.bottom });
+          const rect = cellOf(active.id, '').getBoundingClientRect();
+          showMenu(active, { x: rect.left + 24, y: rect.bottom });
         } else {
-          onRowKey?.(event, row, (columnId) => cellOf(key, columnId), key);
+          onRowKey?.(event, active, (columnId) => cellOf(active.id, columnId));
         }
       }
     },
