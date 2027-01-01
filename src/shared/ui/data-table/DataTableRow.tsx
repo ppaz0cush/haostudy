@@ -52,7 +52,7 @@ function Row<T>({
       onContextMenu={(event) => actions.openMenu(row, itemKey, event)}
       className={cn(
         // A name that is being edited can become higher than its row. It covers the next ones, which stay where they are.
-        'group/row absolute top-0 left-0 flex w-full border-b border-line has-[textarea]:z-1',
+        'group/row absolute top-0 left-0 flex w-full border-b border-line pr-(--row-end) has-[textarea]:z-1',
         active ? 'bg-hover' : 'hover:bg-hover',
         (open || selected) && 'bg-accent-soft hover:bg-accent-soft',
         active && 'shadow-[inset_2px_0_0_var(--accent)]',

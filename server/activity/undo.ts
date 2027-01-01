@@ -83,7 +83,8 @@ function requireAllowed({ isBringingBack, isUndoneByUser, notes }: Outline): voi
     return;
   }
   const hasPractice = notes.some(
-    ({ table, isThere }) => isThere && (table === 'questionReviews' || table === 'attempts'),
+    ({ table, isThere }) =>
+      isThere && ['questionReviews', 'attempts', 'practiceResults'].includes(table),
   );
   if (hasPractice) {
     throw refuse('This job has recorded practice, which only the user can take back:');

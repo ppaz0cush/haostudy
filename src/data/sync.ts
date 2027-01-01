@@ -5,12 +5,14 @@ import {
   idsIn,
   isSame,
   repairReferences,
+  summarizeResults,
   summarizeReviews,
   textFieldsOf,
   type Board,
   type CollectionName,
   type EntityChange,
   type Id,
+  type PracticeResult,
   type QuestionReview,
 } from '@/domain';
 import { currentSchemaVersion, type Position } from '@/contract';
@@ -272,6 +274,7 @@ export function fitTogether(records: readonly { table: string; id: Id }[]): void
   const tx = createRecordingTx();
   repairReferences(tx, refs);
   for (const id of findRated(refs)) summarizeReviews(tx, id);
+  summarizeResults(tx, [...findPracticed(refs)]);
   const changes = tx.changes().filter(({ before, after }) => !isSame(before, after));
   for (const [cause, group] of Map.groupBy(changes, ({ before }) => findCause(before))) {
     publish(group, cause);
@@ -296,6 +299,18 @@ function findRated(refs: readonly { collection: CollectionName; id: Id }[]): Set
     if (unsaved?.table !== 'questionReviews') return [];
     const review = unsaved.value ?? unsaved.last ?? unsaved.base;
     return (review as QuestionReview | undefined)?.questionId ?? [];
+  });
+  return new Set(ids);
+}
+
+/** The same for the results of concepts. */
+function findPracticed(refs: readonly { collection: CollectionName; id: Id }[]): Set<Id> {
+  const ids = refs.flatMap(({ collection, id }) => {
+    const unsaved = persistence.get(collection, id);
+    if (unsaved?.table === 'concepts') return [id];
+    if (unsaved?.table !== 'practiceResults') return [];
+    const result = unsaved.value ?? unsaved.last ?? unsaved.base;
+    return (result as PracticeResult | undefined)?.conceptId ?? [];
   });
   return new Set(ids);
 }

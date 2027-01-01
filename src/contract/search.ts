@@ -11,7 +11,7 @@ export interface FoundItem {
   type: (typeof FOUND_TYPES)[number];
   id: Id;
   title: string;
-  /** The note of a question. */
+  /** The note of a question, and in Tech and Life what was missed. */
   description: string;
   archivedAt: IsoDateTime | null;
   /** Where the words are that the title does not have. The text of a question is its answer. */
@@ -19,6 +19,10 @@ export interface FoundItem {
   /** The part of the text or of its drawings with the most of the words, and the block that it is from. */
   excerpt: string | null;
   blockId: Id | null;
+  /** The words that the note is on, if the excerpt is from one in the text. */
+  noteOn: string | null;
+  /** The drawing that the excerpt is from, and its kind, as in `DrawingContent`. */
+  drawing: { id: Id; format: string } | null;
 }
 
 export interface FoundPage {

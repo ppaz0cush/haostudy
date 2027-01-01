@@ -38,7 +38,7 @@ export interface Note {
   /** The batch that wrote it as it is now, or the value of the setting; null when it does not exist. */
   now: number | string | null;
   size: number;
-  /** Of practice, what was practiced. */
+  /** Of practice, what was practiced: a question, or a concept in Tech. */
   questionId: Id | null;
   /** The text that belongs to it. */
   documentId: Id | null;
@@ -103,7 +103,7 @@ const OUTLINE = `
       ${present(TABLE_NAMES, () => 't.revision')} END AS now,
     CASE n.table_name ${present(CONTENT, (table) => CONTENT_SIZE[table])}
       ELSE coalesce(length(n.before), 0) + coalesce(length(n.after), 0) END AS size,
-    ${oneOf(['$.questionId'])} AS questionId, ${oneOf(TEXTS)} AS documentId
+    iif(n.table_name = 'practiceResults', ${oneOf(['$.conceptId'])}, ${oneOf(['$.questionId'])}) AS questionId, ${oneOf(TEXTS)} AS documentId
   FROM ai_changes n INDEXED BY ai_changes_by_job
   WHERE n.workspace_id = ${CURRENT_WORKSPACE} AND n.job_id = ?1
     AND NOT ${isNewText} ORDER BY n.first_revision DESC`;

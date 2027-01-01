@@ -12,8 +12,6 @@ export const practiceAction: TableAction = { id: 'practice', Button: PracticeBut
 
 export const practiceHistory: ConceptSection = {
   id: 'practice',
-  Content: lazy(() =>
-    import('./ResultHistory').then(({ ResultHistory }) => ({ default: ResultHistory })),
-  ),
+  Content: lazy(() => import('./ResultHistory')),
   spaces,
 };

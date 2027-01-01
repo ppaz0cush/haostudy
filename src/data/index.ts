@@ -129,12 +129,14 @@ export {
   useHistory,
   changeText,
   useHistoryEpoch,
+  type Contents,
   type TransactOptions,
   type UndoResult,
 } from './transactions';
 export { deleteForGood, readTrash, restoreFromTrash, type RestoreResult } from './trash';
 export {
   drawsConcepts,
+  currentUses,
   findOnlyUsedHere,
   usesOf,
   useUses,

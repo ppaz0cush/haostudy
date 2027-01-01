@@ -9,4 +9,6 @@ Two things are plugged in. The comments of their types say what an entry has to 
   entries of “+ New” from `features/concepts`.
 - **A way to show a table view** (`layouts.ts`), as a table or as cards: a folder here and a line in `LAYOUTS`. `layoutOf` finds it.
 
+An empty table offers the example content of `src/mock-data/example` (`AddExampleContent.tsx`), as long as there is no concept at all.
+
 The block `tableView`, which is a table view on a page, belongs in this folder as well: it shows the same table, and `documents` and `concepts` are below. What a field holds is in `features/fields`. Until package A has built folders, there is one table view with every concept, which shows nothing.

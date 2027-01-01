@@ -16,6 +16,8 @@ export const WORKSPACES: Readonly<Record<Tab, { name: string; path: string }>> =
 };
 /** Where the keys lead: to Draft or the Wiki, and from there back to the main workspace. */
 export const VIA_DRAFT_KEYS: Tab = TAB === 'draft' ? 'main' : 'draft';
+/** Tech and Life are two of a pair, so the keys for Draft lead from one to the other there. */
+export const OTHER_NEW_SPACE: Tab = TAB === 'tech' ? 'life' : 'tech';
 export const VIA_WIKI_KEYS: Tab = TAB === 'wiki' ? 'main' : 'wiki';
 
 /** The one that the user has chosen last. Already the other one while this page is still being left, so that he sees that it was heard. */

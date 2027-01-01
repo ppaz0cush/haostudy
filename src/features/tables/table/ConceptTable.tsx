@@ -188,7 +188,6 @@ export function ConceptTable({
           size="sm"
           label="New field, or another column"
           onClick={({ currentTarget }) => openMoreColumns(view, facts, currentTarget)}
-          className="my-0.5 ml-1"
         />
       }
       footer={<NewRow view={view} context={context} given={given} />}

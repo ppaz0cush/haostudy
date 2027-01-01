@@ -11,7 +11,7 @@ workspace; nothing here is used once the user works with their own data.
 | `content/boards.yaml`    | Boards and which concepts are grouped on them.                            |
 | `content/images/*.svg`   | Diagrams, used in documents as `![caption](asset:file-name)`.             |
 
-**Tech and Life have content of their own,** in `example/`: `generate-example.ts` turns its files into a workspace with everything that the new model has. The start page offers it while there is no
+**Tech and Life have content of their own,** in `example/`: `generate-example.ts` turns its files into a workspace with everything that the new model has. An empty table offers it while there is no
 concept (`features/tables/AddExampleContent.tsx`).
 
 | File                  | Contains                                                                                         |

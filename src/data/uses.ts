@@ -93,14 +93,20 @@ export function drawsConcepts(conceptId: Id): boolean {
   );
 }
 
+function usesAt(state: Pick<EntityState, 'concepts' | 'relationships'>, known: KnownLeads): Uses {
+  const { pages, places, lines } = usedConcepts(state, known);
+  return usesIn(pages, places, lines, known.position !== null);
+}
+
 /** The same object until something changes, so it can be used for filters and sorting. */
 export function useUses(): Uses {
   const concepts = useEntities((state) => state.concepts);
   const relationships = useEntities((state) => state.relationships);
-  const known = useLeads();
-  const { pages, places, lines } = usedConcepts({ concepts, relationships }, known);
-  return usesIn(pages, places, lines, known.position !== null);
+  return usesAt({ concepts, relationships }, useLeads());
 }
+
+/** The same for an action that only needs it at this moment. */
+export const currentUses = (): Uses => usesAt(useEntities.getState(), useLeads.getState());
 
 /**
  * Everything that is used, as it is right now. What is used nowhere else is deleted, so everything has to be saved before, and what others have changed has to be here. It fails when

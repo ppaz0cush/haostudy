@@ -2,7 +2,7 @@ import type { Id } from '../entities/common';
 import type { DocBlock } from '../entities/document';
 import { rateLine } from '../queries/hits';
 import { DRAWING_BLOCK } from './drawings';
-import { linesOf } from './plain-text';
+import { readableLinesOf } from './plain-text';
 
 /** The place in a document where somebody finds what was searched for. */
 export interface Passage {
@@ -11,6 +11,9 @@ export interface Passage {
   text: string;
   /** The words are in the drawing that the block shows. */
   isDrawn: boolean;
+  drawingId?: Id | undefined;
+  /** They are in a note, and this is what it is on. */
+  noteOn?: string | undefined;
 }
 
 /**
@@ -26,13 +29,14 @@ export function findPassage(
   let bestRating = 0;
   const visit = (block: DocBlock) => {
     const isDrawn = block.type === DRAWING_BLOCK;
-    const lines = isDrawn
-      ? (drawn[String(block.props.drawingId)]?.split('\n') ?? [])
-      : linesOf(block);
-    for (const text of lines) {
+    const drawingId = isDrawn ? String(block.props.drawingId) : undefined;
+    const lines: { text: string; noteOn?: string }[] = drawingId
+      ? (drawn[drawingId]?.split('\n') ?? []).map((text) => ({ text }))
+      : readableLinesOf(block);
+    for (const { text, noteOn } of lines) {
       const rating = rateLine(text, words);
       if (rating <= bestRating) continue;
-      best = { blockId: block.id, text, isDrawn };
+      best = { blockId: block.id, text, isDrawn, drawingId, noteOn };
       bestRating = rating;
     }
     block.children.forEach(visit);

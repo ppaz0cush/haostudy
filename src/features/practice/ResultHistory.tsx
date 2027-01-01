@@ -3,24 +3,24 @@ import { transact, undoHandle, useEntities } from '@/data';
 import { takeBackResult, type Concept, type PracticeResult } from '@/domain';
 import { ResultBadge } from '@/features/fields';
 import { IconButton } from '@/shared/ui/Button';
-import { DetailSection } from '@/shared/ui/DetailPage';
+import { FoldingSection } from '@/shared/ui/FoldingSection';
 import { RelativeTime } from '@/shared/ui/RelativeTime';
 import { toast } from '@/shared/ui/toast';
 
 /** Every time that he has practiced it, the last one first. */
-export function ResultHistory({ concept: { id } }: { concept: Concept }) {
+export default function ResultHistory({ concept: { id } }: { concept: Concept }) {
   const all = useEntities((state) => state.practiceResults);
   const results = [...all.values()]
     .filter(({ conceptId, rating }) => conceptId === id && rating !== null)
     .toSorted((a, b) => b.practicedAt.localeCompare(a.practicedAt));
   if (results.length === 0) return null;
   return (
-    <DetailSection title={`Practiced ${results.length === 1 ? 'once' : `${results.length} times`}`}>
+    <FoldingSection id="practice" title="Practiced" count={results.length}>
       <ul>
         {results.map((result) => (
           <li
             key={result.id}
-            className="group -mx-2 flex h-7 items-center gap-3 rounded-md px-2 hover:bg-hover"
+            className="group -ml-2 flex h-7 items-center gap-3 rounded-md px-2 hover:bg-hover"
           >
             <span className="w-14">
               <ResultBadge result={result.rating!} />
@@ -36,7 +36,7 @@ export function ResultHistory({ concept: { id } }: { concept: Concept }) {
           </li>
         ))}
       </ul>
-    </DetailSection>
+    </FoldingSection>
   );
 }
 
