@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { blocksToMarkdown, type DocBlock, type Id } from '@/domain';
+import { blocksToMarkdown, isSame, type DocBlock, type Id } from '@/domain';
 import { blocksById } from '../../documents/blocks';
 import { ApiError } from '../../http/errors';
 import { NAMES } from '../../shared/references';
@@ -12,6 +12,8 @@ import { defineTool } from '../tool';
 
 /** For each list that belongs to something. What does not fit is a call away. */
 const ROOM_FOR_LIST = 4_000;
+/** The values in the fields of the user. Nothing else shows a long one completely. */
+const ROOM_FOR_VALUES = 20_000;
 /** For what is said about a text that continues. */
 const ROOM_FOR_HINT = 300;
 
@@ -24,13 +26,17 @@ function describe({ fields, lists = {} }: Thing) {
   );
   const all: Thing['lists'] = { ...Object.fromEntries(inFields), ...lists };
   for (const [name, { items, total = items.length, rest }] of Object.entries(all)) {
-    const kept = fitting(withShortTexts(items), ROOM_FOR_LIST);
+    const room = name === 'fields' ? ROOM_FOR_VALUES : ROOM_FOR_LIST;
+    const kept = fitting(withShortTexts(items, room / 2), room);
     shown[name] = kept;
     if (kept.length < total) more[name] = `${kept.length} of ${total}. For all of them use ${rest}`;
   }
+  const isCut = inFields.some(([name, { items }]) => !isSame(shown[name], items));
   return {
     ...withShortTexts(fields),
     ...shown,
+    // With it, an AI could replace what it has not seen.
+    ...(isCut && { version: undefined }),
     ...(Object.keys(more).length > 0 && { more }),
   };
 }

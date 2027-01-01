@@ -49,7 +49,7 @@ const newConcepts = {
 
 const filterAnswer = z.object(filterFields).partial().meta({
   description:
-    'Which concepts it shows, with the names of the filters of GET /concepts, which finds the same with them. Only what is set; an empty one shows every concept except templates',
+    'Which concepts it shows, with the names of the filters of GET /concepts, which finds the same with them. Only what is set; an empty one shows every concept except templates. What was deleted has its id instead of a name, and a condition about it does nothing until it is back',
 });
 
 export const tableViewSchema = named(

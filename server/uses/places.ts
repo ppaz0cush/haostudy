@@ -97,3 +97,17 @@ export async function findWritten(db: D1Database, documentIds: readonly Id[]): P
     .all<{ id: Id }>();
   return results.map(({ id }) => id);
 }
+
+/** Which of these texts show a drawing that exists, also one that leads to no concept. All of it is only right behind `bringUpToDate`. */
+export async function findDrawn(db: D1Database, documentIds: readonly Id[]): Promise<Id[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.record_id AS id FROM json_each(?1) r
+       CROSS JOIN uses u ON u.workspace_id = ${CURRENT_WORKSPACE} AND u.table_name = 'documents' AND u.record_id = r.value
+       WHERE EXISTS (SELECT 1 FROM json_each(u.drawing_ids) shown
+         CROSS JOIN uses d ON d.workspace_id = u.workspace_id AND d.table_name = 'drawings' AND d.record_id = shown.value)`,
+    )
+    .bind(JSON.stringify(documentIds))
+    .all<{ id: Id }>();
+  return results.map(({ id }) => id);
+}

@@ -3,7 +3,7 @@ import { touches } from '../lines/lines';
 import { read } from '../shared/read';
 import { notFound } from '../shared/references';
 import { CURRENT_WORKSPACE, select, withIds } from '../shared/selection';
-import { findWritten, PLACES } from './places';
+import { findDrawn, findWritten, PLACES } from './places';
 import { bringUpToDate } from './table';
 
 /** A concept that would go, or one on its page that would stay. */
@@ -69,12 +69,10 @@ export async function findOnlyUsedHere(
   const decided = new Map(keep.map((id) => [id, false]));
   const along = onlyUsedHere(conceptIds, used, decided).filter(({ id }) => conceptOf.has(id));
   const pages = [...conceptIds, ...along.map(({ id }) => id)];
-  const written = new Set(
-    await findWritten(
-      db,
-      pages.flatMap((id) => conceptOf.get(id)?.documentId ?? []),
-    ),
-  );
+  const documentIds = pages.flatMap((id) => conceptOf.get(id)?.documentId ?? []);
+  const [written, drawn] = (
+    await Promise.all([findWritten(db, documentIds), findDrawn(db, documentIds)])
+  ).map((ids) => new Set(ids)) as [Set<Id>, Set<Id>];
   const titleOf = (id: Id) => `"${conceptOf.get(id)?.title ?? id}"`;
   const describe = (id: Id, because: readonly UsePlace[] = []): Affected => {
     const { title, documentId } = conceptOf.get(id)!;
@@ -82,7 +80,7 @@ export async function findOnlyUsedHere(
       id,
       title,
       hasText: written.has(documentId ?? ''),
-      hasDrawing: (used.pages.get(id)?.drawings.length ?? 0) > 0,
+      hasDrawing: drawn.has(documentId ?? ''),
       because: because.map((place) =>
         place.kind === 'drawing'
           ? `it is in a drawing on the page of ${titleOf(place.conceptId)}`
