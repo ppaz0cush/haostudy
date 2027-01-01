@@ -41,7 +41,7 @@ export const drawingRoutes = createRouter()
       tags,
       summary: 'Read what a drawing consists of',
       description:
-        'Its shapes, words and arrows with their ids, what the arrows connect, and what a shape on a board links to',
+        'Its shapes, words and arrows with their ids, what the arrows connect, and to which concept something on it leads',
       request: { params },
       responses: answers(elementsSchema, 'The elements'),
     }),

@@ -75,10 +75,10 @@ function handleError(error: Error, context: Context<AppEnv>): Response {
 }
 
 /**
- * What the server answers itself: the API, everything for AIs, and files that do not exist (any more). The main workspace has no API below /main, and whoever
+ * What the server answers itself: the API, everything for AIs, and files that do not exist (any more). The API of Tech is at the root and not below /tech, and whoever
  * looks for one there has to hear that.
  */
-const NO_PAGE = /^\/((main\/)?api\/|(assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
+const NO_PAGE = /^\/((tech\/)?api\/|(assets|excalidraw|oauth|\.well-known)\/|mcp$)/;
 
 /**
  * The app has a router of its own, so every address is the same page. Except for some: a browser that gets the page instead of a
