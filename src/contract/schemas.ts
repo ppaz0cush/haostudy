@@ -105,6 +105,7 @@ export const tableFilterSchema = z.object({
   updated: dates,
   created: dates,
   practiced: dates,
+  rules: z.array(tableRule).optional(),
   advanced: z.object({
     combinator: z.enum(COMBINATORS),
     rules: z.array(

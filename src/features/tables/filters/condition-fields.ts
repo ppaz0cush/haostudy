@@ -1,3 +1,4 @@
+import { FileText, PencilLine, Spline, Workflow, type LucideIcon } from 'lucide-react';
 import { useEntities } from '@/data';
 import { tableFields, type TableField, type TableOperator } from '@/domain';
 import { useFacts } from '@/features/fields';
@@ -8,14 +9,15 @@ export type ValueKind = 'choices' | 'text' | 'number' | 'day' | 'days' | null;
 
 export interface ConditionField extends TableField {
   label: string;
+  icon: LucideIcon;
 }
 
 /** What is no column, so that it has no name elsewhere. */
-const NAMES: Readonly<Record<string, string>> = {
-  words: 'Name',
-  document: 'Page',
-  drawing: 'Knowledge graph',
-  connectedTo: 'Connected to',
+const NO_COLUMNS: Readonly<Record<string, Pick<ConditionField, 'label' | 'icon'>>> = {
+  words: { label: 'Name', icon: PencilLine },
+  document: { label: 'Page', icon: FileText },
+  drawing: { label: 'Drawing', icon: Workflow },
+  connectedTo: { label: 'Connected to', icon: Spline },
 };
 
 const OPERATORS: Readonly<Record<TableOperator, string>> = {
@@ -48,11 +50,12 @@ export function valueKind({ holds }: TableField, operator: TableOperator): Value
 /** Everything that a condition can ask for, in the order of the list: also what no column shows, and the fields of the user. */
 export function useConditionFields(): ReadonlyMap<string, ConditionField> {
   const fields = useEntities((state) => state.fields);
-  const labels = new Map(useFacts().map(({ name, label }) => [name, label]));
+  const facts = new Map(useFacts().map((fact) => [fact.name, fact]));
   return new Map(
     tableFields(fields.values(), IS_PRACTICED).flatMap((field) => {
-      const label = labels.get(field.name) ?? NAMES[field.name];
-      return label && field.operators.length > 0 ? [[field.name, { ...field, label }]] : [];
+      const shown = facts.get(field.name) ?? NO_COLUMNS[field.name];
+      if (!shown || field.operators.length === 0) return [];
+      return [[field.name, { ...field, label: shown.label, icon: shown.icon }]];
     }),
   );
 }

@@ -22,6 +22,8 @@ interface ConditionValueProps {
   field: TableField;
   rule: TableRule;
   onChange: (value: Value) => void;
+  /** Where it is the only thing to write in. */
+  autoFocus?: boolean;
 }
 
 /** What a condition compares with. */
@@ -29,6 +31,7 @@ export function ConditionValue({
   field,
   rule: { operator, value },
   onChange,
+  autoFocus,
 }: ConditionValueProps) {
   const kind = valueKind(field, operator);
   const [first] = value;
@@ -41,6 +44,7 @@ export function ConditionValue({
       return (
         <Input
           aria-label="Value"
+          autoFocus={autoFocus}
           value={String(first ?? '')}
           onChange={({ target }) => onChange(target.value === '' ? [] : [target.value])}
         />
@@ -49,6 +53,7 @@ export function ConditionValue({
       return (
         <Input
           aria-label="Value"
+          autoFocus={autoFocus}
           type="date"
           max="9999-12-31"
           value={String(first ?? '')}
@@ -61,6 +66,7 @@ export function ConditionValue({
         <label className="flex items-center gap-1.5">
           <Input
             aria-label="Value"
+            autoFocus={autoFocus}
             type="number"
             step={kind === 'days' ? 1 : 'any'}
             min={kind === 'days' ? 1 : undefined}
@@ -79,18 +85,49 @@ const READY_MADE: Readonly<Record<string, readonly Choice<string>[]>> = {
   result: RESULT_CHOICES,
 };
 
-function ChosenValues({
-  field: { name, own },
-  value,
-  onChange,
-}: {
-  field: TableField;
-  value: readonly string[];
-  onChange: (value: readonly string[]) => void;
-}) {
+/** The names of values, in one line. What was deleted says nothing, so it is not in it either. It comes back with it. */
+export function useNamesOf({ name, own }: TableField): (ids: readonly (string | number)[]) => string {
   const choices = useEntities((state) => state.choices);
   const topics = useEntities((state) => state.topics);
   const concepts = useEntities((state) => state.concepts);
+  const nameOf = (id: Id): string | undefined => {
+    if (name === 'topics') return topics.get(id)?.name;
+    if (name === 'connectedTo') return concepts.get(id)?.title;
+    if (READY_MADE[name]) return READY_MADE[name].find(({ value }) => value === id)?.label;
+    const choice = choices.get(id);
+    return choice?.fieldId === (own?.id ?? TYPE_FIELD_ID) ? choice.name : undefined;
+  };
+  return (ids) =>
+    ids
+      .flatMap((id) => nameOf(String(id)) ?? [])
+      .map(onOneLine)
+      .join(', ');
+}
+
+interface ValuesProps {
+  field: TableField;
+  value: readonly string[];
+  onChange: (value: readonly string[]) => void;
+}
+
+/** Everything that can be chosen, for a popover. */
+export function ValueList({ field: { name, own }, value, onChange }: ValuesProps) {
+  const choices = useEntities((state) => state.choices);
+  const concepts = useEntities((state) => state.concepts);
+  if (name === 'topics') {
+    return <TopicPicker value={value} onChange={onChange} canCreate={false} />;
+  }
+  if (name === 'connectedTo') {
+    return (
+      <OptionPicker
+        label="Concepts"
+        placeholder="Find a concept…"
+        options={[...concepts.values()].map(({ id, title }) => ({ value: id, label: title }))}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  }
   const options =
     READY_MADE[name] ??
     choicesOf(choices.values(), own?.id ?? TYPE_FIELD_ID).map((choice) => ({
@@ -98,36 +135,16 @@ function ChosenValues({
       label: choice.name,
       tone: choice.color,
     }));
-  const nameOf = (id: Id): string | undefined =>
-    name === 'topics'
-      ? topics.get(id)?.name
-      : name === 'connectedTo'
-        ? concepts.get(id)?.title
-        : options.find((option) => option.value === id)?.label;
-  // What was deleted says nothing, so it is not shown either. It comes back with it.
-  const summary = value
-    .flatMap((id) => nameOf(id) ?? [])
-    .map(onOneLine)
-    .join(', ');
+  return <ChoiceList options={options} value={value} onChange={onChange} />;
+}
+
+function ChosenValues(props: ValuesProps) {
+  const summary = useNamesOf(props.field)(props.value);
   return (
     <NestedPopover
       label={`Value: ${summary || 'nothing chosen'}`}
       className="flex h-7 w-full items-center rounded-md border border-line-strong bg-raised px-2 text-left hover:bg-hover"
-      content={
-        name === 'topics' ? (
-          <TopicPicker value={value} onChange={onChange} canCreate={false} />
-        ) : name === 'connectedTo' ? (
-          <OptionPicker
-            label="Concepts"
-            placeholder="Find a concept…"
-            options={[...concepts.values()].map(({ id, title }) => ({ value: id, label: title }))}
-            value={value}
-            onChange={onChange}
-          />
-        ) : (
-          <ChoiceList options={options} value={value} onChange={onChange} />
-        )
-      }
+      content={<ValueList {...props} />}
     >
       <span title={summary} className={cn('truncate', !summary && 'text-fg-faint')}>
         {summary || 'Choose…'}

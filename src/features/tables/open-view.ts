@@ -28,11 +28,16 @@ export const openStored = (view: TableView): OpenTableView => ({
     ),
 });
 
-export const changeFilter = (view: OpenTableView, patch: Partial<TableFilter>): void =>
+/** `part` is what he changes, so that changes of something else are a step of their own for undo. */
+export const changeFilter = (
+  view: OpenTableView,
+  patch: Partial<TableFilter>,
+  part = Object.keys(patch).join(),
+): void =>
   view.change(
     'Change filter',
     { filter: { ...view.live.get().filter, ...patch } },
-    `filter:${Object.keys(patch).join()}`,
+    `filter:${part}`,
   );
 
 export const liveFilter = <K extends keyof TableFilter>(

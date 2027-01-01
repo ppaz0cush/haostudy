@@ -14,7 +14,8 @@ const PERIODS = [
   { days: 30, label: 'Last 30 days' },
 ] as const;
 
-function describe(filter: DateFilter): string {
+/** “Last 7 days”. Empty for any time. */
+export function describeDates(filter: DateFilter): string {
   if (filter.type === 'any') return '';
   if (filter.type === 'last')
     return PERIODS.find(({ days }) => days === filter.days)?.label ?? `Last ${filter.days} days`;
@@ -48,10 +49,10 @@ export function DateFilterButton({
     <FilterButton
       icon={icon}
       label={label}
-      summary={describe(current)}
+      summary={describeDates(current)}
       onOpen={(anchor) =>
         openPopover(anchor, (close) => (
-          <Periods label={label} value={value} onChange={onChange} onDone={close} />
+          <LivePeriods label={label} value={value} onChange={onChange} onDone={close} />
         ))
       }
       onClear={() => onChange(ANY_DATE)}
@@ -60,19 +61,25 @@ export function DateFilterButton({
   );
 }
 
-function Periods({
-  label,
-  value,
-  onChange,
-  onDone,
-}: {
+interface DatePeriodsProps<V> {
   label: string;
-  value: Live<DateFilter>;
+  value: V;
   onChange: (value: DateFilter) => void;
   onDone: () => void;
-}) {
+}
+
+const LivePeriods = ({ value, ...props }: DatePeriodsProps<Live<DateFilter>>) => (
+  <DatePeriods value={useLive(value)} {...props} />
+);
+
+/** What is in its popover. */
+export function DatePeriods({
+  label,
+  value: current,
+  onChange,
+  onDone,
+}: DatePeriodsProps<DateFilter>) {
   const fields = useId();
-  const current = useLive(value);
   const { from, to } = current.type === 'between' ? current : { from: null, to: null };
   const between = (next: { from: string | null; to: string | null }) =>
     onChange(next.from || next.to ? { type: 'between', ...next } : ANY_DATE);

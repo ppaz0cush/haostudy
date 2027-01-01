@@ -38,6 +38,7 @@ import { LinkFilter } from '@/shared/ui/LinkFilter';
 import { openPopover } from '@/shared/ui/overlays';
 import { changeFilter, liveFilter, type OpenTableView } from '../open-view';
 import { ConditionEditor } from './ConditionEditor';
+import { FieldFilters } from './FieldFilters';
 
 const DATES = [
   { key: 'updated', label: 'Modified', icon: Clock },
@@ -50,14 +51,15 @@ const DATES = [
 export const isFiltered = ({ filter }: OpenTableView): boolean =>
   !isSame(filter, EMPTY_TABLE_FILTER);
 
-export const clearFilter = (view: OpenTableView): void => changeFilter(view, EMPTY_TABLE_FILTER);
+export const clearFilter = (view: OpenTableView): void =>
+  changeFilter(view, { ...EMPTY_TABLE_FILTER, rules: undefined });
 
 interface TableFiltersProps {
   view: OpenTableView;
   context: TableContext;
 }
 
-/** The buttons for every day, and “Advanced” for the rest. Everything that is chosen is stored in the table view at once. */
+/** The buttons for every day, those of all other fields behind “More”, and “Advanced” for and, or and not. Everything that is chosen is stored in the table view at once. */
 export function TableFilters({ view, context }: TableFiltersProps) {
   const set = (patch: Partial<TableFilter>) => changeFilter(view, patch);
   const choices = useEntities((state) => state.choices);
@@ -138,6 +140,7 @@ export function TableFilters({ view, context }: TableFiltersProps) {
           />
         </span>
       ))}
+      <FieldFilters view={view} />
       {isFiltered(view) && (
         <Button
           size="sm"

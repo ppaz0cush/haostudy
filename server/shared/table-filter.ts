@@ -1,7 +1,7 @@
 import {
   forgottenSince,
-  isRuleGroup,
   meaningOf,
+  rulesOf,
   type Choice,
   type Field,
   type FilterQuestion,
@@ -46,9 +46,9 @@ export async function matchesTable(
   filter: TableFilter,
   { timeZone, now = Date.now() }: Options,
 ): Promise<TableMatch> {
-  const named = filter.advanced.rules
-    .flatMap((part) => (isRuleGroup(part) ? part.rules : [part]))
-    .flatMap(({ field, value }) => (field === 'connectedTo' ? value.map(String) : []));
+  const named = rulesOf(filter).flatMap(({ field, value }) =>
+    field === 'connectedTo' ? value.map(String) : [],
+  );
   const found = await read(db, {
     fields: all('fields'),
     choices: all('choices'),

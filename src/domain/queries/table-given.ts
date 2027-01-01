@@ -21,6 +21,7 @@ export function givenByFilter(filter: TableFilter, known: KnownToFilter): GivenB
     { field: 'type', operator: 'any', value: typeIds },
     { field: 'status', operator: 'any', value: statuses },
     { field: 'priority', operator: 'any', value: priorities },
+    ...(filter.rules ?? []).filter(({ muted }) => !muted),
     ...rulesForAll(filter, known),
   ];
   const given: { -readonly [K in keyof GivenByFilter]: GivenByFilter[K] } = {};
