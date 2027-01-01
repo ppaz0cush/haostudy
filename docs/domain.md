@@ -47,7 +47,7 @@ that is deleted have none. The types for questions and templates stay, because t
 
 **Topics are a tree.** A concept gets only the nearest one. Asking for one finds everything below it as well. When one is deleted, its concepts and the topics in it go to the one above, and no concept is deleted.
 
-**Two computers can make a circle** of topics or folders. The one that was changed last goes to the first level (`restoring.ts`), and until then nothing that walks the tree runs forever (`queries/tree.ts`).
+**Two computers can make a circle** of topics or folders. The one that was changed last goes to the first level (`restoring.ts`), and until then nothing that walks the tree runs forever (`domain/queries/tree.ts`).
 
 **Dates** are ISO strings in UTC. They sort correctly as text. Created and modified can be corrected by hand (`setDates`), but not into the future, and not modified before created. The next edit sets modified to
 now again. `datesSetAt` notes when that was done, because saving must know which version is really newer (`data/merge.ts`).
@@ -58,12 +58,12 @@ now again. `datesSetAt` notes when that was done, because saving must know which
 
 They hold no concepts, so deleting them deletes none. A folder that is deleted takes along what is in it.
 
-**What a filter means is written once** (`meaningOf` in `queries/table-filter.ts`), for the app and the server, which makes SQL of it. What was deleted or is half chosen is left out before anything is compared, because it would let
-everything through in an "or". Conditions (`queries/conditions.ts`) are joined with "and" or "or", with one level of groups.
+**What a filter means is written once** (`meaningOf` in `domain/queries/table-filter.ts`), for the app and the server, which makes SQL of it. What was deleted or is half chosen is left out before anything is compared, because it would let
+everything through in an "or". Conditions (`domain/queries/conditions.ts`) are joined with "and" or "or", with one level of groups.
 
 **A new concept gets** what the filter asks every concept for, and for the rest what the table view says (`givenInTable`).
 
-**A filter by days** (`queries/date-filter.ts`) stores "the last 7 days" like this, and never as a date, so a table view still means it next year. A day is one of the user's, from
+**A filter by days** (`domain/queries/date-filter.ts`) stores "the last 7 days" like this, and never as a date, so a table view still means it next year. A day is one of the user's, from
 midnight to midnight where he is. The server cannot know where that is: it takes the time zone that it is told, and UTC otherwise (`server/shared/dates.ts`).
 
 ## Pages, links and notes
@@ -99,7 +99,7 @@ A rating appends a `PracticeResult`. It is never dated before the one it follows
 (`summarizeResults`), made again after everything that changes them. Only the last result can be corrected, because the next one began from what it said. Taking one back leaves no trace of it. Results
 older than 90 days count as "never" (`FORGOTTEN_AFTER_DAYS`).
 
-Which concepts come and in which order is in `queries/table-practice.ts`.
+Which concepts come and in which order is in `domain/queries/table-practice.ts`.
 
 ## Deleting and taking back
 

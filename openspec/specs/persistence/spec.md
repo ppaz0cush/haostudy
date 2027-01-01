@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knowledge collected over years must never be lost. This capability covers saving on the server, recovery, several tabs and computers, backups, also those of earlier versions, and replacing the workspace.
+Knowledge collected over years must never be lost. This capability covers saving on the server, recovery, several tabs and computers, backups, also those of earlier versions since Tech and Life, and replacing a workspace.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ The app SHALL save every change on the server without an explicit action, SHALL 
 - **WHEN** the page is closed immediately after the last keystroke
 - **THEN** that keystroke is present on the next start
 
-#### Scenario: Ctrl+S while typing a title or description
+#### Scenario: Ctrl+S while typing a name
 
 - **WHEN** the user presses Ctrl+S without leaving the field
 - **THEN** what was typed so far is stored, and typing goes on
@@ -61,6 +61,16 @@ The app SHALL keep changes that could not be saved, retry automatically, and res
 - **WHEN** a closed tab has left changes that a newer version has written, or that are damaged
 - **THEN** they stay in the browser, and the user is told at every start and can download them
 
+### Requirement: What the app before could not save
+
+Unsaved changes that the app before Tech and Life has left in a browser SHALL be offered as a download, and go only when the user throws them away.
+
+#### Scenario: Opening the new app
+
+- **WHEN** the user opens the app in a browser that has such changes
+- **THEN** a message offers to download them, and asks afterwards whether they can be thrown away
+- **AND** they are offered again next time until he does that
+
 ### Requirement: Several tabs and computers
 
 The app SHALL show changes from one tab in all others at once, and those from other computers when its window gets the focus and at least every minute. It SHALL combine changes that were made at the same time.
@@ -78,8 +88,8 @@ The app SHALL show changes from one tab in all others at once, and those from ot
 
 #### Scenario: Deleted without a connection, and edited elsewhere since
 
-- **WHEN** a question or a concept is deleted on a computer without a connection, and edited on another one before that computer is online again
-- **THEN** it stays with the edit, and with its reviews, connections, places on boards and links
+- **WHEN** a concept is deleted on a computer without a connection, and edited on another one before that computer is online again
+- **THEN** it stays with the edit, and with its results, lines and links
 - **AND** nothing that was written on the first computer is taken back
 
 #### Scenario: One deletes what the other one uses
@@ -126,7 +136,17 @@ The app SHALL keep the texts and drawings of what was deleted until the user del
 
 ### Requirement: Backup and restore
 
-The app SHALL export the complete workspace into one file that can also be opened without the app, and restore files from this and earlier versions after validating them. It SHALL try to restore every backup before handing it over.
+The app SHALL export each workspace completely into one file that can also be opened without the app, and restore files from this and earlier versions after validating them. It SHALL try to restore every backup before handing it over.
+
+#### Scenario: Of the other workspace
+
+- **WHEN** the user chooses a backup of Tech in Life
+- **THEN** nothing is changed, and he is told to go to Tech to restore it
+
+#### Scenario: From before Tech and Life
+
+- **WHEN** the user chooses a backup from before January 2027
+- **THEN** nothing is changed, and one sentence says that it cannot be opened any more
 
 #### Scenario: Many images
 
@@ -156,8 +176,7 @@ The app SHALL export the complete workspace into one file that can also be opene
 #### Scenario: Settings
 
 - **WHEN** a backup is restored that contains settings
-- **THEN** they apply again, on all computers
-- **AND** the settings stay as they are when it is of an earlier version, which contains none
+- **THEN** they apply again, on all computers and in both workspaces
 
 #### Scenario: Something does not fit
 
@@ -186,7 +205,7 @@ The app SHALL mention in the sidebar when changes in this workspace, Tech or Lif
 
 ### Requirement: Replacing all data is reversible
 
-The app SHALL ask before replacing the workspace with a backup, the demo content or an empty one, and SHALL keep the earlier data until the user deletes it. Before a backup replaces anything, it SHALL show what is in it and when it was changed last, next to the current data, and everything that would be corrected or left out.
+The app SHALL ask before replacing the workspace with a backup or the example content, and SHALL keep the earlier data until the user deletes it. Before a backup replaces anything, it SHALL show what is in it and when it was changed last, next to the current data, and everything that would be corrected or left out.
 
 #### Scenario: Looking first
 
@@ -220,6 +239,7 @@ The app SHALL ask before replacing the workspace with a backup, the demo content
 
 - **WHEN** the workspace was replaced
 - **THEN** the earlier data can be brought back in Settings, including changes that were not saved yet
+- **AND** the reminder of backups knows that they may be in none
 
 #### Scenario: Replaced several times
 
@@ -261,12 +281,7 @@ The app SHALL offer to download the current data, including unsaved changes, whe
 
 ### Requirement: First data
 
-The app SHALL ask where the first data comes from: a backup, nothing, or realistic demo content. It SHALL replace existing data only on request.
-
-#### Scenario: Another tab has begun already
-
-- **WHEN** a tab still offers to begin, while the server has got data through another tab
-- **THEN** the tab opens that data when the user returns to it or chooses something, and nothing is stored a second time
+Both workspaces SHALL be there from the beginning, with the folder "Everything", in Tech also "Questions", the ready-made types, and some kinds of line. The app SHALL never add content by itself.
 
 #### Scenario: Restart
 

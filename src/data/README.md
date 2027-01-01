@@ -58,7 +58,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
 - `undo`, `redo` and `undoHandle` return an `UndoResult`. With `done: false` nothing was taken back; `toast` and
   `toastUndo` say so.
 
-**Saving.** Each of these was once a way to lose text. `tabs.test.ts` or `unsaved-work.test.ts` has a scenario for every one of them.
+**Saving.** Each of these was once a way to lose text. There were tests for every one of them, which [have to come back](../../docs/testing.md#testing).
 
 - Whatever changes `position` runs in `persistence.exclusive`. A batch says "I know everything up to there", and that must be true for
   each of its changes.
@@ -123,7 +123,7 @@ Changing a stored type needs a migration: [docs/database.md](../../docs/database
 
 ## Tests
 
-`tabs.test.ts` has tabs, computers, crashes and lost answers, and `unsaved-work.test.ts` what is written or deleted before it was saved. The others are named after what they are about. `simulation/simulation.test.ts` lets random histories happen and looks
+Most of them have to be written again for the records of today ([testing](../../docs/testing.md#testing)). `simulation/simulation.test.ts` lets random histories happen and looks
 whether a text got lost: run many of them after every change to saving ([testing](../../docs/testing.md)).
 
 They run against the real server (`testing-server.ts`) with several tabs in one process (`testing-tabs.ts`), on one or more

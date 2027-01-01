@@ -1,8 +1,8 @@
 # Testing
 
 **Where the tests are behind (2027-01-01).** Tech and Life were built without tests, because the user wanted to see them first. So nearly everything that is new has none: tables, folders, fields, filters, the page of a concept, practice, knowledge graphs, deleting. Scenarios and performance tests
-that still mention boards, questions or `/main` describe the app before and have to be adapted. Unit tests of the core that did not compile any more were taken out. They are in Git, as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all
-those that guard what he has written: `src/data/tabs.test.ts`, `src/data/unsaved-work.test.ts`, `src/data/transactions.test.ts` with `revert.test.ts`, and `src/domain/undoing/job-random.test.ts`. Delete this paragraph when it is not true any more.
+that still mention boards, questions or `/main` describe the app before and have to be adapted. Unit tests of the core that did not compile any more were taken out. They are in Git as of `2cc90536^`, and most need only other records: `git show 2cc90536^:src/data/tabs.test.ts`. First of all
+those that guard what he has written: in `src/data` tabs, unsaved-work, and transactions with revert, and in `src/domain/undoing` job-random (each with the ending of a test). Delete this paragraph when it is not true any more.
 
 | Command                          | Runs                                                                                                  | Takes |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |

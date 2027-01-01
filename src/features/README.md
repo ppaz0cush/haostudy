@@ -35,7 +35,7 @@ Where others than the reader have entries, the list is in `src/app/plugged-in.ts
 
 | To build …                             | Look at                                                           |
 | -------------------------------------- | ----------------------------------------------------------------- |
-| a table with filters                   | `tables`: `TableViewPane.tsx`, `table/ConceptTable.tsx`           |
+| a table with filters                   | `tables`: `TableViewPane.tsx`, `tables/table/ConceptTable.tsx`    |
 | a smaller one, without table views     | `render`: `PageList.tsx`, `page-columns.tsx`                      |
 | a page and a side panel for one record | `concepts`: `ConceptPage.tsx`, `ConceptPanel.tsx`                 |
 | a long text on its page                | `reading`: `ReadingPage.tsx`, which `concepts` fills              |
