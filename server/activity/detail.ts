@@ -5,7 +5,6 @@ import { differencesIn, inWords, refsIn } from './differences';
 import { readJob } from './list';
 import { nameThings, type Ref } from './names';
 import type { Remainder } from './outline';
-import { fieldsOfSetting } from './search-settings';
 import { explainStays, mergeStays, refsOf } from './stays';
 import { RANK, THINGS, type Did } from './things';
 
@@ -90,7 +89,7 @@ function differencesOf({ table, id }: Ref, notes: readonly StoredNote[]) {
   if (table === 'settings') {
     return differencesIn(
       null,
-      notes.map(({ before, after }) => fieldsOfSetting(id, before, after)),
+      notes.map(({ before, after }) => ({ before: { value: before }, after: { value: after } })),
     );
   }
   const records = notes.flatMap(({ before, after, version }) =>

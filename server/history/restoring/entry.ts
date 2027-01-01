@@ -47,16 +47,11 @@ async function readRecords(
 function bringBack(copy: WorkingCopy, records: readonly TrashedEntity[], step: Id): RestoredEntry {
   const practiced = new Set(
     records.flatMap((it) =>
-      (it.collection === 'questions' || it.collection === 'concepts') && it.kind === 'delete'
-        ? it.id
-        : [],
+      it.collection === 'concepts' && it.kind === 'delete' ? it.id : [],
     ),
   );
   const isAlone = (it: TrashedEntity) =>
-    it.collection === 'practiceResults'
-      ? !practiced.has(it.value.conceptId)
-      : (it.collection === 'questionReviews' || it.collection === 'attempts') &&
-        !practiced.has(it.value.questionId);
+    it.collection === 'practiceResults' && !practiced.has(it.value.conceptId);
   const [alone, wanted] = [records.filter(isAlone), records.filter((it) => !isAlone(it))];
   const practice = alone.filter(({ kind }) => kind === 'delete');
   if (!wanted.some(({ kind }) => kind === 'delete')) {

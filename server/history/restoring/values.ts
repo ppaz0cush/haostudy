@@ -31,17 +31,11 @@ const FIXED = [
   'id',
   'updatedAt',
   'datesSetAt',
-  'reviewCount',
-  'lastReviewedAt',
-  'scope',
   // Each field of the user has a name of its own instead.
   'values',
   ...SUMMARY,
 ];
 const FIXED_IN: { [K in CollectionName]?: readonly string[] } = {
-  boardNodes: ['boardId', 'conceptId'],
-  // What is in it would have to move as well.
-  boardFrames: ['boardId', 'x', 'y', 'width', 'height'],
   fields: ['holds', 'isMultiple'],
   choices: ['fieldId'],
 };
@@ -132,13 +126,13 @@ function choose(
       `revision: the history has no change of ${name}. It lists all that are known`,
     );
   }
-  if (['questionReviews', 'attempts', 'practiceResults'].includes(chosen.table)) {
+  if (chosen.table === 'practiceResults') {
     throw new ApiError('forbidden', 'Past practice can be read, but only the user can change it');
   }
   return chosen;
 }
 
-/** A connection was turned around, so half of that would connect a concept with itself. */
+/** A line was turned around, so half of that would connect a concept with itself. */
 const withPartners = (fields: readonly string[]): string[] =>
   fields.some((field) => field === 'sourceId' || field === 'targetId')
     ? [...new Set([...fields, 'sourceId', 'targetId'])]
@@ -176,8 +170,6 @@ function putBack(
       updatedAt,
     });
     fitRestored(copy, copy.before, [{ collection: table, id }]);
-    const node = copy.get('boardNodes', id);
-    if (node) copy.update('boards', node.boardId, { updatedAt });
   }
   const lists = listsOf(table).map(([field]) => field);
   const fitted = pick(copy.get(table, id), fields);
@@ -196,7 +188,7 @@ function putBack(
       `fields: "${refused}" cannot have its earlier value. What it led to does not exist any more and may be in the trash, or something else has taken its place`,
     );
   }
-  if (createdAt && (table === 'concepts' || table === 'questions' || table === 'boards')) {
+  if (createdAt && table === 'concepts') {
     changeDates(copy, table, id, { createdAt: createdAt as string });
   }
   return lists.filter((field) => fields.includes(field)).flatMap(missingIn);

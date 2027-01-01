@@ -13,7 +13,6 @@ import { edit, requireExpected, type Editor } from '../shared/edit';
 import type { Selection } from '../shared/selection';
 import { requireVersion, type Step } from '../shared/steps';
 import { acceptBlocks, blocksById } from './blocks';
-import { withMarkdownInside } from './diagrams';
 import { requireHisUntouched } from './his';
 import { withLeftOut } from './left-out';
 import { linksToOutside } from './outside';
@@ -83,18 +82,8 @@ export function textEdit(
       const owners: Required<Parameters<typeof textOf>[1]> = {
         documents: everything('documents'),
         concepts: everything('concepts'),
-        questions: everything('questions'),
-        attempts: everything('attempts'),
-        templates: everything('templates'),
-        practiceResults: everything('practiceResults'),
       };
       const { documentId, document, blocks: before, owner } = textOf(id, owners);
-      if (owner?.table === 'attempts' || owner?.table === 'practiceResults') {
-        throw new ApiError(
-          'forbidden',
-          'This is what the user has written while he practiced, which shows what they knew that day. It can only be read. What they should know is the answer to the question',
-        );
-      }
       if (needsVersion && !editor.expected && !fromAi?.version && !isEmptyDocument(before)) {
         throw new ApiError('version_required', fromAi ? NOT_SEEN : WHOLE_TEXT_NOT_SEEN);
       }
@@ -260,16 +249,6 @@ export function blockReplacement(
       let written: DocBlock[] = [];
       let removed: DocBlock[] = [];
       const blocks = replaceIn(before, blockId, (block) => {
-        const inside =
-          markdown !== undefined &&
-          withMarkdownInside(block, markdownToBlocks(markdown, idPrefix), idPrefix);
-        if (inside) {
-          if (!discardFormatting) requireNothingLost(inside.endangered);
-          if (!discardFormatting) requireNotesKept([block], [inside.block]);
-          written = [inside.block];
-          removed = [block];
-          return written;
-        }
         const own = withoutNested(block);
         let keepsNested = !keepsLeftOut && sent[0]?.children === undefined;
         if (markdown === undefined) {

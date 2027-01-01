@@ -9,12 +9,12 @@ interface FirstText {
   load: readonly Selection[];
   write: (
     copy: WorkingCopy,
-    table: Exclude<TextCollection, 'attempts' | 'practiceResults'>,
+    table: TextCollection,
     id: Id,
   ) => void;
 }
 
-/** The text that a concept, question or template gets while it is created. */
+/** The text that a page gets while its concept is created. */
 export function firstText(content: NewText | undefined): FirstText {
   if (!content) return { load: [], write: () => {} };
   const blocks = toBlocks(content);
