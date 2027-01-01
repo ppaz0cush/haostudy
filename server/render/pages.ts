@@ -93,7 +93,9 @@ export function changePage(
         isArchived === undefined ? null : Number(isArchived),
         nowIso(),
       ),
-    ...(isPublic === undefined ? [] : [(isPublic ? makePagePublic : makePagePrivate)(db, id)]),
+    ...(isPublic === undefined
+      ? []
+      : [isPublic ? makePagePublic(db, id, sha256) : makePagePrivate(db, id)]),
   );
 }
 

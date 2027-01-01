@@ -12,8 +12,7 @@ import { publicAddress } from '../public/address';
 import { findPublic } from '../public/links';
 import { ApiError } from '../http/errors';
 import { addPage, changePage, listPages, removePage } from './pages';
-import { createTicket } from './passes';
-import { TICKET_IN_ADDRESS } from './private';
+import { createTicket, TICKET_IN_ADDRESS } from './passes';
 
 const tags = ['Render'];
 const page = described<RenderPage>('The page as it is now');

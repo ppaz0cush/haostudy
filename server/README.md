@@ -101,6 +101,7 @@ the browser <address>/<link>?haostudy-ticket=…  ──► private.ts takes it 
 ```
 
 - **Everything about who gets a private page is in `private.ts`** and its answer for everybody else is null, which becomes `nothingHere`. It looks at how the browser asks, because a script of another page sends the pass along as well.
+- **It comes with a script in front** (`memory.ts`), which is [src/page-script](../src/page-script/README.md), and with what the page remembers. The script saves to `/.memory` at the same address, with a token that opens nothing. What is stored in `render_memory` only means something to that script.
 - **Nothing makes a page public but `isPublic: true`** in a change from the user. `addPage` cannot, and no other change does.
 
 - **HTML is never sent as a page from the address of the app.** It could do there whatever the user can. The app gets it like every other file, as something to download.

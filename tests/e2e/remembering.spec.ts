@@ -1,0 +1,442 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { build } from 'vite';
+import { expect, test } from './fixtures';
+import { cookieNameAt } from './server';
+
+/** Private pages of Render that remember what he ticks and writes. The roadmaps in `roadmaps` are written as ChatGPT writes them, each in another way. */
+
+const read = (name: string) =>
+  readFileSync(new URL(`roadmaps/${name}.html`, import.meta.url), 'utf8');
+
+/** React for the page that asks a CDN for it. Here, nothing comes from the internet. */
+let react: string;
+test.beforeAll(async () => {
+  const entry = fileURLToPath(new URL('roadmaps/react-from-a-cdn.ts', import.meta.url));
+  const built = await build({
+    configFile: false,
+    logLevel: 'error',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: { write: false, lib: { entry, formats: ['iife'], name: 'cdn' } },
+  });
+  react = (built as { output: { code: string }[] }[])[0]!.output[0]!.code;
+});
+const withReact = (context: BrowserContext) =>
+  context.route('https://unpkg.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: route.request().url().includes('react-dom') ? react : '',
+    }),
+  );
+
+async function dropFile(page: Page, name: string, html: string): Promise<void> {
+  await page.evaluate(
+    ([file, text]) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([text!], file!));
+      document.body.dispatchEvent(
+        new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }),
+      );
+    },
+    [name, html],
+  );
+}
+async function add(page: Page, name: string, html = read(name)): Promise<void> {
+  await page.goto('/render');
+  await expect(page.getByText('No pages yet')).toBeVisible();
+  await dropFile(page, `${name}.html`, html);
+  await expect(page.getByRole('row')).toHaveCount(2);
+}
+async function replace(page: Page, name: string, html: string): Promise<void> {
+  await dropFile(page, `${name}.html`, html);
+  await page
+    .getByRole('dialog', { name: 'There is a page with this link' })
+    .getByRole('button', { name: 'Replace' })
+    .click();
+  await expect(page.getByRole('dialog', { name: /^Replaced/ })).toBeVisible();
+}
+
+/** Opens it from HaoStudy, as he does. What goes wrong in it fails the test. */
+async function open(context: BrowserContext, baseURL: string, name: string): Promise<Page> {
+  const page = await context.newPage();
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+  await page.goto(`${baseURL}/render#open=${name}`);
+  await page.waitForURL(/^http:\/\/render\.localhost/);
+  return page;
+}
+/** Another computer of his. */
+async function onAnotherComputer(browser: Browser, context: BrowserContext, baseURL: string) {
+  const other = await browser.newContext();
+  const cookies = await context.cookies(baseURL);
+  const session = cookies.find(({ name }) => name === cookieNameAt(baseURL))!;
+  await other.addCookies([{ name: session.name, value: session.value, url: baseURL }]);
+  return other;
+}
+/** Until the server has it. The page says nothing when everything is well. */
+const untilSaved = (page: Page, act: () => Promise<unknown>): Promise<unknown> =>
+  Promise.all([
+    page.waitForResponse(
+      (answer) => answer.ok() && Boolean(answer.request().postData()?.includes('"changes"')),
+    ),
+    act(),
+  ]);
+const ticked = (page: Page): Promise<string[]> =>
+  page
+    .locator('input:checked')
+    .evaluateAll((boxes: HTMLInputElement[]) =>
+      boxes.map((box) =>
+        (box.labels![0] ?? box.parentElement!).textContent.replace(/\s+/g, ' ').trim(),
+      ),
+    );
+
+interface Roadmap {
+  name: string;
+  about: string;
+  act: (page: Page) => Promise<unknown>;
+  /** What has to be there after that, each time that it is opened. */
+  check: (page: Page) => Promise<unknown>;
+  /** What ChatGPT gives him when he asks for more: with other numbers in it. */
+  longer: (html: string) => string;
+  checkLonger: (page: Page) => Promise<unknown>;
+}
+
+const swap = (html: string, ...pairs: [from: string, to: string][]): string => {
+  for (const [from] of pairs) expect(html).toContain(from);
+  return pairs.reduce((text, [from, to]) => text.replaceAll(from, to), html);
+};
+
+const ROADMAPS: readonly Roadmap[] = [
+  {
+    name: 'plain',
+    about: 'check boxes and fields in the HTML, and no script',
+    act: async (page) => {
+      await page.getByLabel('Producers and acks').check();
+      await page.getByRole('listitem').filter({ hasText: 'Rebalancing' }).getByRole('checkbox').check(); // prettier-ignore
+      await page
+        .getByRole('listitem')
+        .filter({ hasText: 'Docker' })
+        .getByRole('checkbox')
+        .uncheck();
+      await page.getByLabel('Very').check();
+      await page.getByLabel('Hours a week').selectOption('10');
+      await page.locator('#secret').fill('hunter2');
+      await page.locator('#notes').fill('acks=all 🎯\nĐã hiểu');
+    },
+    check: async (page) => {
+      const expected = ['Producers and acks', 'Rebalancing & static membership', 'Very'];
+      await expect.poll(() => ticked(page)).toEqual(expected);
+      await expect(page.getByLabel('Hours a week')).toHaveValue('10');
+      await expect(page.locator('#notes')).toHaveValue('acks=all 🎯\nĐã hiểu');
+    },
+    longer: (html) =>
+      swap(
+        html,
+        ['id="step3"', 'id="step4"'],
+        ['id="step2"', 'id="step3"'],
+        ['id="step1" />', 'id="step1" /> Why a log and not a queue</label>\n<label><input type="checkbox" id="step2" />'],
+        ['Phase 2: In depth', 'Phase 2: Advanced Kafka'],
+        ['<option value="10">', '<option value="7">7</option><option value="10">'],
+        ['id="notes"', 'id="my-notes" name="notes"'],
+      ), // prettier-ignore
+    checkLonger: async (page) => {
+      const expected = ['Producers and acks', 'Rebalancing & static membership', 'Very'];
+      await expect.poll(() => ticked(page)).toEqual(expected);
+      await expect(page.getByLabel('Hours a week')).toHaveValue('10');
+      await expect(page.locator('#my-notes')).toHaveValue('acks=all 🎯\nĐã hiểu');
+    },
+  },
+  {
+    name: 'drawn',
+    about: 'drawn by a script from a list, one week at a time, and anew with each click',
+    act: async (page) => {
+      await page.getByLabel('Cache-aside, TTL').check();
+      await page.getByRole('button', { name: 'Tuần 2' }).click();
+      await page.getByLabel('Redis Cluster').check();
+      await expect(page.getByText('Hoàn thành 2/5')).toBeVisible();
+      await page.getByRole('button', { name: 'Tuần 1' }).click();
+    },
+    check: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Cache-aside, TTL']);
+      await page.getByRole('button', { name: 'Tuần 2' }).click();
+      await expect.poll(() => ticked(page)).toEqual(['Redis Cluster']);
+      await expect(page.getByText('Hoàn thành 2/5')).toBeVisible();
+      await page.getByRole('button', { name: 'Tuần 1' }).click();
+      await expect.poll(() => ticked(page)).toEqual(['Cache-aside, TTL']);
+    },
+    longer: (html) =>
+      swap(
+        html,
+        ["'w1-3'", "'w1-4'"],
+        ["'w1-2'", "'w1-3'"],
+        ["{ id: 'w1-1'", "{ id: 'w1-1', text: 'Cài đặt Redis' },\n      { id: 'w1-2'"],
+      ),
+    checkLonger: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Cache-aside, TTL']);
+      await page.getByRole('button', { name: 'Tuần 2' }).click();
+      await expect.poll(() => ticked(page)).toEqual(['Redis Cluster']);
+      await expect(page.getByText('Hoàn thành 2/6')).toBeVisible();
+      await page.getByRole('button', { name: 'Tuần 1' }).click();
+    },
+  },
+  {
+    name: 'stored',
+    about: 'with a localStorage of its own',
+    act: async (page) => {
+      await page.getByLabel('Concurrency').check();
+      await page.getByLabel('Caching').check();
+      await page.getByLabel('Notes').fill('CAP');
+      await page.getByRole('button', { name: 'Toggle theme' }).click();
+    },
+    check: async (page) => {
+      await expect(page.locator('#percent')).toHaveText('33%');
+      expect(await ticked(page)).toEqual(['Concurrency', 'Caching']);
+      await expect(page.getByLabel('Notes')).toHaveValue('CAP');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    },
+    // The new version starts with a place of its own, and would know nothing any more.
+    longer: (html) =>
+      swap(
+        html,
+        ['backend-roadmap-v1', 'backend-roadmap-v2'],
+        ["'Collections',", "'Generics', 'Collections',"],
+      ),
+    checkLonger: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Concurrency', 'Caching']);
+      await expect(page.locator('#percent')).toHaveText('29%');
+      await expect(page.getByLabel('Notes')).toHaveValue('CAP');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    },
+  },
+  {
+    name: 'progress',
+    about: 'with a progress bar that waits for clicks',
+    act: async (page) => {
+      await page.getByLabel('Pods and Deployments').check();
+      await page.getByLabel('Probes').check();
+    },
+    check: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Pods and Deployments', 'Probes']);
+      await expect(page.locator('#count')).toHaveText('2');
+      await expect(page.locator('#fill')).toHaveAttribute('style', 'width: 50%;');
+    },
+    longer: (html) =>
+      swap(
+        html,
+        ['<h3>Week 2</h3>', '<h3>Week 2</h3>\n<label><input type="checkbox" class="task"> Jobs</label>'],
+        ['<h3>Week 1</h3>', '<h3>Week 0</h3>\n<label><input type="checkbox" class="task"> Containers</label>\n<h3>Week 1</h3>'],
+      ), // prettier-ignore
+    checkLonger: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Pods and Deployments', 'Probes']);
+      await expect(page.locator('#count')).toHaveText('2');
+    },
+  },
+  {
+    name: 'react',
+    about: 'with React from a CDN',
+    act: async (page) => {
+      await page.getByLabel('Transactions').check();
+      await page.getByLabel('My goal').fill('Senior 🎯');
+      await page.getByLabel('Level').selectOption('senior');
+    },
+    check: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Transactions']);
+      await expect(page.locator('#count')).toHaveText('1 / 3 completed');
+      await expect(page.locator('#goal')).toHaveText('Goal: Senior 🎯');
+      await expect(page.locator('#level')).toHaveText('senior');
+    },
+    longer: (html) => swap(html, ["['Spring Boot basics'", "['Java 21', 'Spring Boot basics'"]),
+    checkLonger: async (page) => {
+      await expect.poll(() => ticked(page)).toEqual(['Transactions']);
+      await expect(page.locator('#count')).toHaveText('1 / 4 completed');
+      await expect(page.locator('#goal')).toHaveText('Goal: Senior 🎯');
+    },
+  },
+];
+
+for (const { name, about, act, check, longer, checkLonger } of ROADMAPS) {
+  test(`a roadmap remembers ${about}`, async ({ page, context, browser, baseURL, server }) => {
+    await withReact(context);
+    await add(page, name);
+    const roadmap = await open(context, baseURL!, name);
+    await act(roadmap);
+    await check(roadmap);
+    await expect.poll(async () => JSON.stringify(await memoryOf(server))).not.toBe('{}');
+    await roadmap.waitForTimeout(1_000);
+    await roadmap.reload();
+    await check(roadmap);
+
+    const other = await onAnotherComputer(browser, context, baseURL!);
+    await withReact(other);
+    const there = await open(other, baseURL!, name);
+    await check(there);
+    // Passwords are never remembered.
+    expect(JSON.stringify(await memoryOf(server))).not.toContain('hunter2');
+    expect(await there.locator('#secret').count()).toBe(name === 'plain' ? 1 : 0);
+    if (name === 'plain') await expect(there.locator('#secret')).toHaveValue('');
+
+    await replace(page, name, longer(read(name)));
+    await roadmap.reload();
+    await checkLonger(roadmap);
+    // It goes on from there.
+    const box = roadmap.getByRole('checkbox', { checked: false }).first();
+    await untilSaved(roadmap, () => box.click());
+    const now = await ticked(roadmap);
+    await roadmap.reload();
+    await expect.poll(() => ticked(roadmap)).toEqual(now);
+    await other.close();
+  });
+}
+
+async function memoryOf({
+  db,
+}: {
+  db: { prepare: (sql: string) => { all: () => Promise<{ results: Record<string, unknown>[] }> } };
+}) {
+  const { results } = await db.prepare('SELECT texts FROM render_memory').all();
+  return JSON.parse(String(results[0]?.texts ?? '{}')) as Record<string, string>;
+}
+
+test('a page that resets itself is empty after that, whether it keeps something itself or not', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await add(page, 'progress');
+  const progress = await open(context, baseURL!, 'progress');
+  const said: string[] = [];
+  progress.on('dialog', (dialog) => {
+    said.push(dialog.message());
+    void dialog.accept();
+  });
+  for (const box of await progress.getByRole('checkbox').all()) await box.check();
+  expect(said).toEqual(['🎉 Congratulations, you finished!']);
+  await progress.waitForTimeout(1_000);
+  await progress.reload();
+  await expect(progress.locator('#count')).toHaveText('4');
+  // Not once more each time that he opens it.
+  expect(said).toHaveLength(1);
+  await untilSaved(progress, () => progress.getByRole('button', { name: 'Reset' }).click());
+  await progress.reload();
+  await progress.waitForTimeout(500);
+  expect(await ticked(progress)).toEqual([]);
+
+  await dropFile(page, 'stored.html', read('stored'));
+  await expect(page.getByRole('row')).toHaveCount(3);
+  const stored = await open(context, baseURL!, 'stored');
+  stored.on('dialog', (dialog) => void dialog.accept());
+  await untilSaved(stored, () => stored.getByLabel('Caching').check());
+  await stored.waitForTimeout(600);
+  // It takes away what it has kept, and loads itself again at once.
+  await Promise.all([
+    stored.waitForEvent('load'),
+    stored.getByRole('button', { name: 'Reset progress' }).click(),
+  ]);
+  await stored.waitForTimeout(500);
+  expect(await ticked(stored)).toEqual([]);
+  await stored.reload();
+  await stored.waitForTimeout(500);
+  expect(await ticked(stored)).toEqual([]);
+});
+
+test('a tab that is closed right after a click has saved it', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await add(page, 'stored');
+  for (const label of ['Concurrency', 'Caching']) {
+    const roadmap = await open(context, baseURL!, 'stored');
+    await roadmap.getByLabel(label).check();
+    await roadmap.close();
+  }
+  await expect
+    .poll(async () => {
+      const roadmap = await open(context, baseURL!, 'stored');
+      const now = await ticked(roadmap);
+      await roadmap.close();
+      return now;
+    })
+    .toEqual(['Concurrency', 'Caching']);
+});
+
+test.describe('without a connection', () => {
+  test.use({ allowErrors: /ERR_INTERNET_DISCONNECTED/ });
+
+  test('it says so quietly, tries again, and nothing is lost', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // Nobody can look into it otherwise, and no page can.
+    await context.addInitScript(() => {
+      const { attachShadow } = Element.prototype;
+      Element.prototype.attachShadow = function (init) {
+        return attachShadow.call(this, { ...init, mode: 'open' });
+      };
+    });
+    await add(page, 'stored');
+    const roadmap = await open(context, baseURL!, 'stored');
+    const notice = roadmap.getByRole('status');
+    await context.setOffline(true);
+    await roadmap.getByLabel('Concurrency').check();
+    await expect(notice).toHaveText('Not saved yet. Trying again…');
+    await expect(notice).toBeInViewport();
+    // Whatever the page does with itself.
+    await roadmap.evaluate(() => {
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<style>body, div, haostudy-notice { display: none !important; }</style>',
+      );
+      document.body.innerHTML = '';
+    });
+    await expect(notice).toBeVisible();
+    await context.setOffline(false);
+    await expect(notice).toHaveCount(0);
+    await roadmap.reload();
+    expect(await ticked(roadmap)).toEqual(['Concurrency']);
+  });
+
+  test('a page that is not his any more says that, instead of losing what he ticks in silence', async ({
+    page,
+    context,
+    baseURL,
+    server,
+  }) => {
+    await context.addInitScript(() => {
+      const { attachShadow } = Element.prototype;
+      Element.prototype.attachShadow = function (init) {
+        return attachShadow.call(this, { ...init, mode: 'open' });
+      };
+    });
+    await add(page, 'stored');
+    const roadmap = await open(context, baseURL!, 'stored');
+    await server.db.prepare('DELETE FROM render_passes').run();
+    await roadmap.getByLabel('Caching').check();
+    await expect(roadmap.getByRole('status')).toContainText('Open this page again in HaoStudy');
+  });
+});
+
+test('two computers do not take away from each other what was ticked, and see it in the end', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await add(page, 'stored');
+  const other = await onAnotherComputer(browser, context, baseURL!);
+  const [here, there] = [
+    await open(context, baseURL!, 'stored'),
+    await open(other, baseURL!, 'stored'),
+  ];
+  await untilSaved(there, () => there.getByLabel('Caching').check());
+  // This one has been open all the time, and its page knows nothing of that.
+  await here.getByLabel('Concurrency').check();
+  await expect.poll(() => ticked(here), { timeout: 15_000 }).toEqual(['Concurrency', 'Caching']);
+  await there.reload();
+  expect(await ticked(there)).toEqual(['Concurrency', 'Caching']);
+  await other.close();
+});

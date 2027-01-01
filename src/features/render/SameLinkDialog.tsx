@@ -9,12 +9,13 @@ export function SameLinkDialog() {
   if (!question) return null;
   const { taken, isAboutAll, answer } = question;
   const isOne = taken.length === 1;
+  const isPublic = taken.some((page) => page.isPublic);
   return (
     <Dialog
       open
       onOpenChange={() => answer('leave-out')}
       title={isOne ? 'There is a page with this link' : `${taken.length} links are taken`}
-      description={`Replace ${isOne ? 'it' : 'them'}, and ${isOne ? 'its link shows' : 'their links show'} the new HTML. What is there now is gone for good.`}
+      description={`Replace ${isOne ? 'it' : 'them'}, and ${isOne ? 'its link shows' : 'their links show'} the new HTML${isPublic ? `, which everybody can see then who has ${isOne ? 'it' : 'the link of one that is public'}` : ''}. What is there now is gone for good.`}
       footer={
         <>
           <Button onClick={() => answer('leave-out')}>

@@ -8,7 +8,7 @@ import { readMigrationFiles, type MigrationFile } from './try-migrations.ts';
 
 /**
  * Prepares a new, empty database for the website: applies the migrations of this folder to it, and takes over the password and the
- * pages of Render from the database that is in use, with which of them are public. Nothing else, and it changes nothing in the one in use. It can be
+ * pages of Render from the database that is in use, with which of them are public and what the others remember. Nothing else, and it changes nothing in the one in use. It can be
  * stopped and run again at any time, and says again whether both are the same. When to do that: docs/deployment.md, "A new database".
  *
  *   node tools/release/new-database.ts <id of the new database>
@@ -26,6 +26,12 @@ const TAKEN = [
     table: 'render_pages',
     what: 'The pages of Render',
     condition: 'sha256 IN (SELECT sha256 FROM files)',
+  },
+  {
+    table: 'render_memory',
+    what: 'What he has ticked and written in private pages of Render',
+    condition:
+      'page_id IN (SELECT id FROM render_pages WHERE sha256 IN (SELECT sha256 FROM files))',
   },
 ] as const;
 /** The server never lets that happen, and nobody could open such a page. */
@@ -79,9 +85,13 @@ export async function prepareDatabase({ from, to, migrations, tell: say }: Prepa
   await to.applyMigrations();
   await requireTables(to, migrations);
   say(`Tables: as ${migrations.map(({ name }) => name).join(', ')} makes them.`);
+  const tables = new Set((await from.readSchema()).map(({ name }) => name));
   for (const one of TAKEN) {
     const { table, what } = one;
-    const rows = await from.readRows(table, 'condition' in one ? one.condition : undefined);
+    // The one in use can be from a time before there was this table.
+    const rows = tables.has(table)
+      ? await from.readRows(table, 'condition' in one ? one.condition : undefined)
+      : [];
     await to.addRows(table, rows);
     if (!isDeepStrictEqual(await to.readRows(table), rows)) {
       throw new Error(

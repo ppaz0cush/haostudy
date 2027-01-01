@@ -121,7 +121,9 @@ function announceReplaced(pages: readonly RenderPage[]): void {
   toast({
     id: 'replaced',
     title: `Replaced ${others.length > 0 ? plural(pages.length, 'page') : `“${page.title}”`}`,
-    description: 'The link is the same as before.',
+    description: pages.some(({ isPublic }) => isPublic)
+      ? 'The link is the same as before, and everybody who has it can see this.'
+      : 'The link is the same as before.',
   });
 }
 
@@ -180,7 +182,7 @@ export async function replaceWith(page: RenderPage, file: File): Promise<void> {
   }
   const isSure = await confirm({
     title: `Replace the HTML of “${page.title}”?`,
-    description: `${page.isPublic ? 'Everybody who has the link sees' : 'Its link shows'} “${file.name}” then. What is there now is gone for good.`,
+    description: `${page.isPublic ? 'Everybody who has the link sees' : 'Its link shows'} “${file.name}” then. What is there now is gone for good. What you have ticked there stays.`,
     confirmLabel: 'Replace',
     danger: true,
   });

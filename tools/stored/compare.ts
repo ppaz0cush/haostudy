@@ -48,7 +48,7 @@ const BOOKKEEPING = [
   'settings',
 ];
 /** They belong to no workspace, so what the settings download does not have them. */
-const BESIDE_WORKSPACES = ['render_pages'];
+const BESIDE_WORKSPACES = ['render_pages', 'render_memory'];
 const BOOKKEEPING_COLUMNS = ['workspace_id', 'revision', 'written_by'];
 
 /** Whose present data both have. */

@@ -18,7 +18,13 @@ export async function sendPage({
   if (!sha256) return null;
   const etag = `"${sha256}"`;
   // The browser keeps the page, and asks each time whether it is still the same.
-  const headers = { ...PUBLIC_HEADERS, 'Cache-Control': 'no-cache', ETag: etag };
+  const headers = {
+    ...PUBLIC_HEADERS,
+    'Cache-Control': 'no-cache',
+    ETag: etag,
+    // Once he has made it private, a script of another page at this address must not find it in the browser.
+    Vary: 'Sec-Fetch-Dest',
+  };
   // Cloudflare puts "W/" in front of it when it has compressed the page.
   if (request.headers.get('If-None-Match')?.includes(etag)) {
     return new Response(null, { status: 304, headers });

@@ -171,6 +171,13 @@ describe('whether a page is public', () => {
     expect([await seen('/kafka'), await seen('/ack')]).toEqual(['new', 404]);
   });
 
+  it('is not decided by a change that was refused', async () => {
+    const { id } = await addPrivate();
+    const refused = await change(id, { sha256: 'a'.repeat(64), isPublic: true });
+    expect(refused.error?.code).toBe('inconsistent');
+    expect(await seen('/kafka')).toBe(404);
+  });
+
   it('ends with the page: another one that gets its link is private', async () => {
     const { id } = await add();
     await user.ask('DELETE', `/render/pages/${id}`);
@@ -218,7 +225,7 @@ describe('a private page', () => {
     const pass = { Cookie: cookie.split(';')[0]! };
     for (let time = 0; time < 2; time++) {
       const page = await open('/kafka?from=notes', pass);
-      expect(await page.text()).toBe(HTML);
+      expect(withoutScript(await page.text())).toBe(HTML);
       expect(Object.fromEntries(page.headers)).toMatchObject({
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
@@ -322,6 +329,34 @@ describe('a private page', () => {
     expect(unknown.error?.code).toBe('not_found');
   });
 
+  it('opens also when a page at this address has set cookies of the same name, and when nothing can be written', async () => {
+    await addPrivate();
+    const { Cookie } = await passFor();
+    expect((await open('/kafka', { Cookie: `__Secure-page=x; ${Cookie}` })).status).toBe(200);
+    await age(2);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const full = {
+      prepare: (sql: string) =>
+        sql.startsWith('UPDATE') ? expect.unreachable() : env.DB.prepare(sql),
+    } as unknown as D1Database;
+    const request = new Request('https://render.example/kafka', { headers: { ...OPENED, Cookie } });
+    expect((await sendPublic(request, { ...env, DB: full })).status).toBe(200);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('is found by the name of its file as well: whatever is there, the browser goes to the real address', async () => {
+    await addPrivate();
+    const pass = await passFor();
+    for (const [path, better] of [
+      ['/kafka.html?a=1', '/kafka?a=1'],
+      ['/Kafka.HTM', '/kafka'],
+      ['/none.html', '/none'],
+    ] as const) {
+      const answer = await visit(path, { headers: { ...OPENED, ...pass }, redirect: 'manual' });
+      expect([answer.status, answer.headers.get('Location')], path).toEqual([302, better]);
+    }
+  });
+
   it('gives a ticket to nobody but him, in the app', async () => {
     const program = await startProgram();
     user = await signedInClient();
@@ -361,7 +396,11 @@ describe('a private page', () => {
           ...env,
           DB: db,
         });
-        return [answer.status, [...answer.headers], await answer.text(), asked];
+        const headers = [...answer.headers].map(([name, value]) => [
+          name,
+          value.replace(path.split(/[./]/)[1]!, 'asked'),
+        ]);
+        return [answer.status, headers, await answer.text(), asked];
       };
       for (const [suffix, more] of [
         ['', ''],
@@ -369,7 +408,8 @@ describe('a private page', () => {
         ['', '/x'],
       ] as const) {
         const expected = await answerTo(`/no-such-page${suffix}${more}`);
-        expect(expected[0]).toBe(404);
+        // With another name, the browser goes on, whatever is there.
+        expect(expected[0]).toBe(suffix && init.method !== 'POST' ? 302 : 404);
         for (const link of ['kafka', 'archived', 'once-public']) {
           expect(await answerTo(`/${link}${suffix}${more}`), link).toEqual(expected);
         }
@@ -398,6 +438,189 @@ describe('a private page', () => {
     }
   });
 });
+
+describe('what a private page remembers', () => {
+  const OPENED = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  interface Given {
+    token: string;
+    version: number;
+    texts: Record<string, string>;
+    html: string;
+  }
+  let pass: string;
+  /** Opens it again and again, as the browser does. */
+  const openPage = async (path = '/kafka') => {
+    const html = await (await visit(path, { headers: { ...OPENED, Cookie: pass } })).text();
+    const [, given = ''] = /<script data-given="([^"]*)">/.exec(html)!;
+    return {
+      html,
+      given: JSON.parse(given.replaceAll('&quot;', '"').replaceAll('&amp;', '&')) as Given,
+    };
+  };
+  const openFirst = async (link = 'kafka') => {
+    const { url } = await user.ask<{ url: string }>('POST', '/render/open', { link });
+    const { pathname, search } = new URL(url);
+    const answer = await visit(pathname + search, { headers: OPENED, redirect: 'manual' });
+    pass = answer.headers.get('Set-Cookie')!.split(';')[0]!;
+    return openPage(`/${link}`);
+  };
+  /** As the script in the page does. */
+  const send = async (content: object) => {
+    const answer = await visit('/.memory', { method: 'POST', body: JSON.stringify(content) });
+    expect(answer.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    return { status: answer.status, ...(await answer.json<Partial<Given>>()) };
+  };
+  const stored = async () => (await openPage()).given.texts;
+
+  it('is there the next time, and takes in what each computer adds', async () => {
+    await addPrivate();
+    const { given } = await openFirst();
+    expect(given).toMatchObject({ version: 0, texts: {}, html: (await store(HTML)).slice(0, 8) });
+    const { token } = given;
+    // Somebody has to be able to write anything there.
+    const changes = {
+      'l:a': '{"x":"</script> & \\"🎯\\""}',
+      'f:box\nđã học': 'true',
+      'l:__proto__': 'own',
+    };
+    expect(await send({ token, version: 0, changes })).toEqual({ status: 200, version: 1 });
+    expect(await stored()).toEqual(changes);
+
+    // Another computer knows nothing of that.
+    const other = { token, version: 0, changes: { 'l:b': '2' } };
+    expect(await send(other)).toEqual({ status: 409, version: 1, texts: changes });
+    expect(await send({ ...other, version: 1 })).toEqual({ status: 200, version: 2 });
+    expect(await send({ token, version: 2 })).toEqual({ status: 200, version: 2 });
+    expect(await send({ token, version: 1 })).toMatchObject({
+      status: 200,
+      version: 2,
+      texts: { 'l:b': '2' },
+    });
+    // When it is closed, it cannot ask again.
+    const last = { token, version: 0, changes: { 'l:a': null, 'l:c': '3' }, isLast: true };
+    expect(await send(last)).toEqual({ status: 200, version: 3 });
+    const { 'l:a': _, ...rest } = changes;
+    expect(await stored()).toEqual({ ...rest, 'l:b': '2', 'l:c': '3' });
+  });
+
+  it('stays when the HTML is replaced, renamed, archived or public for a while, and goes with the page', async () => {
+    const { id, sha256 } = await addPrivate();
+    const { given } = await openFirst();
+    const { token } = given;
+    await send({ token, version: 0, changes: { 'l:a': '1' } });
+    for (const changes of [
+      { title: 'ACK' },
+      { isArchived: true },
+      { sha256: await store('<!doctype html><p>longer') },
+      { isPublic: true },
+    ]) {
+      await change(id, changes);
+    }
+    // Nobody else gets anything of it, and nothing runs there that is not in the HTML.
+    expect(await seen('/kafka')).toBe('<!doctype html><p>longer');
+    await change(id, { isPublic: false });
+    const now = await openPage();
+    expect(now.given).toMatchObject({ version: 1, texts: { 'l:a': '1' } });
+    expect(now.given.html).not.toBe(given.html);
+    expect(withoutScript(now.html)).toBe('<!doctype html><p>longer');
+    // The stored HTML has nothing of it.
+    expect(await (await user.send('GET', `/backup/files/${sha256}`)).text()).toBe(HTML);
+
+    await user.ask('DELETE', `/render/pages/${id}`);
+    expect(await send({ token, version: 1, changes: { 'l:a': '2' } })).toEqual({ status: 404 });
+    const left = await env.DB.prepare('SELECT count(*) AS count FROM render_memory').first('count');
+    expect(left).toBe(0);
+  });
+
+  it('belongs to one page, and opens with nothing but the token of its script', async () => {
+    await addPrivate();
+    await addPrivate({ link: 'salary', html: 'secret' });
+    const { given } = await openFirst('salary');
+    await send({ token: given.token, version: 0, changes: { 'l:a': 'mine' } });
+    const kafka = await openFirst('kafka');
+    expect(kafka.given.texts).toEqual({});
+    expect(kafka.given.token).not.toBe(given.token);
+    // Whoever has the token cannot open the page with it: a script of the page knows it.
+    const cookie = { Cookie: `__Secure-page=${kafka.given.token}` };
+    expect((await visit('/kafka', { headers: { ...OPENED, ...cookie } })).status).toBe(404);
+    for (const token of ['', 'x', pass.split('=')[1]!]) {
+      expect(await send({ token, version: 0, changes: { 'l:a': '1' } })).toEqual({ status: 404 });
+    }
+    for (const body of [
+      '',
+      'null',
+      '[]',
+      '{"token":1}',
+      JSON.stringify({ token: given.token, version: 1, changes: { a: 1 } }),
+    ]) {
+      expect((await visit('/.memory', { method: 'POST', body })).status, body).toBe(404);
+    }
+    expect((await visit('/.memory')).status).toBe(404);
+    await user.ask('POST', '/account/sign-out');
+    expect(await send({ token: given.token, version: 1 })).toEqual({ status: 404 });
+  });
+
+  it('has room for 200,000 letters, and keeps what is there when it is more', async () => {
+    await addPrivate();
+    const { token } = (await openFirst()).given;
+    const long = 'đ'.repeat(150_000);
+    expect(await send({ token, version: 0, changes: { 'l:a': long } })).toMatchObject({
+      status: 200,
+    });
+    expect(await send({ token, version: 1, changes: { 'l:b': long } })).toEqual({ status: 413 });
+    expect(await send({ token, version: 1, changes: { 'l:b': 'x'.repeat(900_000) } })).toEqual({
+      status: 413,
+    });
+    expect(Object.keys(await stored())).toEqual(['l:a']);
+    expect(await send({ token, version: 1, changes: { 'l:a': null, 'l:b': long } })).toMatchObject({
+      status: 200,
+    });
+    expect(Object.keys(await stored())).toEqual(['l:b']);
+  });
+
+  it.each([
+    ['after the doctype', '<!DOCTYPE html>', '\n<html>…</html>'],
+    [
+      'also with comments and an empty line in front',
+      '\n<!-- a --> <!-- <!doctype x> -->\n<!doctype html>',
+      '<title>x</title>',
+    ],
+    ['at the beginning when there is none', '', '<!-- a --><html><p>x</p></html>'],
+    ['behind the mark for the order of bytes', '\uFEFF<!doctype html>', '<p>đ'],
+    ['in an empty page', '', ''],
+    ['in a large one', '<!doctype html>', `<p>${'Tiếng Việt 🎯 '.repeat(20_000)}`],
+    ['quickly, whatever stands in front', '', '<!--a-->'.repeat(5_000)],
+  ])('the script stands %s, and nothing else is different', async (_, before, after) => {
+    if (before + after === '') return;
+    await addPrivate({ html: before + after });
+    const { html } = await openFirst();
+    // Reading a body as text takes that mark away.
+    expect(html.startsWith(`${before.replace('\uFEFF', '')}<script data-given=`)).toBe(true);
+    expect(withoutScript(html)).toBe((before + after).replace('\uFEFF', ''));
+  });
+
+  it('is saved with few rows, and needs no more than one look to open the page', async () => {
+    await addPrivate();
+    const { token } = (await openFirst()).given;
+    const work = async (path: string, init: RequestInit) => {
+      const { asked, db } = watched();
+      const request = new Request(`https://render.example${path}`, init);
+      expect((await sendPublic(request, { ...env, DB: db })).status).toBe(200);
+      return (asked as [string, number, number][]).map(([, read, written]) => [read, written]);
+    };
+    const body = JSON.stringify({ token, version: 0, changes: { 'l:a': '1' } });
+    const saving = await work('/.memory', { method: 'POST', body });
+    expect(saving).toHaveLength(2);
+    expect(saving.flat().reduce((sum, count) => sum + count)).toBeLessThan(12);
+    const opening = await work('/kafka', { headers: { ...OPENED, Cookie: pass } });
+    expect(opening).toHaveLength(2);
+    expect(opening.flat().reduce((sum, count) => sum + count)).toBeLessThan(12);
+  });
+});
+
+/** The HTML as it was stored, of a page that came with our script. */
+const withoutScript = (html: string): string =>
+  html.replace(/<script data-given="[^"]*">.*?<\/script>/s, '');
 
 /** A database that notes what it is asked, and how much it has to read for that. */
 function watched() {
@@ -429,6 +652,8 @@ describe('everybody', () => {
       'cache-control': 'no-cache',
       'x-robots-tag': 'noindex, nofollow',
       'x-content-type-options': 'nosniff',
+      // So that no script finds it in the browser once it is private.
+      vary: 'Sec-Fetch-Dest',
     });
     expect(response.headers.has('set-cookie')).toBe(false);
   });

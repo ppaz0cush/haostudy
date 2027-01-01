@@ -114,6 +114,7 @@ export async function startTestServer(
     db.prepare('DELETE FROM render_pages'),
     db.prepare('DELETE FROM public_links'),
     db.prepare('DELETE FROM render_passes'),
+    db.prepare('DELETE FROM render_memory'),
     db.prepare("UPDATE workspaces SET status = 'importing', kept_at = NULL"),
   ];
   /** The database would reach the limit of 500 MB after ninety tests. */

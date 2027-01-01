@@ -29,6 +29,7 @@ const CHECKSUMS = {
   '0003_other_names.sql': '743ef3aedaf119a4f2ce1d37464af834b2325d3343164668040ab878176ea49f',
   '0004_public_links.sql': '9271575a12cb1ae7888601917c69bc686e4aff0276d5e44576d55826cb7c08ab',
   '0005_private_pages.sql': '00e32e504265e01cba35cd929bd560265f474afb4494df50a156f6738e5534c7',
+  '0006_render_memory.sql': '36cf1f2fde0ca5239e58c656fb619418896ad42bb37ef9138529f7b47e23325a',
 };
 
 interface Column {

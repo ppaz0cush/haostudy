@@ -146,6 +146,21 @@ module.exports = {
         reachable: true,
       },
     },
+    {
+      name: 'page-script-is-alone',
+      comment:
+        'It goes into pages that are not the app, runs before everything else there, and has to be small.',
+      severity: 'error',
+      from: { path: '^src/page-script/', pathNot: '\\.test\\.tsx?$' },
+      to: { pathNot: '^src/page-script/' },
+    },
+    {
+      name: 'nobody-uses-the-page-script',
+      comment: 'The server gets it as a text, from `virtual:page-script`.',
+      severity: 'error',
+      from: { pathNot: '^src/page-script/' },
+      to: { path: '^src/page-script/' },
+    },
     ...featureRules,
     ...libraryRules,
   ],

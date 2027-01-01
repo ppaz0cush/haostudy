@@ -12,6 +12,8 @@ The tab Render: pages of HTML ([why](../../../docs/decisions/0020-render.md)). O
 | `AddPageDialog.tsx`, `LinkDialog.tsx` | Choosing or pasting HTML, and another link                                                     |
 | `use-dropped-files.ts`                | Files above the window                                                                         |
 
+What a private page remembers of what he ticks is none of this folder: [src/page-script](../../page-script/README.md).
+
 What is stored, and how a change is shown before the server has it: `src/data/render.ts`. The server: `server/render`.
 
 ## Rules

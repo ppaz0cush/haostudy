@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kafka Roadmap</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 800px;
+        margin: 40px auto;
+        padding: 0 20px;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      .card {
+        background: #1e293b;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      label {
+        display: block;
+        padding: 6px 0;
+      }
+      li {
+        list-style: none;
+        padding: 6px 0;
+      }
+      textarea {
+        width: 100%;
+        min-height: 80px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🚀 Kafka Roadmap</h1>
+
+    <div class="card">
+      <h2>Phase 1: Fundamentals</h2>
+      <label><input type="checkbox" id="step1" /> Topics, partitions and offsets</label>
+      <label><input type="checkbox" id="step2" /> Producers and acks</label>
+      <label><input type="checkbox" id="step3" /> Consumer groups</label>
+    </div>
+
+    <div class="card">
+      <h2>Phase 2: In depth</h2>
+      <ul>
+        <li><input type="checkbox" /> Rebalancing &amp; static membership</li>
+        <li><input type="checkbox" /> Exactly-once semantics</li>
+        <li><input type="checkbox" checked /> Install Docker</li>
+      </ul>
+      <p>
+        How sure am I?
+        <label><input type="radio" name="sure" value="low" /> Not yet</label>
+        <label><input type="radio" name="sure" value="high" /> Very</label>
+      </p>
+      <label
+        >Hours a week
+        <select id="hours">
+          <option value="2">2</option>
+          <option value="5">5</option>
+          <option value="10">10</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Notes</h2>
+      <textarea id="notes" placeholder="Write down what you have learned…"></textarea>
+      <label>Key of the test cluster <input type="password" id="secret" /></label>
+    </div>
+  </body>
+</html>

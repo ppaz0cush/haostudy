@@ -81,11 +81,16 @@ it('a page that is private stays private, and no concept is taken along', async 
   const before = createDatabase(migrations);
   fill(before.db);
   before.db.exec(`
-    INSERT INTO public_links VALUES ('redis', 'render', 'pag_1', NULL, '2026-12-29'), ('cpt_a', 'concept', 'cpt_a', 'wsp_1', '')`);
+    INSERT INTO public_links VALUES ('redis', 'render', 'pag_1', NULL, '2026-12-29'), ('cpt_a', 'concept', 'cpt_a', 'wsp_1', '');
+    INSERT INTO render_memory VALUES ('pag_2', '{"l:plan":"Đã học ''🎯''"}', 7, '2027-01-02');`);
   const after = createDatabase();
   await prepare(before, after);
   expect(publicIn(after.db)).toEqual([REDIS]);
   expect(pagesIn(after.db)).toHaveLength(2);
+  // With what he has ticked there.
+  const memoryIn = (db: DatabaseSync) => db.prepare('SELECT * FROM render_memory').all();
+  expect(memoryIn(after.db)).toEqual(memoryIn(before.db));
+  expect(memoryIn(after.db)).toMatchObject([{ page_id: 'pag_2', version: 7 }]);
 
   // Somebody has made the other one public in between, and the first attempt was not the last one.
   before.db.exec(

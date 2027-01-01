@@ -1,10 +1,8 @@
 import { readStoredFile } from '../files/files';
 import { notNow, PUBLIC_HEADERS } from '../public/notice';
 import type { PublicEnv } from '../public/types';
-import { findWithPass, takeTicket } from './passes';
-
-/** What the ticket is called in an address. No page would call something of its own like that. */
-export const TICKET_IN_ADDRESS = 'haostudy-ticket';
+import { withMemory } from './memory';
+import { findWithPass, scriptTokenOf, takeTicket, TICKET_IN_ADDRESS } from './passes';
 
 /**
  * Every page can run any script, and all of them are at one address. So a page that is private gets an origin of its own, which nobody else has: what is public, and every other private
@@ -30,12 +28,12 @@ function cookieName({ protocol, port }: URL): string {
   return port ? `page_${port}` : 'page';
 }
 
-function passIn(request: Request): string | undefined {
-  const name = cookieName(new URL(request.url));
-  for (const part of request.headers.get('Cookie')?.split('; ') ?? []) {
-    if (part.startsWith(`${name}=`)) return part.slice(name.length + 1);
-  }
-  return undefined;
+/** All of them: a page at this address can set others with this name, and would lock him out otherwise. Not more than a few, because each one is looked up. */
+function passesIn(request: Request): string[] {
+  const name = `${cookieName(new URL(request.url))}=`;
+  return (request.headers.get('Cookie')?.split('; ') ?? [])
+    .flatMap((part) => (part.startsWith(name) ? [part.slice(name.length)] : []))
+    .slice(0, 5);
 }
 
 /** Null when it is no ticket. Otherwise the browser goes on to the address without it, whether it was valid or not: there, it finds the page or nothing. */
@@ -47,7 +45,8 @@ export async function takeTicketIn(
   const url = new URL(request.url);
   const ticket = url.searchParams.get(TICKET_IN_ADDRESS);
   if (ticket === null || !isOpened(request)) return null;
-  const pass = await takeTicket(DB, link, ticket);
+  // When the database does not answer, the next request says so. Here, the ticket would stay in the address.
+  const pass = await takeTicket(DB, link, ticket).catch(() => null);
   url.searchParams.delete(TICKET_IN_ADDRESS);
   const headers = new Headers({
     ...PUBLIC_HEADERS,
@@ -72,13 +71,13 @@ export async function sendPrivatePage(
   { DB, FILES }: PublicEnv,
   link: string,
 ): Promise<Response | null> {
-  const pass = passIn(request);
-  if (!pass || !isOpened(request)) return null;
-  const page = await findWithPass(DB, link, pass);
+  const passes = isOpened(request) ? passesIn(request) : [];
+  const page = passes.length > 0 && (await findWithPass(DB, link, passes));
   if (!page) return null;
   const content = await readStoredFile(FILES, page.sha256);
   if (!content) return notNow(`${page.sha256} is not stored`);
-  return new Response(content.body, {
+  const token = await scriptTokenOf(page.pass);
+  return new Response(await withMemory(content.body, { ...page, token }), {
     // Never kept by the browser: another page at this address could read it there.
     headers: { ...PUBLIC_HEADERS, 'Cache-Control': 'no-store', 'Content-Security-Policy': ALONE },
   });

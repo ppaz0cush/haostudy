@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { build, type Plugin, type PluginOption } from 'vite';
 import { readBuild } from './tools/build-information.ts';
+import { pageScriptPlugin } from './tools/page-script.ts';
 import { ALIAS, yamlPlugin } from './tools/typescript.ts';
 import { defineConfig } from 'vitest/config';
 
@@ -140,6 +141,7 @@ export default defineConfig(async ({ mode }) => ({
   },
   plugins: [
     yamlPlugin(),
+    pageScriptPlugin(),
     readerPlugin(),
     // Runs the server in the runtime of Cloudflare. Tests start one of their own.
     !process.env.VITEST &&

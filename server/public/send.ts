@@ -1,16 +1,30 @@
 import { isPageLink } from '@/domain';
+import { answerMemory, MEMORY_PATH } from '../render/memory';
 import { sendPrivatePage, takeTicketIn } from '../render/private';
 import { kindOf } from './kinds';
 import { findPublic } from './links';
-import { nothingHere, notNow } from './notice';
+import { nothingHere, notNow, PUBLIC_HEADERS } from './notice';
 import type { PublicEnv } from './types';
 
-/** The link in an address, and what follows. Pages of Render can also lead to each other by the names of their files, such as "kafka-ack.html". */
-function readAddress(url: string): { link: string; rest: string[] } | null {
-  const [first = '', ...rest] = new URL(url).pathname.slice(1).split('/');
-  const link = first.toLowerCase().replace(/\.html?$/, '');
-  return isPageLink(link) ? { link, rest } : null;
+interface Address {
+  link: string;
+  rest: string[];
+  /** Where it is, when it was written in another way: pages of Render can lead to each other by the names of their files, such as "kafka-ack.html". */
+  better: string | null;
 }
+function readAddress(url: string): Address | null {
+  const { pathname, search } = new URL(url);
+  const [first = '', ...rest] = pathname.slice(1).split('/');
+  const link = first.toLowerCase().replace(/\.html?$/, '');
+  if (!isPageLink(link)) return null;
+  return { link, rest, better: link === first ? null : `/${[link, ...rest].join('/')}${search}` };
+}
+/** Whatever is there: nobody has looked yet. What opens a private page is only sent to the address that the page really has. */
+const goTo = (address: string): Response =>
+  new Response(null, {
+    status: 302,
+    headers: { ...PUBLIC_HEADERS, Location: address, 'Cache-Control': 'no-store' },
+  });
 
 /** The program that shows a page, with its fonts. Everybody can load it from the address of the app as well. */
 const PROGRAM = /^\/(assets|excalidraw\/fonts)\/[\w.@/-]+$/;
@@ -24,11 +38,15 @@ const PROGRAM = /^\/(assets|excalidraw\/fonts)\/[\w.@/-]+$/;
 export async function sendPublic(request: Request, env: PublicEnv): Promise<Response> {
   try {
     const { method, url } = request;
+    if (method === 'POST' && new URL(url).pathname === MEMORY_PATH) {
+      return await answerMemory(request, env.DB);
+    }
     if (!['GET', 'HEAD'].includes(method)) return nothingHere();
     if (PROGRAM.test(new URL(url).pathname)) return await sendProgram(request, env);
     const address = readAddress(url);
     if (!address) return nothingHere();
-    const { link, rest } = address;
+    const { link, rest, better } = address;
+    if (better) return goTo(better);
     const isPage = rest.length === 0;
     const onward = isPage && (await takeTicketIn(request, env, link));
     if (onward) return onward;
