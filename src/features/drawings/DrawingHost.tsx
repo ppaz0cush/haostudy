@@ -1,14 +1,6 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { NavigationType, useBlocker } from 'react-router';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { retryDrawing, useDrawing } from '@/data';
-import { MINDMAP_FORMAT, type Id } from '@/domain';
+import type { Id } from '@/domain';
 import { usePeek } from '@/navigation';
 import { reasonOf } from '@/shared/lib/format';
 import { InFrontContext, isEditable } from '@/shared/shortcuts';
@@ -18,9 +10,8 @@ import { EmptyState, Loading } from '@/shared/ui/feedback';
 import { DrawingCanvas } from './DrawingCanvas';
 import { DrawingHeader } from './DrawingHeader';
 import { closeDrawing, useOpenDrawing } from './drawing-session';
-import type { DrawingEngine, MapSupport } from './engine';
+import type { DrawingEngine } from './engine';
 import { loadEngine } from './engines';
-import { createNodeSupport } from './nodes/map-support';
 import { giveBack, reserve } from './reserve';
 import { useAddressedDrawing } from './use-addressed-drawing';
 
@@ -54,21 +45,19 @@ type Session =
   | { status: 'opening' }
   | { status: 'taken' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; engine: DrawingEngine; mapSupport: MapSupport | undefined };
+  | { status: 'ready'; engine: DrawingEngine };
 
 /** Reserves the drawing for this tab. Afterwards its picture is updated and it is given back. */
-function useSession(id: Id, format: string | null, pageOf: Id | null): Session {
+function useSession(id: Id, format: string | null): Session {
   const [session, setSession] = useState<Session>({ status: 'opening' });
-  const loadSupport = useEffectEvent(() => createNodeSupport(pageOf));
   useEffect(() => {
     if (!format) return;
     let isOpen = true;
     let release: (() => void) | null = null;
     const open = async (): Promise<Session> => {
       const engine = await loadEngine(format);
-      const mapSupport = format === MINDMAP_FORMAT ? loadSupport() : undefined;
       release = await reserve(id);
-      return release ? { status: 'ready', engine, mapSupport } : { status: 'taken' };
+      return release ? { status: 'ready', engine } : { status: 'taken' };
     };
     const finish = async () => {
       if (release) await giveBack(id, release);
@@ -83,17 +72,6 @@ function useSession(id: Id, format: string | null, pageOf: Id | null): Session {
     };
   }, [id, format]);
   return session;
-}
-
-/** Going back in the browser means the canvas, because it hides the page that would change. */
-export function useCloseWithBack(close: () => void): void {
-  const closeNow = useEffectEvent(close);
-  const { state, reset } = useBlocker(({ historyAction }) => historyAction === NavigationType.Pop);
-  useEffect(() => {
-    if (state !== 'blocked') return;
-    reset();
-    closeNow();
-  }, [state, reset]);
 }
 
 /** What takes the keys of a drawing. */
@@ -185,7 +163,7 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   const entry = useDrawing(id);
   const format = entry.status === 'ready' ? entry.value.content.format : undefined;
   const pageOf = useOpenDrawing((state) => state.pageOf);
-  const session = useSession(id, format ?? null, pageOf);
+  const session = useSession(id, format ?? null);
   const isClosing = useOpenDrawing((state) => state.isClosing);
   const done = (
     // The canvas takes the focus itself. Everywhere else, Enter and Esc close.
@@ -217,16 +195,8 @@ function OpenDrawing({ id, onRetry }: { id: Id; onRetry: () => void }) {
   };
 
   if (session.status === 'ready' && entry.status === 'ready') {
-    const { engine, mapSupport } = session;
-    return (
-      <DrawingCanvas
-        drawing={entry.value}
-        pageOf={pageOf}
-        engine={engine}
-        actions={done}
-        mapSupport={mapSupport}
-      />
-    );
+    const { engine } = session;
+    return <DrawingCanvas drawing={entry.value} pageOf={pageOf} engine={engine} actions={done} />;
   }
   return (
     <div

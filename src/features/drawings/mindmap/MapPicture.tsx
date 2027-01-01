@@ -1,5 +1,4 @@
 import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { PAGE_COLORS, type Colors } from '../colors';
 import type { LivePictureProps } from '../engine';
 import { Signs } from '../nodes/Signs';
@@ -63,24 +62,23 @@ export function MapPicture({
           widthOf={isForFile ? look.measure : null}
         />
       ))}
-      {IS_NEW &&
-        placed.map(({ branch, x, y, width }) => {
-          const target = targetOf(branch, knowledge);
-          return (
-            <Signs
-              key={branch.id}
-              x={x + width + 4}
-              y={y}
-              name={look.wordsOf(branch)}
-              note={branch.note}
-              conceptId={target?.title == null ? null : target.id}
-              colors={colors}
-              {...(onNote && {
-                onNote: (anchor, isWriting) => onNote(branch.id, anchor, isWriting),
-              })}
-            />
-          );
-        })}
+      {placed.map(({ branch, x, y, width }) => {
+        const target = targetOf(branch, knowledge);
+        return (
+          <Signs
+            key={branch.id}
+            x={x + width + 4}
+            y={y}
+            name={look.wordsOf(branch)}
+            note={branch.note}
+            conceptId={target?.title == null ? null : target.id}
+            colors={colors}
+            {...(onNote && {
+              onNote: (anchor, isWriting) => onNote(branch.id, anchor, isWriting),
+            })}
+          />
+        );
+      })}
     </svg>
   );
 }

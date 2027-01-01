@@ -5,6 +5,7 @@ import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
 import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
+import { StepInTextContext } from '@/features/drawings';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
 import { cn } from '@/shared/lib/cn';
@@ -201,7 +202,7 @@ export function BlockEditor({
   const [startsEmpty] = useState(() => offersTemplates && isEmptyDocument(stored ?? []));
 
   return (
-    <>
+    <StepInTextContext value={appSteps.add}>
       <BlockNoteView
         editor={editor}
         theme={theme}
@@ -305,6 +306,6 @@ export function BlockEditor({
           />
         )}
       </BlockNoteView>
-    </>
+    </StepInTextContext>
   );
 }

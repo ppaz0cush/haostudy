@@ -20,7 +20,7 @@ import {
   type Space,
   type Tx,
 } from '@/domain';
-import { OFFERED_DRAWINGS, type DrawingKind } from '@/features/drawings';
+import { DRAWING_KINDS, type DrawingKind } from '@/features/drawings';
 import { setEditing } from '@/features/reading';
 import { openConcept } from '@/navigation';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
@@ -109,6 +109,6 @@ export const ownEntries: readonly NewEntry[] = [
     spaces: ['tech'],
   }),
   entryOfType({ typeId: WIKI_TYPE_ID, label: 'Wiki', icon: BookText }),
-  ...OFFERED_DRAWINGS.map(entryOfDrawing),
+  ...DRAWING_KINDS.map(entryOfDrawing),
   entryOfType({ typeId: TEMPLATE_TYPE_ID, label: 'Template', icon: LayoutTemplate }),
 ];
