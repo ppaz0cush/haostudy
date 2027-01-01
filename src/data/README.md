@@ -87,7 +87,7 @@ from `index.ts` only. Whoever changes data from a feature needs `transact` and n
   seen it. When only a link was taken from a record, `last` is how it was before, to give the link back.
 - A field that keeps its text until it is left tells the app about it (`useUncommittedInput` in `shared`). Otherwise Ctrl+S would claim that
   everything is saved.
-- A deletion that was not saved yet gives way to a later edit from elsewhere. Then everything that would have gone with the record stays as well
+- A deletion that was not saved yet gives way to a later edit from elsewhere. Then everything that would have gone with the record stays as well, with the concepts that are only used on its page
   (`belongings.ts`), but what the user has written into it does. Once a deletion is saved, it counts, and the record is in the trash.
 - What cannot stay because of a deletion that waits gets the same `step`, so that both come back together.
 

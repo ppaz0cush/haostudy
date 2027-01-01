@@ -210,6 +210,7 @@ CREATE TABLE fields (
   PRIMARY KEY (workspace_id, id)
 ) STRICT, WITHOUT ROWID;
 
+-- What a concept can have in a field that holds choices, and the types.
 CREATE TABLE choices (
   workspace_id TEXT NOT NULL REFERENCES workspaces (id),
   id TEXT NOT NULL,

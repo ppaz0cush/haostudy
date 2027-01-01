@@ -22,7 +22,7 @@ const scenes: Record<string, DrawingContent> = {
     scene: {
       nodes: [
         { ...BOX, id: 'a', text: 'Vì sao nhanh? ⚡', note: 'RAM' },
-        { ...BOX, id: 'b', text: 'Redis', link: '/questions/qst_redis', isNamed: true },
+        { ...BOX, id: 'b', text: 'Redis', link: '/concepts/cpt_redis', isNamed: true },
         { ...BOX, id: 'nothing', text: '' },
       ],
       arrows: [
@@ -40,7 +40,7 @@ const scenes: Record<string, DrawingContent> = {
         {
           id: 'b',
           text: 'Redis',
-          link: '/tech/concepts/qst_redis#top',
+          link: '/tech/concepts/cpt_redis#top',
           parent: 'a',
           isFolded: true,
         },
@@ -50,7 +50,7 @@ const scenes: Record<string, DrawingContent> = {
   },
   excalidraw: sceneOf([
     { id: 'a', words: 'Vì sao nhanh? ⚡', own: { customData: { note: 'RAM' } } },
-    { id: 'b', type: 'ellipse', words: 'Redis', link: '/concepts/qst_redis' },
+    { id: 'b', type: 'ellipse', words: 'Redis', link: '/concepts/cpt_redis' },
     { id: 'nothing' },
     { id: '1', type: 'arrow', from: 'a', to: 'b', words: 'vì', own: { customData: { note: 'Chưa rõ' } } }, // prettier-ignore
     { id: '2', type: 'arrow', from: 'b', to: 'a' },
@@ -60,7 +60,7 @@ const scenes: Record<string, DrawingContent> = {
 it.each(Object.entries(scenes))('a %s says what is on it in the same way', (_, content) => {
   expect(nodesIn(content)).toEqual([
     { id: 'a', text: 'Vì sao nhanh? ⚡', note: 'RAM', conceptId: null },
-    { id: 'b', text: 'Redis', note: '', conceptId: 'qst_redis' },
+    { id: 'b', text: 'Redis', note: '', conceptId: 'cpt_redis' },
   ]);
   expect(arrowsIn(content)).toEqual([{ id: '1', text: 'vì', note: 'Chưa rõ' }]);
 });
@@ -75,12 +75,12 @@ it('there is nothing on an empty drawing, and on one of a kind that is not known
 it('in Excalidraw, whatever leads to a concept is found, also an arrow and words without their box', () => {
   const content = sceneOf([
     { id: 'box', words: 'Cache' },
-    { id: 'arrow', type: 'arrow', link: '/boards/brd_1' },
+    { id: 'arrow', type: 'arrow', link: '/concepts/cpt_1' },
     { id: 'site', link: 'https://redis.io' },
   ]);
   expect(nodesIn(content).map(({ id, conceptId }) => [id, conceptId])).toEqual([
     ['box', null],
-    ['arrow', 'brd_1'],
+    ['arrow', 'cpt_1'],
   ]);
   const withoutBox = changeElements(content.scene, (one) => (one.id === 'box' ? null : one));
   expect(nodesIn({ ...content, scene: withoutBox })).toMatchObject([
@@ -101,13 +101,13 @@ it('a note of Excalidraw changes nothing else of the element, and leaves nothing
 
 it.each([
   ['/concepts/cpt_1', 'cpt_1'],
-  ['/questions/qst_1', 'qst_1'],
-  ['/boards/brd_1?peek=concept:cpt_2', 'brd_1'],
-  ['https://study.example/main/templates/tpl_1#block', 'tpl_1'],
-  ['/life/concepts/tpl_1', 'tpl_1'],
+  ['/concepts/cpt_1?peek=concept:cpt_2', 'cpt_1'],
+  ['https://study.example/tech/concepts/cpt_1#block', 'cpt_1'],
+  ['/life/concepts/cpt_1', 'cpt_1'],
+  ['/questions/qst_1', null],
   ['/topics/top_1', null],
   ['/concepts/', null],
   ['https://redis.io/docs/concepts/cpt_1', null],
-])('%s means the concept %s in Tech and Life', (href, expected) => {
+])('%s means the concept %s', (href, expected) => {
   expect(conceptOfLink(href)).toBe(expected);
 });

@@ -148,7 +148,7 @@ it('says what to do while there is no data', async () => {
   await resetDatabase();
   const { token } = await createSession(env.DB, 'key', 'Copilot');
   const client = createClient({ key: token });
-  expect(await client.ask('GET', '/overview')).toMatchObject({ topics: [], connectionKinds: [] });
+  expect(await client.ask('GET', '/overview')).toMatchObject({ topics: [], lineKinds: [] });
   const answer = await client.ask('POST', '/concepts', { title: 'Redis' });
   expect(answer.error?.message).toMatch(/open the app in a browser first/);
 });

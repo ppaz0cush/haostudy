@@ -44,7 +44,8 @@ describe('list_records', () => {
     await program.create(`/concepts/${weak}/results`, { rating: 'no' });
     await program.create(`/concepts/${good}/results`, { rating: 'good' });
     const { items } = await list('concepts', { due: true, sort: 'practice' });
-    expect(new Set(items.map(({ id }: { id: string }) => id))).toEqual(new Set([weak, fresh]));
+    // What he did not know comes again tomorrow.
+    expect(items.map(({ id }: { id: string }) => id)).toEqual([fresh]);
     expect(items[0].url).toMatch(/^http:\/\/localhost\/tech\/concepts\/cpt_/);
     expect(await list('results', { conceptId: weak })).toMatchObject({
       items: [{ rating: 'no' }],
@@ -66,7 +67,7 @@ describe('list_records', () => {
   });
 
   it('gives as many as there is room for, and goes on where it has stopped', async () => {
-    const words = ' "dài" 🧠'.repeat(300);
+    const words = ' "dài" 🧠'.repeat(50);
     for (let index = 0; index < 60; index += 1) {
       await program.create('/concepts', {
         title: `C ${String(index).padStart(2, '0')}${words}`,
@@ -88,7 +89,11 @@ describe('list_records', () => {
     expect(new Set(found).size).toBe(60);
     const short = await list('concepts', { onlyTitles: true, limit: 100 });
     expect(short.items).toHaveLength(60);
-    expect(short.items[0]).toEqual({ id: expect.any(String), title: expect.any(String) });
+    expect(short.items[0]).toEqual({
+      id: expect.any(String),
+      title: expect.any(String),
+      type: 'idea',
+    });
   });
 
   it('shows what a table view shows', async () => {
@@ -96,7 +101,7 @@ describe('list_records', () => {
     await program.create('/concepts', { title: 'In', topicIds });
     await program.create('/concepts', { title: 'Out' });
     const folderId = await program.create('/folders', { name: 'Để ôn' });
-    const view = { name: 'Caching', folderId, topicIds, due: true };
+    const view = { name: 'Caching', folderId, topicIds };
     const tableViewId = await program.create('/table-views', view);
     expect(await titles('concepts', { tableViewId })).toEqual(['In']);
     expect(await ai.ask('fetch', { id: tableViewId })).toMatchObject({

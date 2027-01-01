@@ -95,7 +95,7 @@ it('refuses what cannot be put back, and says why', async () => {
   for (const field of ['id', 'updatedAt', 'documentId', 'nonsense', 'constructor'])
     expect(await codeOf('cpt_1', { revision, fields: [field] })).toBe('bad_request');
   expect(await codeOf('cpt_1', { revision, fields: [] })).toBe('bad_request');
-  expect(await codeOf('cpt_1', { revision, fields: ['status'] })).toBe('bad_request');
+  expect(await codeOf('cpt_1', { revision, fields: ['status'] })).toBe('refused');
   expect(await codeOf('cpt_1', { revision: 9_999, fields: ['title'] })).toBe('not_found');
   expect(await codeOf('nothing', { revision, fields: ['title'] })).toBe('not_found');
   const values = { revision, fields: ['title'] };

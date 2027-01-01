@@ -426,9 +426,9 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
     arrange: (kind: 'layered' | 'organic', ids?: readonly string[]) => void arrangeAll(kind, ids),
     /** Around these nodes, or with its middle at a place. Returns its id, to be named next. */
     addFrame(nodeIds: readonly string[], center: Point): string {
-      let id = '';
       const look = { title: 'Frame', color: 'gray' } as const;
       const { width, height } = DEFAULT_FRAME_SIZE;
+      const added: string[] = [];
       editing.commit((copy) => {
         const frame =
           nodeIds.length > 0
@@ -440,10 +440,10 @@ export function useGraphCommands({ editing, pageOf, select, choose, focus, eleme
                 x: center.x - width / 2,
                 y: center.y - height / 2,
               });
-        ({ id } = frame);
+        added.push(frame.id);
       });
-      select([id]);
-      return id;
+      select(added);
+      return added[0]!;
     },
     inFrame: (frameId: string) => nodesInFrame(graphNow(), frameId).map(({ id }) => id),
     copy: (ids: readonly string[]): Graph | null => {

@@ -92,7 +92,14 @@ describe('nothing in one workspace is found in another', () => {
       return answers;
     };
     // Whatever is there has to be found, too. Otherwise this test would look in the wrong places.
-    expect(await wordsIn(answersIn)).toEqual(expected);
+    // Nothing is practiced in Life, so a route does not say what was missed there.
+    const told = SPACES.map((space) => [
+      space,
+      WORDS.filter((word) => space === 'tech' || word !== 'The writes').map((word) =>
+        wordIn(space, word),
+      ),
+    ]);
+    expect(await wordsIn(answersIn)).toEqual(told);
   });
 
   it('by any tool of an AI', async () => {

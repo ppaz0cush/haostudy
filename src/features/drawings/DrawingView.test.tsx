@@ -13,7 +13,9 @@ const arrive = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('./picture', () => ({
   updatePicture: vi.fn(async () => {}),
   pictureUrl: ({ attachmentId }: { attachmentId: string }) =>
-    new Promise((resolve) => arrive.set(attachmentId, () => resolve(`data:,${attachmentId}`))),
+    new Promise((resolve) =>
+      arrive.set(attachmentId, () => resolve({ url: `data:,${attachmentId}`, origin: null })),
+    ),
 }));
 
 const content = (plainText: string, format = 'excalidraw'): DrawingContent => ({

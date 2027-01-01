@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { RecordChange } from '@/contract';
 import { startProgram, type Program } from '../testing/program';
+import { concept as conceptRecord, text } from '../testing/records';
 import type { DrawingAnswer } from './schema';
 
 const T = '2026-01-02T03:04:05.678Z';
@@ -22,27 +23,25 @@ const drawing = (id: string, more: object = {}): RecordChange => ({
 });
 
 let program: Program;
-let concept: string;
+const concept = 'cpt_cache';
 beforeEach(async () => {
   program = await startProgram();
-  concept = await program.create('/concepts', { title: 'Cache-aside' });
   await program.store([
     drawing('drw_shown', {
       preview: { attachmentId: 'att_1', width: 640, height: 320 },
       conflicts: `[${CONTENT}]`,
     }),
     drawing('drw_nowhere', { updatedAt: '2026-01-01T00:00:00.000Z' }),
+    text('doc_cache', 'Before', ['drw_shown']),
+    conceptRecord(concept, { title: 'Cache-aside', documentId: 'doc_cache' }),
   ]);
-  await program.ask('POST', `/documents/${concept}/blocks`, {
-    markdown: 'Before\n\n![How it works](drawing:drw_shown)',
-  });
 });
 
 it('drawings say whose text shows them and what they look like', async () => {
   const shown = {
     id: 'drw_shown',
     text: 'Client\nCache',
-    shownIn: { type: 'concept', id: concept, title: 'Cache-aside' },
+    shownIn: { id: concept, title: 'Cache-aside' },
     picture: { fileId: 'att_1', width: 640, height: 320 },
     otherVersions: 1,
   };

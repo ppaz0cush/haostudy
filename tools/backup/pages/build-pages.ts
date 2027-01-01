@@ -34,7 +34,8 @@ export function buildPages(snapshot: WorkspaceSnapshot, about: string): Map<stri
       const other = conceptOf.get(isOutgoing ? line.targetId : line.sourceId);
       if ((!isOutgoing && line.targetId !== id) || !other) return [];
       const phrase = connectionPhrase(line, kinds.get(line.typeId), isOutgoing);
-      const text = [`${phrase}: ${titleOf(other)}`, line.note].filter(Boolean).join('. ');
+      const named = [phrase, titleOf(other)].filter(Boolean).join(': ');
+      const text = [named, line.note].filter(Boolean).join('. ');
       return [{ text, url: addressOfConcept(other.id) }];
     });
 

@@ -122,7 +122,10 @@ describe('the trash', () => {
     await deleteKafka();
     await user.save([concept('cpt_kafka', { title: 'Kafka', documentId: 'doc_kafka' })]);
     expect((await list()).entries).toMatchObject([
-      { items: [{ name: 'Kafka', isBack: true }, {}], deleted: { relationships: 1, topics: 1 } },
+      {
+        items: [{ name: 'top_queues' }, { name: 'Kafka', isBack: true }],
+        deleted: { relationships: 1, topics: 1 },
+      },
     ]);
     await user.save([connection('rel_1', 'cpt_kafka', 'cpt_redis'), topic('top_queues')]);
     expect((await list()).entries).toEqual([]);

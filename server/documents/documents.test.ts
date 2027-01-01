@@ -81,7 +81,7 @@ describe('the first text', () => {
 
   it('can be added later', async () => {
     const owner = await program.create('/concepts', { title: 'Without text' });
-    expect((await read('markdown', owner)).error?.message).toMatch(/has no text yet. POST/);
+    expect((await read('markdown', owner)).error?.message).toMatch(/is empty. POST/);
     const written = await program.ask<DocumentChange>('POST', `/documents/${owner}/blocks`, {
       markdown: 'Something',
     });
@@ -335,38 +335,14 @@ describe('content that would not work in the app is refused', () => {
       /There is no file "att_nope"/,
     ],
     [
-      'a drawing that does not exist',
+      'a drawing, which only the user puts there',
       [{ type: 'drawing', props: { drawingId: 'drw_nope' } }],
-      /drawing "drw_nope" does not exist/,
+      /only the user puts a drawing on a page/,
     ],
   ])('%s', async (_, sent, message) => {
     const answer = await change('POST', '/blocks', { blocks: sent });
     expect(answer.error?.message).toMatch(message);
     expect((await read('blocks')).error?.code).toBe('not_found');
-  });
-
-  it('a drawing of another text', async () => {
-    const other = await program.create('/concepts', { title: 'Owner of the drawing' });
-    const drawing = { id: 'd', type: 'drawing', props: { drawingId: 'drw_1' } };
-    await program.store([
-      {
-        table: 'drawings',
-        id: 'drw_1',
-        value: {
-          id: 'drw_1',
-          content: '{}',
-          plainText: '',
-          preview: null,
-          conflicts: '[]',
-          createdAt: T,
-          updatedAt: T,
-        },
-      },
-    ]);
-    const shown = await program.ask('POST', `/documents/${other}/blocks`, { blocks: [drawing] });
-    expect(shown.error).toBeUndefined();
-    const answer = await change('POST', '/blocks', { blocks: [drawing] });
-    expect(answer.error?.message).toMatch(/another document shows it already/);
   });
 });
 
@@ -389,133 +365,4 @@ it('keeps a text as it was before each job of a program, however fast they follo
   });
   expect(await Promise.all(plainTexts)).toEqual(['Two', 'One']);
   expect(earlier.map(({ writtenBy }) => writtenBy)).toEqual(['key: Copilot', 'key: Copilot']);
-});
-
-describe('a diagram in a text', () => {
-  const layer = (name: string): DocBlock => ({
-    id: name,
-    type: 'drawing',
-    props: { drawingId: `drw_${name}`, caption: name },
-    children: [],
-  });
-  const note = (key: string, title: string, children: DocBlock[] = []): DocBlock => ({
-    ...paragraph(`note_${key}`, title, { children }),
-    type: 'boxNote',
-    props: { key },
-  });
-  const DIAGRAM: DocBlock = {
-    id: 'diagram',
-    type: 'diagram',
-    props: { name: 'Plan' },
-    children: [
-      layer('overview'),
-      layer('details'),
-      note('k1', 'Server', [paragraph('words', 'Old words'), COLORED]),
-      note('k2', 'Queue'),
-    ],
-  };
-  const inDiagram = async () => (await blocks()).find(({ id: found }) => found === 'diagram')!;
-  const send = async (method: string, path: string, content?: unknown) =>
-    change(method, path, content, await withVersion());
-
-  beforeEach(async () => {
-    await program.ask('POST', `/documents/${id}/blocks`, { markdown: 'x' });
-    await store([paragraph('first', 'First'), DIAGRAM]);
-  });
-
-  it('can be read with its layers and notes', async () => {
-    const { markdown, isComplete } = await read('markdown');
-    expect(isComplete).toBe(false);
-    expect(markdown).toContain('**Plan**\n\n![overview](');
-    expect(markdown).toContain('<summary>Server</summary>\n\nOld words');
-  });
-
-  it('gets other words in Markdown, and stays what it is', async () => {
-    await send('PUT', '/blocks/note_k1', { markdown: 'Máy chủ' });
-    await send('PUT', '/blocks/words', { markdown: 'New words' });
-    await send('PUT', '/blocks/note_k2', { markdown: 'Queue\n\nKeeps *everything*.' });
-    await send('PUT', '/blocks/diagram', { markdown: '**Better plan**' });
-    const now = await inDiagram();
-    expect(now.props.name).toBe('Better plan');
-    expect(now.children.map(({ type, props }) => [type, props.key ?? props.caption])).toEqual([
-      ['drawing', 'overview'],
-      ['drawing', 'details'],
-      ['boxNote', 'k1'],
-      ['boxNote', 'k2'],
-    ]);
-    expect(await texts()).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('Máy chủ'),
-        'New words',
-        'Keeps *everything*.',
-      ]),
-    );
-    expect(now.children[2]!.children[1]).toEqual(COLORED);
-  });
-
-  it('does not lose formatting in a note without a word', async () => {
-    const answer = await send('PUT', '/blocks/note_k1', { markdown: 'Server\n\nOther' });
-    expect(answer.error).toMatchObject({
-      code: 'loses_formatting',
-      message: expect.stringContaining('"colored"'),
-    });
-    expect(await inDiagram()).toEqual(DIAGRAM);
-  });
-
-  it.each<[string, (children: DocBlock[]) => DocBlock[]]>([
-    ['without a layer', (children) => children.slice(1)],
-    ['with layers in another order', ([a, b, ...rest]) => [b!, a!, ...rest]],
-    ['without a note', (children) => children.slice(0, -1)],
-    ['with another note', (children) => [...children, note('k3', 'New')]],
-    [
-      'with a note of the same key',
-      (children) => children.with(3, { ...note('k1', 'Queue'), id: 'note_k2' }),
-    ],
-    ['with text between its layers', (children) => [paragraph('new', 'x'), ...children]],
-    [
-      'with text below a layer',
-      ([first, ...rest]) => [{ ...first!, children: [paragraph('new', 'x')] }, ...rest],
-    ],
-  ])('is refused %s', async (_, change_) => {
-    const answer = await send('PUT', '/blocks/diagram', {
-      blocks: [{ ...DIAGRAM, children: change_(DIAGRAM.children) }],
-    });
-    expect(answer.error?.code).toBe('forbidden');
-    expect(await inDiagram()).toEqual(DIAGRAM);
-  });
-
-  it('does not disappear from a point whose nested ones are written anew', async () => {
-    const point = paragraph('point', 'Point', { type: 'bulletListItem', children: [DIAGRAM] });
-    await store([point]);
-    const answer = await send('PUT', '/blocks/point', { markdown: '- Point\n  - Nested' });
-    expect(answer.error?.code).toBe('loses_formatting');
-    expect(await blocks()).toEqual([point]);
-  });
-
-  it('stays when a point far above it gets another word', async () => {
-    const inner = paragraph('sub', 'Inner', {
-      type: 'bulletListItem',
-      children: [DIAGRAM, { ...COLORED, id: 'red' }],
-    });
-    await store([paragraph('point', 'Pont', { type: 'bulletListItem', children: [inner] })]);
-    const { markdown } = await read('markdown');
-    const answer = await send('PUT', '/blocks/point', {
-      markdown: markdown!.replace('Pont', 'Point'),
-    });
-    expect(answer.error).toBeUndefined();
-    const [now] = await blocks();
-    expect(now!.children).toEqual([inner]);
-    expect((await read('text')).text).toContain('Point');
-  });
-
-  it('is only added by the user, and can be taken out', async () => {
-    const added = await send('POST', '/blocks', {
-      blocks: [{ type: 'diagram', props: { name: 'Mine' } }],
-    });
-    expect(added.error?.message).toMatch(/only the user can add a diagram/);
-    const loose = await send('POST', '/blocks', { blocks: [{ type: 'boxNote' }] });
-    expect(loose.error?.code).toBe('forbidden');
-    await send('DELETE', '/blocks/diagram');
-    expect(await blocks()).toHaveLength(1);
-  });
 });

@@ -1,4 +1,4 @@
-import { forgottenSince, type Id, type ResultFilterValue } from '@/domain';
+import { forgottenSince, TYPE_FIELD_ID, type Id, type ResultFilterValue } from '@/domain';
 import { listFields } from '../fields/fields';
 import { listFolders } from '../folders/folders';
 import { listLineKinds } from '../lines/lines';
@@ -63,7 +63,7 @@ const ALL = { limit: 1_000, offset: 0 };
 
 export async function getOverview(db: D1Database): Promise<Overview> {
   const isPracticed = spaceIn(db) !== 'life';
-  const [[counted, types, inTopics], topics, fields, folders, kinds] = await Promise.all([
+  const [[counted, ofTypes, inTopics], topics, fields, folders, kinds] = await Promise.all([
     db.batch([
       db.prepare(COUNTS),
       db.prepare(TYPES),
@@ -75,9 +75,10 @@ export async function getOverview(db: D1Database): Promise<Overview> {
     listLineKinds(db, ALL),
   ]);
   const [counts] = counted!.results as Omit<Overview['counts'], 'conceptsOfType'>[];
-  const nameOfType = new Map(fields.items[0]?.choices.map(({ id, name }) => [id, name]));
+  const types = fields.items.find(({ id }) => id === TYPE_FIELD_ID)?.choices ?? [];
+  const nameOfType = new Map(types.map(({ id, name }) => [id, name]));
   const conceptsOfType: Record<string, number> = {};
-  for (const { id, number } of types!.results as { id: Id | null; number: number }[]) {
+  for (const { id, number } of ofTypes!.results as { id: Id | null; number: number }[]) {
     const name = nameOfType.get(id ?? '') ?? 'without a type';
     conceptsOfType[name] = (conceptsOfType[name] ?? 0) + number;
   }

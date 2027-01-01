@@ -83,7 +83,9 @@ it('gives no table away that nobody has thought of', async () => {
 it('gives the SQL that creates the same database', async () => {
   const { statements } = await client.ask<{ statements: string[] }>('GET', '/backup/schema');
   expect(statements[0]).toContain('d1_migrations');
-  expect(statements.join('\n')).toContain('CREATE UNIQUE INDEX workspaces_only_one_is_current');
+  expect(statements.join('\n')).toContain(
+    'CREATE UNIQUE INDEX workspaces_only_one_tech_is_current',
+  );
   expect(statements.join('\n')).not.toMatch(/_cf_|sqlite_/);
 });
 

@@ -1,6 +1,13 @@
 import { env } from 'cloudflare:workers';
 import type { RecordChange } from '@/contract';
-import { createRelationship, BASES, type Id, type Space } from '@/domain';
+import {
+  BASES,
+  createRelationship,
+  FALLBACK_RELATIONSHIP_TYPE_ID,
+  STARTING_RECORDS,
+  type Id,
+  type Space,
+} from '@/domain';
 import { createSession } from '../auth/sessions';
 import { untilSaved } from '../shared/edit';
 import { inSpace } from '../workspaces/spaces';
@@ -10,22 +17,25 @@ import { createClient, type Client } from './client';
 import { startSpace, startWorkspace } from './database';
 import { changeAs } from './jobs';
 
-/** The kind that every workspace with connections has. The app creates it when it opens one for the first time. */
-const RELATED_TO: RecordChange = {
-  table: 'relationshipTypes',
-  id: 'rlt_related',
-  value: {
-    id: 'rlt_related',
-    name: 'related to',
-    inverseName: 'related to',
-    directed: false,
-    color: 'gray',
-    line: 'dotted',
-    order: 0,
-    createdAt: '2026-01-02T03:04:05.678Z',
-    updatedAt: '2026-01-02T03:04:05.678Z',
-  },
-};
+const RELATED_TO = FALLBACK_RELATIONSHIP_TYPE_ID;
+
+/** Of what a workspace begins with, only what a test would not expect to have to make itself: one kind of line, and the types. */
+function startingRecords(space: Space): RecordChange[] {
+  const { relationshipTypes, fields, choices } = STARTING_RECORDS[space];
+  const change = (table: RecordChange['table'], value: { id: Id }) =>
+    ({
+      table,
+      id: value.id,
+      value: { ...value },
+    }) as RecordChange;
+  return [
+    ...relationshipTypes
+      .filter(({ id }) => id === RELATED_TO)
+      .map((one) => change('relationshipTypes', one)),
+    ...fields.map((one) => change('fields', one)),
+    ...choices.map((one) => change('choices', one)),
+  ];
+}
 
 /** What a program can do in one of the workspaces, and what only the user does there. */
 async function programIn(space: Space, workspaceId: Id, client: Client) {
@@ -45,7 +55,7 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
     };
     await saveChanges(db, workspaceId, request, 'browser');
   };
-  await untilSaved(() => store([RELATED_TO]));
+  await untilSaved(() => store(startingRecords(space)));
   return {
     ...client,
     workspaceId,
@@ -57,7 +67,7 @@ async function programIn(space: Space, workspaceId: Id, client: Client) {
     },
     store,
     /** Only the user makes lines, in the app. Says the id of the new one. */
-    connect: (sourceId: Id, targetId: Id, typeId = RELATED_TO.id): Promise<Id> =>
+    connect: (sourceId: Id, targetId: Id, typeId: Id = RELATED_TO): Promise<Id> =>
       changeAs(null, (copy) => createRelationship(copy, { sourceId, targetId, typeId })!.id, db),
   };
 }

@@ -92,6 +92,7 @@ const AS_ELEMENTS =
   'fetch tells what is drawn, with what connects it, and get_file has its picture';
 
 const WHEN_SET = 'A table view says only the filters that it has';
+const WHEN_ANY = 'get_overview leaves out what there is none of';
 const COUNTED = 'list_ai_activity counts what a job has changed, and names only what there is';
 const STAYED = 'undo_ai_job says it about what has stayed';
 const NOT_BACK = 'restore says it about what could not come back';
@@ -128,6 +129,10 @@ export const NO_OUTPUT: Readonly<Record<string, string>> = {
   drawing: COUNTED,
   file: COUNTED,
   setting: COUNTED,
+  no: WHEN_ANY,
+  partly: WHEN_ANY,
+  good: WHEN_ANY,
+  descending: 'A table view says it only of a column for which it is so',
   topicMatch: WHEN_SET,
   updated: WHEN_SET,
   created: WHEN_SET,

@@ -3,7 +3,6 @@ import {
   createBackupOfKept,
   readUnsavedFromBefore,
   rescueData,
-  throwAwayUnsavedFromBefore,
   useLastBackup,
   useSaveStatus,
   type Backup,
@@ -107,8 +106,7 @@ export async function downloadUnreadable(): Promise<void> {
 
 /** What the app before Tech and Life could not save. Once he has it as a file, it can go. */
 export async function offerUnsavedFromBefore(): Promise<void> {
-  const file = await readUnsavedFromBefore();
-  if (!file) return;
+  if (!(await readUnsavedFromBefore())) return;
   toast({
     id: 'from-before',
     title: 'Unsaved changes of the old HaoStudy',
@@ -116,19 +114,32 @@ export async function offerUnsavedFromBefore(): Promise<void> {
       'They are still in this browser. This version cannot read them, but you can download them, and then throw them away.',
     action: {
       label: 'Download',
-      onClick: () => void handOverFromBefore(file),
+      onClick: () => void handOverFromBefore(),
     },
   });
 }
 
-async function handOverFromBefore(file: Blob): Promise<void> {
-  downloadArchive(file, 'haostudy-before-unsaved-changes');
-  const isDone = await confirm({
-    title: 'Throw them away in this browser?',
-    description:
-      'Do that when you have the file, or do not need it. Otherwise you are asked again when HaoStudy is opened next time.',
-    confirmLabel: 'Throw away',
-    danger: true,
-  });
-  if (isDone) throwAwayUnsavedFromBefore();
+async function handOverFromBefore(): Promise<void> {
+  try {
+    // Again, because the old app may still be open in another tab.
+    const unsaved = await readUnsavedFromBefore();
+    if (!unsaved) return;
+    downloadArchive(unsaved.file, 'haostudy-before-unsaved-changes');
+    const isDone = await confirm({
+      title: 'Throw them away in this browser?',
+      description: [
+        ...(unsaved.missing.length > 0
+          ? [
+              `The browser could not read ${describeMissing(unsaved.missing)}, so this is not in the file.`,
+            ]
+          : []),
+        'Do that when you have the file, or do not need it. Otherwise you are asked again when HaoStudy is opened next time.',
+      ].join(' '),
+      confirmLabel: 'Throw away',
+      danger: true,
+    });
+    if (isDone) await unsaved.throwAway();
+  } catch (error) {
+    toast({ title: 'They could not be downloaded or thrown away', description: reasonOf(error) });
+  }
 }

@@ -1,8 +1,15 @@
 import { create } from 'zustand';
 import type { Lead, Position } from '@/contract';
-import type { DrawingLead, Id, TextLead } from '@/domain';
+import {
+  conceptLinksIn,
+  conceptsOnDrawing,
+  referencedDrawingIds,
+  type DrawingLead,
+  type Id,
+  type TextLead,
+} from '@/domain';
 import { useMentionsVersion } from './mentions';
-import { getGateway } from './persistence';
+import { getGateway, persistence } from './persistence';
 
 /** What the server has said of all texts and drawings. Whose page a text is, and whether that still exists, is in memory anyway. */
 export interface KnownLeads {
@@ -16,6 +23,24 @@ export const useLeads = create<KnownLeads>()(() => ({
   drawings: new Map(),
   position: null,
 }));
+
+/** With what is not saved yet. For whoever needs an answer without waiting. */
+export function presentLeads(): { texts: Map<Id, TextLead>; drawings: Map<Id, DrawingLead> } {
+  const known = useLeads.getState();
+  const texts = new Map(known.texts);
+  const drawings = new Map(known.drawings);
+  for (const { table, id, value } of persistence.pending()) {
+    if (value && table === 'documents') {
+      const { blocks } = value;
+      const conceptIds = conceptLinksIn(blocks).map(({ conceptId }) => conceptId);
+      texts.set(id, { conceptIds, drawingIds: referencedDrawingIds(blocks) });
+    } else if (value && table === 'drawings') {
+      const { content } = value;
+      drawings.set(id, { conceptIds: conceptsOnDrawing(content), format: content.format });
+    }
+  }
+  return { texts, drawings };
+}
 
 function learn(leads: readonly Lead[], isAll: boolean, position: Position): void {
   if (!isAll && leads.length === 0) return useLeads.setState({ position });

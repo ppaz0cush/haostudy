@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { startProgram, type Program } from '../../testing/program';
-import { concept, connection, text } from '../../testing/records';
+import { concept, connection } from '../../testing/records';
 
 interface Thing {
   id: string;
@@ -70,16 +70,13 @@ it('an AI sees what would go with a page, deletes just that, and all of it can c
 });
 
 it('two that go together do not keep what is only used by both', async () => {
-  await program.store([
-    concept('cpt_shared'),
-    ...['a', 'b'].map((name) => text(`doc_${name}`, name)),
-    ...['a', 'b'].map((name) => concept(`cpt_${name}`, { documentId: `doc_${name}` })),
-  ]);
-  for (const id of ['cpt_a', 'cpt_b']) {
-    await program.ask('PUT', `/documents/${id}`, linkTo('cpt_shared').document);
-  }
-  expect((await preview(['cpt_a'])).total).toEqual({ goes: 1, stays: 1 });
-  expect((await preview(['cpt_a', 'cpt_b'])).total).toEqual({ goes: 3, stays: 0 });
+  const shared = await program.create('/concepts', { title: 'Shared' });
+  const [a, b] = [
+    await program.create('/concepts', { title: 'A', ...linkTo(shared) }),
+    await program.create('/concepts', { title: 'B', ...linkTo(shared) }),
+  ];
+  expect((await preview([a])).total).toEqual({ goes: 1, stays: 1 });
+  expect((await preview([a, b])).total).toEqual({ goes: 3, stays: 0 });
 });
 
 it('looks in Life when it is about Life, and says when there is no such concept', async () => {

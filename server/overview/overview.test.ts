@@ -28,7 +28,7 @@ it('tells about every kind of record', async () => {
   );
 });
 
-it('counts for every topic what is filed there or below it', async () => {
+it('counts for every topic what is filed exactly there', async () => {
   const program = await startProgram();
   const caching = await program.create('/topics', { name: 'Caching' });
   const redis = await program.create('/topics', { name: 'Redis', parentId: caching });
@@ -36,7 +36,7 @@ it('counts for every topic what is filed there or below it', async () => {
   await program.create('/concepts', { title: 'B', topicIds: [redis] });
   const { topics } = await program.ask<Overview>('GET', '/overview');
   expect(topics).toMatchObject([
-    { id: caching, concepts: 2 },
+    { id: caching, concepts: 1 },
     { id: redis, parentId: caching, concepts: 1 },
   ]);
 });

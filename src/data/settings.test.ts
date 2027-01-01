@@ -115,7 +115,7 @@ describe('a backup', () => {
     app.useLastBackup.setState({ changedSince: '2026-01-01T00:00:00.000Z' });
     await isStored(app, {
       'preferences.theme': 'system',
-      'last-backup.changedSince': expect.any(String),
+      'backup-of-tech.changedSince': expect.any(String),
     });
 
     const { settings, source, ...snapshot } = await app.readBackup(file);
@@ -124,7 +124,7 @@ describe('a backup', () => {
     await isShown(later, { theme: 'light', boardGrid: false });
     const restored = { at: source.replace('backup:', ''), changedSince: null };
     expect(later.useLastBackup.getState()).toEqual(restored);
-    await isStored(later, { 'preferences.theme': 'light', 'last-backup.at': restored.at });
+    await isStored(later, { 'preferences.theme': 'light', 'backup-of-tech.at': restored.at });
   });
 
   it('can be restored without settings, and with damaged ones', async () => {
@@ -136,7 +136,7 @@ describe('a backup', () => {
     ) as object;
     const readWith = async (settings: unknown) =>
       (await app.readBackup(new Blob([JSON.stringify({ ...data, settings })]))).settings;
-    const own = { 'last-backup.at': expect.any(String), 'last-backup.changedSince': null };
+    const own = { 'backup-of-tech.at': expect.any(String), 'backup-of-tech.changedSince': null };
     expect(await readWith(undefined)).toEqual(own);
     expect(await readWith('broken')).toEqual(own);
     expect(await readWith({ '': 1, 'preferences.theme': 'light' })).toEqual({
