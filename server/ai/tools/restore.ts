@@ -4,7 +4,7 @@ import type { Id } from '@/domain';
 import { ONLY_HE_RATES } from '../../concepts/schema';
 import { restoreFromTrash } from '../../history/restoring/entry';
 import { restoreOwnerless } from '../../history/restoring/ownerless';
-import type { RestoredPage } from '../../history/restoring/schema';
+import type { RestoredVersion } from '../../history/restoring/schema';
 import { restoreValues } from '../../history/restoring/values';
 import { restoreText } from '../../history/restoring/version';
 import { ApiError } from '../../http/errors';
@@ -114,7 +114,7 @@ async function restoreEntry(editor: Editor, entry: Id): Promise<object> {
 
 type Place = Parameters<typeof urlOf>[0];
 
-const describeVersion = ({ owner, ...content }: RestoredPage, place: Place): object => ({
+const describeVersion = ({ owner, ...content }: RestoredVersion, place: Place): object => ({
   ...content,
   ...(owner && { title: owner.title, url: urlOfOwner(owner.type, owner.id, place) }),
   note: 'What was there before is a version in its history now',

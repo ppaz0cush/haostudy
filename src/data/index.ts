@@ -60,7 +60,6 @@ export {
   restoreDrawingVersion,
   restorePage,
   textIdOf,
-  type TextOwner,
 } from './history';
 export * from './indexes';
 export {

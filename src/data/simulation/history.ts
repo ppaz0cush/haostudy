@@ -24,13 +24,12 @@ export async function restoreVersion(world: World, tab: OpenTab): Promise<void> 
   tab.handOver?.();
   const record = pickConcept(world, tab);
   if (!record) return;
-  const owner = { collection: 'concepts', id: record.id } as const;
-  const id = tab.app.textIdOf(owner);
+  const id = tab.app.textIdOf(record.id);
   const { earlier } = await tab.app.readVersions('documents', id);
   const version = world.random.pick(earlier);
   if (!version) return;
   world.noteAuthor(id, tab.name);
-  await tab.app.restorePage(owner, version.revision);
+  await tab.app.restorePage(record.id, version.revision);
   world.log(`has restored version ${version.revision} of ${id}`, tab.name);
 }
 

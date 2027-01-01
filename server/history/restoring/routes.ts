@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { pageChoiceSchema } from '@/contract';
 import { changeHeaders, creationHeaders, editorOf, withVersion } from '../../http/changes';
 import { answers, body, createRouter } from '../../http/router';
 import { idParam } from '../../http/schemas';
@@ -47,11 +48,11 @@ export const restoringRoutes = createRouter()
       tags,
       summary: 'Go back to an earlier version of a page: its text, and its drawings as they were at that time',
       description:
-        'They take the place of the present ones, which become versions themselves. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept. An attempt cannot be changed',
+        'They take the place of the present ones, which become versions themselves. `GET /workspaces/{id}/records/documents/{recordId}/versions` lists all that are kept',
       request: {
         params: idParam('document, or of whose text it is', 'cpt_cache_aside'),
         headers: changeHeaders,
-        body: body(versionChoiceSchema),
+        body: body(pageChoiceSchema),
       },
       responses: answers(restoredPageSchema, 'The page is as it was'),
     }),
@@ -59,7 +60,7 @@ export const restoringRoutes = createRouter()
       const choice = c.req.valid('json');
       const editor = await editorOf(c, choice);
       return c.json(
-        withVersion(c, await restorePage(editor, c.req.valid('param').id, choice.revision)),
+        withVersion(c, await restorePage(editor, c.req.valid('param').id, choice)),
         200,
       );
     },

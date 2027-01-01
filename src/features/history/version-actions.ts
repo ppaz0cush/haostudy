@@ -1,4 +1,4 @@
-import { restoreDrawingVersion, restorePage, type TextOwner } from '@/data';
+import { restoreDrawingVersion, restorePage } from '@/data';
 import type { Id } from '@/domain';
 import { reasonOf } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
@@ -27,8 +27,8 @@ async function restore(
   });
 }
 
-export const restorePageVersion = (owner: TextOwner, revision: number): Promise<void> =>
-  restore('page', () => restorePage(owner, revision));
+export const restorePageVersion = (conceptId: Id, revision: number): Promise<void> =>
+  restore('page', () => restorePage(conceptId, revision));
 
 export const restoreDrawing = (id: Id, revision: number): Promise<void> =>
   restore('drawing', () => restoreDrawingVersion(id, revision));

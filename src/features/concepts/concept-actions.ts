@@ -108,7 +108,7 @@ export const conceptMenu = (
     {
       label: 'Version history…',
       icon: History,
-      onSelect: () => openHistory({ collection: 'concepts', id }),
+      onSelect: () => openHistory(id),
     },
     {
       label: 'Created and modified…',
