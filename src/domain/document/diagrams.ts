@@ -2,7 +2,8 @@ import type { Id } from '../entities/common';
 import type { JsonValue } from '../entities/drawing';
 import type { DocBlock } from '../entities/document';
 import { drawingBlock, DRAWING_BLOCK } from './drawings';
-import { inlineContent, inlineToText } from './plain-text';
+import { inlineToText } from './inline-text';
+import { inlineContent } from './plain-text';
 
 /**
  * Several drawings about the same thing, from the overview to the details, and what its boxes are about. It is a block of the text that contains its layers, which
