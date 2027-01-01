@@ -1,8 +1,9 @@
 import { existsSync, openAsBlob, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DATA_PATH, DUMP_PATH, openContents } from './backup/contents.ts';
+import { dataPathOf, DUMP_PATH, openContents, type Contents } from './backup/contents.ts';
 import { findDamage, readManifest } from './backup/manifest.ts';
-import { openComplete, openPresent, openSql, packAgain } from './backup/open-backup.ts';
+import { openComplete, openPresent, openSql } from './backup/open-backup.ts';
+import { SPACES } from '@/domain';
 import { Refusal, tell } from './command.ts';
 import { findDamageIn } from './data/damage.ts';
 import { dataFolderAt } from './data/folder.ts';
@@ -53,20 +54,23 @@ async function openBackup(
     if (despiteDamage) return null;
     throw error;
   });
-  const used = onlyPresent ? DATA_PATH : DUMP_PATH;
-  const file = manifest?.files.find((it) => it.path === used);
-  const damage = file && !despiteDamage && (await findDamage(contents, file));
-  if (damage) {
-    throw new Refusal(`${path} is damaged: ${damage}. docs/backup.md says what can still be done.`);
+  const used = onlyPresent ? SPACES.map(dataPathOf) : [DUMP_PATH];
+  for (const file of manifest?.files.filter((it) => used.includes(it.path)) ?? []) {
+    const damage = !despiteDamage && (await findDamage(contents, file));
+    if (damage) {
+      throw new Refusal(
+        `${path} is damaged: ${damage}. docs/backup.md says what can still be done.`,
+      );
+    }
   }
   return manifest && !onlyPresent
     ? openComplete(path, contents, manifest)
-    : openDownload(path, await packAgain(path, contents));
+    : openDownload(path, contents);
 }
 
 /** Says what is not as it was. Nobody would expect it otherwise. */
-async function openDownload(path: string, file: Blob): Promise<Source> {
-  const source = await openPresent(path, file);
+async function openDownload(path: string, contents: Contents): Promise<Source> {
+  const source = await openPresent(path, contents);
   const remarks = [
     ...source.missingFiles.map((name) => `The file “${name}” is missing in it.`),
     ...source.repairs,

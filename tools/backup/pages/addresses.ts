@@ -19,11 +19,13 @@ export function createAddresses(
 ): (page: Page) => Addresses {
   const seenFrom = ({ path }: Page, target: string) =>
     posix.relative(dirname(path), target).split('/').map(encode).join('/');
+  const pageAt = (url: string) => pages.get(PAGE_OF_APP.exec(url)?.[1] ?? '');
   return (page) => ({
+    title: (url) => pageAt(url)?.title ?? 'A question that does not exist any more',
     resolve(url) {
       const file = files.get(attachmentIdFromUrl(url) ?? '');
       if (file) return seenFrom(page, file);
-      const target = pages.get(PAGE_OF_APP.exec(url)?.[1] ?? '');
+      const target = pageAt(url);
       if (target) return seenFrom(page, `${target.path}.${ending}`);
       return HARMLESS.test(url) ? url : null;
     },

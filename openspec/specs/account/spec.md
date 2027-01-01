@@ -10,7 +10,7 @@ The knowledge belongs to one person. Only somebody who knows the password can re
 
 The app SHALL ask for a password before it shows anything, SHALL never send the password itself, and SHALL work with password managers.
 
-#### Scenario: First start on the own computer
+#### Scenario: First start on a computer
 
 - **WHEN** a local server has no password yet
 - **THEN** the app asks for one of at least nine characters, and signs in with it
@@ -158,11 +158,11 @@ images, videos and audio that the user has linked or pasted.
 - **WHEN** a search engine finds the address of the app
 - **THEN** it is told not to list it
 
-### Requirement: Only on the own computer or encrypted
+### Requirement: Only on one computer or encrypted
 
 A server SHALL answer only on the computer that it runs on, unless it was built for the internet, and then only over https.
 
 #### Scenario: A local server becomes reachable for others
 
-- **WHEN** somebody reaches a local server under another address than the one of the own computer
+- **WHEN** somebody reaches a local server under another address than the one of its own computer
 - **THEN** it refuses every request for data
