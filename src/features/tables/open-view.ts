@@ -29,7 +29,11 @@ export const openStored = (view: TableView): OpenTableView => ({
 });
 
 export const changeFilter = (view: OpenTableView, patch: Partial<TableFilter>): void =>
-  view.change('Change filter', { filter: { ...view.live.get().filter, ...patch } }, 'filter');
+  view.change(
+    'Change filter',
+    { filter: { ...view.live.get().filter, ...patch } },
+    `filter:${Object.keys(patch).join()}`,
+  );
 
 export const liveFilter = <K extends keyof TableFilter>(
   { live: view }: OpenTableView,
