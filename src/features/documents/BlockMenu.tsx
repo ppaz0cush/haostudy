@@ -8,7 +8,7 @@ import { LayoutTemplate } from 'lucide-react';
 import { use } from 'react';
 import { createDrawing, useEntities } from '@/data';
 import { DRAWING_BLOCK, type DrawingContent, type Id } from '@/domain';
-import { OFFERED_DRAWINGS, openDrawing } from '@/features/drawings';
+import { DRAWING_KINDS, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
 import { isEditable } from '@/shared/shortcuts';
@@ -34,7 +34,7 @@ const pluggedTypes = (): BlockType[] =>
   PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
 
 /** Each kind of drawing has an entry of its own. */
-const DRAWN: readonly BlockType[] = OFFERED_DRAWINGS.map(({ format, label, icon, aliases }) => ({
+const DRAWN: readonly BlockType[] = DRAWING_KINDS.map(({ format, label, icon, aliases }) => ({
   type: `${DRAWING_BLOCK}:${format}`,
   label,
   icon,
@@ -91,7 +91,7 @@ export function BlockMenu({
       }
       suggestionMenuComponent={Menu}
       onItemClick={(entry) => {
-        const kind = OFFERED_DRAWINGS.find(
+        const kind = DRAWING_KINDS.find(
           ({ format }) => entry.type === `${DRAWING_BLOCK}:${format}`,
         );
         if (kind) addDrawing(kind.empty);

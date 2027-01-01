@@ -1,8 +1,29 @@
 import type { Edge, Node, NodeChangeset } from '@xyflow/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Id } from '@/domain';
-import { reuseUnchanged, shallowEqual } from './build-graph';
 import { positionOf } from './positions';
+
+/** Keeps the previous object for everything that did not change, so only real changes render. */
+function reuseUnchanged<T extends { id: string }>(
+  next: readonly T[],
+  previous: readonly T[],
+  isSame: (a: T, b: T) => boolean,
+): T[] {
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  let changed = next.length !== previous.length;
+  const result = next.map((item, index) => {
+    const old = byId.get(item.id);
+    const kept = old && isSame(old, item) ? old : item;
+    if (kept !== previous[index]) changed = true;
+    return kept;
+  });
+  return changed ? result : (previous as T[]);
+}
+
+const shallowEqual = (a: object, b: object): boolean => {
+  const keys = Object.keys(a) as (keyof typeof a)[];
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+};
 
 const isSameEdge = (a: Edge, b: Edge): boolean =>
   a.source === b.source &&
@@ -61,7 +82,7 @@ export function useCanvasState<N extends Node, E extends Edge>(graph: { nodes: N
   const [edges, setEdges] = useState(graph.edges);
   const [seen, setSeen] = useState(graph);
   const [toSelect, setToSelect] = useState<ReadonlySet<string> | null>(null);
-  /** For `select`. It would be another function in every frame of a drag otherwise, and every concept on the canvas would be drawn again. */
+  /** For `select`. It would be another function in every frame of a drag otherwise, and everything on the canvas would be drawn again. */
   const shown = useRef(nodes);
   useEffect(() => {
     shown.current = nodes;

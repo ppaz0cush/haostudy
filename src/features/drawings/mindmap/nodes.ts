@@ -1,6 +1,5 @@
 import type { Node } from '@xyflow/react';
 import { branchesIn, isSame, type ColorName, type Id, type Mindmap } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { targetOf, type Knowledge } from './knowledge';
 import { styleOf, type PlacedBranch } from './layout';
 
@@ -11,8 +10,6 @@ export interface BranchLook extends Record<string, unknown> {
   side: PlacedBranch['side'];
   tone: ColorName;
   isUntitled: boolean;
-  /** The color of what it leads to. In Tech and Life, a sign says that it is a concept. */
-  mark: ColorName | null;
   conceptId: Id | null;
   note: string | undefined;
   /** What it leads to, when that is not what it says. */
@@ -33,7 +30,7 @@ interface Situation {
   writingId: string | null;
   targetId: string | null;
   movingIds: ReadonlySet<string>;
-  isReadOnly: boolean;
+  isConnecting: boolean;
 }
 
 /**
@@ -55,7 +52,7 @@ export function createNodeMaker() {
 
 function toNode(
   { branch, x, y, width, height, lines, depth, side, tone }: PlacedBranch,
-  { knowledge, selectedId, writingId, targetId, movingIds, isReadOnly }: Situation,
+  { knowledge, selectedId, writingId, targetId, movingIds, isConnecting }: Situation,
 ): BranchNode {
   const target = targetOf(branch, knowledge);
   const { id } = branch;
@@ -69,7 +66,7 @@ function toNode(
     width,
     height,
     measured: { width, height },
-    draggable: !isReadOnly && !isWriting,
+    draggable: !isConnecting && !isWriting,
     className: movingIds.size > 0 ? '' : 'map-settling',
     zIndex: isWriting || isMoving ? 10 : 0,
     style: isMoving && targetId ? { opacity: 0.6 } : {},
@@ -79,9 +76,8 @@ function toNode(
       side,
       tone,
       isUntitled: !branch.text && !target,
-      mark: branch.link && !IS_NEW ? (target?.tone ?? 'gray') : null,
-      conceptId: IS_NEW && target?.title != null ? target.id : null,
-      note: IS_NEW ? branch.note : undefined,
+      conceptId: target?.title == null ? null : target.id,
+      note: branch.note,
       hint: title && title !== lines.join(' ') ? title : undefined,
       below: branchesIn(branch).length - 1,
       isFolded: Boolean(branch.isFolded),

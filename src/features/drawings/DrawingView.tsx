@@ -9,7 +9,6 @@ import {
   type DrawingPreview,
   type Id,
 } from '@/domain';
-import { IS_NEW } from '@/shared/config/space';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { cn } from '@/shared/lib/cn';
 import { reasonOf } from '@/shared/lib/format';
@@ -33,7 +32,7 @@ interface DrawingViewProps {
   caption: string;
   /** Unset for the natural size of the drawing. */
   width?: number | undefined;
-  /** The concept on whose page it is, in Tech and Life. */
+  /** The concept on whose page it is. */
   pageOf?: Id | null | undefined;
   /** Instead of opening the canvas on top of the page. */
   onOpen?: () => void;
@@ -41,7 +40,7 @@ interface DrawingViewProps {
   isReadOnly?: boolean;
 }
 
-/** The picture of a drawing. Clicking it opens the canvas, and in Tech and Life its signs can be used at once. */
+/** The picture of a drawing. Clicking it opens the canvas, and its signs can be used at once. */
 export function DrawingView(props: DrawingViewProps) {
   const { id } = props;
   const entry = useDrawing(id);
@@ -137,7 +136,6 @@ const describe = ({ caption, drawing: { content } }: PictureProps): string =>
 /** Shows and changes notes on a page, without opening the drawing. */
 function useNotes({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['onNote'] {
   const addStep = use(StepInTextContext);
-  if (!IS_NEW) return undefined;
   const { content } = drawing;
   return (drawnId, anchor, isWriting) => {
     const drawn = [...nodesIn(content), ...arrowsIn(content)].find((one) => one.id === drawnId);
@@ -161,7 +159,7 @@ function useNotes({ id, drawing, isReadOnly }: PictureProps): LivePictureProps['
   };
 }
 
-/** In Tech and Life, the signs lie on the button, because one button cannot be in another. */
+/** The signs lie on the button, because one button cannot be in another. */
 function OpenButton({
   label,
   className,
@@ -188,7 +186,7 @@ function OpenButton({
     'data-picture-of': id,
     'aria-label': description ? `Open ${label}: ${description}` : `Open ${label}`,
   };
-  if (!IS_NEW || drawing.content.scene === null) {
+  if (drawing.content.scene === null) {
     return (
       <button {...button} className={look} style={{ width }}>
         {children}
@@ -209,11 +207,7 @@ function OpenButton({
 function Empty({ kind }: { kind: DrawingKind | undefined }) {
   const Icon = kind?.icon ?? PenTool;
   const isMindmap = kind?.Picture !== undefined;
-  const name = IS_NEW
-    ? (kind?.label.toLowerCase() ?? 'drawing')
-    : isMindmap
-      ? 'mindmap'
-      : 'drawing';
+  const name = kind?.label.toLowerCase() ?? 'drawing';
   return (
     <span className="flex h-24 w-80 max-w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-fg-muted">
       <Icon size={16} aria-hidden /> Empty {name}. Click to {isMindmap ? 'begin' : 'draw'}.

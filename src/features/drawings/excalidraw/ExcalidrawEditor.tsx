@@ -10,15 +10,7 @@ import {
 } from '@excalidraw/excalidraw';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import {
-  useEffect,
-  useEffectEvent,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-} from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { transact, useEntities } from '@/data';
 import {
   conceptOfLink,
@@ -31,28 +23,20 @@ import {
   type SceneElement,
 } from '@/domain';
 import { routes } from '@/navigation';
-import { IS_NEW } from '@/shared/config/space';
 import { useLoaded } from '@/shared/hooks/use-loaded';
 import { isEditable, keyOf } from '@/shared/shortcuts';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { Loading } from '@/shared/ui/feedback';
-import type {
-  DrawingEditorProps,
-  DrawingView,
-  DrawnSelection,
-  ReadFile,
-  TakenShapes,
-} from '../engine';
+import type { DrawingEditorProps, ReadFile } from '../engine';
 import { LinkBar } from '../LinkBar';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import { openConceptPicker } from '../nodes/concept-picker';
 import { showNoteOn } from '../nodes/note';
 import { asOnCanvas, pointElement, pointerOf } from './concept-links';
-import { createDescriber, elementAt, nameLinks } from './links';
+import { createDescriber, type DrawnSelection } from './selection';
 import { createMadeConcepts } from './made-concepts';
 import { byId, loadFile, readScene, toDraft } from './scene';
 import { SignLayer } from './SignLayer';
-import { asNew, take } from './taken';
 
 /** Clean lines and a readable font instead of the sketched look. */
 const STYLE = {
@@ -69,23 +53,16 @@ async function loadFiles({ files }: DrawingContent, readFile: ReadFile) {
   return loaded.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
 }
 
-async function loadInitialData(
-  content: DrawingContent,
-  readFile: ReadFile,
-  view: DrawingView | undefined,
-) {
-  const { elements: stored, appState } = readScene(content);
-  const elements = IS_NEW ? asOnCanvas(stored) : stored;
+async function loadInitialData(content: DrawingContent, readFile: ReadFile) {
+  const { elements, appState } = readScene(content);
   const files = await loadFiles(content, readFile);
-  const place = view && { scrollX: view.x, scrollY: view.y, zoom: { value: view.zoom as Zoom } };
   return {
-    elements,
-    appState: { ...appState, ...STYLE, ...place },
+    elements: asOnCanvas(elements),
+    appState: { ...appState, ...STYLE },
     files: Object.fromEntries(files.map((file) => [file.id, file])),
-    scrollToContent: !view,
+    scrollToContent: true,
   };
 }
-type Zoom = AppState['zoom']['value'];
 
 /** A pasted image is on the canvas at once, and gets its content when that was read and made smaller. */
 const isWaitingForImage = (element: ExcalidrawElement): boolean =>
@@ -108,20 +85,8 @@ const isIdle = (state: AppState): boolean =>
 
 type InitialData = Awaited<ReturnType<typeof loadInitialData>>;
 
-/** On a page, these do the same as everywhere else in the app. All others belong to the canvas while it has the focus. */
-const KEYS_OF_APP: ReadonlySet<string> = new Set([
-  'mod+k',
-  'mod+s',
-  'mod+\\',
-  'alt+arrowup',
-  'alt+arrowdown',
-]);
-/** Back and forward, except where the canvas goes from one selected shape to the next with them. */
-const KEYS_OF_APP_OR_SHAPES: ReadonlySet<string> = new Set(['alt+arrowleft', 'alt+arrowright']);
 /** What opens beside the canvas may have to be loaded first. */
 const UNTIL_LAID_OUT = 1_500;
-/** Whoever moves the pointer further than this while pressing it moves the canvas. */
-const CLICK = 5;
 /** Between something that is revealed and the edge of the canvas. */
 const MARGIN = 40;
 
@@ -145,10 +110,10 @@ const versionOf = (elements: readonly ExcalidrawElement[], color: string) =>
  * replaces what he has drawn.
  */
 export function ExcalidrawEditor(props: DrawingEditorProps) {
-  const { content, readFile, onPage } = props;
+  const { content, readFile } = props;
   const { value, problem } = useLoaded(null, async () => ({
     content,
-    data: await loadInitialData(content, readFile, onPage?.view),
+    data: await loadInitialData(content, readFile),
   }));
   if (problem) throw new Error(problem);
   return value ? (
@@ -169,7 +134,6 @@ function Canvas({
   onWriting,
   onClose,
   onLink,
-  onPage,
   pageOf = null,
 }: DrawingEditorProps & { initialData: InitialData; loaded: DrawingContent }) {
   const container = useRef<HTMLDivElement>(null);
@@ -180,34 +144,21 @@ function Canvas({
   const wasWriting = useRef(false);
   const [isLoaded, setLoaded] = useState(false);
   const shown = useRef(loaded);
-  const selection = useRef<DrawnSelection | null>(null);
   const [describeSelection] = useState(createDescriber);
-  const seen = useRef<DrawingView | null>(null);
-  /** Whether the key that is pressed goes on to the app. */
-  const isForApp = useRef(false);
-  /** Where a click began that may open a link. */
-  const pressed = useRef<{ x: number; y: number } | null>(null);
-  /** What is drawn and what is selected, for the signs and the bar of Tech and Life. */
+  /** What is drawn and what is selected, for the signs and the bar. */
   const [drawn, setDrawn] = useState<ReadonlyMap<string, SceneElement>>(new Map());
   const [picked, setPicked] = useState<DrawnSelection | null>(null);
   const signs = useRef<SVGSVGElement>(null);
   const [made] = useState(createMadeConcepts);
-  const isLooking = onPage?.isReadOnly ?? false;
-  const findAt = (event: PointerEvent) =>
-    isLooking && api.current && (event.target as Element).matches('canvas.interactive')
-      ? elementAt(event, api.current.getSceneElements(), api.current.getAppState())
-      : undefined;
-
   /** The place, what is selected and undo stay as they are. */
   const receive = useEffectEvent(async (next: DrawingContent) => {
     if (next === shown.current || !api.current) return;
     shown.current = next;
-    const { elements: stored, appState } = readScene(next);
-    const elements = IS_NEW ? asOnCanvas(stored) : stored;
+    const { elements, appState } = readScene(next);
     const color = appState?.viewBackgroundColor;
     isReceiving.current = true;
     api.current.updateScene({
-      elements: restoreElements(elements, null),
+      elements: restoreElements(asOnCanvas(elements), null),
       ...(color && { appState: { viewBackgroundColor: color } }),
       captureUpdate: CaptureUpdateAction.NEVER,
     });
@@ -222,52 +173,10 @@ function Canvas({
 
   const focus = () =>
     container.current?.querySelector<HTMLElement>('.excalidraw-container')?.focus();
-  const begin = useEffectEvent(() => {
-    if (onPage ? onPage.mayTakeFocus() : IS_NEW) focus();
-  });
+  const begin = useEffectEvent(focus);
   useEffect(() => {
     if (isLoaded) begin();
   }, [isLoaded]);
-  const focusId = onPage?.focusId ?? null;
-  useEffect(() => {
-    if (!focusId || !isLoaded) return;
-    const found = api.current
-      ?.getSceneElements()
-      .filter(({ id, link }) => id === focusId || (link && conceptOfLink(link) === focusId));
-    if (!found?.length) return;
-    // The address names this very shape, so it is marked. Shapes that lead to something are only shown.
-    if (found.some(({ id }) => id === focusId)) {
-      api.current?.updateScene({
-        appState: { selectedElementIds: { [focusId]: true } },
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-    }
-    api.current?.scrollToContent(found, { animate: true, duration: 260 });
-  }, [focusId, isLoaded]);
-
-  const arriving = isLooking ? null : (onPage?.arriving ?? null);
-  const add = useEffectEvent((shapes: TakenShapes) => {
-    if (!api.current) return;
-    const { elements, files } = asNew(shapes);
-    api.current.addFiles(Object.values(files));
-    const chosen = elements.filter(
-      (element) => element.type !== 'text' || element.containerId === null,
-    );
-    api.current.updateScene({
-      elements: [...api.current.getSceneElementsIncludingDeleted(), ...elements],
-      appState: { selectedElementIds: Object.fromEntries(chosen.map(({ id }) => [id, true])) },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-    api.current.scrollToContent(elements, { animate: true, duration: 260 });
-    onPage?.onArrived?.();
-  });
-  useEffect(() => {
-    if (arriving && isLoaded) add(arriving);
-  }, [arriving, isLoaded]);
-
-  const nameOf = useEffectEvent((link: string) => onPage?.nameOfLink(link) ?? null);
-  const isOnPage = onPage !== undefined;
-  useEffect(() => (isOnPage ? nameLinks((link) => nameOf(link)) : undefined), [isOnPage]);
 
   const update = (
     ids: readonly string[],
@@ -325,7 +234,7 @@ function Canvas({
 
   /** Of several things, those of one group are one: its first shape with words speaks for it. */
   const target = ((): SceneElement | undefined => {
-    const elements = (picked?.shapes.ids ?? []).flatMap((id) => drawn.get(id) ?? []);
+    const elements = (picked?.ids ?? []).flatMap((id) => drawn.get(id) ?? []);
     const [first] = elements;
     if (elements.length < 2) return first;
     const group = first?.groupIds.at(-1);
@@ -383,44 +292,16 @@ function Canvas({
     });
   };
 
-  useImperativeHandle(onPage?.handle, () => ({
-    setLink: (ids, link) => change(ids, (element) => ({ ...element, link })),
-    reveal,
-    take: (ids) => api.current && take(api.current.getSceneElements(), api.current.getFiles(), ids),
-    focus,
-    undo: () => false,
-    redo: () => false,
-  }));
-
   return (
     <div
       ref={container}
       role="presentation"
       className="relative size-full"
-      onPointerDownCapture={({ button, isPrimary, clientX, clientY }) => {
-        // A second finger zooms.
-        pressed.current = button === 0 && isPrimary ? { x: clientX, y: clientY } : null;
-      }}
-      onPointerUpCapture={(event) => {
-        const from = pressed.current;
-        pressed.current = null;
-        if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > CLICK) return;
-        const found = findAt(event);
-        if (found?.link) onLink(found.link, event, found.id);
-      }}
-      onPointerMoveCapture={(event) => {
-        event.currentTarget.toggleAttribute('data-over-link', Boolean(findAt(event)?.link));
-      }}
       onKeyDownCapture={(event) => {
         const state = api.current?.getAppState();
         const key = keyOf(event.nativeEvent);
         const hasSelection = Object.values(state?.selectedElementIds ?? {}).some(Boolean);
-        isForApp.current =
-          (!onPage && !IS_NEW) ||
-          (onPage?.isReadOnly ?? false) ||
-          KEYS_OF_APP.has(key) ||
-          (KEYS_OF_APP_OR_SHAPES.has(key) && !hasSelection);
-        if (IS_NEW && !isEditable(event.target)) {
+        if (!isEditable(event.target)) {
           const isPointer = event.key === '@' || (key === 'mod+k' && target !== undefined);
           const anchor = container.current?.querySelector('[role="toolbar"][aria-label="Shape"]');
           if (target && anchor && (isPointer || key === 'm')) {
@@ -438,15 +319,12 @@ function Canvas({
           // Excalidraw keeps the selection, and then Esc would never lead back to the text.
           const appState = { selectedElementIds: {}, selectedGroupIds: {} };
           api.current?.updateScene({ appState });
-        } else if (onPage) isForApp.current = true;
-        else {
+        } else {
           event.stopPropagation();
           onClose();
         }
       }}
-      onKeyDown={(event) => {
-        if (!isForApp.current) event.stopPropagation();
-      }}
+      onKeyDown={(event) => event.stopPropagation()}
     >
       <Excalidraw
         initialData={initialData}
@@ -455,9 +333,9 @@ function Canvas({
         }}
         theme={theme}
         langCode="en"
-        autoFocus={!onPage}
-        handleKeyboardGlobally={!onPage && !IS_NEW}
-        {...(onPage && { viewModeEnabled: onPage.isReadOnly })}
+        autoFocus
+        // The page of a concept can be open beside it.
+        handleKeyboardGlobally={false}
         aiEnabled={false}
         // A link stays a text. Otherwise the drawing would load the website that it leads to.
         validateEmbeddable={false}
@@ -469,17 +347,16 @@ function Canvas({
             toggleTheme: false,
           },
         }}
-        onPaste={async ({ elements = [] }) => {
-          for (const [at, element] of asOnCanvas(elements).entries()) {
+        onPaste={({ elements = [] }) => {
+          const pasted = asOnCanvas(elements);
+          for (const [at, element] of pasted.entries()) {
             (elements as ExcalidrawElement[])[at] = element;
           }
           return true;
         }}
         onLinkOpen={(element, event) => {
           event.preventDefault();
-          // Whoever only looks has opened it above already.
-          if (element.link && !isLooking)
-            onLink(element.link, event.detail.nativeEvent, element.id);
+          if (element.link) onLink(element.link, event.detail.nativeEvent);
         }}
         onChange={(elements, state, files) => {
           if (state.isLoading) return;
@@ -488,31 +365,16 @@ function Canvas({
             api.current?.setActiveTool({ type: 'selection' });
           }
           const version = versionOf(elements, state.viewBackgroundColor);
-          if (IS_NEW) {
-            const { scrollX, scrollY, zoom } = state;
-            if (signs.current) {
-              const [x, y] = [scrollX * zoom.value, scrollY * zoom.value];
-              signs.current.style.transform = `translate(${x}px, ${y}px) scale(${zoom.value})`;
-            }
-            if (version !== known.current) {
-              setDrawn(byId(elements.filter(({ isDeleted }) => !isDeleted)));
-            }
-            const next = describeSelection(elements, state, version);
-            setPicked((before) => (isSame(next, before) ? before : next));
+          const { scrollX, scrollY, zoom } = state;
+          if (signs.current) {
+            const [x, y] = [scrollX * zoom.value, scrollY * zoom.value];
+            signs.current.style.transform = `translate(${x}px, ${y}px) scale(${zoom.value})`;
           }
-          if (onPage) {
-            const { scrollX: x, scrollY: y, zoom } = state;
-            const place = { x, y, zoom: zoom.value };
-            if (!isSame(place, seen.current)) {
-              seen.current = place;
-              onPage.onView(place);
-            }
-            const selected = describeSelection(elements, state, version);
-            if (!isSame(selected, selection.current)) {
-              selection.current = selected;
-              onPage.onSelect(selected);
-            }
+          if (version !== known.current) {
+            setDrawn(byId(elements.filter(({ isDeleted }) => !isDeleted)));
           }
+          const next = describeSelection(elements, state, version);
+          setPicked((before) => (isSame(next, before) ? before : next));
           const isNew = known.current !== null && !isReceiving.current;
           isReceiving.current = false;
           if (version !== known.current) {
@@ -539,45 +401,37 @@ function Canvas({
         <MainMenu>
           <MainMenu.DefaultItems.SearchMenu />
           <MainMenu.DefaultItems.SaveAsImage />
-          {!onPage?.isReadOnly && <MainMenu.DefaultItems.ClearCanvas />}
+          <MainMenu.DefaultItems.ClearCanvas />
           <MainMenu.DefaultItems.Help />
-          {!onPage?.isReadOnly && (
-            <>
-              <MainMenu.Separator />
-              <MainMenu.DefaultItems.ChangeCanvasBackground />
-            </>
-          )}
+          <MainMenu.Separator />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
-      {IS_NEW && (
-        <>
-          <SignLayer ref={signs} elements={drawn} onNote={showNote} onOpened={reveal} />
-          {picked && target && (
-            <LinkBar box={picked.box} label="Shape">
-              <ConceptButtons
-                words={wordsOfElement(target, drawn)}
-                conceptId={conceptIn(target)}
-                isPointing={pointerOf(target) !== null}
-                hasNote={noteOfElement(target) !== ''}
-                // The next key, such as Ctrl+Z, is for the canvas again.
-                onMakeConcept={
-                  pageOf
-                    ? () => {
-                        makeItConcept(target.id);
-                        focus();
-                      }
-                    : null
-                }
-                onPoint={(anchor) => choosePointer(target.id, anchor)}
-                onTakeOff={() => {
-                  point(target.id, null);
-                  focus();
-                }}
-                onNote={(anchor) => showNote(target.id, anchor, true)}
-              />
-            </LinkBar>
-          )}
-        </>
+      <SignLayer ref={signs} elements={drawn} onNote={showNote} onOpened={reveal} />
+      {picked && target && (
+        <LinkBar box={picked.box} label="Shape">
+          <ConceptButtons
+            words={wordsOfElement(target, drawn)}
+            conceptId={conceptIn(target)}
+            isPointing={pointerOf(target) !== null}
+            hasNote={noteOfElement(target) !== ''}
+            // The next key, such as Ctrl+Z, is for the canvas again.
+            onMakeConcept={
+              pageOf
+                ? () => {
+                    makeItConcept(target.id);
+                    focus();
+                  }
+                : null
+            }
+            onPoint={(anchor) => choosePointer(target.id, anchor)}
+            onTakeOff={() => {
+              point(target.id, null);
+              focus();
+            }}
+            onNote={(anchor) => showNote(target.id, anchor, true)}
+          />
+        </LinkBar>
       )}
     </div>
   );
