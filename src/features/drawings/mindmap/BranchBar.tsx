@@ -1,10 +1,11 @@
-import { Network, Pencil, Spline } from 'lucide-react';
+import { Network, Palette, Pencil, Spline } from 'lucide-react';
 import type { Branch } from '@/domain';
 import { Button, IconButton } from '@/shared/ui/Button';
+import { openMenu } from '@/shared/ui/overlays';
 import { ConceptButtons } from '../nodes/ConceptButtons';
 import type { MapEditing } from './editing';
 import type { Target } from './knowledge';
-import type { BranchCommands } from './map-menus';
+import { colorMenu, type BranchCommands } from './map-menus';
 
 interface BranchBarProps {
   branch: Branch;
@@ -62,6 +63,17 @@ export function BranchBar({
       >
         Connect
       </Button>
+      <IconButton
+        size="sm"
+        icon={Palette}
+        label="Color"
+        onClick={({ currentTarget }) => {
+          // The menu gives the keys back to where they are now, and the next Tab is for the map.
+          onDone();
+          const [{ items }, ...below] = colorMenu(editing, branch.id);
+          openMenu(currentTarget, [...items, ...below]);
+        }}
+      />
       <IconButton
         size="sm"
         icon={Pencil}

@@ -70,6 +70,37 @@ A mindmap SHALL arrange itself until the user drops a branch on an empty place. 
 - **WHEN** the user presses "Sort", and then Ctrl+Z
 - **THEN** everything is back where he had put it
 
+### Requirement: Colors
+
+Every branch SHALL have a color, also the one in the middle, and the line that leads to it has the same. A new branch SHALL look like the one before it, wherever it is made. The first one is blue. A main branch has a box, and one further down is text until the user chooses its color: then it has a box, too.
+
+#### Scenario: The next one
+
+- **WHEN** the user presses Tab or Enter on a branch, or pastes a list there
+- **THEN** what is new has the color of that branch, and a box if that branch is further down and has one
+
+#### Scenario: On an empty place
+
+- **WHEN** the user double-clicks an empty place
+- **THEN** the new one has the color of the branch that he made or selected last in this mindmap, or else of the one in the middle
+
+#### Scenario: Another color
+
+- **WHEN** the user chooses a color for a branch with a right click or in its bar
+- **THEN** only this branch changes, and nothing that is below it
+- **AND** "Color everything below too" gives its color to all of that in one step
+
+#### Scenario: Moving it
+
+- **WHEN** the user drops a branch on another one, takes it off its branch, or copies it into another mindmap
+- **THEN** it keeps its color, and a main branch its box
+
+#### Scenario: A mindmap from before
+
+- **WHEN** the user opens a mindmap in which only the main branches have a color of their own
+- **THEN** it looks as before, and opening it changes nothing
+- **AND** the rules above count for what he adds, colors or moves there
+
 ### Requirement: Branches that lead to the knowledge
 
 A branch is a node like those of every [drawing](../drawings/spec.md): it can have a note and lead to a concept. It SHALL be called what that is called now, unless the user has written words of his own, which nobody changes.

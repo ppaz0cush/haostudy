@@ -4,6 +4,7 @@ import {
   FoldVertical,
   Link2,
   ListPlus,
+  PaintBucket,
   Palette,
   Pencil,
   Plus,
@@ -14,8 +15,9 @@ import {
   Unplug,
 } from 'lucide-react';
 
-import { COLORS, findBranch, type ColorName } from '@/domain';
+import { findBranch, parentOf, tonesOn } from '@/domain';
 import { textIn } from '@/shared/lib/form-text';
+import { colorEntries } from '@/shared/ui/color-menu';
 import { LineInput } from '@/shared/ui/Input';
 import type { MenuEntry, PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
@@ -33,7 +35,41 @@ export interface BranchCommands {
 
 /** A menu gives the focus back when it closes, which would end the writing at once. */
 const afterMenu = (write: () => void) => () => void setTimeout(write);
-const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+
+/** The colors for one branch, and for everything below it. */
+export function colorMenu(
+  editing: MapEditing,
+  id: string,
+): [colors: MenuEntry & { type: 'submenu' }, ...below: MenuEntry[]] {
+  const { map } = editing.store.getState();
+  const branch = findBranch(map.root, id);
+  const isAlone = branch?.isLoose || !parentOf(map.root, id);
+  return [
+    {
+      type: 'submenu',
+      label: 'Color',
+      icon: Palette,
+      items: [
+        ...colorEntries(tonesOn(map).get(id), (tone) => editing.color(id, tone)),
+        ...(isAlone
+          ? []
+          : [
+              { type: 'separator' } as const,
+              { label: 'Like the branch above it', onSelect: () => editing.color(id, null) },
+            ]),
+      ],
+    },
+    ...(branch?.children.some(({ isLoose }) => !isLoose)
+      ? [
+          {
+            label: 'Color everything below too',
+            icon: PaintBucket,
+            onSelect: () => editing.colorBelow(id),
+          },
+        ]
+      : []),
+  ];
+}
 
 /** Right click on a branch. */
 export function branchMenu(
@@ -102,28 +138,11 @@ export function branchMenu(
       icon: Spline,
       onSelect: () => editing.connectFrom(id),
     },
+    { type: 'separator' },
+    ...colorMenu(editing, id),
     ...(isRoot
       ? []
       : ([
-          { type: 'separator' },
-          {
-            type: 'submenu',
-            label: 'Color',
-            icon: Palette,
-            items: [
-              {
-                label: 'Like the branch above it',
-                checked: !branch.tone,
-                onSelect: () => editing.setTone(id, null),
-              },
-              ...COLORS.map((tone: ColorName) => ({
-                label: capitalized(tone),
-                tone,
-                checked: branch.tone === tone,
-                onSelect: () => editing.setTone(id, tone),
-              })),
-            ],
-          },
           ...(branch.children.length > 0
             ? [
                 {

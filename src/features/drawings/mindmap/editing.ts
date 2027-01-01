@@ -4,10 +4,14 @@ import {
   addSibling,
   branchesIn,
   changeMap,
+  colorBelow,
+  colorBranch,
   copyBranch,
   createBranch,
   detachBranch,
   findBranch,
+  isSame,
+  lookLike,
   moveBranch,
   readMindmap,
   removeBranch,
@@ -17,7 +21,7 @@ import {
   type Mindmap,
 } from '@/domain';
 import { createUndo, NO_STEPS, turnOf, type GeneralHistory, type Steps } from '../steps';
-import { findRoom, freeze, layout, shiftBranch, sortMap, type Look } from './layout';
+import { findRoom, freeze, shiftBranch, sortMap, type Look } from './layout';
 
 type Place = 'child' | 'sibling';
 
@@ -85,6 +89,20 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     ...NOTHING,
   }));
   const { getState: get, setState: set } = store;
+  /** What he has made or selected here, the latest at the end. Some of it can be gone. */
+  const recent = new Set<string>();
+  store.subscribe(({ selectedId }, before) => {
+    if (!selectedId || selectedId === before.selectedId) return;
+    recent.delete(selectedId);
+    recent.add(selectedId);
+  });
+  /** The branch before a new one: the one from which it is added. He is on none on an empty place, or when nothing is selected. */
+  const branchBefore = (from?: string): string => {
+    const { map, selectedId } = get();
+    const { root } = map;
+    if (from && (selectedId || from !== root.id)) return from;
+    return [...recent].findLast((id) => findBranch(root, id)) ?? root.id;
+  };
   const steps = createUndo<Mindmap>(presentTurn, {
     history: () => around.history,
     get: () => ({ ...get(), present: get().map }),
@@ -132,9 +150,10 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function add(id: string, as: Place): void {
     finish();
-    const branch = createBranch();
+    const [branch, before] = [createBranch(), branchBefore(id)];
     noteRedo();
     step((copy) => {
+      lookLike(copy, branch, before);
       if (as === 'child') addChild(copy, id, branch);
       else addSibling(copy, id, branch);
       place(copy, branch.id);
@@ -144,9 +163,12 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
 
   function addLoose(point: { x: number; y: number }): void {
     finish();
-    const branch = createBranch();
+    const [branch, before] = [createBranch(), branchBefore()];
     noteRedo();
-    step((copy) => putLoose(copy, branch, point));
+    step((copy) => {
+      lookLike(copy, branch, before);
+      putLoose(copy, branch, point);
+    });
     open({ id: branch.id, text: '', added: { at: point } });
   }
   function putLoose(copy: Mindmap, branch: Branch, { x, y }: { x: number; y: number }): void {
@@ -252,6 +274,25 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     onChange(map);
   }
 
+  /** Puts one that says something already where a new one was just about to be written. */
+  function put(branch: Branch, where: NonNullable<Writing['added']>): void {
+    const before = branchBefore('to' in where ? where.to : undefined);
+    commit((copy) => {
+      lookLike(copy, branch, before);
+      if ('at' in where) return putLoose(copy, branch, where.at);
+      if (where.as === 'child') addChild(copy, where.to, branch);
+      else addSibling(copy, where.to, branch);
+      place(copy, branch.id);
+    });
+    set({ selectedId: branch.id, chosenId: null });
+  }
+
+  /** Choosing the color that is there already is no step. */
+  const recolor = (edit: (copy: Mindmap) => void) => {
+    const { map } = get();
+    if (!isSame(changeMap(map, edit), map)) commit(edit);
+  };
+
   /** What it is called now is shown when nothing else was written, or the same. */
   const setLink = (branch: Branch, link: string, title: string) => {
     const isNamed = branch.isNamed || !branch.text.trim() || branch.text.trim() === title.trim();
@@ -342,32 +383,20 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     addLinked(where: NonNullable<Writing['added']>, link: string, title: string): void {
       const branch = createBranch();
       setLink(branch, link, title);
-      commit((copy) => {
-        if ('at' in where) return putLoose(copy, branch, where.at);
-        if (where.as === 'child') addChild(copy, where.to, branch);
-        else addSibling(copy, where.to, branch);
-        place(copy, branch.id);
-      });
-      set({ selectedId: branch.id, chosenId: null });
+      put(branch, where);
     },
     /** A branch with these words, wherever something new was just about to be written. */
-    addNamed(where: NonNullable<Writing['added']>, text: string): void {
-      const branch = createBranch(text);
-      commit((copy) => {
-        if ('at' in where) return putLoose(copy, branch, where.at);
-        if (where.as === 'child') addChild(copy, where.to, branch);
-        else addSibling(copy, where.to, branch);
-        place(copy, branch.id);
-      });
-      set({ selectedId: branch.id, chosenId: null });
-    },
-    /** Below the selected one, or in the middle of what is visible when there is none. */
+    addNamed: (where: NonNullable<Writing['added']>, text: string) =>
+      put(createBranch(text), where),
+    /** Below the selected one, or in the middle of what is visible when there is none. What comes from a mindmap says how it looks. */
     paste(branches: readonly Branch[], point: { x: number; y: number }): void {
       const { selectedId } = get();
       const copies = branches.map(copyBranch);
       if (copies.length === 0) return;
+      const before = branchBefore(selectedId ?? undefined);
       commit((copy) => {
         for (const [index, branch] of copies.entries()) {
+          if (!branch.tone) lookLike(copy, branch, before);
           if (selectedId) {
             addChild(copy, selectedId, branch);
             place(copy, branch.id);
@@ -401,18 +430,12 @@ export function createEditing(scene: JsonValue, presentTurn: number) {
     detach(id: string): void {
       commit((copy) => {
         freeze(copy, look(copy));
-        const placed = layout(copy, look(copy)).find((item) => item.branch.id === id);
-        detachBranch(copy, id, placed?.tone ?? 'gray');
+        detachBranch(copy, id);
       });
     },
-    setTone(id: string, tone: ColorName | null): void {
-      commit((copy) => {
-        const branch = findBranch(copy.root, id);
-        if (!branch) return;
-        if (tone) branch.tone = tone;
-        else delete branch.tone;
-      });
-    },
+    /** Null: like the one above it. */
+    color: (id: string, tone: ColorName | null) => recolor((copy) => colorBranch(copy, id, tone)),
+    colorBelow: (id: string) => recolor((copy) => colorBelow(copy, id)),
     drop(
       id: string,
       by: { dx: number; dy: number },

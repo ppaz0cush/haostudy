@@ -5,6 +5,7 @@ import {
   fromOutline,
   conceptOfLink,
   readMindmap,
+  sayLooks,
   toOutline,
   writeMindmap,
   type Branch,
@@ -18,7 +19,7 @@ export const MOST_PASTED = 500;
 
 /** For another mindmap with everything about it, and for other programs as a list. */
 export function copyBranchTo(data: DataTransfer, map: Mindmap, id: string): void {
-  const branch = findBranch(map.root, id);
+  const branch = findBranch(changeMap(map, sayLooks).root, id);
   if (!branch) return;
   // The first of a mindmap never stands on its own.
   const { isLoose: _isLoose, ...root } = branch;

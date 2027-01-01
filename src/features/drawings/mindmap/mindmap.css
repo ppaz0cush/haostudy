@@ -46,8 +46,11 @@
 .map-node-center:hover {
   padding: 0 20px;
   color: white;
-  background: var(--accent-solid);
+  background: var(--tone-strong);
   border-radius: 14px;
+}
+.map-node-center[data-tone='blue'] {
+  background: var(--accent-solid);
 }
 .map-node-selected {
   outline: 2px solid var(--accent);
