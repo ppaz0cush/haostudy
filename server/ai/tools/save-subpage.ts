@@ -13,6 +13,7 @@ export const saveSubpageTool = defineChange({
   description:
     'Creates a subpage in Knowledge, Questions or Boards, or changes one that exists: with `id`, only the fields that you send. The app calls it a page. It is like a drawer that the user fills by hand, for example "Java" with "Concurrency" in it; there are two levels at most. `of` is needed for a new one and cannot change. To put something on a subpage, change its `subpageIds` with save_concepts, save_questions or save_board. Only do any of this when the user asks for it.',
   effect: 'changes',
+  about: 'subpages',
   input: z.strictObject({ ...which, ...newSubpageSchema.partial().shape }),
   covers: ['POST /subpages', 'PATCH /subpages/{id}'],
   run({ editor, origin, space }, subpage) {

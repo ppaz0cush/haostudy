@@ -9,24 +9,31 @@
  * another feature's component, add it to FEATURE_DEPENDENCIES and import its index.ts.
  */
 const FEATURE_DEPENDENCIES = {
+  // Tech and Life (docs/redesign/design.md). The others get used to them, and those that only the other workspaces need go.
+  notes: [],
+  fields: [],
+  concepts: ['documents', 'drawings', 'fields', 'history', 'notes', 'reading'],
+  tables: ['concepts', 'documents', 'fields'],
+  practice: ['concepts', 'documents', 'fields', 'tables'],
+
   topics: [],
   subpages: ['history'],
-  search: ['subpages'],
-  drawings: [],
-  documents: ['drawings'],
+  search: ['subpages', 'fields'],
+  drawings: ['graph-canvas', 'notes'],
+  documents: ['drawings', 'notes'],
   'table-views': [],
   history: ['documents', 'drawings'],
   templates: ['documents', 'history'],
-  'graph-canvas': [],
+  'graph-canvas': ['notes'],
   'ai-activity': ['history', 'documents'],
   account: [],
   connect: ['account'],
   'open-tab': ['drawings'],
   draft: [],
-  reading: ['documents', 'drawings'],
+  reading: ['documents', 'drawings', 'notes'],
   render: [],
   welcome: [],
-  settings: ['topics', 'templates', 'account', 'search'],
+  settings: ['topics', 'templates', 'account', 'search', 'fields'],
   knowledge: ['topics', 'subpages', 'documents', 'reading', 'table-views', 'history', 'templates'],
   questions: [
     'topics',
@@ -38,7 +45,7 @@ const FEATURE_DEPENDENCIES = {
     'knowledge',
   ],
   boards: ['topics', 'subpages', 'knowledge', 'table-views', 'graph-canvas', 'history', 'drawings'],
-  exploration: ['knowledge', 'questions', 'graph-canvas'],
+  exploration: ['knowledge', 'questions', 'graph-canvas', 'concepts'],
   revision: ['topics', 'documents', 'history', 'knowledge', 'questions', 'boards'],
 };
 
@@ -47,10 +54,10 @@ const LIBRARY_OWNERS = {
   zod: '^src/(contract|data)/|^src/shared/lib/',
   '@base-ui/react': '^src/shared/ui/',
   '@tanstack/react-virtual': '^src/shared/ui/',
-  '@blocknote/': '^src/features/documents/',
-  '@tiptap/': '^src/features/documents/',
+  '@blocknote/': '^src/features/(documents|notes)/',
+  '@tiptap/': '^src/features/(documents|notes)/',
   '@shikijs/': '^src/features/documents/',
-  '@xyflow/react': '^src/features/(graph-canvas|boards|exploration|drawings/mindmap)/',
+  '@xyflow/react': '^src/features/(graph-canvas|boards|exploration|drawings/(mindmap|graph))/',
   '@excalidraw/': '^src/features/drawings/excalidraw/',
   '@dagrejs/dagre': '^src/features/graph-canvas/',
 };

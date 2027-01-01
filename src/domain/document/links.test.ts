@@ -99,7 +99,7 @@ describe('a link is stored without the address of the main workspace', () => {
     expect(storedLink(href, 'main')).toBe(href);
   });
 
-  it.each(['draft', 'wiki'] as const)(
+  it.each(['draft', 'wiki', 'tech', 'life'] as const)(
     'but in %s, only an address with the website is clear without it',
     (space) => {
       expect(storedLink('/main/concepts/cpt_1', space)).toBe('/main/concepts/cpt_1');

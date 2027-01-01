@@ -4,7 +4,7 @@ import type { Overview } from './schema';
 
 const MEANING = {
   workspace:
-    'The user has three, which are never mixed: the main one; Draft, for ideas in life, of which some are thrown away and what matters stays, without questions; and the Wiki, for texts about system design, without questions, boards and connections. What the app calls a wiki there is a concept here, and a tag is a topic',
+    'The user has three, which are never mixed: the main one; Draft, for ideas in life, of which some are thrown away and what matters stays, without questions; and the Wiki, for texts about system design, without questions, boards and connections. What the app calls a wiki there is a concept here, and a tag is a topic. Tech and Life, which are to take the place of these three, are separate from them and from each other as well',
   concept:
     'One piece of knowledge with a text. It exists once: topics, boards, questions and connections refer to it',
   topic:

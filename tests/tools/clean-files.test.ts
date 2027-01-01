@@ -126,6 +126,8 @@ it('deletes what was taken out of a text, once nothing has used it for 30 days',
 it.each([
   ['Draft', 'draft-current'],
   ['the Wiki', 'current-wiki'],
+  ['Tech', 'current-tech'],
+  ['Life', 'current-life'],
 ])('deletes what nothing in %s uses, and leaves what only that still shows', async (_, status) => {
   const folder = await filledData();
   const add = async (name: string, ...statuses: string[]) => {

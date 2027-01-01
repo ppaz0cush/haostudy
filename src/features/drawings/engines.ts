@@ -1,19 +1,26 @@
-import { MINDMAP_FORMAT } from '@/domain';
-import type { DrawingEngine } from './engine';
+import { SPACE } from '@/shared/config/space';
+import type { DrawingEngine, DrawingKind } from './engine';
+import { excalidraw } from './excalidraw/kind';
+import { mindmap } from './mindmap/kind';
 
-/** Keep an engine as long as drawings in its format exist. */
-const ENGINES: Record<string, () => Promise<DrawingEngine>> = {
-  excalidraw: () => import('./excalidraw').then(({ excalidrawEngine }) => excalidrawEngine),
-  [MINDMAP_FORMAT]: () => import('./mindmap').then(({ mindmapEngine }) => mindmapEngine),
-};
+/** In the order in which they are offered. Keep one as long as drawings in its format exist. */
+const DRAWING_KINDS: readonly DrawingKind[] = [mindmap, excalidraw];
 
-export const canDraw = (format: string): boolean => format in ENGINES;
+/** Those that can be made in this workspace, for “/” and “+ New”. */
+export const OFFERED_DRAWINGS = DRAWING_KINDS.filter(
+  ({ spaces }) => spaces?.includes(SPACE) ?? true,
+);
+
+const kindOf = (format: string): DrawingKind | undefined =>
+  DRAWING_KINDS.find((kind) => kind.format === format);
+
+export const canDraw = (format: string): boolean => kindOf(format) !== undefined;
 
 export async function loadEngine(format: string): Promise<DrawingEngine> {
-  const load = ENGINES[format];
-  if (!load) throw new Error(`This version of HaoStudy cannot open “${format}” drawings.`);
+  const kind = kindOf(format);
+  if (!kind) throw new Error(`This version of HaoStudy cannot open “${format}” drawings.`);
   try {
-    return await load();
+    return await kind.load();
   } catch (cause) {
     throw new Error('HaoStudy needs a connection for that. Your data is safe.', { cause });
   }

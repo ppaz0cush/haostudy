@@ -31,7 +31,7 @@ export async function startWorkspace(): Promise<Started> {
   return begin(env.DB);
 }
 
-/** An empty Draft or Wiki beside it. */
+/** Another empty workspace beside it. */
 export const startSpace = (space: Space): Promise<Started> => begin(inSpace(env, space).DB);
 
 async function begin(db: D1Database): Promise<Started> {

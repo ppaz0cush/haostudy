@@ -4,7 +4,9 @@ import {
   ChevronsUpDown,
   Globe,
   House,
+  Leaf,
   NotebookPen,
+  SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
@@ -16,29 +18,42 @@ import { openPopover } from '@/shared/ui/overlays';
 import { Tooltip } from '@/shared/ui/Tooltip';
 import { switchWorkspace, useChosenWorkspace, WORKSPACES } from './switch-workspace';
 
-const ORDER = ['main', 'draft', 'wiki', 'render'] as const;
+const ORDER = ['main', 'draft', 'wiki', 'tech', 'life', 'render'] as const;
 /** Everything else looks the same in the workspaces, and what is in Render is public. So they have a color. */
-const TONES = { main: undefined, draft: 'amber', wiki: 'teal', render: 'purple' } as const;
+const TONES = {
+  main: undefined,
+  draft: 'amber',
+  wiki: 'teal',
+  tech: 'blue',
+  life: 'green',
+  render: 'purple',
+} as const;
 const ICONS: Readonly<Record<Tab, LucideIcon>> = {
   main: House,
   draft: NotebookPen,
   wiki: BookText,
+  tech: SquareTerminal,
+  life: Leaf,
   render: Globe,
 };
 const ABOUT: Readonly<Record<Tab, string>> = {
   main: 'Everything you learn',
   draft: 'Idea in life',
   wiki: 'System design, with diagrams',
+  tech: 'What you learn and practice',
+  life: 'Everything outside of work',
   render: 'HTML pages with a public link',
 };
-/** The keys that lead to another one also lead back. */
+/** The keys that lead from Main to another one also lead back. */
 const KEYS = {
   main: undefined,
   draft: SHORTCUTS.switchWorkspace.keys,
   wiki: SHORTCUTS.goWiki.keys,
+  tech: undefined,
+  life: undefined,
   render: SHORTCUTS.goRender.keys,
 } as const;
-const keysTo = (space: Tab) => (space === TAB ? undefined : (KEYS[space] ?? KEYS[TAB]));
+const keysTo = (space: Tab) => (space === TAB ? undefined : KEYS[space === 'main' ? TAB : space]);
 
 /** Links, so that several workspaces can be open in tabs. */
 const follow = (event: MouseEvent, space: Tab, close: () => void) => {

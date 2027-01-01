@@ -17,7 +17,7 @@ before is moved to the folder “replaced” and never deleted. The password and
 
   --data <folder>     Where to restore it. Otherwise HAOSTUDY_DATA, or ~/.haostudy
   --without-history   Uses only the present data of a backup (data.json), for example when database.sql is damaged. That is
-                      only the main workspace: Draft and the Wiki are empty afterwards
+                      only the main workspace: all others are empty afterwards
   --despite-damage    Restores a backup with damaged or missing files. They are listed
 
 ${PLACES}`,
@@ -50,7 +50,7 @@ ${PLACES}`,
               `${source.description} was restored to ${folder.path}: ${describeCounts(countAll(source.db))}. Everything was read back and compared.`,
               ...(source.contains === 'content'
                 ? [
-                    'It has only the main workspace. Draft and the Wiki are empty now, because their backups are separate.',
+                    'It has only the main workspace. Draft, the Wiki, Tech and Life are empty now, because their backups are separate.',
                   ]
                 : []),
               ...(missing.length > 0

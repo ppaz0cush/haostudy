@@ -59,6 +59,8 @@ const PLACE: Readonly<Record<Space, string>> = {
   main: '',
   draft: ' in Draft',
   wiki: ' in the Wiki',
+  tech: ' in Tech',
+  life: ' in Life',
 };
 
 /** Whose present data both have. What the settings of the main workspace download, and `data.json`, has no other. */

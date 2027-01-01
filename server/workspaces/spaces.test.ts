@@ -10,6 +10,7 @@ import { ONE_OF_EACH, storeOneOfEach } from '../testing/one-of-each';
 import { readApi } from '../testing/openapi';
 import { startProgram, type Program } from '../testing/program';
 import { concept, question, text } from '../testing/records';
+import { whyNever } from './spaces';
 
 type Other = Awaited<ReturnType<Program['startDraft']>>;
 
@@ -22,7 +23,13 @@ beforeEach(async () => {
   program = await startProgram();
   draft = await program.startDraft();
   wiki = await program.startWiki();
-  programs = { main: program, draft, wiki };
+  programs = {
+    main: program,
+    draft,
+    wiki,
+    tech: await program.startTech(),
+    life: await program.startLife(),
+  };
 });
 
 const search = async ({ ask }: Pick<Program, 'ask'>, query: string) => {
@@ -42,10 +49,20 @@ describe('nothing in one workspace is found in another', () => {
   /** What the others have in its place, where they can have it. The same questions find it. */
   const wordIn = (space: Space, word: string) =>
     space === 'main' ? word : `(${WORDS.indexOf(word)}) cache, gone, ${space}`;
+  const NOT_IN_NEW = [
+    'When to use a cache?',
+    'Think of writes',
+    'Reading fast',
+    'In memory',
+    'Basics',
+    'Để ôn',
+  ];
   const MISSING: Readonly<Record<Space, readonly string[]>> = {
     main: [],
     draft: ['When to use a cache?', 'Think of writes'],
     wiki: ['When to use a cache?', 'Think of writes', 'Reading fast', 'In memory'],
+    tech: NOT_IN_NEW,
+    life: NOT_IN_NEW,
   };
   /** The ids are the same everywhere, so that whoever only asks for an id gets the wrong one. */
   const IDS = [...Object.values(ONE_OF_EACH).map(({ id }) => id), 'cpt_gone'];
@@ -54,7 +71,7 @@ describe('nothing in one workspace is found in another', () => {
     space,
     WORDS.filter((word) => !MISSING[space].includes(word)).map((word) => wordIn(space, word)),
   ]);
-  /** What the answers in each workspace say of all three. */
+  /** What the answers in each workspace say of all of them. */
   const wordsIn = async (answersIn: (space: Space) => Promise<readonly string[]>) => {
     const words = SPACES.flatMap((space) => WORDS.map((word) => wordIn(space, word)));
     const found: [Space, string[]][] = [];
@@ -116,7 +133,7 @@ describe('nothing in one workspace is found in another', () => {
       });
       jobs.push(...items.map(({ id }) => id));
     }
-    expect(new Set(jobs).size).toBe(3);
+    expect(new Set(jobs).size).toBe(SPACES.length);
     const inputs: Record<string, object[]> = {
       search: [{ query: 'cache' }, { query: 'gone' }],
       fetch: IDS.map((id) => ({ id })),
@@ -181,6 +198,8 @@ describe('a request about one workspace', () => {
     main: await signedInClient(),
     draft: await signedInClient({ base: BASES.draft.api }),
     wiki: await signedInClient({ base: BASES.wiki.api }),
+    tech: await signedInClient({ base: BASES.tech.api }),
+    life: await signedInClient({ base: BASES.life.api }),
   });
 
   it('cannot save, replace or delete another one, whatever id it names', async () => {
@@ -189,6 +208,8 @@ describe('a request about one workspace', () => {
       current: program.workspaceId,
       'draft-current': draft.workspaceId,
       'current-wiki': wiki.workspaceId,
+      'current-tech': programs.tech.workspaceId,
+      'current-life': programs.life.workspaceId,
     });
     const clients = await browsers();
     const change = concept('cpt_new');
@@ -220,6 +241,8 @@ describe('a request about one workspace', () => {
   it.each([
     ['draft', 'draft-current', 'draft-kept'],
     ['wiki', 'current-wiki', 'kept-wiki'],
+    ['tech', 'current-tech', 'kept-tech'],
+    ['life', 'current-life', 'kept-life'],
   ] as const)('puts aside and brings back only its own data: %s', async (space, current, kept) => {
     const before = await statuses();
     const { [space]: client } = await browsers();
@@ -242,14 +265,14 @@ describe('a request about one workspace', () => {
     const first = await send(draft);
     expect(await send(draft)).toEqual(first);
     // The key belongs to a request about Draft, so this has to be a mistake.
-    for (const other of [program, wiki]) {
+    for (const other of [program, wiki, programs.tech, programs.life]) {
       expect((await send(other)).error?.message).toContain('already used for another request');
     }
 
     const ai = await startWriter();
     const concepts = [{ title: 'By an AI' }];
     await ai.use('save_concepts', { concepts });
-    for (const workspace of ['draft', 'wiki']) {
+    for (const workspace of SPACES.filter((space) => space !== 'main')) {
       const { repeated } = await ai.use('save_concepts', { concepts, workspace });
       expect(repeated).toBeUndefined();
     }
@@ -362,6 +385,93 @@ describe('the Wiki has only texts, whoever wants to put something else there', (
   });
 });
 
+describe('Tech and Life have only the new records, whoever wants to put something else there', () => {
+  const because = 'Tech and Life have no questions, boards, templates, views and subpages';
+  const refused = { error: { code: 'inconsistent', message: expect.stringContaining(because) } };
+  const OLD = [
+    'questions',
+    'questionReviews',
+    'attempts',
+    'boards',
+    'boardFrames',
+    'boardNodes',
+    'savedViews',
+    'subpages',
+    'templates',
+  ] as const;
+
+  it.each(['tech', 'life'] as const)('the app, programs and a backup: %s', async (space) => {
+    const { ask, store } = programs[space];
+    const { ask: askAsUser } = await signedInClient({ base: BASES[space].api });
+    const { id } = await askAsUser<{ id: string }>('POST', '/workspaces', {});
+    for (const table of OLD) {
+      const value = ONE_OF_EACH[table];
+      const change = { table, id: value.id, value } as RecordChange;
+      await expect(store([concept('cpt_1'), change]), table).rejects.toThrow(because);
+      const records = { table, part: 'records', records: [value] };
+      const answer = await askAsUser('POST', `/workspaces/${id}/import`, records);
+      expect(answer, table).toMatchObject(refused);
+    }
+    for (const [path, content] of [
+      ['/questions', { title: 'Why?' }],
+      ['/subpages', { name: 'Java', of: 'concepts' }],
+      ['/views', { name: 'All', of: 'concepts' }],
+      ['/templates', { name: 'Design' }],
+    ] as const) {
+      expect(await ask('POST', path, content), path).toMatchObject(refused);
+    }
+    // Nothing of a refused step was stored.
+    expect(await ask('GET', '/concepts')).toMatchObject({ total: 0 });
+  });
+
+  it('only Tech has the type of a question', async () => {
+    const typed = concept('cpt_1') as { value: object };
+    // This version does not know types yet, so it is asked what it says about one.
+    const value = { ...typed.value, typeId: 'cho_question' };
+    expect(whyNever('life', 'concepts', value)).toContain('Life has no questions');
+    expect(whyNever('life', 'concepts', typed.value)).toBeNull();
+    expect(whyNever('tech', 'concepts', value)).toBeNull();
+  });
+
+  it('each has kinds of connection of its own, and nobody else gets them', async () => {
+    const { id } = await programs.tech.ask<{ id: string }>('POST', '/connection-kinds', {
+      name: 'caches',
+    });
+    await programs.tech.connect(
+      await programs.tech.create('/concepts', { title: 'Redis' }),
+      await programs.tech.create('/concepts', { title: 'PostgreSQL' }),
+      id,
+    );
+    expect(await programs.tech.ask('GET', '/connections')).toMatchObject({ total: 1 });
+    for (const space of ['main', 'draft', 'life'] as const) {
+      const { error } = await programs[space].ask('GET', `/connection-kinds/${id}`);
+      expect(error?.code, space).toBe('not_found');
+    }
+  });
+
+  it('an AI, which hears it instead of an empty answer', async () => {
+    const ai = await startWriter();
+    for (const workspace of ['tech', 'life']) {
+      for (const [tool, input] of [
+        ['save_board', { id: 'brd_1', name: 'Overview' }],
+        ['save_subpage', { name: 'Java', of: 'concepts' }],
+        ['save_view', { name: 'All', of: 'concepts' }],
+        ['save_template', { name: 'Design' }],
+      ] as const) {
+        expect((await ai.use(tool, { ...input, workspace })).error, tool).toContain(because);
+      }
+      for (const kind of ['questions', 'boards', 'subpages', 'views', 'templates']) {
+        const answer = await ai.use('list_records', { job: undefined, kind, workspace });
+        expect(answer, kind).toMatchObject({ items: [], note: expect.stringContaining(because) });
+      }
+      for (const kind of ['concepts', 'topics', 'connections', 'connection_kinds']) {
+        const answer = await ai.use('list_records', { job: undefined, kind, workspace });
+        expect(answer, kind).not.toHaveProperty('note');
+      }
+    }
+  });
+});
+
 describe('an AI', () => {
   it('can use every tool for all of them, or the tool says why not', () => {
     const forgotten = TOOLS.filter(
@@ -455,7 +565,7 @@ describe('an AI', () => {
     for (const workspace of SPACES) {
       await ai.use('save_concepts', { workspace, concepts: [{ title: workspace }] });
     }
-    for (const workspace of ['draft', 'wiki'] as const) {
+    for (const workspace of SPACES.filter((space) => space !== 'main')) {
       const { ask } = programs[workspace];
       const { items } = await ask<{ items: { id: string }[] }>('GET', '/ai-activity');
       expect(items).toHaveLength(1);
@@ -468,7 +578,7 @@ describe('an AI', () => {
   });
 });
 
-it.each(['draft', 'wiki'] as const)(
+it.each(['draft', 'wiki', 'tech', 'life'] as const)(
   'a text keeps its earlier versions and its trash there, too: %s',
   async (space) => {
     const { store, ask, workspaceId } = programs[space];

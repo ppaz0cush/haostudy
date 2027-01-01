@@ -14,6 +14,24 @@ of another, export that component from its `index.ts` and add the dependency the
   call `transact` itself, as `settings/ConnectionSettings.tsx` does, but always with an operation of the domain.
 - `use-*.ts` holds view logic, `*.tsx` with a capital letter a component, `labels.ts` wording and colors.
 
+## What is plugged in
+
+In Tech and Life, these are added and taken away without touching anything else ([why](../../docs/redesign/model.md#adding-things-later)). Each entry is a file or folder of its own, and one line in a list. The comments of its type say what it has to do
+and what it can rely on.
+
+| To add …                           | Type                                               | The list                                      | Read in                                            |
+| ---------------------------------- | -------------------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
+| a kind of drawing                  | `DrawingKind` in `drawings/engine.ts`              | `DRAWING_KINDS` in `drawings/engines.ts`      | `loadEngine` there; `OFFERED_DRAWINGS` for menus   |
+| a block of a page                  | `PageBlock` in `documents/page-blocks.ts`          | `PAGE_BLOCKS` in `src/app/plugged-in.ts`      | `documents/PluggedBlock.tsx`, and “/” for its name |
+| a way to show a table view         | `LayoutKind` in `tables/layouts.ts`                | `LAYOUTS` there                               | `layoutOf` there                                   |
+| an action on a table view          | `TableAction` in `tables/table-actions.ts`         | `TABLE_ACTIONS` in `src/app/plugged-in.ts`    | `tables/TableViewHead.tsx`                         |
+| an entry of “+ New”                | `NewEntry` in `concepts/new-entries.ts`            | `NEW_ENTRIES` in `src/app/plugged-in.ts`      | `tables/NewButton.tsx`                             |
+| a section on the page of a concept | `ConceptSection` in `concepts/concept-sections.ts` | `CONCEPT_SECTIONS` in `src/app/plugged-in.ts` | `concepts/ConceptSections.tsx`                     |
+| what a field can hold              | `FieldKind` in `fields/field-kinds.ts`             | `FIELD_KINDS` there                           | `fieldKindOf` there                                |
+
+Where others than the reader have entries, the list is in `src/app/plugged-in.ts`, because only the app knows both. `createRegistry` (`shared/lib/registry.ts`) makes such a list, and leaves out what an entry does not want in a workspace
+(`spaces`). A block also needs its name and properties in `BLOCK_KINDS` (`src/domain/document/vocabulary.ts`), because the server has to know what is stored.
+
 ## Examples
 
 | To build …                             | Look at                                                           |
@@ -58,7 +76,7 @@ What is expected of everything new: [docs/ux.md](../../docs/ux.md#what-everythin
 - **A new property** needs the filter for programs (`server/concepts/concepts.ts`), what new records begin with (`src/data/new-records.ts`), and its name wherever a record is copied, such as `duplicate` in `boards/board-actions.tsx`. When it is a text: the words that are looked for beside the
   table (`wordsOf` in `src/domain/queries/concept-filter.ts`), a condition that is still empty (`isActive` in `src/domain/queries/conditions.ts`), and the search ([server](../../server/README.md#where-a-change-goes)). The only text that can be changed in a table until now is the note of a
   question (`questions/question-table.tsx`). How it is stored: [docs/database.md](../../docs/database.md#what-has-to-be-true-after-a-change).
-- **A workspace** has every feature unless something says otherwise. Whatever is about questions, practice or revision asks `HAS_QUESTIONS`, and what the Wiki has no use for asks `IS_WIKI` (`shared/config/space.ts`). Look at it in all three.
+- **A workspace** has every feature unless something says otherwise. Whatever is about questions, practice or revision asks `HAS_QUESTIONS`, and what the Wiki has no use for asks `IS_WIKI` (`shared/config/space.ts`). Look at it in all three. Tech and Life (`IS_NEW`) have features of their own for what is in them.
 - **The first page of a feature** does not open without a connection as long as it is not in `preloadFeatures` (`app/startup.ts`).
 - **What only the server knows** is a method of `DataGateway` (`src/data/gateway/types.ts`), also in `simulated.ts`: then its failures can be tried in the developer settings.
 - **A feature that is taken away** leaves its preferences behind, its lines in `.dependency-cruiser.cjs`, and what documents, specs and scenarios say about it.

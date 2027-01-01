@@ -1,16 +1,22 @@
 import { File, Tags, Workflow } from 'lucide-react';
 import type { EntityState } from '@/data';
 import type { Id, SearchFilter, SearchType } from '@/domain';
-import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import {
+  CONCEPT_WORDS,
+  HAS_BOARDS,
+  HAS_QUESTIONS,
+  IS_NEW,
+  TOPIC_WORDS,
+} from '@/shared/config/space';
 import { capitalize } from '@/shared/lib/format';
 import type { Choices } from '@/shared/ui/choices';
 
 export const TYPES: Choices<SearchType> = [
   { value: 'concept', label: `${CONCEPT_WORDS.title}s` },
   ...(HAS_QUESTIONS ? [{ value: 'question', label: 'Questions' } as const] : []),
-  ...(IS_WIKI ? [] : [{ value: 'board', label: 'Boards' } as const]),
+  ...(HAS_BOARDS ? [{ value: 'board', label: 'Boards' } as const] : []),
   { value: 'topic', label: TOPIC_WORDS.title },
-  { value: 'subpage', label: 'Pages' },
+  ...(IS_NEW ? [] : [{ value: 'subpage', label: 'Pages' } as const]),
 ];
 
 /** The filters for which something of the user is chosen: only what is there is found. */
@@ -27,7 +33,7 @@ const ALL_PLACES = [
 ] as const;
 export type Place = (typeof ALL_PLACES)[number];
 export const PLACES: readonly Place[] = ALL_PLACES.filter(
-  ({ key }) => !IS_WIKI || key !== 'boardIds',
+  ({ key }) => key === 'topicIds' || (key === 'boardIds' ? HAS_BOARDS : !IS_NEW),
 );
 
 /** What a filter can lead to. */

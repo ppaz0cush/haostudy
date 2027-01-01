@@ -9,7 +9,7 @@ import { bothWorkspaces, otherWorkspace } from './spaces';
 import { isCurrent, spaceOf, type WorkspaceRow } from './workspaces';
 
 /**
- * The kinds of connection are the only records that two workspaces share: the main one and Draft. The Wiki has no connections, so nothing here ever looks at it. Each of
+ * The kinds of connection are the only records that two workspaces share: the main one and Draft. Nothing here ever looks at the others. Each of
  * the two has its own copy, because its connections refer to it and because a version of
  * the app from before has to find it. Whatever happens to one copy happens to the other in the same step, with a revision, a history and a trash of its own there, so
  * open tabs learn about it as from any other change. Why: docs/decisions/0021-shared-kinds.md

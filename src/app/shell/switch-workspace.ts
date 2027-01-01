@@ -10,6 +10,8 @@ export const WORKSPACES: Readonly<Record<Tab, { name: string; path: string }>> =
   main: { name: 'Main', path: BASES.main.pages },
   draft: { name: 'Draft', path: BASES.draft.pages },
   wiki: { name: 'Wiki', path: BASES.wiki.pages },
+  tech: { name: 'Tech', path: BASES.tech.pages },
+  life: { name: 'Life', path: BASES.life.pages },
   render: { name: 'Render', path: RENDER_PATH },
 };
 /** Where the keys lead: to Draft or the Wiki, and from there back to the main workspace. */

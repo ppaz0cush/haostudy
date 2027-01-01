@@ -3,11 +3,11 @@ import type { RecordChange, TableName, WireRecords } from '@/contract';
 import {
   EMPTY_CONCEPT_FILTER,
   EMPTY_QUESTION_FILTER,
-  isAboutQuestions,
-  isNeverInWiki,
+  isNewSpace,
   type DocBlock,
   type Space,
 } from '@/domain';
+import { whyNever } from '../workspaces/spaces';
 import type { Program } from './program';
 import { sceneOf } from './scene';
 
@@ -238,18 +238,27 @@ const ALL = [
   ...Object.entries(ONE_OF_EACH).map(([table, value]) => change(table as TableName, value)),
 ];
 
-/** What another workspace can have of them, with the same ids. The page and the view of questions are for concepts there. */
-const possibleIn = (space: Exclude<Space, 'main'>): RecordChange[] => {
-  const isImpossible = { draft: isAboutQuestions, wiki: isNeverInWiki }[space];
+/** What a workspace can have of them, with the same ids everywhere. In Draft and the Wiki, the page and the view of questions are for concepts. */
+const possibleIn = (space: Space): RecordChange[] => {
+  const possible = ALL.filter(({ table, value }) => !whyNever(space, table, value));
+  if (space === 'main') return possible;
+  // There are no pages on which a concept could be.
+  if (isNewSpace(space)) {
+    return [
+      ...possible.filter(({ table }) => table !== 'concepts'),
+      change('concepts', { ...concepts, id: 'cpt_2', documentId: null, subpageIds: [] }),
+      change('concepts', { ...concepts, subpageIds: [] }),
+    ];
+  }
   return [
-    ...ALL.filter(({ table, value }) => !isImpossible(table, value)),
+    ...possible,
     change('subpages', { ...subpages, id: 'sub_0', scope: 'concepts', parentId: null }),
     change('subpages', { ...subpages, scope: 'concepts' }),
     change('savedViews', { ...savedViews, scope: 'concepts', filter: EMPTY_CONCEPT_FILTER }),
   ];
 };
 
-/** Saves them all, with what they refer to, or what another workspace can have of them. `reworded` can give them other words there. */
+/** Saves what this workspace can have of them, with what they refer to. `reworded` can give them other words there. */
 export async function storeOneOfEach(
   { store }: Pick<Program, 'store'>,
   space: Space = 'main',
@@ -258,6 +267,5 @@ export async function storeOneOfEach(
   const { sha256, size } = attachments;
   await env.DB.prepare("INSERT OR IGNORE INTO files VALUES (?1, ?2, '')").bind(sha256, size).run();
   await env.FILES.put(`files/${sha256}`, '<svg></svg>');
-  const changes = space === 'main' ? ALL : possibleIn(space);
-  await store(JSON.parse(reworded(JSON.stringify(changes))) as RecordChange[]);
+  await store(JSON.parse(reworded(JSON.stringify(possibleIn(space)))) as RecordChange[]);
 }

@@ -20,7 +20,7 @@ import { SearchTemplateSettings } from '@/features/search';
 import { TemplateSettings } from '@/features/templates';
 import { routes, type SettingsSection } from '@/navigation';
 import { BUILD } from '@/shared/config/build-info';
-import { IS_WIKI } from '@/shared/config/space';
+import { IS_NEW, IS_WIKI } from '@/shared/config/space';
 import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { cn } from '@/shared/lib/cn';
 import { formatDateTime } from '@/shared/lib/format';
@@ -52,8 +52,8 @@ const SECTIONS: Record<SettingsSection, Section> = {
   developer: { label: 'Developer', icon: Wrench, Content: DeveloperSettings },
 };
 const LIST = (Object.entries(SECTIONS) as [SettingsSection, Section][]).filter(
-  // The Wiki has no connections.
-  ([id]) => !IS_WIKI || id !== 'relationships',
+  // The Wiki has no connections, and a template is a type of concept in Tech and Life.
+  ([id]) => id !== (IS_WIKI ? 'relationships' : IS_NEW ? 'templates' : null),
 );
 
 export function SettingsPage() {

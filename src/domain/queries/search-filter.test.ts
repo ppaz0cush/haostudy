@@ -93,4 +93,12 @@ it('says what a workspace does not have, so that no template of the search is us
   expect(whyNeverFound('draft', ask({ boardIds: ['b'] }))).toBeNull();
   expect(whyNeverFound('wiki', ask({ boardIds: ['b'] }))).toMatch(/no boards/);
   expect(whyNeverFound('wiki', ask({ types: ['concept'], topicIds: ['t'] }))).toBeNull();
+  expect(whyNeverFound('tech', ask({ types: ['concept', 'topic'], topicIds: ['t'] }))).toBeNull();
+  for (const old of [
+    { types: ['question'] },
+    { types: ['board'] },
+    { subpageIds: ['s'] },
+  ] as const) {
+    expect(whyNeverFound('life', ask(old)), JSON.stringify(old)).toMatch(/Tech and Life/);
+  }
 });

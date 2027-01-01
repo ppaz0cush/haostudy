@@ -1,9 +1,10 @@
 export { hrefOf, openTab, pathOf } from './address';
 export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
-export { askAgain, usePagePassage, type PassageTarget } from './passage';
+export { askAgain, usePageDrawing, usePagePassage, type PassageTarget } from './passage';
 export { BackButton } from './BackButton';
 export { linkTarget, useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
+export { goTo, openConcept, useConnectedRouter, type OpenConceptOptions } from './open-concept';
 export { PeekLink } from './PeekLink';
 export {
   isPage,

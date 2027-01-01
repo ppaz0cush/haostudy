@@ -101,6 +101,8 @@ export async function startProgram(name = 'Copilot') {
     /** The same program in another workspace, which has no content either. */
     startDraft: () => startIn('draft'),
     startWiki: () => startIn('wiki'),
+    startTech: () => startIn('tech'),
+    startLife: () => startIn('life'),
   };
 }
 export type Program = Awaited<ReturnType<typeof startProgram>>;

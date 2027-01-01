@@ -1,6 +1,6 @@
 import type { Id } from '../entities/common';
 import type { DocBlock, DocInline } from '../entities/document';
-import { splitPath, type Space } from '../spaces';
+import { SPACES, splitPath, type Space } from '../spaces';
 import { cellContent, inlineContent, isTable } from './plain-text';
 
 /** A concept or question that a text links to. */
@@ -9,19 +9,22 @@ export interface LinkedItem {
   id: Id;
 }
 
+/** In front of a path of this app, in an address that somebody has copied: the website and the workspace. Both can be missing. */
+const BEFORE_PATH = String.raw`(?:https?:\/\/[^/"]+)?(?:\/(?:${SPACES.join('|')}))?`;
+const ITEM = new RegExp(String.raw`^${BEFORE_PATH}\/(concept|question)s\/([\w-]+)(?:[?#].*)?$`);
+const LINK_IN_JSON = new RegExp(
+  String.raw`"(${BEFORE_PATH}\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"`,
+  'g',
+);
+
 /**
  * What a link leads to, if that is a concept or question of this app. `routes` in `src/navigation` builds these addresses. A
  * link can also have the address that somebody has copied, with that of the website and of the workspace, or lead to a passage of the text.
  */
 export function linkedItem(href: string): LinkedItem | null {
-  const address =
-    /^(?:https?:\/\/[^/]+)?(?:\/(?:main|draft|wiki))?\/(concept|question)s\/([\w-]+)(?:[?#].*)?$/;
-  const [, type, id] = address.exec(href) ?? [];
+  const [, type, id] = ITEM.exec(href) ?? [];
   return id ? { type: type as LinkedItem['type'], id } : null;
 }
-
-const LINK_IN_JSON =
-  /"((?:https?:\/\/[^"/]+)?(?:\/(?:main|draft|wiki))?\/(?:concept|question)s\/[\w-]+(?:[?#][^"]*)?)"/g;
 
 /**
  * The concepts and questions that something drawn leads to, each of them once. Takes the drawing as JSON, because only its

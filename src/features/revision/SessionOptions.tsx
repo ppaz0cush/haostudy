@@ -64,7 +64,7 @@ export function SessionOptions({ topicIds, onStart }: SessionOptionsProps) {
       chosen.slice(0, limit ?? undefined).map(({ id }) => id),
     );
     onStart?.();
-    void navigate(routes.practice);
+    void navigate(routes.revisionPractice);
   };
 
   return (

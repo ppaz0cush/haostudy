@@ -8,7 +8,7 @@ import {
   type KeptWorkspace,
 } from '@/data';
 import type { Id, Space } from '@/domain';
-import { HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
+import { HAS_BOARDS, HAS_QUESTIONS, IS_WIKI, SPACE } from '@/shared/config/space';
 import { downloadArchive } from '@/shared/lib/download';
 import { capitalize, plural, reasonOf } from '@/shared/lib/format';
 import { confirm } from '@/shared/ui/overlays';
@@ -18,6 +18,8 @@ const NAMES: Readonly<Record<Space, string>> = {
   main: 'haostudy-backup',
   draft: 'haostudy-draft',
   wiki: 'haostudy-wiki',
+  tech: 'haostudy-tech',
+  life: 'haostudy-life',
 };
 const UNSAVED = 'haostudy-unsaved-changes';
 
@@ -25,7 +27,7 @@ export const describeSize = ({ concepts, questions, boards }: KeptWorkspace['cou
   [
     plural(concepts, IS_WIKI ? 'wiki' : 'concept'),
     ...(HAS_QUESTIONS ? [plural(questions, 'question')] : []),
-    ...(IS_WIKI ? [] : [plural(boards, 'board')]),
+    ...(HAS_BOARDS ? [plural(boards, 'board')] : []),
   ].join(', ');
 
 /** "One image" is worth a few words, two hundred are not. */

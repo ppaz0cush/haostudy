@@ -44,6 +44,7 @@ const CHECKSUMS = {
   '0020_dates_and_template_topics.sql':
     'cdf2a207245797d44fc88e4229085a5400361dae0303563f0f960ba7b46df4f3',
   '0021_mindmaps.sql': '97141d7f12e72b4b87a1a3bef44529370d89be070dcf3b3f1da04cf6036ce2c9',
+  '0022_one_model.sql': '3fcc0265d0a18227bd3f917c8934b99e9284d2b0eca54b0b47cdb1a559468307',
 };
 
 interface Column {
@@ -387,6 +388,47 @@ describe('migrations', () => {
     const second = `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
       SELECT 'wsp_2', status, 1, 'a', 1, 'a', created_at FROM workspaces WHERE id = '${id}'`;
     expect(() => database.exec(second)).toThrow('UNIQUE');
+  });
+
+  it('give Tech and Life workspaces of their own, with kinds of line, and leave the others as they are', () => {
+    const database = new DatabaseSync(':memory:');
+    const added = files.indexOf('0022_one_model.sql');
+    apply(database, released.slice(0, added));
+    const others = () =>
+      database
+        .prepare(
+          "SELECT id, status, revision, head FROM workspaces WHERE status NOT LIKE '%-tech' AND status NOT LIKE '%-life' ORDER BY id",
+        )
+        .all();
+    const before = others();
+    applyWithoutLoss(database, { name: files[added]!, sql: released[added]! });
+    expect(others()).toEqual(before);
+
+    const kindsIn = (status: string) =>
+      database
+        .prepare(
+          `SELECT t.id FROM relationship_types t JOIN workspaces w ON w.id = t.workspace_id
+           WHERE w.status = ? ORDER BY t.sort_order`,
+        )
+        .all(status)
+        .map(({ id }) => String(id));
+    expect(kindsIn('current-life')).toEqual(kindsIn('draft-current'));
+    expect(kindsIn('current-tech')).toEqual([...kindsIn('draft-current'), 'rlt_asks-about']);
+    // Both versions before look for their main workspace like this.
+    for (const old of ["status = 'current'", "status LIKE '%current'"]) {
+      const found = database.prepare(`SELECT status FROM workspaces WHERE ${old}`).all();
+      expect(found.map(({ status }) => status)).toEqual(
+        old.includes('LIKE') ? ['draft-current'] : [],
+      );
+    }
+    for (const space of ['tech', 'life']) {
+      expect(() =>
+        database.exec(
+          `INSERT INTO workspaces (id, status, revision, head, log_revision, log_head, created_at)
+           VALUES ('wsp_2', 'current-${space}', 1, 'a', 1, 'a', '')`,
+        ),
+      ).toThrow('UNIQUE');
+    }
   });
 
   it('leave a database in which the version before can still delete everything', () => {

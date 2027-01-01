@@ -41,6 +41,8 @@ export interface TestServer extends Elsewhere {
   db: Database;
   inDraft: Elsewhere;
   inWiki: Elsewhere;
+  inTech: Elsewhere;
+  inLife: Elsewhere;
   /** Everything as after the first start with the demo content. Returns the cookie of a browser that is signed in. */
   reset: () => Promise<string>;
   /** Removes the password, all sessions and all data. */
@@ -94,7 +96,7 @@ export async function startTestServer(
   const others = (
     await db
       .prepare(
-        "SELECT id, status FROM workspaces WHERE status IN ('draft-current', 'current-wiki')",
+        "SELECT id, status FROM workspaces WHERE status IN ('draft-current', 'current-wiki', 'current-tech', 'current-life')",
       )
       .all()
   ).results.map(({ id, status }) => ({ id: String(id), status: String(status) }));
@@ -187,6 +189,8 @@ export async function startTestServer(
     ...at(''),
     inDraft: at('/draft'),
     inWiki: at('/wiki'),
+    inTech: at('/tech'),
+    inLife: at('/life'),
     url: origin,
     db,
     async reset() {

@@ -12,6 +12,7 @@ import {
   type LineStyle,
   type RelationshipType,
 } from '@/domain';
+import { IS_NEW } from '@/shared/config/space';
 import { capitalize, plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
@@ -31,7 +32,7 @@ const move = (ids: readonly Id[], id: Id, by: number) =>
 function remove(type: RelationshipType, usage: number): void {
   transact({ label: 'Delete kind of connection' }, (tx) => deleteRelationshipType(tx, type.id));
   toast({
-    title: `Deleted “${type.name}” in Main and Draft`,
+    title: `Deleted “${type.name}”${IS_NEW ? '' : ' in Main and Draft'}`,
     description: [
       'It is in the trash.',
       ...(usage > 0 ? [`${plural(usage, 'connection')} became “related to” instead.`] : []),
@@ -59,13 +60,15 @@ export function ConnectionSettings() {
       title="Kinds of connection"
       description="How concepts can be related, in the wording of both sides. For example, a service “uses” a cache, and the cache is “used by” the service."
     >
-      <p className="mb-3 flex items-center gap-2 text-fg-muted">
-        <ArrowLeftRight size={14} aria-hidden className="shrink-0" />
-        <span>
-          <span className="font-medium text-fg">Shared by Main and Draft.</span> What you change
-          here changes in both.
-        </span>
-      </p>
+      {!IS_NEW && (
+        <p className="mb-3 flex items-center gap-2 text-fg-muted">
+          <ArrowLeftRight size={14} aria-hidden className="shrink-0" />
+          <span>
+            <span className="font-medium text-fg">Shared by Main and Draft.</span> What you change
+            here changes in both.
+          </span>
+        </p>
+      )}
       <div className="grid grid-cols-[2.75rem_1fr_1fr_5rem_1.75rem] items-center gap-x-3">
         <div className="col-span-full grid h-7 grid-cols-subgrid items-center border-b border-line text-xs font-medium text-fg-faint">
           <span>Look</span>

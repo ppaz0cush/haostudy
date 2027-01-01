@@ -25,6 +25,8 @@ export function DrawingHost(props: HostProps) {
 
 interface HostProps {
   notice: ReactNode;
+  /** What stays usable beside the drawing, such as the page of a concept that a node leads to. */
+  beside?: ReactNode;
   /** What a mindmap needs of other features. Only loaded for one. */
   loadMapSupport: () => Promise<MapSupport>;
 }
@@ -79,7 +81,7 @@ export function useCloseWithBack(close: () => void): void {
   }, [state, reset]);
 }
 
-function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
+function FullScreen({ id, notice, beside, loadMapSupport }: HostProps & { id: Id }) {
   const [attempt, setAttempt] = useState(0);
   useCloseWithBack(closeDrawing);
   // While rendering, because the canvas and its buttons take the focus as soon as they appear.
@@ -92,20 +94,23 @@ function FullScreen({ id, notice, loadMapSupport }: HostProps & { id: Id }) {
       aria-modal
       aria-label="Drawing"
       data-overlay="full"
-      className="fixed inset-0 z-30 flex flex-col bg-bg"
+      className="fixed inset-0 z-30 flex bg-bg"
     >
-      {notice}
-      <ErrorBoundary onClose={closeDrawing}>
-        <OpenDrawing
-          key={attempt}
-          id={id}
-          loadMapSupport={loadMapSupport}
-          onRetry={() => {
-            retryDrawing(id);
-            setAttempt(attempt + 1);
-          }}
-        />
-      </ErrorBoundary>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {notice}
+        <ErrorBoundary onClose={closeDrawing}>
+          <OpenDrawing
+            key={attempt}
+            id={id}
+            loadMapSupport={loadMapSupport}
+            onRetry={() => {
+              retryDrawing(id);
+              setAttempt(attempt + 1);
+            }}
+          />
+        </ErrorBoundary>
+      </div>
+      {beside}
     </div>
   );
 }

@@ -29,8 +29,8 @@ checked or decided a second time, and a rule that holds for the API holds for AI
 
 - **An AI knows nothing but the descriptions.** Write for somebody who has never seen the app: what the tool is for, when another one is better, what a word of the app
   means. An error says what to do instead.
-- **Every tool is there for all workspaces.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address with `/draft/` or `/wiki/` in it decides by itself, and one without is about the workspace that was named, or else the main one. `isOnlyForMain` is for what
-  the others do not have: questions, practice, settings, the screen. A tool about boards or connections works in Draft, but not in the Wiki: `whyNever` says why, before anything happens. What a wiki and a tag are is said in `instructions.ts`.
+- **Every tool is there for all workspaces.** `tool.ts` gives it the optional input `workspace`, and `env` is that of the workspace that it is asked for. An `id` that is an address with another workspace in it, such as `/draft/`, decides by itself, and one without is about the workspace that was named, or else the main one. `isOnlyForMain` is for what
+  the others do not have: questions, practice, settings, the screen. A tool about boards or connections works in Draft, but not in the Wiki, and one about views or templates not in Tech and Life: `whyNever` says why, before anything happens (`about`). What a wiki and a tag are is said in `instructions.ts`.
 - **Flat inputs, with the names of the API** (`topicIds`). No references, no choice between objects: Gemini and others do not understand them.
 - **AIs see what is drawn, and never draw:** [only the user does](../../docs/decisions/0017-only-the-user-draws.md), because he learns by it. That means boards and what is on them, drawings, and single
   connections. `instructions.ts` asks every AI to be his tutor instead, and whoever tries it gets the reason (`tools/gone.ts`, `ifWrong` of a tool).
@@ -96,7 +96,7 @@ An AI has to be able to do whatever the user can do, except drawing and what is 
 | A page, a section of the settings                    | `src/app/ai-pages.test.tsx`                                                   |
 | Something that is only stored in the browser         | `src/app/ai-pages.test.tsx`                                                   |
 
-Exceptions are in `complete/exceptions.ts`, each with its reason, and the tests check the reasons: what only the user may do has to be refused to a key, what "only finds" must not write.
+Exceptions are in `complete/exceptions.ts`, each with its reason, and the tests check the reasons: what only the user may do has to be refused to a key, what "only finds" must not write. What the redesign has begun and not finished is no exception: it is in `tests/not-yet.ts`, with the package that finishes it.
 "Nobody has made a tool yet" is no reason.
 
 **What nobody notices:** something that a page works out in the browser from data that exist already, such as a new way of counting. If the user would ask an AI about it, it belongs into a

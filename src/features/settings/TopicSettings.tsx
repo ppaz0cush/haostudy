@@ -8,7 +8,7 @@ import {
 } from '@/data';
 import { createTopic, moveBy, reorder, type Id } from '@/domain';
 import { topicActions } from '@/features/topics';
-import { CONCEPT_WORDS, HAS_QUESTIONS, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
+import { CONCEPT_WORDS, HAS_QUESTIONS, IS_NEW, IS_WIKI, TOPIC_WORDS } from '@/shared/config/space';
 import { plural } from '@/shared/lib/format';
 import { Button, IconButton } from '@/shared/ui/Button';
 import { colorEntries } from '@/shared/ui/color-menu';
@@ -19,7 +19,9 @@ import { SettingGroup } from '@/shared/ui/SettingRow';
 
 const GROUPED = IS_WIKI
   ? 'wikis'
-  : `${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards`;
+  : IS_NEW
+    ? 'concepts'
+    : `${HAS_QUESTIONS ? 'concepts, questions' : 'concepts'} and boards`;
 
 const move = (ids: readonly Id[], id: Id, by: number) =>
   transact({ label: `Reorder ${TOPIC_WORDS.many}` }, (tx) =>

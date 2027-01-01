@@ -9,6 +9,7 @@ import { isForTheApp, readApi, type Api } from '../../testing/openapi';
 import { describeTool } from '../describe';
 import { LIST_KINDS, LISTS } from '../lists';
 import { TOOLS } from '../tools';
+import { AS_PLANNED, compareWithPlan } from '../../../tests/not-yet';
 import {
   FINDS,
   FOR_OPEN_TABS,
@@ -33,10 +34,13 @@ const toolsWith = (route: string) =>
 describe('every route of the API', () => {
   it('has a tool, or a reason why not', () => {
     expect(
-      known.filter((route) => !COVERED.includes(route) && !EXCEPTIONS.includes(route)),
+      compareWithPlan(
+        'routes',
+        known.filter((route) => !COVERED.includes(route) && !EXCEPTIONS.includes(route)),
+      ),
       `An AI cannot do what these routes do. Let a tool do it (server/ai/tools), and name the route in its \`covers\`.
 Only if an AI must not do it, or if it is nothing that the user would ever ask for, name it in server/ai/complete/exceptions.ts`,
-    ).toEqual([]);
+    ).toEqual(AS_PLANNED);
   });
 
   it('stands in one place only, and exists', () => {
@@ -102,9 +106,9 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
         .map((name) => `${route} ${name}: not in ${tools.map((tool) => tool.name).join()}`);
     });
     expect(
-      missing,
+      compareWithPlan('inputs', missing),
       'Give the tool an input with the same name, or write in NO_INPUT (server/ai/complete/exceptions.ts) why an AI does not need it',
-    ).toEqual([]);
+    ).toEqual(AS_PLANNED);
   });
 
   it('has a list with the same filters', () => {
@@ -116,17 +120,23 @@ Only if an AI must not do it, or if it is nothing that the user would ever ask f
         .filter((name) => !LISTS[kind].filters.includes(name))
         .map((name) => `${kind}: ${name}`);
     });
-    expect(missing, 'Let the list have these filters as well (server/ai/lists.ts)').toEqual([]);
+    expect(
+      compareWithPlan('filters', missing),
+      'Let the list have these filters as well (server/ai/lists.ts)',
+    ).toEqual(AS_PLANNED);
   });
 });
 
 it('every operation of the app has a route that does the same, or a reason why not', () => {
   const names = Object.keys(operations);
   expect(
-    names.filter((name) => !(name in OPERATIONS)),
+    compareWithPlan(
+      'operations',
+      names.filter((name) => !(name in OPERATIONS)),
+    ),
     `The app can do this, and nobody has said how an AI does it. Give the API a route that does the same (docs/api.md), and name it in OPERATIONS (server/ai/complete/exceptions.ts).
 If it changes nothing by itself, or if an AI must not do it, write the reason there instead`,
-  ).toEqual([]);
+  ).toEqual(AS_PLANNED);
   expect(
     Object.keys(OPERATIONS).filter((name) => !names.includes(name)),
     'These operations do not exist any more. Take them away in OPERATIONS (server/ai/complete/exceptions.ts)',

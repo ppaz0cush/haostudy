@@ -62,6 +62,8 @@ const PLACES: Readonly<Record<Space, { present: string; putAside: string }>> = {
   main: { present: '', putAside: ' in the data' },
   draft: { present: ' in Draft', putAside: ' in data of Draft' },
   wiki: { present: ' in the Wiki', putAside: ' in data of the Wiki' },
+  tech: { present: ' in Tech', putAside: ' in data of Tech' },
+  life: { present: ' in Life', putAside: ' in data of Life' },
 };
 function placeOf(workspace: WorkspaceRow): string {
   const { present, putAside } = PLACES[spaceOf(workspace)];

@@ -14,22 +14,37 @@ import {
   DRAWING_BLOCK,
   freeName,
   readDiagram,
+  type Id,
   type Template,
 } from '@/domain';
 import { createEmptyDrawing, createMindmap, openDrawing } from '@/features/drawings';
 import { cn } from '@/shared/lib/cn';
+import { reasonOf } from '@/shared/lib/format';
 import { MENU_ITEM, MENU_LABEL, MENU_POPUP } from '@/shared/ui/menu-look';
+import { toast } from '@/shared/ui/toast';
 import { BLOCK_GROUPS, EMOJI, findBlockTypes, MINDMAP, type BlockType } from './block-types';
 import { fromEditor, toEditor, type DocumentEditor } from './editor-schema';
 import { insertTemplate } from './insert-template';
 import { isMentioning, startsWord } from './MentionMenu';
 import { openDiagram, TextPlaceContext } from './open-diagram';
+import { PAGE_BLOCKS, type PageBlock } from './page-blocks';
 
 interface Entry extends BlockType {
   /** Shown above the first one of its group. */
   group?: string;
   template?: Template;
 }
+
+/** What other features bring. */
+const pluggedTypes = (): BlockType[] =>
+  PAGE_BLOCKS.all().map(({ id, label, icon, aliases }) => ({ type: id, label, icon, aliases }));
+
+/** All of them, in groups. */
+const allGroups = (templates: readonly Entry[]) =>
+  BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).map(({ name, types }) => ({
+    name,
+    types: name === 'Blocks' ? [...types, ...pluggedTypes()] : types,
+  }));
 
 /** It begins with one empty layer. */
 function newDiagram(editor: DocumentEditor) {
@@ -70,14 +85,13 @@ export function BlockMenu({
       shouldOpen={(tr) => !isMentioning(editor) && startsWord(tr) && !isAfterMethod(tr)}
       getItems={async (query) =>
         query
-          ? findBlockTypes(query, templates)
-          : BLOCK_GROUPS.toSpliced(-1, 0, { name: 'Templates', types: templates }).flatMap(
-              ({ name, types }) =>
-                types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
+          ? findBlockTypes(query, [...pluggedTypes(), ...templates])
+          : allGroups(templates).flatMap(({ name, types }) =>
+              types.map((type, index) => (index === 0 ? { ...type, group: name } : type)),
             )
       }
       suggestionMenuComponent={Menu}
-      onItemClick={(entry) => insert(editor, entry, addDiagram)}
+      onItemClick={(entry) => insert(editor, entry, addDiagram, place?.ownerId ?? null)}
     />
   );
 }
@@ -93,8 +107,12 @@ function insert(
   editor: DocumentEditor,
   { type, props, template }: Entry,
   onDiagram: () => void,
+  pageOf: Id | null,
 ): void {
-  if (template) {
+  const plugged = PAGE_BLOCKS.find(type);
+  if (plugged) {
+    void insertPlugged(editor, plugged, pageOf);
+  } else if (template) {
     void insertTemplate(editor, template);
   } else if (BY_EDITOR.includes(type)) {
     getDefaultSlashMenuItems(editor)
@@ -108,6 +126,21 @@ function insert(
     onDiagram();
   } else {
     insertOrUpdateBlockForSlashMenu(editor, { type, props } as never);
+  }
+}
+
+async function insertPlugged(
+  editor: DocumentEditor,
+  { id, label, begin }: PageBlock,
+  pageOf: Id | null,
+): Promise<void> {
+  try {
+    const props = begin ? await begin(pageOf) : {};
+    // The user may have left the page meanwhile.
+    if (!props || !editor.domElement) return;
+    insertOrUpdateBlockForSlashMenu(editor, { type: id, props } as never);
+  } catch (error) {
+    toast({ title: `“${label}” could not be added`, description: reasonOf(error) });
   }
 }
 

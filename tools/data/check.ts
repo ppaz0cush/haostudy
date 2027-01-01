@@ -1,6 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SPACES } from '@/domain';
+import { STATUS_IN } from '../../server/workspaces/workspaces.ts';
 import { Refusal } from '../command.ts';
 import { DamagedDatabase, findDamageIn } from './damage.ts';
 import { databaseIn, type DataFolder } from './folder.ts';
@@ -21,7 +23,10 @@ export function readDatabase<T>(file: string, read: (db: DatabaseSync) => T): T 
 const countIn = (db: DatabaseSync, table: string): number =>
   hasTable(db, table) ? countRows(db, table) : 0;
 
-/** Draft and the Wiki are there from the beginning, so they only count once something was stored in them. */
+/** All but the main one are there from the beginning, so they only count once something was stored in them. */
+const THERE_FROM_THE_BEGINNING = SPACES.filter((space) => space !== 'main').map(
+  (space) => `'${STATUS_IN[space].replace('$1', 'current')}'`,
+);
 const hasData = (file: string): boolean =>
   existsSync(file) &&
   readDatabase(
@@ -30,7 +35,7 @@ const hasData = (file: string): boolean =>
       hasTable(db, 'workspaces') &&
       db
         .prepare(
-          "SELECT 1 FROM workspaces WHERE status NOT IN ('draft-current', 'current-wiki') OR revision > 1",
+          `SELECT 1 FROM workspaces WHERE status NOT IN (${THERE_FROM_THE_BEGINNING.join(', ')}) OR revision > 1`,
         )
         .get() !== undefined,
   );

@@ -2,6 +2,7 @@ import {
   BookOpen,
   BookText,
   Bot,
+  Folder,
   GraduationCap,
   MessageCircleQuestion,
   Settings,
@@ -58,11 +59,21 @@ const REVISION: AppPage = {
 };
 const WIKI: AppPage = { ...KNOWLEDGE, label: 'Wiki', command: 'Go to Wiki', icon: BookText };
 
+/** The folders of the user, which the sidebar shows by itself (`features/tables`). */
+const START: AppPage = {
+  path: routes.start,
+  label: 'Everything',
+  command: 'Show everything',
+  icon: Folder,
+};
+
 const PAGES: Readonly<Record<Space, readonly [AppPage, ...AppPage[]]>> = {
   main: [KNOWLEDGE, QUESTIONS, BOARDS, REVISION],
   // He mostly works with boards there.
   draft: [BOARDS, KNOWLEDGE],
   wiki: [WIKI],
+  tech: [START],
+  life: [START],
 };
 /** What the sidebar, the command palette and the shortcuts lead to, in this order. */
 export const MAIN_PAGES = PAGES[SPACE];

@@ -69,7 +69,7 @@ export type Tool = Definition<z.ZodObject, ToolContext, Effect>;
 
 const workspace = z.enum(SPACES).optional().meta({
   description:
-    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for ideas in life, such as finances. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic',
+    'Only when the user speaks of another one than the main one, and then with every call. "draft": Draft, for ideas in life, such as finances. "wiki": the Wiki, texts about system design; a wiki is a concept there, and a tag is a topic. "tech" and "life": Tech and Life, which are to take the place of all others',
 });
 
 /** What a tool calls the thing that it is about, which can be an address. */
@@ -84,10 +84,12 @@ const spaceOfAddress = (given: Record<string, unknown>): Space | undefined =>
 
 /** Where else something can be, because nobody would guess it. */
 const ELSEWHERE: Readonly<Record<Space, string>> = {
-  main: 'If it is in Draft or in the Wiki, send `workspace`: "draft" or "wiki"',
+  main: 'If it is in Draft or in the Wiki, send `workspace`: "draft" or "wiki", and for Tech or Life "tech" or "life"',
   draft:
     'This was about Draft. For the main workspace, leave `workspace` out, and for the Wiki send "wiki"',
   wiki: 'This was about the Wiki. For the main workspace, leave `workspace` out, and for Draft send "draft"',
+  tech: 'This was about Tech. For Life send "life", and for the main workspace, leave `workspace` out',
+  life: 'This was about Life. For Tech send "tech", and for the main workspace, leave `workspace` out',
 };
 const explain = (error: unknown, space: Space): unknown =>
   error instanceof ApiError && error.code === 'not_found'

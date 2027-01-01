@@ -51,6 +51,7 @@ Only questions are practiced, not concepts. So "everything about Kafka that I ha
 
 A page without saved views shows one with the name "All". It stays beside the first one that you save; to change it, save one with this name. \`of\` and \`subpageId\` cannot change later. If the user has this view open, he keeps seeing what he saw, and "Reset" beside it shows the saved one. delete_records deletes a view.`,
   effect: 'changes',
+  about: 'savedViews',
   input: z.strictObject({ ...which, ...others, ...filters }),
   covers: ['POST /views', 'PATCH /views/{id}'],
   run({ editor, origin, space }, { id, version, ...given }) {

@@ -31,11 +31,15 @@ const APPS = {
   main: 'haostudy',
   draft: 'haostudy-draft',
   wiki: 'haostudy-wiki',
+  tech: 'haostudy-tech',
+  life: 'haostudy-life',
 } as const satisfies Record<Space, string>;
 const ORIGINS: Readonly<Record<Space, string>> = {
   main: 'the main workspace',
   draft: 'Draft',
   wiki: 'the Wiki',
+  tech: 'Tech',
+  life: 'Life',
 };
 const DATA_PATH = 'data.json';
 

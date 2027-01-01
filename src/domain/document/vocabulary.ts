@@ -8,6 +8,8 @@ export interface BlockKind {
   /** Code is plain text. Pictures and lines have no text at all. */
   content: 'inline' | 'plain' | 'table' | 'none';
   props: Readonly<Record<string, PropertyRule>>;
+  /** A feature brings it to the editor: `src/features/documents/page-blocks.ts`. */
+  isPluggedIn?: true;
 }
 
 const textAlignment = ['left', 'center', 'right', 'justify'] as const;

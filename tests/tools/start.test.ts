@@ -48,7 +48,7 @@ describe('starting', () => {
 
   it.each<[string, (folder: DataFolder) => unknown]>([
     ['in the main workspace', addWorkspace],
-    ...(['draft-current', 'current-wiki'] as const).map(
+    ...(['draft-current', 'current-wiki', 'current-tech', 'current-life'] as const).map(
       (status): [string, (folder: DataFolder) => unknown] => [
         `only in the one that is ${status}`,
         (folder) =>
