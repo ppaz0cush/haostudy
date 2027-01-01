@@ -1,6 +1,6 @@
 import '@blocknote/shadcn/style.css';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
-import { useCreateBlockNote } from '@blocknote/react';
+import { TableHandlesController, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
@@ -31,6 +31,7 @@ import { PAGE_BLOCKS } from './page-blocks';
 import { continueSection, showPart, showSection } from './shown-part';
 import { StartLine } from './StartLine';
 import type { StartingText } from './starting-texts';
+import { WithTextColors } from './TextColors';
 import { createTextSteps } from './text-steps';
 
 /** Ctrl+Z and its opposite, when it is the turn of a step that has also changed something else. */
@@ -290,6 +291,7 @@ export function BlockEditor({
         formattingToolbar={false}
         linkToolbar={false}
         sideMenu={false}
+        tableHandles={false}
         className={cn(
           'doc-editor',
           onlySection && 'doc-editor-part',
@@ -302,10 +304,13 @@ export function BlockEditor({
             <BlockMenu editor={editor} ownerId={ownerId} steps={steps} onInserted={save.flush} />
             <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
             <NotesContext value={notes}>
-              <EditorToolbar />
-              <BlockActionsContext value={blockActions ?? null}>
-                <BlockHandle />
-              </BlockActionsContext>
+              <WithTextColors>
+                <EditorToolbar />
+                <TableHandlesController />
+                <BlockActionsContext value={blockActions ?? null}>
+                  <BlockHandle />
+                </BlockActionsContext>
+              </WithTextColors>
             </NotesContext>
             <LinkBar />
           </>

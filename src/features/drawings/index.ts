@@ -1,3 +1,4 @@
+export { PICTURE_COLORS } from './colors';
 export { DrawingHost } from './DrawingHost';
 export { DrawingPicture } from './DrawingPicture';
 export { DrawingView } from './DrawingView';

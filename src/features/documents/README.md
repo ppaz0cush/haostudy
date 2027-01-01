@@ -74,8 +74,11 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   `prepareEnter` closes the list, so that Enter after “as @levelsio says” is a new line and not a new concept.
 
 `document.css` (reader) and `editor-theme.css` (editor) must look the same. BlockNote's own CSS is not in a
-layer, therefore selectors there are doubled (`.bn-root.bn-root`) to win. The colors that the user can choose are
-defined once, as `--doc-text-…` and `--doc-mark-…` in `document.css`; the editor's theme only refers to them.
+layer, therefore selectors there are doubled (`html .bn-root.bn-root`) to win, also over its dark theme.
+
+**Colors** are those of the whole app (`COLORS` in the domain). `tokens.css` says the hue and strength of each, `document.css` makes `--doc-text-…` and `--doc-mark-…` of it, and the editor's theme refers to
+those. `TextColors.tsx` puts the app's list into every menu of BlockNote that offers colors, and repairs that BlockNote changes the color of a cell in a table that it has only read: every second choice was lost. Brown and
+yellow (`FORMER_TEXT_COLORS`) are from before and from Notion: what has them keeps them and is shown in them, and nothing offers them.
 
 Images are stored as attachments and referenced as `attachment:<id>`, never as base64.
 Tests: next to the files, `tests/e2e/documents.spec.ts`; the format itself in `src/domain/document`.

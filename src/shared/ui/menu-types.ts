@@ -1,17 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ColorName } from '@/domain';
+import type { TextColorName } from '@/domain';
 
 export interface MenuItem {
   type?: 'item';
   label: string;
   icon?: LucideIcon;
-  tone?: ColorName;
+  tone?: TextColorName;
   /** Keys as written in SHORTCUTS; display only. */
   shortcut?: string;
   hint?: string;
   checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
+  /** Something else can be chosen right after it. */
+  staysOpen?: boolean;
   onSelect: () => void;
 }
 

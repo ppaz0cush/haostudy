@@ -24,8 +24,8 @@
   --color-ring: var(--accent);
 }
 
-/* BlockNote's own styles are not in a cascade layer, so these rules need a higher specificity. */
-.bn-root.bn-root {
+/* BlockNote's own styles are not in a cascade layer, so these rules need a higher specificity, also than its dark theme. */
+html .bn-root.bn-root {
   /* In shadcn, "accent" is the background of a hovered menu item. */
   --accent: var(--active);
   /* BlockNote names a font of its own here, which its menus would show. */
@@ -59,6 +59,38 @@
   --bn-background-color-blue: var(--doc-mark-blue);
   --bn-background-color-purple: var(--doc-mark-purple);
   --bn-background-color-pink: var(--doc-mark-pink);
+}
+
+/* BlockNote has no rules for these. */
+[data-style-type='textColor'][data-value='amber'],
+[data-text-color='amber'],
+.bn-block:has(> .bn-block-content[data-text-color='amber']) {
+  color: var(--doc-text-amber);
+}
+[data-style-type='backgroundColor'][data-value='amber'],
+[data-background-color='amber'],
+.bn-block:has(> .bn-block-content[data-background-color='amber']) {
+  background-color: var(--doc-mark-amber);
+}
+[data-style-type='textColor'][data-value='teal'],
+[data-text-color='teal'],
+.bn-block:has(> .bn-block-content[data-text-color='teal']) {
+  color: var(--doc-text-teal);
+}
+[data-style-type='backgroundColor'][data-value='teal'],
+[data-background-color='teal'],
+.bn-block:has(> .bn-block-content[data-background-color='teal']) {
+  background-color: var(--doc-mark-teal);
+}
+[data-style-type='textColor'][data-value='indigo'],
+[data-text-color='indigo'],
+.bn-block:has(> .bn-block-content[data-text-color='indigo']) {
+  color: var(--doc-text-indigo);
+}
+[data-style-type='backgroundColor'][data-value='indigo'],
+[data-background-color='indigo'],
+.bn-block:has(> .bn-block-content[data-background-color='indigo']) {
+  background-color: var(--doc-mark-indigo);
 }
 
 /* The block handle appears to the left of the text and needs some room. */

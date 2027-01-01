@@ -1,12 +1,14 @@
 import { z } from '@hono/zod-openapi';
-import { BLOCK_KINDS } from '@/domain';
+import { BLOCK_KINDS, COLORS, FORMER_TEXT_COLORS } from '@/domain';
 import { dates, named, versionField } from '../http/schemas';
+
+/** What words, blocks and cells can have as `textColor` and `backgroundColor`. */
+export const COLOR_NAMES = `${COLORS.join(', ')}; some texts still have ${FORMER_TEXT_COLORS.join(' or ')}, which stay as they are`;
 
 /** `blocks.ts` checks the rest, because it depends on what the document contains already. */
 const textOrTable = z.any().meta({
   type: ['array', 'object'],
-  description:
-    'Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (gray, brown, red, orange, yellow, green, blue, purple, pink), and note, which is what the user sees when he hovers over these words; code can only be combined with a note, and cannot be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}. Divider, image, file, audio, video, drawing, question and mermaid have no content',
+  description: `Text is a list of {"type":"text","text":"…","styles":{…}} and {"type":"link","href":"…","content":[text, …]}. Styles are bold, italic, underline, strike and code (each true), textColor and backgroundColor (${COLOR_NAMES}), and note, which is what the user sees when he hovers over these words; code can only be combined with a note, and cannot be in a link. A table has {"type":"tableContent","headerRows":1,"rows":[{"cells":[[text, …], …]}, …]}; a cell with a color is {"type":"tableCell","content":[text, …],"props":{"backgroundColor":"green"}}, also with textColor. Divider, image, file, audio, video, drawing, question and mermaid have no content`,
 });
 
 const block = z
@@ -22,7 +24,7 @@ const block = z
       }),
     props: z.record(z.string(), z.unknown()).optional().meta({
       description:
-        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address. mermaid, a diagram that is written as code, and shown as a label that opens it: code, and name, which can be empty. Only the user adds and removes drawings, and adds questions. Everything with text: textColor, backgroundColor, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
+        'heading: level (1–6), isToggleable (true: what is nested below can be folded). callout, a box for a hint: kind (note, tip, important, warning, caution), its first paragraph is the content and everything else is nested. checkListItem: checked. codeBlock: language. numberedListItem: start. image, file, audio, video: url ("attachment:<file id>" for a stored file), name, caption, previewWidth. drawing: drawingId, caption, width. question, another concept that is shown here as a question about this one: href, its address. mermaid, a diagram that is written as code, and shown as a label that opens it: code, and name, which can be empty. Only the user adds and removes drawings, and adds questions. Everything with text: textColor and backgroundColor as in its words, textAlignment (left, center, right, justify). Every block: note, a small text on the whole block. A note is Markdown with lines, "- ", "1. ", bold, italic, code and links, and nothing else',
     }),
     content: textOrTable.optional(),
     get children() {
