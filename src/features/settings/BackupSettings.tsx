@@ -64,7 +64,10 @@ export function BackupSettings() {
           {isCreating ? 'Preparing…' : 'Download'}
         </Button>
       </SettingRow>
-      <SettingRow label="Restore a backup" description="Works with backups of older versions, too.">
+      <SettingRow
+        label="Restore a backup"
+        description="It takes the place of everything here. What is here now is kept, and you can bring it back."
+      >
         <input
           ref={input}
           type="file"
