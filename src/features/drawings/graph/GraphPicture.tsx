@@ -1,7 +1,7 @@
 import type { Box, NodeShape } from '@/domain';
 import { edgeGeometry } from '@/shared/lib/edge-geometry';
 import { PAGE_COLORS, type Colors } from '../colors';
-import type { LivePictureProps } from '../engine';
+import { FITS_PAGE, type LivePictureProps } from '../engine';
 import { Signs } from '../nodes/Signs';
 import { FONT, measure } from '../text-lines';
 import { DASHES } from './ArrowView';
@@ -70,7 +70,7 @@ export function GraphSvg({
       height={fullHeight}
       viewBox={`${x - PADDING} ${y - PADDING} ${fullWidth} ${fullHeight}`}
       fontFamily={FONT}
-      className="h-auto w-full"
+      {...(!isForFile && { style: FITS_PAGE })}
     >
       {frames.map((frame) => {
         const tone = colors.tone(frame.color);

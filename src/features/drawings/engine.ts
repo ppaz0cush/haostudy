@@ -144,6 +144,9 @@ export interface PlacedSigns {
   conceptId: Id | null;
 }
 
+/** As wide as there is room for it, like an image. In its style, because the text editor has a rule for every SVG that is stronger than our classes. */
+export const FITS_PAGE = { width: '100%', height: 'auto' } as const;
+
 /** Of a picture on a page that is drawn anew from what is stored and from the knowledge. */
 export interface LivePictureProps {
   content: DrawingContent;
