@@ -1,6 +1,10 @@
 import { branchesIn, changeMap, readMindmap, type DrawingContent, type Mindmap } from '@/domain';
-import type { Colors } from './colors';
-import { FONT, lookOf, targetOf, type Knowledge } from './knowledge';
+import { IS_NEW } from '@/shared/config/space';
+import { PAGE_COLORS, type Colors } from '../colors';
+import type { LivePictureProps } from '../engine';
+import { Signs } from '../nodes/Signs';
+import { FONT } from '../text-lines';
+import { lookOf, targetOf, useKnowledge, type Knowledge } from './knowledge';
 import {
   boundsOf,
   layout,
@@ -26,10 +30,22 @@ interface MapPictureProps {
   colors: Colors;
   /** For a picture that is shown without the font of the app: each line gets the width that it was given room for. */
   isForFile?: boolean;
+  onNote?: LivePictureProps['onNote'];
 }
 
+/** On a page, with what its concepts are called now. */
+export const LiveMapPicture = ({ content, onNote }: LivePictureProps) => (
+  <MapPicture content={content} knowledge={useKnowledge()} colors={PAGE_COLORS} onNote={onNote} />
+);
+
 /** What is on a mindmap as an SVG in its natural size. */
-export function MapPicture({ content, knowledge, colors, isForFile = false }: MapPictureProps) {
+export function MapPicture({
+  content,
+  knowledge,
+  colors,
+  isForFile = false,
+  onNote,
+}: MapPictureProps) {
   const stored = readMindmap(content.scene);
   const map = isForFile ? openEverything(stored) : stored;
   const look = lookOf(map, knowledge);
@@ -45,7 +61,7 @@ export function MapPicture({ content, knowledge, colors, isForFile = false }: Ma
       fontFamily={FONT}
       className="h-auto w-full"
     >
-      <MapLines map={map} placed={placed} knowledge={knowledge} colors={colors} />
+      <MapLines map={map} placed={placed} knowledge={knowledge} colors={colors} onNote={onNote} />
       {placed.map((item) => (
         <BranchPicture
           key={item.branch.id}
@@ -55,6 +71,24 @@ export function MapPicture({ content, knowledge, colors, isForFile = false }: Ma
           widthOf={isForFile ? look.measure : null}
         />
       ))}
+      {IS_NEW &&
+        placed.map(({ branch, x, y, width }) => {
+          const target = targetOf(branch, knowledge);
+          return (
+            <Signs
+              key={branch.id}
+              x={x + width + 4}
+              y={y}
+              name={look.wordsOf(branch)}
+              note={branch.note}
+              conceptId={target?.title == null ? null : target.id}
+              colors={colors}
+              {...(onNote && {
+                onNote: (anchor, isWriting) => onNote(branch.id, anchor, isWriting),
+              })}
+            />
+          );
+        })}
     </svg>
   );
 }
@@ -79,17 +113,19 @@ function BranchPicture({
       ? { fill: colors.center, stroke: 'none' }
       : isMain
         ? { fill: own.background, stroke: own.line }
-        : branch.link
+        : branch.link && !IS_NEW
           ? { fill: colors.raised, stroke: colors.line }
           : null;
-  const start = x + across / 2 + (branch.link ? MARK_WIDTH : 0);
+  // In Tech and Life, a sign at its corner says it.
+  const isMarked = branch.link !== undefined && !IS_NEW;
+  const start = x + across / 2 + (isMarked ? MARK_WIDTH : 0);
   const isUntitled = lines.join() === UNTITLED && !branch.text;
   return (
     <g data-tone={tone} opacity={isUntitled ? 0.6 : undefined}>
       {box && (
         <rect x={x} y={y} width={width} height={height} rx={depth === 0 ? 14 : 8} style={box} />
       )}
-      {branch.link && (
+      {isMarked && (
         <rect
           data-tone={target?.tone ?? 'gray'}
           x={x + across / 2}

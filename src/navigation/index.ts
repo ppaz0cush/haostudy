@@ -4,7 +4,14 @@ export { askAgain, usePageDrawing, usePagePassage, type PassageTarget } from './
 export { BackButton } from './BackButton';
 export { linkTarget, useFollowLink } from './follow-link';
 export { copyLink, openInNewTab } from './link-entries';
-export { goTo, openConcept, useConnectedRouter, type OpenConceptOptions } from './open-concept';
+export {
+  goTo,
+  leaveDrawing,
+  openConcept,
+  showDrawing,
+  useConnectedRouter,
+  type OpenConceptOptions,
+} from './open-concept';
 export { PeekLink } from './PeekLink';
 export {
   isPage,
