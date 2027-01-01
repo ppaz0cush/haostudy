@@ -684,15 +684,21 @@ export const CHAPTERS: readonly Chapter[] = [
           isPlain
           head={['AI can', 'AI can’t']}
           rows={[
+            ['read everything, also what is in a drawing', 'change anything in a drawing'],
+            ['make, change and delete concepts and their pages', 'make, change or delete lines'],
+            ['write notes on words and blocks of a page', 'set the status of a concept'],
             [
-              'read your concepts, their pages and the words in drawings',
-              'change anything in a drawing',
+              'make, change and delete topics, fields, folders and table views',
+              IS_PRACTICED ? 'write into “Missed”' : 'delete anything for good',
             ],
-            ['make, change and delete concepts, pages and topics', 'make, change or delete lines'],
-            [
-              'write notes on words and blocks of a page',
-              'for now: change fields, folders and table views',
-            ],
+            ...(IS_PRACTICED
+              ? [
+                  [
+                    'ask you questions, and note how well you knew it if you ask for that',
+                    'change what you practiced in the past, or delete anything for good',
+                  ],
+                ]
+              : []),
           ]}
         />
         <ul>
@@ -701,8 +707,18 @@ export const CHAPTERS: readonly Chapter[] = [
             <To to={routes.aiActivity()}>AI activity</To>.
           </li>
           <li>
-            <b>It is told to change the status only when you ask for it,</b> because only you know
-            how good a page is.
+            <b>Only you set the status,</b> because only you know how good a page is. An AI can tell
+            you what is missing on it.
+          </li>
+          {IS_PRACTICED && (
+            <li>
+              <b>It can make a question,</b> but not connect it with what it is about, because that
+              is a line. Use “Add a line” on one of the two pages.
+            </li>
+          )}
+          <li>
+            <b>Nothing goes along unasked.</b> Before it deletes a concept with a drawing, it says
+            what is only used there.
           </li>
           <li>
             <b>If you want something from it in a drawing,</b> ask for an image and paste it in

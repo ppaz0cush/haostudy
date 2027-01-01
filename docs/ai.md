@@ -5,47 +5,53 @@ in, so you can change to another one at any time.
 
 ## What an AI can do
 
-**Read everything that you see in the app:** concepts, questions, boards, drawings and mindmaps, connections, topics, subpages, templates, saved views, files, your practice and what you wrote from memory, the
+**Read everything that you see in the app:** your concepts with their pages, notes, fields and lines, what is in a drawing, topics, folders and table views, files, what you have practiced, the
 history, the trash and the settings. Ask it in your own words, for example:
 
 - "What do I know about Kafka, and what is it connected with?"
-- "Which questions should I practice today? Ask me one after the other."
-- "Look at my board about Kafka. What is missing, and what is wrong? Do not tell me the solution, ask me."
-- "Which of my concepts are connected with nothing, and with what could I connect them?"
+- "What should I practice today? Ask me one after the other."
+- "Look at my drawing of Kubernetes. What is missing, and what is wrong? Do not tell me the solution, ask me."
+- "Which of my concepts are used nowhere?"
+- "Which ideas about caching have the status New, and what do their pages lack?"
 - "What did I delete last week?"
-- "Which concepts have I changed in the last seven days?"
-- "Look at this" together with an address that you have copied in the app. Addresses of one paragraph work, too.
+- "Look at this" together with an address that you have copied in the app. Addresses of one paragraph, one drawing and one table view work, too.
 
 It finds only what is saved on the server. What you have written without a connection arrives there when you are online again.
 
 **Change what you ask it to change,** if you have let it _read and write_. For example:
 
-- "Make concepts for these ten words, with short texts. I will put them on a board myself."
-- "Add a paragraph about rebalancing to my concept Consumer group."
-- "Make five interview questions about Redis with answers."
+- "Make concepts for these ten words, with short pages. I will draw them myself."
+- "Add a paragraph about rebalancing to Consumer group, and explain the word offset in a note."
+- "Make five interview questions about Redis, with answers."
+- "Make a field Level with easy and hard, and fill it in for my questions about Java."
+- "Make a folder for my next interview, with a table view of all questions that I do not know well."
+- "Put Spring below Java."
 - "Ask me my weakest questions, and note how well I have answered."
-- "Save a view with all Kafka questions that I have not practiced for a month."
-- "Bring back the concept that I deleted yesterday." Or: "How was this text last week? I want it back."
-- "Delete my board about Kafka, with the concepts that are nowhere else." It tells you first which ones these are.
-- "Save a template for the search that only finds concepts and boards about Kafka, and let the search begin with it."
-- "Make HaoStudy light."
+- "Bring back the concept that I deleted yesterday." Or: "How was this page last week? I want it back."
+- "Delete How Kubernetes works, with what is only used there." It tells you first which concepts these are.
 
-It can create, change and delete concepts, questions, kinds of connections, topics, subpages, templates, saved views and templates of the search, write texts, add files up to about 700 kB, record practice, choose settings, and
-bring back what is in the trash or in the history. What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
+What is open in the app shows the changes by itself, within ten seconds, or at once when you come back to it.
 
-**It does not draw. You do,** because you learn by it. No AI makes a board, puts concepts on it, draws, or connects concepts. It sees all of that: every concept on a board with its place and its connections, and every shape of a drawing with its words, what the arrows connect
-and what it leads to, without a screenshot. So it can be your tutor and say what is missing, what does not fit and what you could draw next. It can also rename a board, change its description, priority, topics and pages, and delete it, alone or with the concepts that are only on it (up to 50 things at once, more only in the app). It cannot see what is in an image.
+## What only you do
 
-**It works in Draft and in the Wiki, too,** with the same connection. Say so, or send it an address from there:
+When you ask an AI for one of these, it says why not, and what you can do instead:
 
-- "Put these ten ideas about saving money into Draft."
-- "Look at this board in Draft" with its address. "What have I forgotten?"
-- "Write a wiki about consistent hashing, with the tag Caching."
+- **Draw, and make lines between concepts,** because you learn by it. It sees all of it, without a screenshot: every node with the concept that it leads to, every line and every note. So it can be your tutor and say what is missing, what
+  does not fit and what you could draw next. It cannot see what is in an image, and it cannot take a drawing away from a page or bring an earlier one back.
+- **Set the status,** because only you know how good a page is. It can tell you what is missing.
+- **Write into "Missed",** and change what you have practiced in the past. It notes how well you knew something only when you ask for it, and you choose between no, partly and good.
+- **Connect a question with what it is about,** because that is a line: use "Add a line" on one of the two pages.
+- **Everything that needs your password:** letting somebody in or out, deleting for good, replacing all data, and Render. No AI sees your pages there or can make one public.
 
-Without that, it is about your main workspace, and what is in one is never found in another. Only the kinds of connections are shared, by the main one and Draft. Its addresses have `/main` in them, and older ones without it still work. Draft has no questions, so nothing is practiced there. The Wiki has only texts, with tags and pages, so an AI cannot put questions, boards or connections there. An AI can give a concept or a board the priority High, but
-"Clean up" is only yours.
+## Tech and Life
 
-**Nothing of it is final.** What an AI deletes is in the trash. Every text keeps its earlier versions. Before an AI can replace a part of a text, a description, a note or a list, it has to read what is there. If you have changed something since, it has to read it again.
+An AI uses both with the same connection. Without more words, it is about Tech. Say "in Life", or send it an address from there:
+
+- "Put these five insurances into Life, with what they cost in a year."
+
+What is in one is never found in the other. Nothing is practiced in Life.
+
+**Nothing of it is final.** You can undo everything that an AI has done for you, at once, on the page "AI activity". What it deletes is in the trash. Every page keeps its earlier versions. Before an AI can replace a part of a page or a list, it has to read what is there, and if you have changed something since, it has to read it again.
 
 ## How it is connected
 
@@ -58,10 +64,6 @@ _Read only_ sees everything and changes nothing. _Read and write_ may also chang
 may do or disconnect it. That counts at once.
 
 An AI may keep the list of what it can do as it was when you connected it. When it does not know something new, press "Refresh" at HaoStudy in its settings (ChatGPT), or connect it again.
-
-## What only you can do
-
-Signed in with your password, and never an AI: change the password, let somebody in or out, delete for good, replace all data, correct what you have practiced in the past, and everything in Render. No AI sees your pages there or can make one public.
 
 ## What you should know
 

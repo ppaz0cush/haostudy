@@ -2,40 +2,40 @@
 
 ## Purpose
 
-A script or an agent in a terminal can do with a key what the user can do in the app, except drawing and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
+A script or an agent in a terminal can do with a key what the user can do in the app, except [what only he does](../ai-access/spec.md#requirement-what-only-the-user-does) and what is in [Render](../render/spec.md), without a browser, and without costing the user any knowledge. AIs that are connected use the same rules through tools: [AI access](../ai-access/spec.md).
 
 ## Requirements
 
 ### Requirement: Everything the app can do
 
-The server SHALL let a program with a key read and search everything, and create, change and delete concepts, topics, pages, kinds of connections, questions, reviews, texts, templates and saved views, and SHALL apply the same rules as the app. Of boards it can only change what is said about them, and delete them. What is on a board, drawings, connections and attempts can only be read.
+The server SHALL let a program with a key read and search everything, and create, change and delete concepts with their pages, topics, fields and choices, folders and table views, SHALL let it record practice, and SHALL apply the same rules as the app. Drawings, lines and their kinds can only be read, and so can the status of a concept and what the user has missed.
 
 #### Scenario: One concept with everything
 
 - **WHEN** a program asks for a concept
-- **THEN** it gets its text, connections, boards and questions with one request
+- **THEN** it gets its page, fields, topics, lines and the places where it appears with one request
 
 #### Scenario: Searching
 
 - **WHEN** a program searches for words that only occur in a text or a drawing, with or without accents
-- **THEN** the concept or question it belongs to is found, with the passage, and with the address of its block
+- **THEN** the concept it belongs to is found, with the passage, and with the address of its block
 - **AND** what is saved a moment earlier is found as well
 
 #### Scenario: What mentions a concept
 
-- **WHEN** a program asks what mentions a concept or a question
-- **THEN** it gets every concept and question whose text links to it, with the blocks that contain the link
+- **WHEN** a program asks what mentions a concept
+- **THEN** it gets every concept whose page links to it or has it in a drawing, with the blocks
 
 #### Scenario: What was changed lately
 
-- **WHEN** a program or an AI asks for the concepts, questions or boards that were changed or created in the last days, or from one day to another
+- **WHEN** a program or an AI asks for the concepts that were changed, created or practiced in the last days, or from one day to another
 - **THEN** it gets those that the app shows with the same filter, when it names the time zone of the user
 - **AND** without a time zone, days begin and end in UTC
 
 #### Scenario: Deleting a concept
 
 - **WHEN** a program deletes a concept
-- **THEN** its connections and its places on boards are deleted with it, its questions stay, and the answer names all of that
+- **THEN** its lines and results are deleted with it, and the answer names them
 
 #### Scenario: Visible in the app
 
@@ -43,21 +43,16 @@ The server SHALL let a program with a key read and search everything, and create
 - **THEN** the app shows it within 10 seconds, or at once when the user comes back to it, and the history names the key as the author
 - **AND** the user finds it in "AI activity", and can take it back there
 
-#### Scenario: Draft
+#### Scenario: Life
 
-- **WHEN** a program puts `/draft` in front of the path of a route
-- **THEN** the route is about [Draft](../draft/spec.md), and knows nothing of the other workspaces
+- **WHEN** a program puts `/life` in front of the path of a route
+- **THEN** the route is about Life, and knows nothing of Tech
+- **AND** a question or a result is refused with the reason
 
-#### Scenario: The Wiki
+#### Scenario: Tech
 
-- **WHEN** a program puts `/wiki` in front of the path of a route
-- **THEN** the route is about the Wiki, and knows nothing of the others
-- **AND** a question, a board, a connection, or a page or view of them is refused with the reason
-
-#### Scenario: The main workspace
-
-- **WHEN** a program asks for a route without anything in front of its path, as before the pages of the app were under `/main`
-- **THEN** it gets the same as ever
+- **WHEN** a program asks for a route without anything in front of its path
+- **THEN** it is about Tech
 
 ### Requirement: Understandable without anything else
 
@@ -108,23 +103,23 @@ A program SHALL not be able to do anything that the user cannot undo, even when 
 
 ### Requirement: Bringing back
 
-A program SHALL be able to bring back an entry of the trash, an earlier version of a text or a drawing, and earlier values of a record, by the same rules as the app.
+A program SHALL be able to bring back an entry of the trash, an earlier version of a text, and earlier values of a record, by the same rules as the app.
 
 #### Scenario: An entry of the trash
 
 - **WHEN** a program restores a deleted concept
-- **THEN** its text, its connections, its places on boards and the links of its questions are back, and the answer names what could not come back and why
+- **THEN** its page with its drawings, its lines and its results are back, and the answer names what could not come back and why
 
 #### Scenario: An earlier text
 
-- **WHEN** a program restores an earlier version of a text or a drawing
-- **THEN** the present one is a version in its history
+- **WHEN** a program restores an earlier version of a text
+- **THEN** the present one is a version in its history, and the drawings on the page stay as they are
 - **AND** an AI has to say which present one it has read, so that nothing is replaced that the user has written since
 
 #### Scenario: Practice
 
-- **WHEN** a program wants to restore practice alone, or an earlier state of an attempt
-- **THEN** the server refuses it, because practice comes back only together with its question
+- **WHEN** a program wants to restore practice alone
+- **THEN** the server refuses it, because practice comes back only together with its concept
 
 #### Scenario: Very much at once
 
