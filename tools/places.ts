@@ -1,8 +1,14 @@
 import { existsSync, openAsBlob, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { dataPathOf, DUMP_PATH, openContents, type Contents } from './backup/contents.ts';
+import {
+  dataPathOf,
+  DUMP_PATH,
+  lostSpaces,
+  openContents,
+  type Contents,
+} from './backup/contents.ts';
 import { findDamage, readManifest } from './backup/manifest.ts';
-import { openComplete, openPresent, openSql } from './backup/open-backup.ts';
+import { measureFiles, openComplete, openPresent, openSql } from './backup/open-backup.ts';
 import { SPACES } from '@/domain';
 import { Refusal, tell } from './command.ts';
 import { findDamageIn } from './data/damage.ts';
@@ -54,24 +60,27 @@ async function openBackup(
     if (despiteDamage) return null;
     throw error;
   });
+  const requireGood = (damage: string | null | undefined) => {
+    if (!damage || despiteDamage) return;
+    throw new Refusal(`${path} is damaged: ${damage}. docs/backup.md says what can still be done.`);
+  };
   const used = onlyPresent ? SPACES.map(dataPathOf) : [DUMP_PATH];
   for (const file of manifest?.files.filter((it) => used.includes(it.path)) ?? []) {
-    const damage = !despiteDamage && (await findDamage(contents, file));
-    if (damage) {
-      throw new Refusal(
-        `${path} is damaged: ${damage}. docs/backup.md says what can still be done.`,
-      );
-    }
+    requireGood(await findDamage(contents, file));
   }
-  return manifest && !onlyPresent
-    ? openComplete(path, contents, manifest)
-    : openDownload(path, contents);
+  if (contents.has(DUMP_PATH) && !onlyPresent) {
+    return openComplete(path, contents, manifest?.files ?? (await measureFiles(contents)));
+  }
+  const [lost] = lostSpaces(contents);
+  requireGood(lost && `${dataPathOf(lost)} is missing`);
+  return openDownload(path, contents);
 }
 
 /** Says what is not as it was. Nobody would expect it otherwise. */
 async function openDownload(path: string, contents: Contents): Promise<Source> {
   const source = await openPresent(path, contents);
   const remarks = [
+    ...lostSpaces(contents).map((space) => `Everything in ${space} is missing in it.`),
     ...source.missingFiles.map((name) => `The file “${name}” is missing in it.`),
     ...source.repairs,
   ];

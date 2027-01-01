@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createDocument, retryDocument, saveDocument, useDocument, useHistoryEpoch } from '@/data';
-import { isEmptyDocument, type DocBlock, type Id } from '@/domain';
+import { isEmptyDocument, type DocBlock, type Id, type Tx } from '@/domain';
 import type { PassageTarget } from '@/navigation';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState, Loading } from '@/shared/ui/feedback';
@@ -39,7 +39,7 @@ function useEditor() {
 }
 
 interface EditableDocumentProps {
-  /** The concept, question or template that the document belongs to. */
+  /** The concept whose text it is. */
   ownerId: Id;
   /** Null when nothing has been written yet. The document is created with the first edit. */
   documentId: Id | null;
@@ -55,8 +55,8 @@ interface EditableDocumentProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
-  /** After the text was started with a template. */
-  onStart?: (template: StartingText) => void;
+  /** What else changes when the text is started with a template. */
+  onStart?: (tx: Tx, template: StartingText) => void;
   /** The heading of the only section that is shown. Everything without it. */
   onlySection?: Id | null;
   /** Shows the text in the same way, but it cannot be changed. */

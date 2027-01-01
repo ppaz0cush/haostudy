@@ -80,8 +80,8 @@ export const withoutAsked = <T extends UsePlace>(
     ({ kind, conceptId }) =>
       kind !== 'link' ||
       !lines.some(
-        ({ otherId, outgoing, relationship }) =>
-          outgoing && otherId === conceptId && relationship.typeId === ASKS_ABOUT_ID,
+        ({ relationship: { targetId, typeId } }) =>
+          targetId === conceptId && typeId === ASKS_ABOUT_ID,
       ),
   );
 

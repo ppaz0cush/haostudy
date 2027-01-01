@@ -4,7 +4,7 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { addAttachment, resolveAttachmentUrl } from '@/data';
-import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id } from '@/domain';
+import { isEmptyDocument, isSame, mergeBlocks, type DocBlock, type Id, type Tx } from '@/domain';
 import { StepInTextContext } from '@/features/drawings';
 import { UI } from '@/shared/config/ui-config';
 import { useDebouncedCallback } from '@/shared/hooks/use-debounced-callback';
@@ -42,7 +42,7 @@ const takesStep = (event: KeyboardEvent, steps: ReturnType<typeof createAppSteps
 const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: getHighlighter });
 
 export interface BlockEditorProps {
-  /** The concept or question that the text belongs to. */
+  /** The concept whose text it is. */
   ownerId: Id;
   /** The stored content, or null while nothing is stored. What others write into it is shown. */
   stored: readonly DocBlock[] | null;
@@ -54,16 +54,16 @@ export interface BlockEditorProps {
   isLast?: boolean;
   /** Whether an empty text says what it can start with. */
   offersTemplates?: boolean;
-  /** After the text was started with a template. */
-  onStart?: ((template: StartingText) => void) | undefined;
+  /** What else changes when the text is started with a template. */
+  onStart?: ((tx: Tx, template: StartingText) => void) | undefined;
   /** The heading of the only section that is shown, and can be changed. */
   onlySection?: Id | null | undefined;
   /** Shows the text in the same way, but it cannot be changed. */
   isReadOnly?: boolean | undefined;
   /** More for the menu of a block. */
   blockActions?: BlockActions | undefined;
-  /** Stores the text, also while nothing is in it, and says where. Without it, nothing can be made here together with records. */
-  onStore?: ((blocks: DocBlock[], basedOn: readonly DocBlock[]) => Id) | undefined;
+  /** The same at once and even if nothing is in it, for what is made in the text together with records. Says where it is stored. */
+  onStore: (blocks: DocBlock[], basedOn: readonly DocBlock[]) => Id;
   placeholder: string;
   /** Ends typing before the editor is there, and returns what was typed. */
   takeTyped: () => string;
@@ -152,7 +152,6 @@ export function BlockEditor({
   });
 
   const store = (): Id => {
-    if (!onStore) throw new Error('This text is only a part of another one');
     save.cancel();
     const basedOn = synced.current;
     const blocks = readEditor();
@@ -163,11 +162,11 @@ export function BlockEditor({
   useEffect(() => {
     owning.current = { ownerId, store };
   });
-  const [appSteps] = useState(() => createAppSteps(editor));
+  const [appSteps] = useState(() => createAppSteps(editor, () => latest.current.flush()));
   const [steps] = useState(() => createTextSteps(editor, appSteps, () => owning.current));
   const [notes] = useState(() =>
     createNotes(editor, () => ({
-      makeConcept: onStore ? steps.makeConcept : undefined,
+      makeConcept: steps.makeConcept,
       save: () => {
         // As above: a note can still be written when the page has just disappeared.
         latest.current.save();
@@ -285,7 +284,7 @@ export function BlockEditor({
       >
         {!isReadOnly && (
           <>
-            <BlockMenu editor={editor} steps={steps} onInserted={save.flush} />
+            <BlockMenu editor={editor} ownerId={ownerId} steps={steps} onInserted={save.flush} />
             <MentionMenu editor={editor} ownerId={ownerId} steps={steps} />
             <EditorToolbar notes={notes} />
             <LinkBar />

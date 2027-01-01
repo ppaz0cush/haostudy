@@ -46,6 +46,7 @@ describe('an earlier version of a text', () => {
       id: documentId,
       version: expect.any(String) as string,
       owner: { type: 'concept', id, title: 'Kafka' },
+      undo: { revision: expect.any(Number) as number, version: answer.version },
     });
     expect(await read(id)).toBe(CODE);
     expect((await program.ask('GET', '/search?query=SELECT')).total).toBe(1);

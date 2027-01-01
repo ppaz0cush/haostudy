@@ -1,4 +1,5 @@
 import type { DocBlock } from '../entities/document';
+import { mergeMarks } from './merge-marks';
 import { mergeNotes } from './notes-in-text';
 import { isSameContent } from './same-content';
 
@@ -32,7 +33,7 @@ export function withUniqueIds(
  * Combines two versions of a document that were both derived from `base`. Text is never lost:
  * when both sides changed the same block, both versions are kept, one below the other, and a block
  * that one side deleted remains if the other side changed it. A note is changed on its own, also while
- * somebody else writes in the same block.
+ * somebody else writes in the same block, and so are links and styles.
  */
 export const mergeBlocks = (
   base: readonly DocBlock[],
@@ -59,7 +60,8 @@ function combine(
     }
     if (isSameContent(own, other) || isSameContent(other, original)) return [own];
     if (isSameContent(own, original)) return [other];
-    const withBoth = original && mergeNotes(original, own, other);
+    const withBoth =
+      original && (mergeNotes(original, own, other) ?? mergeMarks(original, own, other));
     return withBoth ? [withBoth] : [own, other];
   };
 

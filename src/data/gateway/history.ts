@@ -4,6 +4,7 @@ import type {
   DrawingThen,
   EarlierState,
   OwnerlessList,
+  PageChoice,
   PurgeRequest,
   StoredRecords,
   TrashPage,
@@ -34,10 +35,10 @@ export interface HistoryGateway {
   /** How the drawings of a page were when it had this earlier text. */
   readDrawingsThen(documentId: Id, revision: number): Promise<DrawingThen[]>;
   /**
-   * The server puts an earlier text back, with its drawings as they were. `before` is the version that was there until now, and going back to that one takes all of it back. Null when
-   * there was no text, or the same one.
+   * Gives the page of a concept an earlier text and earlier drawings, in one step of the server. `undo` takes it back, and is refused when somebody has changed the page since. Null when nothing
+   * was replaced.
    */
-  restorePage(documentId: Id, revision: number): Promise<{ before: number | null }>;
+  restorePage(conceptId: Id, choice: PageChoice): Promise<{ undo: PageChoice | null }>;
   /** Pass `next` of the page before as `before` to go on. */
   readHistory<K extends CollectionName>(
     collection: K,

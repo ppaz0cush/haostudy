@@ -32,7 +32,7 @@ export async function makeBackup(source: Source, folder: string): Promise<MadeBa
     const manifest = await writeArchive(source, draft);
     const verification = await verify(draft);
     await attempt(verification, 'Comparing it with the data', async () => {
-      const written = await openComplete('the backup', await openContents(draft), manifest);
+      const written = await openComplete('the backup', await openContents(draft), manifest.files);
       try {
         return differences(await compare(source, written, 'everything'));
       } finally {
