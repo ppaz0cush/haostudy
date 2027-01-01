@@ -18,7 +18,7 @@ The app is used for hours. It should feel like Excalidraw or Linear: immediate, 
 
 | Need                         | Use                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------- |
-| Choose one of a few values   | `openChoices`, or `choiceEntries` in a menu, with a list of `Choice`                  |
+| Choose one of a few values   | `openChoiceList`, or `choiceEntries` in a menu, with a list of `Choice`               |
 | Choose where all are visible | `Segmented`, or `RadioGroup` for a look of its own: Tab, then the arrow keys          |
 | Choose from many             | `OptionPicker` in a popover: type, Enter, stays open for more                         |
 | Refer to something in a text | “@” in every document (`MentionMenu`): type, Enter. “New concept” needs ↓ before      |

@@ -5,7 +5,6 @@ export * from './copy-blocks';
 export * from './drawings';
 export * from './edit-sections';
 export * from './inline-text';
-export * from './lines';
 export * from './links';
 export * from './markdown-fidelity';
 export * from './markdown-parser';

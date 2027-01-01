@@ -90,9 +90,9 @@ export function TrashPage() {
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
         <div className="mx-auto w-full max-w-220 px-6 pt-5 pb-20">
           <p className="text-fg-muted">
-            What you delete stays here until you delete it for good. Earlier texts of something that
-            still exists are in its menu under “Version history…”, and data that was replaced as a
-            whole is in{' '}
+            What you delete stays here until you delete it for good. Earlier versions of something
+            that still exists are in its menu under “Version history…”, and data that was replaced
+            as a whole is in{' '}
             <Link to={routes.settings('data')} className="text-accent hover:underline">
               Data and backup
             </Link>
@@ -104,7 +104,7 @@ export function TrashPage() {
                 Texts and drawings without an owner
               </h2>
               <p className="mt-0.5 text-fg-muted">
-                They belong to no concept, for example a drawing that was removed from its text.
+                They belong to no concept, for example a drawing that was removed from its page.
                 Restoring gives them a place again.
               </p>
               <ul className="mt-1">
@@ -132,7 +132,7 @@ export function TrashPage() {
           )}
           {ownerless.problem && (
             <p className="mt-4 text-danger">
-              It could not be checked whether there are texts without an owner. {ownerless.problem}
+              It could not be checked whether there are pages without a concept. {ownerless.problem}
             </p>
           )}
           {count === 0 ? (

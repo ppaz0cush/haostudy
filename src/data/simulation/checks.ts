@@ -88,13 +88,15 @@ async function checkTab(
 
 /** Two changes that are both right can break these together. Then the app has to repair the result. */
 function checkRules(stored: WorkspaceCollections): string[] {
-  const { relationships, concepts, tableViews, folders, topics } = stored;
+  const { relationships, relationshipTypes, concepts, tableViews, folders, topics } = stored;
   const problems: string[] = [];
   const existing = new Set(concepts.map(({ id }) => id));
   for (const [key, same] of Map.groupBy(concepts.flatMap(keysOf), String)) {
     if (key && same.length > 1) problems.push(`${same.length} concepts are called ${key}`);
   }
-  for (const { id, sourceId, targetId } of relationships) {
+  const kinds = new Set(relationshipTypes.map(({ id }) => id));
+  for (const { id, sourceId, targetId, typeId } of relationships) {
+    if (!kinds.has(typeId)) problems.push(`${id} has a kind that does not exist`);
     if (!existing.has(sourceId) || !existing.has(targetId)) problems.push(`${id} leads nowhere`);
   }
   const folderIds = new Set(folders.map(({ id }) => id));

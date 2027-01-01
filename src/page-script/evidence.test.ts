@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { isCounted, isKeptIn } from './evidence';
 
+interface Case {
+  place?: string;
+  isAtOnce?: boolean;
+  kind?: string;
+  value?: string | boolean;
+  id?: string;
+  boxes?: number;
+  choices?: string[];
+}
 /** What a page has written when he has ticked "Partitions", and whether that brings the tick back the next time. */
-const keeps = (
-  before: unknown,
-  after: unknown,
-  { place = 'plan', isAtOnce = true, kind = 'checkbox', value = true, id = 'step-2', boxes = 3, choices = [] as string[] } = {}, // prettier-ignore
-) => {
+const keeps = (before: unknown, after: unknown, given: Case = {}) => {
+  const { place = 'plan', isAtOnce = true, boxes = 3, ...field } = given;
   const text = (content: unknown) =>
     content === undefined || typeof content === 'string' ? content : JSON.stringify(content);
   const written = { place, before: text(before), after: text(after), isAtOnce };
-  return isKeptIn(written, { kind, id, label: 'partitions', value, choices }, boxes);
+  const ticked = { kind: 'checkbox', value: true, id: 'step-2', label: 'partitions', choices: [] };
+  return isKeptIn(written, { ...ticked, ...field }, boxes);
 };
 
 describe('a step is kept', () => {

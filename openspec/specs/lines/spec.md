@@ -25,6 +25,11 @@ The user SHALL be able to connect two concepts in a knowledge graph, in a mindma
 - **WHEN** two concepts are connected already with this kind in this direction
 - **THEN** there is no second one, and other kinds between them are possible
 
+#### Scenario: Two lines become the same
+
+- **WHEN** a line gets the kind, the direction or the end that another line between these two concepts has already, also because its kind was deleted
+- **THEN** one of them stays, with the notes of both and the words that the user has written on it
+
 #### Scenario: A question on a page
 
 - **WHEN** the user puts a question on a page with "/"

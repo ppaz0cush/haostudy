@@ -1,3 +1,4 @@
+import { bothNotes } from '../document/notes-in-text';
 import {
   FALLBACK_RELATIONSHIP_TYPE_ID,
   type Id,
@@ -79,9 +80,13 @@ function changeOrMerge(
   if (!relationship) return id;
   const duplicate = findDuplicate({ ...relationship, ...patch }, id);
   if (duplicate) {
-    // What the user has noted stays visible, if the other one has nothing of its own.
-    const { note } = relationship;
-    if (note && !duplicate.note) tx.update('relationships', duplicate.id, { note });
+    // What he has written stays visible. Only other words for the line itself have no place on it, and are in the trash.
+    const gone = { ...relationship, ...patch };
+    const label = duplicate.label || gone.label;
+    const note = bothNotes(duplicate.note, gone.note);
+    if (label !== duplicate.label || note !== duplicate.note) {
+      tx.update('relationships', duplicate.id, { label, note });
+    }
     deleteRelationships(tx, [id]);
   } else tx.update('relationships', id, { ...patch, updatedAt: nowIso() });
   return duplicate?.id ?? id;

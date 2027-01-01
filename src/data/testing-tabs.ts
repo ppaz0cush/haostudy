@@ -65,6 +65,7 @@ async function importApp() {
     ...(await import('./testing')),
     ...(await import('./snapshot')),
     ...(await import('./sync')),
+    ...(await import('./leads')),
     ...(await import('@/shared/lib/waiting-input')),
     journal: (await import('./persistence')).journal,
     createConnection: (await import('./server/connection')).createConnection,

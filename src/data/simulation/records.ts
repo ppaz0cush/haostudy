@@ -1,21 +1,29 @@
 import {
   correctResult,
   createConcept,
+  createField,
   createFolder,
   createRelationship,
+  createRelationshipType,
   createTableView,
   createTopic,
   deleteConcepts,
+  deleteField,
   deleteFolder,
   deleteRelationships,
+  deleteRelationshipType,
   deleteTableView,
   deleteTopic,
   moveFolder,
+  moveTableView,
   moveTopic,
   RATINGS,
   recordResult,
+  setValue,
   updateConcepts,
+  updateField,
   updateRelationship,
+  updateRelationshipType,
   type Rating,
   type Tx,
 } from '@/domain';
@@ -111,6 +119,14 @@ export function addTableView(world: World, tab: OpenTab): void {
   );
 }
 
+export function moveAnyTableView(world: World, tab: OpenTab): void {
+  const [view, folder] = [pickTableView(world, tab), pickFolder(world, tab)];
+  if (!view || !folder) return;
+  change(world, tab, `moves ${view.id} into ${folder.id}`, 'replaces', (tx) =>
+    moveTableView(tx, view.id, folder.id),
+  );
+}
+
 export function removeTableView(world: World, tab: OpenTab): void {
   const view = pickTableView(world, tab);
   if (!view) return;
@@ -149,8 +165,15 @@ export function drawLine(world: World, tab: OpenTab): void {
   if (!source || !target) return;
   const label = world.random.chance(0.4) ? world.words.invent('line') : '';
   const note = world.random.chance(0.2) ? world.words.invent('note') : '';
+  const typeId = world.random.pick(ownKinds(tab))?.id;
   change(world, tab, `draws a line from ${source.id} to ${target.id}`, 'replaces', (tx) =>
-    createRelationship(tx, { sourceId: source.id, targetId: target.id, label, note }),
+    createRelationship(tx, {
+      sourceId: source.id,
+      targetId: target.id,
+      label,
+      note,
+      ...(typeId && { typeId }),
+    }),
   );
 }
 
@@ -168,6 +191,62 @@ export function removeLine(world: World, tab: OpenTab): void {
   if (!line) return;
   change(world, tab, `deletes the line ${line.id}`, 'deletes', (tx) =>
     deleteRelationships(tx, [line.id]),
+  );
+}
+
+const ownKinds = ({ app }: OpenTab) =>
+  listsOf(app).relationshipTypes.filter(({ name }) => name.startsWith('«'));
+
+/** A kind of line of his own: a new one, or one that is renamed or deleted. */
+export function changeKinds(world: World, tab: OpenTab): void {
+  const { random, words } = world;
+  const kind = random.pick(ownKinds(tab));
+  if (!kind || random.chance(0.4)) {
+    const name = words.invent('kind');
+    change(world, tab, 'creates a kind of line', 'replaces', (tx) =>
+      createRelationshipType(tx, { name }),
+    );
+  } else if (random.chance(0.5)) {
+    const name = words.invent('kind');
+    change(world, tab, `renames the kind ${kind.id}`, 'replaces', (tx) =>
+      updateRelationshipType(tx, kind.id, { name, inverseName: name }),
+    );
+  } else {
+    change(world, tab, `deletes the kind ${kind.id}`, 'deletes', (tx) =>
+      deleteRelationshipType(tx, kind.id),
+    );
+  }
+}
+
+const ownFields = ({ app }: OpenTab) => listsOf(app).fields.filter(({ holds }) => holds === 'text');
+
+/** A field of his own, which holds text: a new one, or one that is renamed or deleted. */
+export function changeFields(world: World, tab: OpenTab): void {
+  const { random, words } = world;
+  const field = random.pick(ownFields(tab));
+  if (!field || random.chance(0.4)) {
+    const name = words.invent('field');
+    change(world, tab, 'creates a field', 'replaces', (tx) =>
+      createField(tx, { name, holds: 'text' }),
+    );
+  } else if (random.chance(0.5)) {
+    const name = words.invent('field');
+    change(world, tab, `renames the field ${field.id}`, 'replaces', (tx) =>
+      updateField(tx, field.id, { name }),
+    );
+  } else {
+    change(world, tab, `deletes the field ${field.id}`, 'deletes', (tx) =>
+      deleteField(tx, field.id),
+    );
+  }
+}
+
+export function writeInField(world: World, tab: OpenTab): void {
+  const [concept, field] = [pickConcept(world, tab), world.random.pick(ownFields(tab))];
+  if (!concept || !field) return;
+  const value = world.words.invent('value');
+  change(world, tab, `writes in ${field.id} of ${concept.id}`, 'replaces', (tx) =>
+    setValue(tx, [concept.id], field.id, value),
   );
 }
 

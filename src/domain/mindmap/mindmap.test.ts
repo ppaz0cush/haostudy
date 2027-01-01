@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonValue } from '../entities';
-import { linksInDrawing } from '../document/links';
+import { conceptsOnDrawing } from '../document/concept-links';
 import {
   addChild,
   addSibling,
@@ -78,7 +78,7 @@ describe('what is on a mindmap', () => {
 
   it('has its links where everybody looks for those of a drawing', () => {
     const linked = map({ ...branch('a'), link: '/concepts/cpt_redis' });
-    expect(linksInDrawing(JSON.stringify(writeMindmap(linked)))).toEqual(['cpt_redis']);
+    expect(conceptsOnDrawing(writeMindmap(linked))).toEqual(['cpt_redis']);
     expect(conceptBranches(linked).get('cpt_redis')?.id).toBe('a');
   });
 
