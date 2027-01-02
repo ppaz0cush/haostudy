@@ -41,6 +41,32 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 - **THEN** typing continues at its end, or in a new line if it ends with something like a table
 - **AND** the click alone does not change a text
 
+#### Scenario: Beside drawings and code
+
+- **WHEN** the user goes with the arrow keys above, below or between drawings, dividers and code, where no line is yet, and types, pastes or presses Enter
+- **THEN** it is the same as in an empty line at that place, also for an image, in a column and below a box, and nothing is opened
+
+#### Scenario: Delete in front of a table or code
+
+- **WHEN** the user presses Delete at the end of a line above a table or code, or at the end of code above a line
+- **THEN** nothing of either is deleted
+- **AND** an empty line above a table or code goes, and the cursor stands in what was below it
+
+#### Scenario: Something is written while a drawing is chosen
+
+- **WHEN** a drawing is chosen with the arrow keys, and the user types or picks an emoji in the window of the computer
+- **THEN** the drawing stays
+
+#### Scenario: A row above the header
+
+- **WHEN** the user adds a row above the header row of a table, or a column in front of its header column
+- **THEN** the new one is the header, also after a reload
+
+#### Scenario: A table that does not fit together
+
+- **WHEN** a program has stored a table whose merged cells reach into each other or out of the table, or leave a place free
+- **THEN** the page can be opened and edited, and the table has all its words
+
 #### Scenario: Reload
 
 - **WHEN** the page is reloaded after editing

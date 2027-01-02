@@ -16,17 +16,18 @@ async function openEmptyDocument(page: Page): Promise<Locator> {
 }
 
 /**
- * Pastes or drops what a browser or another program offers: formatted text, an image file, or both.
+ * Pastes or drops what a browser or another program offers: text, with or without a format, an image file, or several of them.
  * Dropping happens in the middle of the element.
  */
 async function insert(
   target: Locator,
   kind: 'paste' | 'drop',
-  content: { html?: string; image?: string },
+  content: { html?: string; image?: string; text?: string },
 ): Promise<void> {
   await target.evaluate(
-    (element, { type, html, image }) => {
+    (element, { type, html, image, text }) => {
       const data = new DataTransfer();
+      if (text) data.setData('text/plain', text);
       if (html) data.setData('text/html', html);
       if (image) {
         const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
@@ -107,6 +108,15 @@ const lookOf = (container: Locator, text: string) =>
       lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
     };
   });
+
+/** The kind of each block, and the words of each ordinary line. */
+const kindsIn = (editor: Locator): Promise<(string | null)[]> =>
+  editor.locator('.bn-block-content').evaluateAll((all) =>
+    all.map((one) => {
+      const kind = one.getAttribute('data-content-type');
+      return kind === 'paragraph' ? one.textContent : kind;
+    }),
+  );
 
 test.describe('documents', () => {
   test('rich text written with the keyboard survives a reload', async ({ page }) => {
@@ -417,6 +427,112 @@ test.describe('documents', () => {
     await clickBelow();
     await page.keyboard.type('After the table');
     await expect(editor.locator('.bn-block-outer').last()).toHaveText('After the table');
+  });
+
+  test('above, between and below drawings and code, one writes and pastes as in an empty line', async ({
+    page,
+    server,
+  }) => {
+    const drawing = () => block('drawing', { drawingId: 'drw_how-kubernetes-works' });
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Words')),
+      drawing(),
+      drawing(),
+      block('codeBlock', { language: 'text' }, styled('code')),
+      drawing(),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    const kinds = () => kindsIn(editor);
+    await editor.getByText('Words').click();
+    await page.keyboard.press('End');
+    // The first key selects the drawing, and the next one leads behind it.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { text: 'flowchart TD\n  A --> B' });
+    await page.keyboard.type('Between');
+    await expect
+      .poll(kinds)
+      .toEqual(['Words', 'drawing', 'mermaid', 'Between', 'drawing', 'codeBlock', 'drawing']);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Above the code');
+    await editor.getByText('code', { exact: true }).click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Below it');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    // Enter opens a drawing that is selected, and not the one above the cursor.
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('The end');
+    const all = ['Words', 'drawing', 'mermaid', 'Between', 'drawing', 'Above the code'];
+    await expect.poll(kinds).toEqual([...all, 'codeBlock', 'Below it', 'drawing', 'The end']);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await reload(page);
+    await expect.poll(kinds).toEqual([...all, 'codeBlock', 'Below it', 'drawing', 'The end']);
+  });
+
+  test('what is pasted beside a drawing stands where the cursor is, also an image, and below a box', async ({
+    page,
+    server,
+  }) => {
+    const drawing = () => block('drawing', { drawingId: 'drw_how-kubernetes-works' });
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Words')),
+      drawing(),
+      drawing(),
+      block('callout', { kind: 'warning' }, styled('Box'), [drawing()]),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    const kinds = () => kindsIn(editor);
+    await editor.getByText('Words').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { image: PNG });
+    await expect(editor.locator('img[src^="blob:"]')).toHaveCount(1);
+    await page.keyboard.type('Between');
+    const above = ['Words', 'drawing', 'image', 'Between', 'drawing', 'callout', 'drawing'];
+    await expect.poll(kinds).toEqual(above);
+
+    await editor.getByText('Box').click();
+    // Above its drawing, on it, below it, and out of the box.
+    for (let count = 0; count < 4; count++) await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { text: 'Below the box' });
+    await expect.poll(kinds).toEqual([...above, 'Below the box']);
+    await expect(editor.locator('.doc-callout')).not.toContainText('Below the box');
+    await page.keyboard.press('Control+z');
+    await expect.poll(kinds).toEqual(above);
+  });
+
+  test('a drawing that is chosen stays when the emoji window of the computer writes', async ({
+    page,
+    server,
+  }) => {
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Above')),
+      block('drawing', { drawingId: 'drw_how-kubernetes-works' }),
+      block('paragraph', {}, styled('Below')),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    await editor.getByText('Above').click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.insertText('🎉');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.insertText('🎉');
+    await expect.poll(() => kindsIn(editor)).toEqual(['Above', 'drawing', 'Below🎉']);
   });
 
   test('typing goes on below an image that was pasted', async ({ page }) => {

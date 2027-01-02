@@ -1,6 +1,33 @@
+import { GapCursor } from '@tiptap/pm/gapcursor';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { COLUMN_LIST, documentToPlainText, type Id } from '@/domain';
-import { fromEditor, type DocumentEditor } from './editor-schema';
+import { fromEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { contentOf, openFolded } from './show-passage';
+
+/**
+ * The block that is selected as a whole, such as a drawing. Above, below and between such blocks, the cursor can also stand where no line is yet. The editor names the block beside it then, but
+ * Enter begins a line there.
+ */
+export function selectedBlock(editor: DocumentEditor): EditorBlock | null {
+  const isSelected =
+    editor.isFocused() && editor.prosemirrorState.selection instanceof NodeSelection;
+  return isSelected ? editor.getTextCursorPosition().block : null;
+}
+
+/**
+ * Begins the line in which the cursor stands beside a drawing or code, as Enter does there. What is pasted belongs at the block with the cursor, and without a line, the editor names one beside it, or
+ * even the box that the drawing is in.
+ */
+export function beginLine(editor: DocumentEditor): void {
+  const { selection, schema } = editor.prosemirrorState;
+  if (!(selection instanceof GapCursor)) return;
+  const { blockContainer, paragraph } = schema.nodes;
+  const line = blockContainer!.create(null, paragraph!.create());
+  editor.transact((tr) => {
+    tr.insert(selection.from, line);
+    tr.setSelection(TextSelection.create(tr.doc, selection.from + 2));
+  });
+}
 
 /**
  * Puts the cursor below a file that was just inserted, into an empty line. The editor would leave it above, or select the

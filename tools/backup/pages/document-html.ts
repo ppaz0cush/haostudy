@@ -4,6 +4,7 @@ import {
   MERMAID_BLOCK,
   calloutKind,
   cellContent,
+  columnsOf,
   groupByNote,
   readNote,
   DRAWING_BLOCK,
@@ -213,19 +214,16 @@ export function blocksToHtml(blocks: readonly DocBlock[], addresses: Addresses):
     return colors ? `<span${colors}>${result}</span>` : result;
   }
 
-  function writeTable({
-    rows,
-    columnWidths = [],
-    headerRows = 0,
-    headerCols = 0,
-  }: DocTable): string {
+  function writeTable(table: DocTable): string {
+    const { rows, columnWidths = [], headerRows = 0, headerCols = 0 } = table;
+    const begins = columnsOf(table);
     const columns = columnWidths.map(
       (width) => `<col${width ? ` style="width:${Math.round(width)}px"` : ''}>`,
     );
     const lines = rows.map(({ cells }, row) => {
-      const written = cells.map((cell, column) => {
+      const written = cells.map((cell, index) => {
         const props: Props = Array.isArray(cell) ? {} : (cell.props ?? {});
-        const tag = row < headerRows || column < headerCols ? 'th' : 'td';
+        const tag = row < headerRows || begins[row]![index]! < headerCols ? 'th' : 'td';
         const span = (['colspan', 'rowspan'] as const)
           .filter((name) => Number(props[name]) > 1)
           .map((name) => ` ${name}="${Number(props[name])}"`)

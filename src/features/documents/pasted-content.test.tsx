@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { BlockNoteEditor } from '@blocknote/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { describe, expect, it, vi } from 'vitest';
 import { blocksToMarkdown, markdownToBlocks, type DocBlock } from '@/domain';
-import { fromEditor, schema } from './editor-schema';
+import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { NOTION_TYPE } from './notion-blocks';
 import { pasteContent } from './pasted-content';
 import { translateHtml } from './pasted-html';
@@ -12,9 +13,10 @@ const example = (file: string) =>
   readFileSync(`${import.meta.dirname}/pasted-examples/${file}`, 'utf8');
 
 /** The pasted text as Markdown, and whether the editor was left to do it alone. */
-function paste(clipboard: Record<string, string>) {
+function paste(clipboard: Record<string, string>, prepare?: (editor: DocumentEditor) => void) {
   // Boxes are drawn by React, which only takes part on the page. What arrives there is for the scenario in the browser.
   const editor = BlockNoteEditor.create({ schema });
+  prepare?.(editor);
   let pasted: DocBlock[] = [];
   vi.spyOn(editor, 'pasteHTML').mockImplementation((html, isRaw) => {
     if (!isRaw) pasted = fromEditor(editor.tryParseHTMLToBlocks(html));
@@ -270,5 +272,16 @@ describe('The editor pastes on its own', () => {
     const asUsual = vi.fn();
     void pasteContent(clipboardEvent({ 'text/plain': '> [!NOTE]\n> a' }), editor, asUsual);
     expect(asUsual).toHaveBeenCalledOnce();
+  });
+
+  it('but not below code, where the cursor stands before there is a line', () => {
+    const { asUsual, markdown } = paste({ 'text/plain': '> [!NOTE]\n> a' }, (editor) => {
+      editor.replaceBlocks(editor.document, toEditor(markdownToBlocks('```\nseat\n```')));
+      editor.transact((tr) =>
+        tr.setSelection(new GapCursor(tr.doc.resolve(tr.doc.content.size - 1))),
+      );
+    });
+    expect(asUsual).not.toHaveBeenCalled();
+    expect(markdown).toBe('> [!NOTE]\n> a\n');
   });
 });

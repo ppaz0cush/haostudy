@@ -157,6 +157,17 @@ describe('look', () => {
     });
     expect(container.querySelector('col')).toHaveStyle({ width: '200px' });
   });
+
+  it('takes the first column for headers, and not what comes first beside a cell from above', () => {
+    const tall: DocTable['rows'][number]['cells'][number] = {
+      type: 'tableCell',
+      content: words('Postgres'),
+      props: { rowspan: 2 },
+    };
+    const rows = [{ cells: [tall, words('fast')] }, { cells: [words('slow')] }];
+    show(block('table', { content: { type: 'tableContent', headerCols: 1, rows } }));
+    expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Postgres']);
+  });
 });
 
 describe('files', () => {

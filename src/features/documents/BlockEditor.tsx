@@ -17,12 +17,20 @@ import { BlockMenu } from './BlockMenu';
 import { columnDropCursor } from './column-blocks';
 import { useFollowLink } from '@/navigation';
 import { openSelectedDrawing, pasteDrawings } from './drawing-commands';
-import { continueBelow, continueLastLine, openAroundCursor, renewCursor, typeInto } from './cursor';
+import {
+  continueBelow,
+  continueLastLine,
+  openAroundCursor,
+  renewCursor,
+  selectedBlock,
+  typeInto,
+} from './cursor';
 import { createAppSteps } from './app-steps';
 import { createNotes, NotesContext, showNotes } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
 import { getHighlighter } from './highlight';
+import { keepBlocks } from './kept-blocks';
 import { MentionMenu, prepareEnter } from './MentionMenu';
 import { findWaitingLine, showOutsideChange } from './outside-changes';
 import { keepOutsideText } from './outside-text';
@@ -112,7 +120,7 @@ export function BlockEditor({
 
   const editor: DocumentEditor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter, keepOutsideText, showPart, showNotes],
+    extensions: [syntaxHighlighter, keepOutsideText, showPart, showNotes, keepBlocks],
     initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file, blockId) => {
       const url = addAttachment(file);
@@ -335,9 +343,8 @@ export function BlockEditor({
 
 /** Opens what the block that is selected as a whole leads to, as a click on it does. Returns false when there is none. */
 function openSelectedBlock(editor: DocumentEditor): boolean {
-  if (!editor.isFocused()) return false;
-  const { block } = editor.getTextCursorPosition();
-  if (!PAGE_BLOCKS.find(block.type)?.opensWithEnter) return false;
+  const block = selectedBlock(editor);
+  if (!block || !PAGE_BLOCKS.find(block.type)?.opensWithEnter) return false;
   editor.domElement?.querySelector<HTMLElement>(`[data-id="${CSS.escape(block.id)}"] a`)?.click();
   return true;
 }

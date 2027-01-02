@@ -1,3 +1,4 @@
+import { TableBehaviorExtension } from '@blocknote/core/extensions';
 import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
@@ -486,4 +487,21 @@ Outro
       expect(text(editor).at(-1)).toBe('!Beta');
     });
   });
+});
+
+it('undo keeps a word in merged cells whose own row was deleted elsewhere', () => {
+  const [editor, other] = [0, 1].map(() =>
+    openEditor(markdownToBlocks('| a | |\n| --- | --- |\n| b | KEEP |')),
+  ) as [DocumentEditor, DocumentEditor];
+  const { id } = editor.document[0]!;
+  const table = editor.getExtension(TableBehaviorExtension)!;
+  const cells = { anchor: { row: 0, col: 1 }, head: { row: 1, col: 1 } };
+  expect(table.mergeCells({ id, ...cells })).toBe(true);
+  showOutsideChange(other, shown(editor));
+  const row = { id: other.document[0]!.id, rowIndex: 1 };
+  other.getExtension(TableBehaviorExtension)!.deleteRow(row);
+  showOutsideChange(editor, shown(other));
+  expect(text(editor)).toEqual(['a | KEEP']);
+  editor.undo();
+  expect(text(editor)).toEqual(['a | KEEP']);
 });

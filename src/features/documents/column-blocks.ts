@@ -13,7 +13,7 @@ import { COLUMN, COLUMN_LIST } from '@/domain';
 import { keepColumnsInOrder } from './column-content';
 
 /*
- * The add-on of BlockNote for columns, and what is different here. Tried with version 0.58:
+ * The add-on of BlockNote for columns, and what is different here. Tried with version 0.59:
  * - A block that is dragged straight down by its handle is only moved. The add-on would make a column of it, because the handle is left of the text.
  * - There are no columns in columns, also not in a box that is in one.
  * - Dragging the border selects no words and is one step for Ctrl+Z, and there is no border where the columns stand below each other.
@@ -180,10 +180,23 @@ const change = (given: Given) =>
       : extension;
   })();
 
+/** Between two drawings in a column, one writes as outside of columns. The editor asks the kind of the block around them whether the cursor can stand there, and the add-on does not say so. */
+const allowGaps = createExtension({
+  key: 'columnGaps',
+  prosemirrorPlugins: [
+    new Plugin({
+      view({ state }) {
+        state.schema.nodes[COLUMN]!.spec.allowGapCursor = true;
+        return {};
+      },
+    }),
+  ],
+});
+
 export const columnBlocks = {
   [COLUMN_LIST]: ColumnListBlock,
   [COLUMN]: {
     ...ColumnBlock,
-    extensions: [...(ColumnBlock.extensions ?? []).map(change), keepColumnsInOrder],
+    extensions: [...(ColumnBlock.extensions ?? []).map(change), keepColumnsInOrder, allowGaps],
   },
 };

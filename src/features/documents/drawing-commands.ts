@@ -1,6 +1,7 @@
 import { copyDrawing } from '@/data';
 import { DRAWING_BLOCK, type Id } from '@/domain';
 import { openDrawing } from '@/features/drawings';
+import { selectedBlock } from './cursor';
 import { reportCopyFailure } from './DrawingBlock';
 import type { DocumentEditor } from './editor-schema';
 
@@ -52,9 +53,8 @@ export function pasteDrawings(event: ClipboardEvent, editor: DocumentEditor): bo
 
 /** Opens the drawing whose block is selected as a whole. Returns false when there is none. */
 export function openSelectedDrawing(editor: DocumentEditor, pageOf: Id): boolean {
-  if (!editor.isFocused()) return false;
-  const { block } = editor.getTextCursorPosition();
-  if (block.type !== DRAWING_BLOCK) return false;
+  const block = selectedBlock(editor);
+  if (block?.type !== DRAWING_BLOCK) return false;
   openDrawing(block.props.drawingId, pageOf);
   return true;
 }

@@ -1,8 +1,7 @@
 import { COLORS_DEFAULT } from '@blocknote/core';
-import { TableHandlesExtension } from '@blocknote/core/extensions';
-import { ComponentsContext, useComponentsContext, useExtensionState } from '@blocknote/react';
+import { ComponentsContext, useComponentsContext } from '@blocknote/react';
 import { useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { COLORS, isTable, type DocBlock } from '@/domain';
+import { COLORS } from '@/domain';
 import { PICTURE_COLORS } from '@/features/drawings';
 import { textColorEntries } from '@/shared/ui/color-menu';
 import { MenuEntries } from '@/shared/ui/MenuEntries';
@@ -49,36 +48,10 @@ export function WithTextColors({ children }: { children: ReactNode }) {
   return <ComponentsContext value={value}>{children}</ComponentsContext>;
 }
 
-/**
- * BlockNote writes the color of a cell into the table that it has read, instead of into a copy. That is also what the app has stored last, so it would see no difference, and save nothing.
- */
-function withoutTraces(
-  table: DocBlock | undefined,
-  choice: Choice | undefined,
-): Choice | undefined {
-  const { content } = table ?? {};
-  if (!choice || !isTable(content)) return choice;
-  return {
-    color: choice.color,
-    setColor(color) {
-      const looks = content.rows.flatMap(({ cells }) =>
-        cells.flatMap((cell) => (Array.isArray(cell) || !cell.props ? [] : [cell.props])),
-      );
-      const before = looks.map((props) => ({ ...props }));
-      choice.setColor(color);
-      looks.forEach((props, index) => Object.assign(props, before[index]));
-    },
-  };
-}
-
 function TextColors({ text, background }: PickerProps) {
-  const table = useExtensionState(TableHandlesExtension, {
-    selector: (state) => state?.block as unknown as DocBlock | undefined,
-  });
   // The menu of a block does not hear of what was chosen in it.
   const [chosen, setChosen] = useState<Record<string, string>>({});
-  const groupOf = (label: string, given: Choice | undefined): MenuEntry[] => {
-    const choice = withoutTraces(table, given);
+  const groupOf = (label: string, choice: Choice | undefined): MenuEntry[] => {
     if (!choice) return [];
     const choose = (color: string) => {
       choice.setColor(color);
