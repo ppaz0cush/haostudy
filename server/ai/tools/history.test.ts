@@ -25,7 +25,7 @@ describe('get_history', () => {
         {
           by: 'key: Copilot',
           kind: 'changed',
-          before: { typeId: 'cho_idea', priority: 'low' },
+          before: { typeId: 'cho_idea', priority: 'medium' },
           after: { typeId: 'cho_wiki', priority: 'high' },
         },
         { before: { title: 'Bộ đệm' }, after: { title: 'Bộ nhớ đệm 🚀' } },

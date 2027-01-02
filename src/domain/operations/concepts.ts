@@ -21,7 +21,8 @@ export function createConcept(tx: Tx, draft: ConceptDraft): Concept {
     otherNames: [],
     topicIds: [],
     status: 'new',
-    priority: 'low',
+    // “low” is what he may delete later.
+    priority: 'medium',
     documentId: null,
     typeId: tx.get('choices', IDEA_TYPE_ID)?.id ?? null,
     missed: '',

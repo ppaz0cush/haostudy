@@ -6,7 +6,14 @@ import { IS_PRACTICED } from '@/shared/config/space';
 import { formatShortcut, SHORTCUTS } from '@/shared/shortcuts';
 import { Kbd } from '@/shared/ui/Kbd';
 import { Dot } from '@/shared/ui/Tag';
-import { ComesBack, Diagrams, DrawingNames, StatusMeanings } from './from-the-app';
+import {
+  ComesBack,
+  Diagrams,
+  DrawingNames,
+  KindsOfPage,
+  StatusMeanings,
+  type KindOfPage,
+} from './from-the-app';
 import { Pairs, To } from './parts';
 import { Arrow, ConceptNode, NotedWords } from './signs';
 import { WordsPicture, type Word } from './WordsPicture';
@@ -108,6 +115,46 @@ const WORDS: readonly Word[] = [
   },
 ];
 
+/** His own rule (2027-01-02). He wants to see it first. */
+const KINDS_OF_PAGE: readonly KindOfPage[] = [
+  {
+    what: (
+      <>
+        <b>Big and good.</b> Open it to {IS_PRACTICED ? 'learn' : 'read'}.
+      </>
+    ),
+    priority: 'high',
+    statuses: ['learning', 'solid'],
+  },
+  {
+    what: (
+      <>
+        <b>Big but messy.</b> Fix it, or move what it knows elsewhere.
+      </>
+    ),
+    priority: 'high',
+    statuses: ['editing'],
+  },
+  {
+    what: (
+      <>
+        <b>Normal.</b> Every new concept.
+      </>
+    ),
+    priority: 'medium',
+    statuses: [],
+  },
+  {
+    what: (
+      <>
+        <b>Not needed any more.</b> Maybe delete it later.
+      </>
+    ),
+    priority: 'low',
+    statuses: [],
+  },
+];
+
 const STATUSES: Readonly<Record<Status, string>> = {
   new: 'almost empty',
   editing: 'not enough yet',
@@ -182,6 +229,11 @@ const WAYS: readonly (readonly [what: string, way: ReactNode])[] = [
 
 /** In the order in which they are shown. */
 export const CHAPTERS: readonly Chapter[] = [
+  {
+    id: 'priority',
+    title: 'Priority and status',
+    Content: () => <KindsOfPage kinds={KINDS_OF_PAGE} />,
+  },
   {
     id: 'words',
     formerly: ['in-short', 'concepts', 'later'],

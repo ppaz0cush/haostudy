@@ -1,7 +1,8 @@
-import { RATINGS, STATUSES, type Status } from '@/domain';
+import type { ReactNode } from 'react';
+import { RATINGS, STATUSES, type Priority, type Status } from '@/domain';
 import { PAGE_BLOCKS } from '@/features/documents';
 import { DRAWING_KINDS } from '@/features/drawings';
-import { ResultBadge, StatusBadge } from '@/features/fields';
+import { PriorityBadge, ResultBadge, StatusBadge } from '@/features/fields';
 import { COMES_AGAIN } from '@/features/practice';
 import { Pairs } from './parts';
 
@@ -25,6 +26,49 @@ export const StatusMeanings = ({ meanings }: { meanings: Readonly<Record<Status,
       meanings[status],
     ])}
   />
+);
+
+export interface KindOfPage {
+  what: ReactNode;
+  priority: Priority;
+  /** None when it does not matter. */
+  statuses: readonly Status[];
+}
+
+/** How he sorts his pages, by both. */
+export const KindsOfPage = ({ kinds }: { kinds: readonly KindOfPage[] }) => (
+  <table className="w-full text-left text-base">
+    <thead className="text-fg-faint">
+      <tr className="border-b border-line">
+        {['Page', 'Priority', 'Status'].map((name) => (
+          <th key={name} scope="col" className="py-1.5 pr-5 font-normal">
+            {name}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {kinds.map(({ what, priority, statuses }, row) => (
+        <tr key={row} className="border-b border-line">
+          <td className="py-1.5 pr-5 text-fg-muted">{what}</td>
+          <td className="py-1.5 pr-5 whitespace-nowrap">
+            <PriorityBadge priority={priority} />
+          </td>
+          <td className="py-1.5">
+            {statuses.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {statuses.map((status) => (
+                  <StatusBadge key={status} status={status} />
+                ))}
+              </span>
+            ) : (
+              <span className="text-fg-faint">any</span>
+            )}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
 );
 
 /** When each result comes back in the order “Random”, and when it does not count any more. */

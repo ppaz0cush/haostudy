@@ -105,7 +105,7 @@ describe('what a job has changed', () => {
     expect(undo()).toEqual(['Redis 8: changed title']);
     expect(get('concepts', id)).toMatchObject({
       title: 'Redis 8',
-      priority: 'low',
+      priority: 'medium',
       otherNames: [],
       values: { [field]: 'redis.io' },
     });

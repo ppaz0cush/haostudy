@@ -41,7 +41,7 @@ Which property refers to what is in one table: `src/domain/references.ts`. Prefe
 
 **Templates** are only shown to somebody who asks for the type. Starting a page with one copies its text, so neither changes the other later.
 
-**Status** says how good the page is, from new to solid. The user decides it, and practicing does not change it. **Priority** is high, medium or low, and new concepts begin with low.
+**Status** says how good the page is, from new to solid. The user decides it, and practicing does not change it. **Priority** is high, medium or low, and new concepts begin with medium. What he means by it is in [the model](model.md).
 
 **His own fields** are in the concept (`values`, by the id of the field), and `src/domain/field-values.ts` is the only place that takes them apart. Two tabs, undo and the history treat each field as a property of its own (`field:<id>`). What a
 field holds, and whether it takes several choices, never changes. Deleting a field or choice leaves the values where they are, and nobody shows them, so it is all there when the field comes back. Concepts of a type

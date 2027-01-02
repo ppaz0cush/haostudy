@@ -21,7 +21,10 @@ import type { Complete, Found } from '../shared/selection';
 import { filterFields, type GivenFilter, type KnownToPrograms } from '../table-views/filter';
 import { placeSchema } from '../uses/appears';
 
-const priority = z.enum(PRIORITIES).meta({ description: 'How important it is to the user' });
+const priority = z.enum(PRIORITIES).meta({
+  description:
+    'What the user does with it. high: one of the big pages that hold most of the knowledge, which he opens to learn. medium: everything else, and what a new one gets. low: he may delete it later, so only when he says so',
+});
 
 /** What programs can set. */
 const content = {

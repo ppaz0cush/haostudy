@@ -120,6 +120,11 @@ A concept SHALL have one type, which can be changed at any time without losing a
 
 Every concept SHALL have topics, a status, a priority, and the dates on which it was created and modified. In Tech it SHALL also have the last result, the date of it, and "Missed", a note of what the user did not remember. "Used in" SHALL say in how many drawings, links and lines it appears.
 
+#### Scenario: The priority of a new concept
+
+- **WHEN** a concept is made, and neither the user, the filter nor the table view says otherwise
+- **THEN** its priority is medium, because low is for what he may delete later
+
 #### Scenario: Status and last result
 
 - **WHEN** the user practices a concept
