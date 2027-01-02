@@ -101,6 +101,22 @@ it.each([
   expect(headersIn(editor)).not.toContain('new');
 });
 
+it.each([
+  ['row', 'before', [[cell('A'), cell('B')]], { headerRows: 1 }, ['new', 'new']],
+  ['row', 'after', [[cell('A'), cell('B')]], { headerRows: 1 }, ['A', 'B']],
+  ['column', 'before', [[cell('A')], [cell('B')]], { headerCols: 1 }, ['new', 'new']],
+  ['column', 'after', [[cell('A')], [cell('B')]], { headerCols: 1 }, ['A', 'B']],
+] as const)(
+  'a second %s %s the only one is no header as well',
+  (axis, side, rows, headers, expected) => {
+    const editor = openEditor(table(rows as unknown as DocTableCell[][], headers));
+    const target = { id: 'table', targetCell: { row: 0, col: 0 }, axis };
+    editor.getExtension(TableBehaviorExtension)!.insertAtHandle({ ...target, side });
+    expect(headersIn(editor)).toEqual(expected);
+    expect(headersIn(openEditor(shown(editor)))).toEqual(expected);
+  },
+);
+
 it('a header row is switched off', () => {
   const editor = openEditor(table([[cell('A')], [cell('C')]], { headerRows: 1 }));
   const { content } = editor.getBlock('table')!;

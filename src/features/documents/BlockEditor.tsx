@@ -26,6 +26,7 @@ import {
   typeInto,
 } from './cursor';
 import { createAppSteps } from './app-steps';
+import { keepWordsAhead } from './delete-ahead';
 import { createNotes, NotesContext, showNotes } from './editor-notes';
 import { fromEditor, schema, toEditor, type DocumentEditor } from './editor-schema';
 import { EditorToolbar, LinkBar } from './EditorToolbar';
@@ -119,7 +120,7 @@ export function BlockEditor({
 
   const editor: DocumentEditor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter, keepOutsideText, showPart, showNotes],
+    extensions: [syntaxHighlighter, keepOutsideText, showPart, showNotes, keepWordsAhead],
     initialContent: stored?.length ? toEditor(stored) : undefined,
     uploadFile: async (file, blockId) => {
       const url = addAttachment(file);

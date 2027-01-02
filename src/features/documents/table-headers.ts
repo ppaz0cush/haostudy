@@ -24,6 +24,9 @@ function headersOf(table: Node) {
   let [rows, columns] = [0, 0];
   while (rows < map.height && rowIsHeader(map, table, rows)) rows++;
   while (columns < map.width && columnIsHeader(map, table, columns)) columns++;
+  // A header row that is the only row makes a header of every column, and the other way around. That says nothing about the cells that are added.
+  if (rows === 1 && map.height === 1) columns = 0;
+  else if (columns === 1 && map.width === 1) rows = 0;
   return { map, rows, columns };
 }
 

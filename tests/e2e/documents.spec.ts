@@ -109,6 +109,15 @@ const lookOf = (container: Locator, text: string) =>
     };
   });
 
+/** The kind of each block, and the words of each ordinary line. */
+const kindsIn = (editor: Locator): Promise<(string | null)[]> =>
+  editor.locator('.bn-block-content').evaluateAll((all) =>
+    all.map((one) => {
+      const kind = one.getAttribute('data-content-type');
+      return kind === 'paragraph' ? one.textContent : kind;
+    }),
+  );
+
 test.describe('documents', () => {
   test('rich text written with the keyboard survives a reload', async ({ page }) => {
     const editor = await openEmptyDocument(page);
@@ -436,13 +445,7 @@ test.describe('documents', () => {
     ]);
     await page.goto('/concepts/cpt_raft');
     const editor = pageEditor(page);
-    const kinds = () =>
-      editor.locator('.bn-block-content').evaluateAll((all) =>
-        all.map((one) => {
-          const kind = one.getAttribute('data-content-type');
-          return kind === 'paragraph' ? one.textContent : kind;
-        }),
-      );
+    const kinds = () => kindsIn(editor);
     await editor.getByText('Words').click();
     await page.keyboard.press('End');
     // The first key selects the drawing, and the next one leads behind it.
@@ -472,6 +475,42 @@ test.describe('documents', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await reload(page);
     await expect.poll(kinds).toEqual([...all, 'codeBlock', 'Below it', 'drawing', 'The end']);
+  });
+
+  test('what is pasted beside a drawing stands where the cursor is, also an image, and below a box', async ({
+    page,
+    server,
+  }) => {
+    const drawing = () => block('drawing', { drawingId: 'drw_how-kubernetes-works' });
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Words')),
+      drawing(),
+      drawing(),
+      block('callout', { kind: 'warning' }, styled('Box'), [drawing()]),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    const kinds = () => kindsIn(editor);
+    await editor.getByText('Words').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { image: PNG });
+    await expect(editor.locator('img[src^="blob:"]')).toHaveCount(1);
+    await page.keyboard.type('Between');
+    const above = ['Words', 'drawing', 'image', 'Between', 'drawing', 'callout', 'drawing'];
+    await expect.poll(kinds).toEqual(above);
+
+    await editor.getByText('Box').click();
+    // Above its drawing, on it, below it, and out of the box.
+    for (let count = 0; count < 4; count++) await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { text: 'Below the box' });
+    await expect.poll(kinds).toEqual([...above, 'Below the box']);
+    await expect(editor.locator('.doc-callout')).not.toContainText('Below the box');
+    await page.keyboard.press('Control+z');
+    await expect.poll(kinds).toEqual(above);
   });
 
   test('typing goes on below an image that was pasted', async ({ page }) => {

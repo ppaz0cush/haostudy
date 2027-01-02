@@ -1,4 +1,5 @@
-import { NodeSelection } from '@tiptap/pm/state';
+import { GapCursor } from '@tiptap/pm/gapcursor';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { COLUMN_LIST, documentToPlainText, type Id } from '@/domain';
 import { fromEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { contentOf, openFolded } from './show-passage';
@@ -11,6 +12,21 @@ export function selectedBlock(editor: DocumentEditor): EditorBlock | null {
   const isSelected =
     editor.isFocused() && editor.prosemirrorState.selection instanceof NodeSelection;
   return isSelected ? editor.getTextCursorPosition().block : null;
+}
+
+/**
+ * Begins the line in which the cursor stands beside a drawing or code, as Enter does there. What is pasted belongs at the block with the cursor, and without a line, the editor names one beside it, or
+ * even the box that the drawing is in.
+ */
+export function beginLine(editor: DocumentEditor): void {
+  const { selection, schema } = editor.prosemirrorState;
+  if (!(selection instanceof GapCursor)) return;
+  const { blockContainer, paragraph } = schema.nodes;
+  const line = blockContainer!.create(null, paragraph!.create());
+  editor.transact((tr) => {
+    tr.insert(selection.from, line);
+    tr.setSelection(TextSelection.create(tr.doc, selection.from + 2));
+  });
 }
 
 /**

@@ -1,6 +1,7 @@
 import { CALLOUT_BLOCK, markdownToBlocks, type DocBlock } from '@/domain';
 import { plural } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/toast';
+import { beginLine } from './cursor';
 import { toEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { NOTION_TYPE, readNotionBlocks } from './notion-blocks';
 import { translateHtml } from './pasted-html';
@@ -18,6 +19,7 @@ export function pasteContent(
   editor: DocumentEditor,
   pasteAsUsual: DefaultPasteHandler,
 ): void | Promise<void> {
+  beginLine(editor);
   const box = editor.getTextCursorPosition().block;
   const outside = new Set(siblingsOf(editor, box).map(({ id }) => id));
   const finish = () => {
@@ -111,9 +113,8 @@ const FROM_OFFICE =
 const OWN_MARKS =
   /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>]|<columns>|(?:`{3,}|~{3,})\s*mermaid\b)|\S \* \S.* \* \S/im;
 
-/** Not when the cursor stands below it, where no line is yet. */
 const isInCode = (editor: DocumentEditor): boolean =>
-  editor.prosemirrorState.selection.$from.parent.type.name === 'codeBlock';
+  editor.getTextCursorPosition().block.type === 'codeBlock';
 
 /** What HTML may contain, and how the same thing begins in Markdown. */
 const SIGNS: readonly [elements: string, markdown: RegExp][] = [
