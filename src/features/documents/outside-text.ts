@@ -281,8 +281,8 @@ function findChanged(tr: Transaction): Place[] {
     const later = tr.mapping.slice(index + 1);
     map.forEach((oldStart, oldEnd, newStart, newEnd) => {
       const [start, end] = [later.map(newStart, -1), later.map(newEnd, 1)];
-      const deleted = start === end && !tr.doc.resolve(start).parent.isTextblock;
-      const gap = deleted ? locate(tr.doc, start, end) : null;
+      const { tableRole } = tr.doc.resolve(start).parent.type.spec;
+      const gap = start === end && tableRole ? locate(tr.doc, start, end) : null;
       if (gap) places.push(gap);
       tr.doc.nodesBetween(start, end, (node, position) => {
         if (!node.isTextblock && !(node.isLeaf && node.isBlock)) return true;
