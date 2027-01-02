@@ -17,11 +17,9 @@ draw, and each job can be undone ([ai.md](ai.md)). Programs use everything with 
 **Next:**
 
 1. He uses it and says what he wants to be different. The UI will still change a lot. No new features that he has not asked for.
-2. **The old database still exists** beside the new one (`haostudy-2`), with its files and copies. When he has looked at the new website and says so, it is deleted ([step 10](deployment.md#a-new-database)), and with it the way back. The program for that, the one that has moved his notes, and the export of his old notes (a single HTML file, also on his Windows computer)
-   are in `/root/haostudy-old`.
-3. He connects his AIs again. Nobody has tried the new tools with a real one yet ([ai.md](ai.md)).
-4. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
-5. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
+2. He presses "Refresh" at HaoStudy in ChatGPT: on 2027-01-02, it could read with the new server, but still had the list of tools from before. Nobody has tried yet with a real AI what changes something ([ai.md](ai.md)).
+3. Only he can set up the budget alert at Cloudflare ([deployment-setup.md](deployment-setup.md#at-cloudflare)). It is not there yet.
+4. In December 2027, the token ends with which GitHub publishes. Then he has to make a new one ([deployment-setup.md](deployment-setup.md#a-token)).
 
 What the reviews of the project have left open is in the [backlog](BACKLOG.md) and, about security, in [security.md](security.md).
 
@@ -42,7 +40,8 @@ What the reviews of the project have left open is in the [backlog](BACKLOG.md) a
 
 ## Things to know
 
-- **Copies of his data:** the website is copied before each release, and Cloudflare can go back to every minute of the last 7 days. The app reminds of downloading a backup after a week. He has decided on 2026-12-29 that this is enough: do not propose a
+- **The data from before 2027-01-02** (Main, Draft and the Wiki) are deleted at Cloudflare, with their files and copies, because he has said so. No version from before can run any more. All of it is in an export that was compared value by value: "HaoStudy old notes.html" and an archive, in the documents of his Windows user and in `/root/haostudy-old`. Never delete these.
+- **Copies of his data:** the newest one was restored into a folder and compared on 2027-01-02, with all files. The website is copied before each release, and Cloudflare can go back to every minute of the last 7 days. The app reminds of downloading a backup after a week. He has decided on 2026-12-29 that this is enough: do not propose a
   backup every night ([decision 0016](decisions/0016-merging-publishes.md)).
 - The code is at https://github.com/ppaz0cush/haostudy, in public. Look for secrets, personal details and the address of the website in every commit before pushing.
 - What goes wrong on the server is under Observability at Cloudflare.

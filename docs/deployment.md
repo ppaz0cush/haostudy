@@ -106,28 +106,21 @@ npm run check
 
 ## A new database
 
-For a version that cannot use the data from before, such as Tech and Life in January 2027. The password and the pages of [Render](decisions/0020-render.md) come along, whose links go on working, and his notes by a program that is used once. It is in `/root/haostudy-old/migrate` on his
-computer and not here, because it sees real data. **Only when the user has said in this conversation that it is to be published.**
+For a version that cannot use the data from before. It was done once, for Tech and Life on 2027-01-02: the password and the pages of [Render](decisions/0020-render.md) came along, and his notes by a program that was used once and not kept. Every value was compared. **Only when the user has said in this conversation that it is to be published.**
 
 1. **Everything is saved, and then closed:** on each of his computers, every tab says that everything is saved, and then he closes it. No AI works with HaoStudy. What is written from now on would stay behind.
-2. **Save what is there:** export his old notes once more, with `node /root/haostudy-old/export/run.mjs`. It stores a copy of the database as well, and says at the end whether anything is missing.
-3. **Create the database,** in an empty folder outside of the project: `wrangler d1 create haostudy-2 --location apac`. It says the id. The old one keeps its name.
+2. **Save what is there,** in a form that he can read without HaoStudy, and prove that nothing is missing in it.
+3. **Create the database,** in an empty folder outside of the project: `wrangler d1 create <another name> --location apac`. It says the id. The old one keeps its name.
 4. **Prepare it,** in the folder with exactly the version that is to be published: `node tools/release/new-database.ts <id>`. It creates the tables, takes over the password, the pages of Render
-   and their entries in `files` from the database that the website uses, and compares them. It changes nothing there, and can be run again at any time. When it says that something is not the same:
-   `wrangler d1 delete haostudy-2`, and back to step 3.
-5. **Move his notes into it:** `node /root/haostudy-old/migrate/run.mjs website <id> --project <this folder>`. It gets a new copy of the old database, writes only what is different, gets a copy of the new one, and compares every value with a second program. It has to end with `MISSING OR WRONG: nothing`, and
-   with a list of what has no place in the new version, for him. It can be run again at any time until the website uses the new database, and refuses afterwards.
+   and their entries in `files` from the database that the website uses, and compares them. It changes nothing there, and can be run again at any time.
+5. **Move his notes into it** with a program for that, outside of the repository because it sees real data. Another one compares every value.
 6. **Tell GitHub the id:** `gh secret set HAOSTUDY_DATABASE_ID --env production --body <id>`. From here on, no earlier version can be published.
-7. **Run steps 4 and 5 once more,** because something may have changed since. Step 5 says then that everything is there already. Then merge, and "Deploy" publishes it. It stops before it changes something when the id does not fit to the version, when the database is not prepared, and when a migration was
-   changed after step 4.
+7. **Run steps 4 and 5 once more,** because something may have changed since. Then merge, and "Deploy" publishes it. It stops before it changes something when the id does not fit to the version, when the database is not prepared, and when a migration was changed after step 4.
 8. **When "Deploy" is green,** enter the id in `~/.config/haostudy/website.env` as well. Not before, because `back-up.ts` and `password.ts` work with that one.
 9. **Look at it with him:** he signs in with the same password, his notes are there, a link to a page of Render opens. AIs have to be connected again, and keys made again.
-10. **Delete what is old only when he says so,** because that cannot be undone: `node /root/haostudy-old/delete-old.mjs --old <id> --new <id>` says how much it is, and its first lines how to go on. Never delete `haostudy-files` as a whole: the images of his notes and the pages of Render are in it.
+10. **Delete what is old only when he says so,** because that cannot be undone. Never delete `haostudy-files` as a whole: the images of his notes and the pages of Render are in it.
 
-All of it was tried in this order with Wrangler's databases on a computer and a copy of his notes, and not at Cloudflare yet.
-
-**Until step 10 there is a way back,** to the old version with the old notes: [an earlier version](#going-back), and the old id in both places again. What was written in the new version is not in there, but stays in the new database. Before anything
-else can be published then, the whole commit has to be reverted on `main`, also its migrations. So not as in [taking back what a version has done](#taking-back-what-a-version-has-done), which keeps them.
+Until step 10 there is a way back: an earlier version, and the old id in both places again.
 
 ## Working on it by command
 
@@ -141,7 +134,7 @@ says otherwise.
   address, and `node tools/release/back-up.ts` stores a copy at any time.
 - Wrangler is signed in on the user's computer for all of his projects, so never sign it out. Run it in an empty folder outside of the project and with
   `--name haostudy`: inside, it reads `wrangler.jsonc`, whose database id leads nowhere on purpose. Without a terminal, it answers its own questions with yes.
-- **An earlier version:** `wrangler rollback <version> --name haostudy`. The release has named it, and `wrangler deployments list` names all with their time and commit (`Commit abc1234`), so Git says what is different and whether the data have changed. For 16 seconds
+- **An earlier version:** `wrangler rollback <version> --name haostudy`. The release has named it, and `wrangler deployments list` names all with their time and commit (`Commit abc1234`), so Git says what is different and whether the data have changed. **Never one from before `3e5c2bb` (2027-01-02):** its database does not exist any more. For 16 seconds
   afterwards, old and new computers answer in turns.
 - **An earlier moment:** `wrangler d1 time-travel info <database> --timestamp <in UTC>` names the bookmark, and `restore --bookmark` prints the one that undoes it. It
   writes no rows. Browsers notice it and load everything again. What was public at that moment is public again, also what he has stopped sharing since: look at it with him ("Shared" on a page, and the column in Render). The same is true for a stored copy.
