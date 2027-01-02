@@ -148,7 +148,12 @@ export function ValueList({ field: { name, own }, value, onChange }: ValuesProps
       label: choice.name,
       tone: choice.color,
     }));
-  return <ChoiceList options={options} value={value} onChange={onChange} />;
+  // The others scroll themselves, below the field in which he looks for something.
+  return (
+    <div className="max-h-80 overflow-y-auto">
+      <ChoiceList options={options} value={value} onChange={onChange} />
+    </div>
+  );
 }
 
 function ChosenValues(props: ValuesProps) {

@@ -8,7 +8,7 @@ Folders, table views and everything in them: what Tech and Life open with ([what
   each change at once, as a step for undo.
 - **`TableViewPane`** shows one: actions, filters or what can be done with the selection, and the table below them. It alone filters and sorts, with `filterTable` and `sortConcepts` of the domain. When the filter or the
   sorting asks where concepts are used, it waits for the server instead of guessing (`asksAboutUses`).
-- **`filters`** makes one list of `SimpleFilter`: the ready-made ones (`ready-made-filters.tsx`) and one for every other field (`field-filters.tsx`), also for those of the user and for hidden columns. `TableFilters` shows
+- **`filters`** makes one list of `SimpleFilter`: one for every field (`field-filters.tsx`), also for those of the user and for hidden columns, and those for dates and “Advanced” (`ready-made-filters.tsx`). Every field with choices has the same popover, with “is”, “is not” and, when it can be empty, “is empty”. Where the filter keeps that is only known to `field-rules.ts`. `TableFilters` shows
   them as a row of buttons, where his own are behind “More” until they are used, or in the menu of one button when the table is narrow. What can be asked comes from `tableFields` of the domain, so a new field is there by
   itself, and in “Advanced” as well.
 - **Columns** are the facts of `features/fields` (`useFacts`) whose names are in the table view. A name without a fact belongs to a field that was deleted: it is left out, and never removed, because the field can

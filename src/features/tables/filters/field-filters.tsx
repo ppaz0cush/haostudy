@@ -1,19 +1,12 @@
 import { useState } from 'react';
-import {
-  ANY_DATE,
-  isDay,
-  moveDay,
-  type DateFilter,
-  type TableOperator,
-  type TableRule,
-} from '@/domain';
+import { ANY_DATE, isDay, moveDay, type DateFilter, type TableOperator } from '@/domain';
 import { capitalize } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/cn';
 import { useLive } from '@/shared/lib/live';
 import { DatePeriods, describeDates } from '@/shared/ui/DatePeriods';
 import type { PopupAnchor } from '@/shared/ui/menu-types';
 import { openPopover } from '@/shared/ui/overlays';
-import { changeFilter, liveFilter, type OpenTableView } from '../open-view';
+import { changeFilter, liveWholeFilter, type OpenTableView } from '../open-view';
 import {
   operatorName,
   useConditionFields,
@@ -21,69 +14,72 @@ import {
   type ConditionField,
 } from './condition-fields';
 import { ConditionValue, namesOf, useKnown, ValueList, type Known } from './ConditionValue';
-import type { SimpleFilter } from './simple-filter';
+import { rulesOfField, withFieldRules, type FieldRule } from './field-rules';
 import { OperatorChoice } from './OperatorChoice';
+import type { SimpleFilter } from './simple-filter';
 
-/** What every table view has a button or a field for. All others are behind “More”. */
-const ALWAYS_THERE: ReadonlySet<string> = new Set([
-  'words',
-  'topics',
-  'type',
-  'status',
-  'priority',
-  'result',
-  'updated',
-  'created',
-  'practiced',
-]);
+/** Every table view has a button for these, in this order. */
+const EVERY_DAY = ['topics', 'type', 'status', 'priority', 'result'];
+/** These have a place of their own as well: the field for the name, and the buttons for dates. */
+const ELSEWHERE = ['words', 'updated', 'created', 'practiced'];
+/** Where the button is called otherwise than the column. */
+const BUTTONS: Readonly<Record<string, string>> = { topics: 'Topic' };
 
-type NewRule = Pick<TableRule, 'operator' | 'value'>;
-
-/** Replaces what is asked of one field. Its button stays in its place. */
-function setRules(view: OpenTableView, field: string, next: readonly NewRule[]): void {
-  const before = view.live.get().filter.rules ?? [];
-  const at = before.findIndex((rule) => rule.field === field);
-  const others = before.filter((rule) => rule.field !== field);
-  const added = next.map((rule): TableRule => ({ ...rule, field, muted: false }));
-  const rules = others.toSpliced(at < 0 ? others.length : at, 0, ...added);
-  changeFilter(view, { rules: rules.length > 0 ? rules : undefined }, `rules:${field}`);
-}
+/** Replaces what is asked of one field. */
+const setRules = (view: OpenTableView, field: string, next: readonly FieldRule[]): void =>
+  changeFilter(view, withFieldRules(view.live.get().filter, field, next), `field:${field}`);
 
 interface FieldFilterProps {
   view: OpenTableView;
   field: ConditionField;
 }
 
-/** The filters for all fields that the row has no button for: also the fields of the user, whether their column is shown or not. Those that are used stand in the order in which they were. */
-export function useFieldFilters(view: OpenTableView): SimpleFilter[] {
-  const fields = [...useConditionFields().values()].filter(({ name }) => !ALWAYS_THERE.has(name));
+/**
+ * The filters for everything that is no date of its own: those for every day, and all others, also for the fields of the user, whether their column is shown or not. Of the others, those that are used
+ * stand in the order in which they were.
+ */
+export function useFieldFilters(view: OpenTableView): {
+  everyDay: SimpleFilter[];
+  others: SimpleFilter[];
+} {
+  const fields = useConditionFields();
   const known = useKnown();
   const order = (view.filter.rules ?? []).map(({ field }) => field);
-  return fields
-    .map((field): SimpleFilter => ({
-      name: field.name,
-      label: field.label,
-      icon: field.icon,
-      isOwn: field.own !== undefined,
-      summary: summaryOf(view, field, known),
-      open: (anchor) => openFieldFilter(anchor, { view, field }),
-      clear: () => setRules(view, field.name, []),
-    }))
-    .toSorted((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  const toFilter = (field: ConditionField): SimpleFilter => ({
+    name: field.name,
+    label: BUTTONS[field.name] ?? field.label,
+    icon: field.icon,
+    isOwn: field.own !== undefined,
+    summary: summaryOf(view, field, known),
+    open: (anchor) => openFieldFilter(anchor, { view, field }),
+    clear: () => setRules(view, field.name, []),
+  });
+  const isOther = ({ name }: ConditionField) => ![...EVERY_DAY, ...ELSEWHERE].includes(name);
+  return {
+    // Life has no results.
+    everyDay: EVERY_DAY.flatMap((name) => fields.get(name) ?? []).map(toFilter),
+    others: [...fields.values()]
+      .filter(isOther)
+      .map(toFilter)
+      .toSorted((a, b) => order.indexOf(a.name) - order.indexOf(b.name)),
+  };
 }
 
-/** “is more than 5”, “Acme, Globex”, “Last 7 days”. */
+/** “is more than 5”, “Acme, Globex”, “not New”, “Last 7 days”. */
 function summaryOf({ filter }: OpenTableView, field: ConditionField, known: Known): string {
-  const rules = (filter.rules ?? []).filter((rule) => rule.field === field.name);
-  const [rule] = rules;
-  if (!rule) return '';
-  const { operator, value } = rule;
-  const comparison = operatorName(field, operator);
-  if (valueKind(field, operator) === null) return comparison;
-  if (field.holds === 'date') return describeDates(datesIn(rules));
-  if (field.holds !== 'choices') return `${comparison} ${value.join()}`;
-  const names = namesOf(field, value, known);
-  return names && operator === 'none' ? `not ${names}` : names;
+  const rules = rulesOfField(filter, field.name);
+  const isPeriod = rules.some(({ operator }) => valueKind(field, operator) !== null);
+  if (field.holds === 'date' && isPeriod) return describeDates(datesIn(rules));
+  return rules
+    .map(({ operator, value }) => {
+      const comparison = operatorName(field, operator);
+      if (valueKind(field, operator) === null) return comparison;
+      if (field.holds !== 'choices') return `${comparison} ${value.join()}`;
+      const names = namesOf(field, value, known);
+      return names && operator === 'none' ? `not ${names}` : names;
+    })
+    .filter(Boolean)
+    .join(', ');
 }
 
 const openFieldFilter = (anchor: PopupAnchor, props: FieldFilterProps): void =>
@@ -95,18 +91,19 @@ const openFieldFilter = (anchor: PopupAnchor, props: FieldFilterProps): void =>
     ),
   );
 
-const useRulesOf = (view: OpenTableView, { name }: ConditionField): readonly TableRule[] =>
-  (useLive(liveFilter(view, 'rules')) ?? []).filter((rule) => rule.field === name);
+const useRulesOf = (view: OpenTableView, { name }: ConditionField): readonly FieldRule[] =>
+  rulesOfField(useLive(liveWholeFilter(view)), name);
 
 /** One comparison and its value. It is stored as soon as it says something. */
 function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () => void }) {
   const [stored] = useRulesOf(view, field);
-  const [draft, setDraft] = useState<NewRule>({ operator: field.operators[0]!, value: [] });
-  const rule: NewRule = stored ?? draft;
+  // How it compares, before there is something to compare with. A value is never kept here: it would still be shown after undo.
+  const [chosen, setChosen] = useState(field.operators[0]!);
+  const rule: FieldRule = stored ?? { operator: chosen, value: [] };
   const kind = valueKind(field, rule.operator);
-  const change = (patch: Partial<NewRule>) => {
+  const change = (patch: Partial<FieldRule>) => {
     const next = { operator: rule.operator, value: rule.value, ...patch };
-    setDraft(next);
+    setChosen(next.operator);
     const saysSomething = next.value.length > 0 || valueKind(field, next.operator) === null;
     setRules(view, field.name, saysSomething ? [next] : []);
   };
@@ -124,13 +121,11 @@ function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () =>
         onChange={(operator) => change({ operator })}
       >
         {kind === 'choices' ? (
-          <div className="max-h-80 overflow-y-auto">
-            <ValueList
-              field={field}
-              value={rule.value.map(String)}
-              onChange={(value) => change({ value })}
-            />
-          </div>
+          <ValueList
+            field={field}
+            value={rule.value.map(String)}
+            onChange={(value) => change({ value })}
+          />
         ) : (
           kind && (
             <div className="p-1.5">
@@ -149,7 +144,7 @@ function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () =>
 }
 
 /** From one day to another, both included, is after the day before and before the day after. */
-function datesIn(rules: readonly NewRule[]): DateFilter {
+function datesIn(rules: readonly FieldRule[]): DateFilter {
   const valueOf = (operator: TableOperator) =>
     rules.find((rule) => rule.operator === operator)?.value[0];
   const days = valueOf('within');
@@ -160,7 +155,7 @@ function datesIn(rules: readonly NewRule[]): DateFilter {
   return from || to ? { type: 'between', from, to } : ANY_DATE;
 }
 
-function rulesFor(dates: DateFilter): NewRule[] {
+function rulesFor(dates: DateFilter): FieldRule[] {
   if (dates.type === 'any') return [];
   if (dates.type === 'last') return [{ operator: 'within', value: [dates.days] }];
   const { from, to } = dates;
