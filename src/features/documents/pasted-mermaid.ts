@@ -1,3 +1,4 @@
+import { Selection } from '@tiptap/pm/state';
 import {
   isMermaidLink,
   MERMAID_BLOCK,
@@ -29,9 +30,12 @@ export function pasteMermaid(editor: DocumentEditor, text: string): Promise<void
 
 /** First the text as it is, and then the diagram in its place. So one Ctrl+Z brings back what was pasted. */
 function insertDiagram(editor: DocumentEditor, text: string, props: PastedDiagram): void {
-  const { from } = editor.prosemirrorState.selection;
+  const { $from } = editor.prosemirrorState.selection;
   editor.pasteText(text);
-  const { to } = editor.prosemirrorState.selection;
+  const { doc, selection } = editor.prosemirrorState;
+  // Beside a drawing or code, the cursor can stand where no line is yet. Then there is one now.
+  const from = $from.parent.isTextblock ? $from.pos : Selection.near(doc.resolve($from.pos)).from;
+  const { to } = selection;
   startUndoStep(editor);
   editor.transact((tr) => {
     tr.delete(from, to);

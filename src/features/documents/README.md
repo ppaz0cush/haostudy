@@ -39,6 +39,8 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
   finds it without knowing callouts. `callout-look.ts` has the icon, color and meaning of each kind, also for the reader.
 - `column-blocks.ts` is BlockNote's add-on for columns, and says what is different here. `column-content.ts` keeps their shape: a part that is copied or pasted begins and ends with whole columns, and there are none in columns.
   `chosen-blocks.ts` says which lines are chosen when several columns are. Where there is no room, `document.css` and `editor-theme.css` put them below each other, by the width of the text.
+- **Tables:** `toEditor` repairs those whose merged cells do not fit together, because the editor does not open them, and `fromEditor` keeps the number of header rows and columns as it was (`tables.ts` in the domain). `table-headers.ts` lets the first row stay the
+  header when one is added above it: BlockNote would show the header in the second row until the next reload, and then nowhere.
 - `FoldedPart.tsx` folds in the reader. `left-open.ts` keeps what is open where BlockNote does (`toggle-<id of the block>` in the browser), because the
   reader is what the user sees until the editor is there. That belongs to this browser and not to the document.
 - `text-steps.ts` is for what changes a text together with something else: a question that is made in it, a concept of words, and a template with its own questions. All of it is one `transact`, so that one
@@ -61,6 +63,7 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
 - `pasted-images.ts` makes sure that images from websites are stored. BlockNote prefers formatted text to files, so an image
   copied in a browser would only be linked. Images within pasted text are downloaded afterwards, if the website allows it.
   What was undone at that moment is a link again when redo brings it back, and is downloaded then.
+- Above, below and between drawings, code and the like, the cursor can stand where no line is yet (a gap cursor). `getTextCursorPosition` names the block beside it then. Ask `selectedBlock` when it matters whether that is really selected.
 - `cursor.ts` decides where typing goes on: below a file that was just inserted, and at the end after a click below the text. What it adds belongs to the undo step of the file. It also renews the cursor in an
   empty line before the first key, because Chrome takes no letters there when nothing but a drawing or a divider is above it.
 - `stored-files.ts` saves stored files, and `EditorToolbar.tsx` makes “Download” in BlockNote's toolbar use it. Never open a
@@ -79,7 +82,7 @@ The text on the page of a concept. This is the only folder that knows BlockNote 
 layer, therefore selectors there are doubled (`html .bn-root.bn-root`) to win, also over its dark theme.
 
 **Colors** are those of the whole app (`COLORS` in the domain). `tokens.css` says the hue and strength of each, `document.css` makes `--doc-text-…` and `--doc-mark-…` of it, and the editor's theme refers to
-those. `TextColors.tsx` puts the app's list into every menu of BlockNote that offers colors, and repairs that BlockNote changes the color of a cell in a table that it has only read: every second choice was lost. Brown and
+those. `TextColors.tsx` puts the app's list into every menu of BlockNote that offers colors. Brown and
 yellow (`FORMER_TEXT_COLORS`) are from before and from Notion: what has them keeps them and is shown in them, and nothing offers them.
 
 Images are stored as attachments and referenced as `attachment:<id>`, never as base64.

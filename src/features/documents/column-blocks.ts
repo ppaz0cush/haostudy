@@ -13,7 +13,7 @@ import { COLUMN, COLUMN_LIST } from '@/domain';
 import { keepColumnsInOrder } from './column-content';
 
 /*
- * The add-on of BlockNote for columns, and what is different here. Tried with version 0.58:
+ * The add-on of BlockNote for columns, and what is different here. Tried with version 0.59:
  * - A block that is dragged straight down by its handle is only moved. The add-on would make a column of it, because the handle is left of the text.
  * - There are no columns in columns, also not in a box that is in one.
  * - Dragging the border selects no words and is one step for Ctrl+Z, and there is no border where the columns stand below each other.

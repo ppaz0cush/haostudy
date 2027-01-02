@@ -17,5 +17,6 @@ export * from './plain-text';
 export * from './replace-with-markdown';
 export * from './same-content';
 export * from './sections';
+export * from './tables';
 export * from './unknown-content';
 export * from './vocabulary';

@@ -111,8 +111,9 @@ const FROM_OFFICE =
 const OWN_MARKS =
   /^\s*(?:> ?\[!\w+\]|<details[\s>]|<aside[\s>]|<columns>|(?:`{3,}|~{3,})\s*mermaid\b)|\S \* \S.* \* \S/im;
 
+/** Not when the cursor stands below it, where no line is yet. */
 const isInCode = (editor: DocumentEditor): boolean =>
-  editor.getTextCursorPosition().block.type === 'codeBlock';
+  editor.prosemirrorState.selection.$from.parent.type.name === 'codeBlock';
 
 /** What HTML may contain, and how the same thing begins in Markdown. */
 const SIGNS: readonly [elements: string, markdown: RegExp][] = [

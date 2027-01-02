@@ -232,7 +232,8 @@ test('a note on a word is kept when the page closes in the middle of it, while a
   await page.getByRole('button', { name: 'Add note' }).click();
   await page.keyboard.type('Khoá tự hết hạn 🔒, cho');
   await elsewhere.click();
-  await other.keyboard.press('Control+Home');
+  // Not Ctrl+Home: the editor forgets it during the first tenth of a second after such a click.
+  await other.keyboard.press('Home');
   await other.keyboard.type('Remember: ');
   await waitUntilSaved(other);
   await page.keyboard.type('i/o chậm');

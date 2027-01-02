@@ -181,6 +181,14 @@ describe('pages for reading without the app', () => {
     ]);
   });
 
+  it('has the headers of a table where the app has them, also beside a cell from above', () => {
+    const tall = { type: 'tableCell' as const, content: [text('tall')], props: { rowspan: 2 } };
+    const rows = [{ cells: [tall, [text('fast')]] }, { cells: [[text('slow')]] }];
+    const table = { ...paragraph({ type: 'tableContent', headerCols: 1, rows }), type: 'table' };
+    const html = pagesOf([table]).get('concepts/Everything.html')!;
+    expect(html.match(/<(t[dh])[ >]/g)).toEqual(['<th ', '<td>', '<td>']);
+  });
+
   it('shows the text of blocks that nobody knows yet', () => {
     const [, html] = [...everything()].find(
       ([path]) => path.includes('Titel') && path.endsWith('html'),

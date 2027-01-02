@@ -117,6 +117,8 @@ test('a diagram is added, opened, changed and deleted, and an old version has it
 
   await choose(page, diagrams(editor), 'Delete');
   await expect(diagrams(editor)).toHaveCount(0);
+  // The menu gives the keyboard back a few milliseconds later.
+  await expect(editor).toBeFocused();
   await page.keyboard.press('Control+z');
   await expect(diagrams(editor)).toHaveCount(1);
   await page.keyboard.press('Control+Shift+z');

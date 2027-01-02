@@ -4,13 +4,19 @@ import {
   defaultBlockSpecs,
   type PartialBlock,
 } from '@blocknote/core';
-import { withFittingColumns, type DocBlock } from '@/domain';
+import {
+  withFittingColumns,
+  withFittingTables,
+  withHeadersCountedOnce,
+  type DocBlock,
+} from '@/domain';
 import { createCalloutBlock } from './CalloutBlock';
 import { columnBlocks } from './column-blocks';
 import { createDrawingBlock } from './DrawingBlock';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 import { STYLE_SPECS, withNotes } from './note-schema';
 import { createPluggedBlocks } from './PluggedBlock';
+import { keepHeadersFirst } from './table-headers';
 
 const code = createCodeBlockSpec({
   defaultLanguage: 'text',
@@ -21,12 +27,14 @@ const code = createCodeBlockSpec({
   ),
 });
 const { implementation } = code;
+const { table } = defaultBlockSpecs;
 
 /** The kinds of blocks that can be written. The reader must be able to show all of them. */
 export const schema = BlockNoteSchema.create({
   styleSpecs: STYLE_SPECS,
   blockSpecs: withNotes({
     ...defaultBlockSpecs,
+    table: { ...table, extensions: [...(table.extensions ?? []), keepHeadersFirst] },
     codeBlock: {
       ...code,
       implementation: {
@@ -51,7 +59,10 @@ export type DocumentEditor = typeof schema.BlockNoteEditor;
 
 export type EditorBlock = DocumentEditor['document'][number];
 
-/** Our stored blocks have the same structure as BlockNote's. This is where the types meet. The editor fails with columns that are none. */
+/** Our stored blocks have the same structure as BlockNote's. This is where the types meet. The editor fails with columns that are none, and with merged cells that do not fit together. */
 export const toEditor = (blocks: readonly DocBlock[]) =>
-  withFittingColumns(blocks) as unknown as PartialBlock<typeof schema.blockSchema>[];
-export const fromEditor = (blocks: unknown) => blocks as DocBlock[];
+  withFittingTables(withFittingColumns(blocks)) as unknown as PartialBlock<
+    typeof schema.blockSchema
+  >[];
+export const fromEditor = (blocks: unknown) =>
+  withHeadersCountedOnce(blocks as DocBlock[]) as DocBlock[];

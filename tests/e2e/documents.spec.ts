@@ -16,17 +16,18 @@ async function openEmptyDocument(page: Page): Promise<Locator> {
 }
 
 /**
- * Pastes or drops what a browser or another program offers: formatted text, an image file, or both.
+ * Pastes or drops what a browser or another program offers: text, with or without a format, an image file, or several of them.
  * Dropping happens in the middle of the element.
  */
 async function insert(
   target: Locator,
   kind: 'paste' | 'drop',
-  content: { html?: string; image?: string },
+  content: { html?: string; image?: string; text?: string },
 ): Promise<void> {
   await target.evaluate(
-    (element, { type, html, image }) => {
+    (element, { type, html, image, text }) => {
       const data = new DataTransfer();
+      if (text) data.setData('text/plain', text);
       if (html) data.setData('text/html', html);
       if (image) {
         const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
@@ -417,6 +418,60 @@ test.describe('documents', () => {
     await clickBelow();
     await page.keyboard.type('After the table');
     await expect(editor.locator('.bn-block-outer').last()).toHaveText('After the table');
+  });
+
+  test('above, between and below drawings and code, one writes and pastes as in an empty line', async ({
+    page,
+    server,
+  }) => {
+    const drawing = () => block('drawing', { drawingId: 'drw_how-kubernetes-works' });
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Words')),
+      drawing(),
+      drawing(),
+      block('codeBlock', { language: 'text' }, styled('code')),
+      drawing(),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    const kinds = () =>
+      editor.locator('.bn-block-content').evaluateAll((all) =>
+        all.map((one) => {
+          const kind = one.getAttribute('data-content-type');
+          return kind === 'paragraph' ? one.textContent : kind;
+        }),
+      );
+    await editor.getByText('Words').click();
+    await page.keyboard.press('End');
+    // The first key selects the drawing, and the next one leads behind it.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await insert(editor, 'paste', { text: 'flowchart TD\n  A --> B' });
+    await page.keyboard.type('Between');
+    await expect
+      .poll(kinds)
+      .toEqual(['Words', 'drawing', 'mermaid', 'Between', 'drawing', 'codeBlock', 'drawing']);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Above the code');
+    await editor.getByText('code', { exact: true }).click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Below it');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    // Enter opens a drawing that is selected, and not the one above the cursor.
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('The end');
+    const all = ['Words', 'drawing', 'mermaid', 'Between', 'drawing', 'Above the code'];
+    await expect.poll(kinds).toEqual([...all, 'codeBlock', 'Below it', 'drawing', 'The end']);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await reload(page);
+    await expect.poll(kinds).toEqual([...all, 'codeBlock', 'Below it', 'drawing', 'The end']);
   });
 
   test('typing goes on below an image that was pasted', async ({ page }) => {

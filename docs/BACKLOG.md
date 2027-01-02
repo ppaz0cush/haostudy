@@ -24,6 +24,9 @@ Real, but not worth an interruption. Fix them when working on the same place.
   `two-editors.test.tsx`, and none of 9000 rounds lost text. The history of ProseMirror silently skips the half of a step whose place is
   gone. Only a history of our own could undo a step completely or not at all.
 
+- Ctrl+Home in the first tenth of a second after a click from outside into a text moves the cursor only for the eye, and the next letter lands where the click was. Only tests are that fast (2027-01-02, with BlockNote 0.58 and 0.59).
+- A table that is made wider by dragging its right edge needs one Ctrl+Z for each new column, since BlockNote 0.59. Dragging the lower edge is one step.
+
 **Everywhere**
 
 - "Sign in again" opens over somebody who is writing when his session has ended (after 30 days, or signed out elsewhere). No text is lost, but the letters

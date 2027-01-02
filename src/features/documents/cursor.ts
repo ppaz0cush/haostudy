@@ -1,6 +1,17 @@
+import { NodeSelection } from '@tiptap/pm/state';
 import { COLUMN_LIST, documentToPlainText, type Id } from '@/domain';
-import { fromEditor, type DocumentEditor } from './editor-schema';
+import { fromEditor, type DocumentEditor, type EditorBlock } from './editor-schema';
 import { contentOf, openFolded } from './show-passage';
+
+/**
+ * The block that is selected as a whole, such as a drawing. Above, below and between such blocks, the cursor can also stand where no line is yet. The editor names the block beside it then, but
+ * Enter begins a line there.
+ */
+export function selectedBlock(editor: DocumentEditor): EditorBlock | null {
+  const isSelected =
+    editor.isFocused() && editor.prosemirrorState.selection instanceof NodeSelection;
+  return isSelected ? editor.getTextCursorPosition().block : null;
+}
 
 /**
  * Puts the cursor below a file that was just inserted, into an empty line. The editor would leave it above, or select the
