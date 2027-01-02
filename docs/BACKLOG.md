@@ -26,9 +26,10 @@ Real, but not worth an interruption. Fix them when working on the same place.
 
 - Ctrl+Home in the first fifth of a second after a click from outside into a text moves the cursor only for the eye, and the next letter lands where the click was. Only tests are that fast (2027-01-02, with BlockNote 0.58 and 0.59).
 - A table that is made wider by dragging its right edge needs one Ctrl+Z for each new column, since BlockNote 0.59. Dragging the lower edge is one step.
-- Taking back a change of a table after the same table was changed elsewhere, or an old version of it was brought back, can leave a row or word there twice, or move the words of a row one column further. None is lost (2027-01-02, with BlockNote 0.58 and 0.59).
+- Taking back a change of a table after the same table was changed elsewhere, or an old version of it was brought back, can leave a row or word there twice, or move the words of a row one column further. In about 1 of 1000 random rounds with two tabs in one table, the history of ProseMirror fails, and Ctrl+Z does nothing until the page is reloaded. No word is lost (2027-01-02, with BlockNote 0.58 and 0.59).
 - Ctrl+Z does nothing directly after a row or column was dragged or cells were merged with the bar, until one clicks into the text: the keyboard is still at the button (2027-01-02, with both).
 - A line of a box that is dragged to the right edge of its own box stands beside the box and still in it. What is too much can be deleted by hand, and Ctrl+Z takes it back (2027-01-02, with both).
+- Text together with a table, dragged from a website into a cell, takes the table apart at this cell. Dropped between two lines or pasted, it comes in well (2027-01-02, with both).
 - The “+” below a table that has only a header row makes the new row a header as well. “Add row below” does not (2027-01-02, with both).
 
 **Everywhere**

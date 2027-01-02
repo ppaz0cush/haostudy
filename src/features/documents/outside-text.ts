@@ -274,13 +274,16 @@ function losesText(start: Node, before: Node, after: Node): boolean {
   });
 }
 
-/** The pieces that a transaction has written, one for each paragraph, cell or picture. */
+/** The pieces that a transaction has written, one for each paragraph, cell or picture, and the places in a table where rows or cells were deleted. */
 function findChanged(tr: Transaction): Place[] {
   const places: Place[] = [];
   tr.mapping.maps.forEach((map, index) => {
     const later = tr.mapping.slice(index + 1);
     map.forEach((oldStart, oldEnd, newStart, newEnd) => {
       const [start, end] = [later.map(newStart, -1), later.map(newEnd, 1)];
+      const deleted = start === end && !tr.doc.resolve(start).parent.isTextblock;
+      const gap = deleted ? locate(tr.doc, start, end) : null;
+      if (gap) places.push(gap);
       tr.doc.nodesBetween(start, end, (node, position) => {
         if (!node.isTextblock && !(node.isLeaf && node.isBlock)) return true;
         let from = Math.max(start, position);

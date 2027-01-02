@@ -1,4 +1,5 @@
 import { TableBehaviorExtension } from '@blocknote/core/extensions';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { expect, it } from 'vitest';
 import { documentToPlainText, type DocBlock, type DocTable, type DocTableCell } from '@/domain';
 import type { DocumentEditor } from './editor-schema';
@@ -116,6 +117,28 @@ it.each([
     expect(headersIn(openEditor(shown(editor)))).toEqual(expected);
   },
 );
+
+it('words that are dropped above the header become the header', () => {
+  const editor = openEditor(
+    table(
+      [
+        [cell('A'), cell('B')],
+        [cell('C'), cell('D')],
+      ],
+      { headerRows: 1 },
+    ),
+  );
+  editor.transact((tr) => {
+    let top = 0;
+    tr.doc.descendants((node, place) => {
+      if (node.type.name === 'table') top = place + 1;
+    });
+    tr.replaceRange(top, top, new Slice(Fragment.from(editor.pmSchema.text('E')), 0, 0));
+  });
+  expect(headersIn(editor).toSorted()).toEqual(['E', 'new']);
+  editor.undo();
+  expect(headersIn(editor)).toEqual(['A', 'B']);
+});
 
 it('a header row is switched off', () => {
   const editor = openEditor(table([[cell('A')], [cell('C')]], { headerRows: 1 }));
