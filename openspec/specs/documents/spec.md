@@ -44,7 +44,18 @@ The app SHALL offer headings, bold, italic, underline, strikethrough, inline cod
 #### Scenario: Beside drawings and code
 
 - **WHEN** the user goes with the arrow keys above, below or between drawings, dividers and code, where no line is yet, and types, pastes or presses Enter
-- **THEN** it is the same as in an empty line at that place, and nothing is opened
+- **THEN** it is the same as in an empty line at that place, also for an image, in a column and below a box, and nothing is opened
+
+#### Scenario: Delete in front of a table or code
+
+- **WHEN** the user presses Delete at the end of a line above a table or code, or at the end of code above a line
+- **THEN** nothing of either is deleted
+- **AND** an empty line above a table or code goes, and the cursor stands in what was below it
+
+#### Scenario: Something is written while a drawing is chosen
+
+- **WHEN** a drawing is chosen with the arrow keys, and the user types or picks an emoji in the window of the computer
+- **THEN** the drawing stays
 
 #### Scenario: A row above the header
 
