@@ -21,6 +21,8 @@ export interface Result {
   passage?: readonly TextPart[] | undefined;
   /** `newTab` is true for Ctrl+Enter and Ctrl+click. */
   run: (newTab: boolean) => void;
+  /** This is no result, but shows more of them, and the search stays open. */
+  isMore?: true;
   /** Shows the surroundings of a concept. Only a concept has them. */
   explore?: (newTab: boolean) => void;
 }

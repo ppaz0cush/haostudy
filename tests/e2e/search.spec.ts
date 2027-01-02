@@ -125,6 +125,89 @@ test.describe('Ctrl+K', () => {
     await expect(page.getByRole('dialog', { name: 'Drawing' })).toContainText('Tickets');
   });
 
+  test('never opens what was found for the words before', async ({ page, server }) => {
+    const write = (title: string, markdown: string) =>
+      server.request('POST', '/concepts', { title, document: { markdown } });
+    await write('Alpha', 'sundial orchard');
+    await write('Beta', 'sundial orchardgreen');
+    await visit(page, '/trash');
+    await search(page, 'sundial orch');
+    await expect(page.getByRole('option')).toHaveCount(2);
+
+    await page.route('**/search?*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
+    const field = page.getByRole('combobox', { name: 'Search' });
+    await field.pressSequentially('ardg');
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Name')).toHaveText('Beta');
+
+    // When nothing fits, this Enter is forgotten.
+    await search(page, 'sundial orch');
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await field.pressSequentially('x');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Nothing found for “sundial orchx”')).toBeVisible();
+    await expect(field).toBeVisible();
+  });
+
+  test('shows more when he asks for it, in names and on pages', async ({ page, server }) => {
+    for (let index = 10; index < 24; index++) {
+      await server.request('POST', '/concepts', {
+        title: `Lantern ${index}`,
+        document: { markdown: `A moonstone, number ${index}.` },
+      });
+    }
+    await visit(page, '/trash');
+    const names = page.getByRole('option', { name: /^Lantern/ });
+    const more = page.getByRole('option', { name: /^Show more/ });
+    await search(page, 'lantern');
+    await expect(names).toHaveCount(12);
+    await expect(more).toContainText('12 of 14');
+    // With the keys, he goes on where he was.
+    for (let step = 0; step < 12; step++) await page.keyboard.press('ArrowDown');
+    await expect(more).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(names).toHaveCount(14);
+    await expect(more).toHaveCount(0);
+    await page.keyboard.press('ArrowDown');
+    await expect(names.nth(12)).toHaveAttribute('aria-selected', 'true');
+
+    await page.keyboard.press('Control+a');
+    await page.getByRole('combobox', { name: 'Search' }).pressSequentially('moonstone');
+    await expect(more).toContainText('8 of 14');
+    await more.click();
+    await expect(names).toHaveCount(14);
+    await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  });
+
+  test('leads to the node of a graph that has the words', async ({ page }) => {
+    const chosen = page.locator('.react-flow__node.selected');
+    await visit(page, '/trash');
+    await search(page, 'somebody brow');
+    await option(page, /Somebody with a browser/).click();
+    await expect(page.getByRole('application', { name: 'Knowledge graph' })).toBeVisible();
+    await expect(chosen).toHaveText(/Somebody with a browser/);
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('combobox', { name: 'Find on this graph' })).toHaveCount(0);
+
+    // Several have them, so he chooses. Nothing of it stays when the graph is closed.
+    await page.goto(
+      '/tech/concepts/cpt_deployment-concept?drawing=drw_rolling-update&find=version',
+    );
+    await expect(page.getByRole('combobox', { name: 'Find on this graph' })).toHaveValue('version');
+    await expect(page.locator('#found-on-graph').getByRole('option')).toHaveCount(2);
+    await expect(chosen).toHaveCount(1);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'Find on this graph' })).toHaveCount(0);
+    await expect(chosen).toHaveText(/version/);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL('/tech/concepts/cpt_deployment-concept');
+  });
+
   test('leaves titles where they are when texts arrive', async ({ page }) => {
     let answer = () => {};
     const mayAnswer = new Promise<void>((resolve) => (answer = resolve));

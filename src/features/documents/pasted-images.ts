@@ -1,6 +1,7 @@
 import { addAttachment } from '@/data';
 import { attachmentIdFromUrl, type Id } from '@/domain';
 import { plural } from '@/shared/lib/format';
+import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { toast } from '@/shared/ui/toast';
 import { continueBelow } from './cursor';
 import type { DocumentEditor } from './editor-schema';
@@ -94,7 +95,7 @@ function storeWhenBack(editor: DocumentEditor, images: LinkedImage[], onStored: 
   const storeIfBack = () => {
     if (!images.some((image) => isLinked(editor, image))) return;
     stop();
-    void storeImages(editor, images, onStored);
+    finishBeforeLeaving(storeImages(editor, images, onStored));
   };
   const stop = editor.onChange(storeIfBack);
   // Other images of the same insertion may have taken so long that they are back already.

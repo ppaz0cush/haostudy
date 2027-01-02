@@ -1,6 +1,12 @@
 export { hrefOf, openTab, pathOf, setPublicAddress, tabHrefOf } from './address';
 export { peekHref, peekTargetOf, setPeekList, usePeek, usePeekList, type PeekTarget } from './peek';
-export { askAgain, usePageDrawing, usePagePassage, type PassageTarget } from './passage';
+export {
+  askAgain,
+  useFoundWords,
+  usePageDrawing,
+  usePagePassage,
+  type PassageTarget,
+} from './passage';
 export { AppLink } from './AppLink';
 export { BackButton } from './BackButton';
 export { followWithMiddleButton, useFollowLink } from './follow-link';

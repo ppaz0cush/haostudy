@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   FileText,
   Folder,
   LayoutTemplate,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEntities, type FoundItem } from '@/data';
 import {
+  containsWords,
   excerptOf,
   foundAs,
   GRAPH_FORMAT,
@@ -40,6 +42,9 @@ interface TitleSearch {
   query: string;
   filter: SearchFilter;
   hasCommands: boolean;
+  /** How often he has asked for more names. */
+  more: number;
+  onMore: () => void;
 }
 
 interface TitleResults {
@@ -49,6 +54,8 @@ interface TitleResults {
 }
 
 const LIMIT = 12;
+/** So many come with each “Show more”. */
+const STEP = 30;
 /** When only a filter says what is looked for. More than somebody would look through. */
 const MOST_LISTED = 30;
 const PASSAGE = { before: 40, length: 180 };
@@ -70,6 +77,26 @@ const openPage = (path: string) => (newTab: boolean) => (newTab ? openTab(path) 
 /** For every result that is a concept, wherever its words were found. */
 const explore = (id: Id) => openPage(routes.explore(id));
 
+/** How many passages are asked for. What fits below the names, at first. The server gives 50 at most. */
+export const textLimit = (more: number): number => Math.min(8 + more * 21, MOST_PASSAGES);
+const MOST_PASSAGES = 50;
+
+/** At the end of a group that goes on. Nothing when all of it is there. */
+function moreOf(group: string, shown: number, total: number, onMore: () => void): Result[] {
+  if (shown >= total) return [];
+  return [
+    {
+      id: `more:${group}`,
+      group,
+      icon: ChevronDown,
+      label: 'Show more',
+      hint: `${shown} of ${total}`,
+      run: onMore,
+      isMore: true,
+    },
+  ];
+}
+
 /** How a concept looks in the list: its name, its type and its topics. */
 function useConceptLook() {
   const { choices, topics } = useEntities();
@@ -88,7 +115,7 @@ function useConceptLook() {
 
 /** What has the query in its name, and commands. */
 export function useTitleResults(search: TitleSearch): TitleResults {
-  const { query, filter, hasCommands } = search;
+  const { query, filter, hasCommands, more, onMore } = search;
   const entities = useEntities();
   const allCommands = useCommands();
   const look = useConceptLook();
@@ -137,15 +164,24 @@ export function useTitleResults(search: TitleSearch): TitleResults {
   };
   if (!query) {
     const all = fitting.toSorted((a, b) => a.title.localeCompare(b.title));
-    return { results: all.slice(0, MOST_LISTED).map(toConcept), total: all.length };
+    const listedNow = all.slice(0, MOST_LISTED + more * STEP);
+    return {
+      results: [
+        ...listedNow.map(toConcept),
+        ...moreOf('Concepts', listedNow.length, all.length, onMore),
+      ],
+      total: all.length,
+    };
   }
   // A backup can have two concepts with the same name, and then he sees both.
   const sameName = fitting.filter((concept) => isCalled(concept, query)).length;
-  const found = rankConcepts(fitting, query, Math.max(LIMIT, sameName));
+  const ranked = rankConcepts(fitting, query);
+  const found = ranked.slice(0, Math.max(LIMIT + more * STEP, sameName));
   const views = [...tableViews.values()].filter(({ folderId }) => folders.has(folderId));
   return {
     results: [
       ...found.map(toConcept),
+      ...moreOf('Concepts', found.length, ranked.length, onMore),
       // A folder and a table view have no topic.
       ...(isNarrowed
         ? []
@@ -169,7 +205,11 @@ export function useTitleResults(search: TitleSearch): TitleResults {
 }
 
 /** What has the words on its page, in a note, in a drawing or in “Missed”. What `titles` show already does not come twice. */
-export function useTextResults(found: TextSearch | null, titles: readonly Result[]): Result[] {
+export function useTextResults(
+  found: TextSearch | null,
+  titles: readonly Result[],
+  onMore: () => void,
+): Result[] {
   const concepts = useEntities((state) => state.concepts);
   const look = useConceptLook();
   if (!found?.page) return [];
@@ -178,7 +218,7 @@ export function useTextResults(found: TextSearch | null, titles: readonly Result
   const items = page.items.filter(({ id }) => titles.every((title) => title.id !== id));
   const total = page.total - (page.items.length - items.length);
   const group = total > items.length ? `On pages · ${items.length} of ${total}` : 'On pages';
-  return items.flatMap((item): Result[] => {
+  const passages = items.flatMap((item): Result[] => {
     // Something that another computer has just created is not here yet, and could not be opened.
     const concept = concepts.get(item.id);
     if (item.type !== 'concept' || !concept) return [];
@@ -187,6 +227,8 @@ export function useTextResults(found: TextSearch | null, titles: readonly Result
     const text = isMissed ? missed : (excerpt ?? missed);
     const blockId = isMissed ? undefined : (item.blockId ?? undefined);
     const drawingId = foundIn === 'drawing' ? drawing?.id : undefined;
+    // Some of the words can be in the name only.
+    const find = drawingId && words.filter((word) => containsWords(text ?? '', [word])).join(' ');
     return [
       {
         ...look(concept),
@@ -194,14 +236,17 @@ export function useTextResults(found: TextSearch | null, titles: readonly Result
         place: placeOf(item),
         passage: markHits(excerptOf(text, words, PASSAGE), words),
         run: (newTab) => {
-          if (newTab) openTab(routes.concept(item.id, blockId, { drawingId }));
-          else if (drawingId) openConcept(item.id, { show: 'full', blockId, drawingId });
+          if (newTab) openTab(routes.concept(item.id, blockId, { drawingId, find }));
+          else if (drawingId) openConcept(item.id, { show: 'full', blockId, drawingId, find });
           else openConcept(item.id, { blockId });
         },
         explore: explore(item.id),
       },
     ];
   });
+  // With the letters that he types, it would come and go.
+  const canGoOn = !found.isPending && found.limit < MOST_PASSAGES;
+  return canGoOn ? [...passages, ...moreOf(group, items.length, total, onMore)] : passages;
 }
 
 const DRAWN: Readonly<Record<string, string>> = {

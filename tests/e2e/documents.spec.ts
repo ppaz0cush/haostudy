@@ -653,6 +653,36 @@ test.describe('images from websites', () => {
     await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
   });
 
+  test('keep the browser from closing the page while they are on their way', async ({ page }) => {
+    let answer = () => {};
+    const isRequested = new Promise<void>((resolve) => {
+      void page.route(`${WEBSITE}/**`, async (route) => {
+        if (route.request().resourceType() !== 'fetch') return route.abort();
+        resolve();
+        await new Promise<void>((next) => (answer = next));
+        await route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG, 'base64') });
+      });
+    });
+    const editor = await openEmptyDocument(page);
+    await page.keyboard.type('Before the image');
+    await insert(editor, 'paste', { html: `<p>First</p><img src="${WEBSITE}/slow.png">` });
+    await isRequested;
+    const sign = page.locator('[data-phase]');
+    await page.keyboard.press('Control+s');
+    // Everything else is on the server by then.
+    await page.waitForTimeout(1500);
+    await expect(sign).toHaveText('Saving…');
+    const asked = page.waitForEvent('dialog');
+    void page.close({ runBeforeUnload: true });
+    const question = await asked;
+    expect(question.type()).toBe('beforeunload');
+    await question.dismiss();
+
+    answer();
+    await expect(editor.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect(sign).toHaveText('Saved');
+  });
+
   test('are stored even if they were undone when they arrived, and come back', async ({ page }) => {
     let answer = () => {};
     const isAnswered = new Promise<void>((resolve) => (answer = resolve));

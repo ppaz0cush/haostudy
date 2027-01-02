@@ -48,7 +48,7 @@ import { rememberView, useViewports } from '../viewports';
 import { Signs } from '../nodes/Signs';
 import { copyTo, readPasted } from './clipboard';
 import { createGraphEditing, shownGraph } from './editing';
-import { FindOnGraph } from './FindOnGraph';
+import { findable, FindOnGraph } from './FindOnGraph';
 import { FrameActionsContext, FrameView } from './FrameView';
 import { ArrowBar, NodeBar, SelectionBar } from './GraphBar';
 import { GraphToolbar } from './GraphToolbar';
@@ -89,12 +89,15 @@ export function GraphEditor(props: DrawingEditorProps) {
   );
 }
 
+const focusCanvas = (area: HTMLElement | null) => area?.focus({ preventScroll: true });
+
 function Canvas({
   drawingId,
   content,
   onChange,
   onWriting,
   onClose,
+  find,
   pageOf = null,
 }: DrawingEditorProps) {
   const flow = useReactFlow<GraphCanvasNode, ArrowEdge>();
@@ -134,7 +137,19 @@ function Canvas({
   const [selectedKey, setSelectedKey] = useState('');
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [isFinding, setFinding] = useState(false);
+  const things = () =>
+    graph.nodes.map((node) => ({
+      id: node.id,
+      words: [wordsOf(node, knowledge), node.note ?? ''].join(' ').trim(),
+    }));
+  /** What is looked for. Null while nothing is. He can come here from the search, also while the graph is open. */
+  const [finding, setFinding] = useState(() => find && findable(things(), find.words));
+  const [asked, setAsked] = useState(find);
+  if (find && find !== asked) {
+    setAsked(find);
+    setFinding(findable(things(), find.words));
+  }
+  const [showsNodeFirst] = useState(Boolean(finding));
   /** With the keyboard, the bar would only cover what comes next. */
   const [isPointing, setPointing] = useState(false);
   const [isDragging, setDragging] = useState(false);
@@ -171,8 +186,11 @@ function Canvas({
   const selected = [...selectedIds];
   const arrow = chosenId ? arrowsOn(graph, knowledge).find(({ id }) => id === chosenId) : undefined;
 
-  const focus = () => area.current?.focus({ preventScroll: true });
-  useEffect(() => area.current?.focus({ preventScroll: true }), [area]);
+  const focus = () => focusCanvas(area.current);
+  useEffect(() => {
+    // The field for finding something can have it already.
+    if (!area.current?.contains(document.activeElement)) focusCanvas(area.current);
+  }, [area]);
 
   const select = (ids: readonly string[]) => {
     setChosenId(null);
@@ -199,6 +217,13 @@ function Canvas({
     if (!node) return;
     const { x, y } = positionOf(node, (other) => onCanvas.nodes.find((one) => one.id === other));
     keepVisible(flow, { x, y, width: node.width ?? 0, height: node.height ?? 0 });
+  };
+  const show = (id: string, duration = 260) => {
+    select([id]);
+    const node = commands.present().nodes.find((one) => one.id === id);
+    if (!node) return;
+    const { x, y } = centerOf(node);
+    void flow.setCenter(x, y, { zoom: Math.max(0.9, flow.getZoom()), duration });
   };
   const openPage = (id: string) => {
     const conceptId = existingConcept(findNode(graph, id) ?? {}, knowledge);
@@ -332,7 +357,7 @@ function Canvas({
         commands.duplicate(selected);
         return true;
       case 'mod+f':
-        setFinding(true);
+        setFinding('');
         return true;
       case 'shift+1':
         commands.fit();
@@ -555,7 +580,7 @@ function Canvas({
               onNodesChange={canvas.onNodesChange}
               nodesFocusable={false}
               {...(savedView && { defaultViewport: savedView })}
-              fitView={!savedView && !startedEmpty}
+              fitView={!savedView && !startedEmpty && !showsNodeFirst}
               onMoveEnd={(_, view) => rememberView(drawingId, view)}
               onPaneClick={() => {
                 editing.finish();
@@ -634,26 +659,19 @@ function Canvas({
           editing.redo();
           focus();
         }}
-        onFind={() => setFinding(true)}
+        onFind={() => setFinding('')}
         onAdd={() => commands.addNear(middle())}
         onAddFrame={() => addFrame(middle())}
         arrange={arrangeEntry(context).items}
       />
-      {isFinding && (
+      {typeof finding === 'string' && (
         <FindOnGraph
-          nodes={graph.nodes.map((node) => ({
-            id: node.id,
-            words: [wordsOf(node, knowledge), node.note ?? ''].join(' ').trim(),
-          }))}
-          onShow={(id) => {
-            select([id]);
-            const node = commands.present().nodes.find((one) => one.id === id);
-            if (!node) return;
-            const { x, y } = centerOf(node);
-            void flow.setCenter(x, y, { zoom: Math.max(0.9, flow.getZoom()), duration: 260 });
-          }}
+          key={find?.request}
+          nodes={things()}
+          words={finding}
+          onShow={show}
           onClose={() => {
-            setFinding(false);
+            setFinding(null);
             focus();
           }}
         />

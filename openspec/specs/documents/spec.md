@@ -298,6 +298,11 @@ The app SHALL store pasted, dropped and uploaded images with the workspace, sepa
 - **THEN** every image that the website lets others read is stored
 - **AND** a message says how many are only linked, that they disappear when the website removes them, and how to keep them
 
+#### Scenario: Closing the page while an image is loading
+
+- **WHEN** an image of a pasted text is still being copied from its website
+- **THEN** the app says "Saving…", and the browser asks before the page is closed
+
 #### Scenario: Undo while an image is loading
 
 - **WHEN** the user takes back pasting an image from a website before it has arrived, and then brings it back

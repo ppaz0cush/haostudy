@@ -38,8 +38,13 @@ export const goTo = (path: string, { replace = false } = {}): void =>
 export type OpenConceptOptions =
   /** In the side panel. What is behind it stays visible and as it is, also a drawing on the full screen. */
   | { show?: 'beside'; blockId?: Id | undefined }
-  /** As a page that fills the window, with this drawing of it on the full screen. */
-  | { show: 'full'; blockId?: Id | undefined; drawingId?: Id | undefined };
+  /** As a page that fills the window, with this drawing of it on the full screen, and there with what has these words. */
+  | {
+      show: 'full';
+      blockId?: Id | undefined;
+      drawingId?: Id | undefined;
+      find?: string | undefined;
+    };
 
 /**
  * Opens the page of a concept, from everywhere in the app. Going back in the browser always leads to where the user was before. It can be called right after the concept was
@@ -54,8 +59,9 @@ export function openConcept(id: Id, options: OpenConceptOptions = {}): void {
     if (blockId || !isPage) peek({ type: 'concept', id, blockId });
     return;
   }
-  if (blockId) askAgain('page');
-  goTo(routes.concept(id, blockId, { drawingId: options.drawingId }));
+  const { drawingId, find } = options;
+  if (blockId || find) askAgain('page');
+  goTo(routes.concept(id, blockId, { drawingId, find }));
 }
 
 /** Opens a drawing on the full screen. `pageOf` is the concept on whose page it is. */

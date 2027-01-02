@@ -5,8 +5,6 @@ import { reasonOf } from '@/shared/lib/format';
 
 /** One letter is almost everywhere. */
 const FEWEST_LETTERS = 2;
-/** What fits below the titles. Whoever wants less writes another word. */
-const MOST_RESULTS = 8;
 /** Whoever types fast does not need an answer for every letter. Longer than this, and results would feel late. */
 const PAUSE = 50;
 
@@ -14,15 +12,16 @@ interface Answer {
   query: string;
   /** Null before the first one. */
   filter: SearchFilter | null;
+  limit: number;
   /** Null when there was a `problem`. */
   page: FoundPage | null;
   problem: string | null;
 }
 
-const NO_ANSWER: Answer = { query: '', filter: null, page: null, problem: null };
+const NO_ANSWER: Answer = { query: '', filter: null, limit: 0, page: null, problem: null };
 
 export interface TextSearch extends Answer {
-  /** The query was not answered yet. What is there is from a shorter or longer one. */
+  /** The query was not answered yet. What is there is from a shorter or longer one, or only its beginning. */
   isPending: boolean;
 }
 
@@ -30,7 +29,11 @@ export interface TextSearch extends Answer {
  * What the server finds in texts. Null as long as there is nothing to say about `query`. `useLoaded` is not enough here: it asks
  * for every letter, and does not know which query its value belongs to. `filter` has to stay the same object until it changes.
  */
-export function useTextSearch(query: string, filter: SearchFilter): TextSearch | null {
+export function useTextSearch(
+  query: string,
+  filter: SearchFilter,
+  limit: number,
+): TextSearch | null {
   const [answer, setAnswer] = useState<Answer>(NO_ANSWER);
   const lastRequest = useRef<Promise<Answer>>(null);
   const isEnough = searchesTexts(filter) && queryWords(query).join('').length >= FEWEST_LETTERS;
@@ -42,9 +45,9 @@ export function useTextSearch(query: string, filter: SearchFilter): TextSearch |
       // The server looks through everything each time. Requests for letters that are typed quickly must not queue up there.
       await lastRequest.current;
       if (!isWanted) return;
-      lastRequest.current = searchTexts(query, MOST_RESULTS, filter).then(
-        (page) => ({ query, filter, page, problem: null }),
-        (error: unknown) => ({ query, filter, page: null, problem: reasonOf(error) }),
+      lastRequest.current = searchTexts(query, limit, filter).then(
+        (page) => ({ query, filter, limit, page, problem: null }),
+        (error: unknown) => ({ query, filter, limit, page: null, problem: reasonOf(error) }),
       );
       const next = await lastRequest.current;
       if (isWanted) setAnswer(next);
@@ -54,7 +57,7 @@ export function useTextSearch(query: string, filter: SearchFilter): TextSearch |
       isWanted = false;
       clearTimeout(timer);
     };
-  }, [query, filter, isEnough]);
+  }, [query, filter, limit, isEnough]);
 
   if (!isEnough) return null;
   // While somebody goes on typing, what was found stays, so that nothing flickers.
@@ -63,6 +66,6 @@ export function useTextSearch(query: string, filter: SearchFilter): TextSearch |
   return {
     ...answer,
     page: isRelated ? answer.page : null,
-    isPending: answer.query !== query || answer.filter !== filter,
+    isPending: answer.query !== query || answer.filter !== filter || answer.limit !== limit,
   };
 }

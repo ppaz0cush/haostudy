@@ -4,12 +4,15 @@ import type { Direction, Id } from '@/domain';
 export interface PassageView {
   /** One of its drawings, on the full screen. */
   drawingId?: Id | undefined;
+  /** Words that are somewhere on that drawing. */
+  find?: string | undefined;
 }
 
 /** A passage on a page. */
-function at(blockId?: Id, { drawingId }: PassageView = {}): string {
+function at(blockId?: Id, { drawingId, find }: PassageView = {}): string {
   const query = new URLSearchParams();
   if (drawingId) query.set('drawing', drawingId);
+  if (drawingId && find) query.set('find', find);
   return `${query.size > 0 ? `?${query}` : ''}${blockId ? `#${encodeURIComponent(blockId)}` : ''}`;
 }
 

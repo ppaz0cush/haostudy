@@ -98,11 +98,12 @@ const useRulesOf = (view: OpenTableView, { name }: ConditionField): readonly Fie
 function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () => void }) {
   const [stored] = useRulesOf(view, field);
   // How it compares, before there is something to compare with. A value is never kept here: it would still be shown after undo.
-  const [chosen, setChosen] = useState(field.operators[0]!);
-  const rule: FieldRule = stored ?? { operator: chosen, value: [] };
-  const kind = valueKind(field, rule.operator);
-  const change = (patch: Partial<FieldRule>) => {
-    const next = { operator: rule.operator, value: rule.value, ...patch };
+  // Without anything to compare with, each of them says something already, so none is chosen before he does it.
+  const [chosen, setChosen] = useState(field.holds === null ? null : field.operators[0]!);
+  const operator = stored?.operator ?? chosen;
+  const value = stored?.value ?? [];
+  const kind = operator && valueKind(field, operator);
+  const change = (next: FieldRule) => {
     setChosen(next.operator);
     const saysSomething = next.value.length > 0 || valueKind(field, next.operator) === null;
     setRules(view, field.name, saysSomething ? [next] : []);
@@ -116,23 +117,24 @@ function RuleOfField({ view, field, onDone }: FieldFilterProps & { onDone: () =>
     >
       <OperatorChoice
         label={`What to ask of ${field.label}`}
-        value={rule.operator}
-        options={field.operators.map((value) => ({ value, label: operatorName(field, value) }))}
-        onChange={(operator) => change({ operator })}
+        value={operator}
+        options={field.operators.map((one) => ({ value: one, label: operatorName(field, one) }))}
+        onChange={(next) => change({ operator: next, value })}
       >
-        {kind === 'choices' ? (
+        {operator && kind === 'choices' ? (
           <ValueList
             field={field}
-            value={rule.value.map(String)}
-            onChange={(value) => change({ value })}
+            value={value.map(String)}
+            onChange={(next) => change({ operator, value: next })}
           />
         ) : (
+          operator &&
           kind && (
             <div className="p-1.5">
               <ConditionValue
                 field={field}
-                rule={{ ...rule, field: field.name, muted: false }}
-                onChange={(value) => change({ value })}
+                rule={{ operator, value, field: field.name, muted: false }}
+                onChange={(next) => change({ operator, value: next })}
                 autoFocus
               />
             </div>

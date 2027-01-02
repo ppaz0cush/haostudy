@@ -63,6 +63,33 @@ test('“is not” and “is empty” are stored like every other filter, and un
   await expect(button(page, 'Filter by type')).toBeVisible();
 });
 
+test('a name that nobody has is cleared alone, and the rest of the filter stays', async ({
+  page,
+}) => {
+  await visit(page, EVERYTHING);
+  await button(page, 'Filter by type').click();
+  await choice(page, 'question').click();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Filter by name').fill('nobody has this');
+  await button(page, 'Clear name').click();
+  await expect(page.getByLabel('Filter by name')).toHaveValue('');
+  await expect(button(page, 'Type: question')).toBeVisible();
+  await expect(rows(page)).not.toHaveCount(1);
+});
+
+test('a field “Page” of his own is not confused with whether there is a page', async ({
+  page,
+  server,
+}) => {
+  await server.request('POST', '/fields', { name: 'Page', holds: 'text' });
+  await visit(page, EVERYTHING);
+  await button(page, 'Filter by another field').click();
+  await expect(page.getByRole('menuitem', { name: 'Page', exact: true })).toHaveCount(1);
+  await page.getByRole('menuitem', { name: 'Has a page' }).click();
+  await question(page, 'No').click();
+  await expect(button(page, 'Has a page: no')).toBeVisible();
+});
+
 test('a filter that an AI or a program has set is never hidden', async ({ page, server }) => {
   await visit(page, EVERYTHING);
   const { items } = await server.request<{ items: { id: string }[] }>(
