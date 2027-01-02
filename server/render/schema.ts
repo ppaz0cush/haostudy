@@ -2,9 +2,11 @@ import { z } from '@hono/zod-openapi';
 import {
   newRenderPageSchema,
   renderPageChangeSchema,
+  type ListedConcept,
   type RenderPage,
   type RenderPages,
 } from '@/contract';
+import { SPACES } from '@/domain';
 import { named } from '../http/schemas';
 
 const example: RenderPage = {
@@ -14,7 +16,6 @@ const example: RenderPage = {
   sha256: '3f9a1c07'.repeat(8),
   size: 48_210,
   isPublic: false,
-  isArchived: false,
   createdAt: '2026-12-01T09:30:00.000Z',
   updatedAt: '2026-12-20T17:05:12.000Z',
 };
@@ -34,11 +35,29 @@ export const renderPageSchema = named(
       description:
         'Whether everybody can open it who has its link. Otherwise only the user can, from HaoStudy',
     }),
-    isArchived: z.boolean().meta({ description: 'Only tidies the list' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }) satisfies z.ZodType<RenderPage>,
   example,
+);
+
+const concept: ListedConcept = {
+  id: 'cpt_0a1b2c3d4e5f',
+  title: 'Consumer group',
+  workspace: 'tech',
+  since: '2026-12-20T17:05:12.000Z',
+  updatedAt: '2026-12-20T17:05:12.000Z',
+};
+const listedConceptSchema = named(
+  'ListedConcept',
+  z.object({
+    id: z.string().meta({ description: 'Its link as well: `<address>/<id>`' }),
+    title: z.string(),
+    workspace: z.enum(SPACES).meta({ description: 'The workspace that it is in' }),
+    since: z.iso.datetime().meta({ description: 'When the user has shared it' }),
+    updatedAt: z.iso.datetime(),
+  }) satisfies z.ZodType<ListedConcept>,
+  concept,
 );
 
 export const renderPagesSchema = named(
@@ -46,10 +65,14 @@ export const renderPagesSchema = named(
   z.object({
     address: z.string().meta({ description: 'Where all of them are' }),
     pages: z.array(renderPageSchema).meta({ description: 'The newest first' }),
+    concepts: z.array(listedConceptSchema).meta({
+      description:
+        'The concepts that everybody can read who has the link, from Tech and Life, the one that was shared last first',
+    }),
   }) satisfies z.ZodType<RenderPages>,
-  { address: 'https://render.example.workers.dev', pages: [example] },
+  { address: 'https://render.example.workers.dev', pages: [example], concepts: [concept] },
 );
 
 const { id, link, title, sha256 } = example;
 export const newPageSchema = newRenderPageSchema.meta({ example: { id, link, title, sha256 } });
-export const pageChangeSchema = renderPageChangeSchema.meta({ example: { isArchived: true } });
+export const pageChangeSchema = renderPageChangeSchema.meta({ example: { title } });

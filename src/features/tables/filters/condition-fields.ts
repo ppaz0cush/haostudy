@@ -15,8 +15,9 @@ export interface ConditionField extends TableField {
 /** What is no column, so that it has no name elsewhere. */
 const NO_COLUMNS: Readonly<Record<string, Pick<ConditionField, 'label' | 'icon'>>> = {
   words: { label: 'Name', icon: PencilLine },
-  document: { label: 'Page', icon: FileText },
-  drawing: { label: 'Drawing', icon: Workflow },
+  // He can have a field “Page” of his own.
+  document: { label: 'Has a page', icon: FileText },
+  drawing: { label: 'Has a drawing', icon: Workflow },
   connectedTo: { label: 'Connected to', icon: Spline },
 };
 
@@ -33,7 +34,7 @@ const OPERATORS: Readonly<Record<TableOperator, string>> = {
   within: 'is in the last',
 };
 const OF_TEXT: Partial<typeof OPERATORS> = { any: 'contains', none: 'does not contain' };
-const OF_PRESENCE: Partial<typeof OPERATORS> = { empty: 'is missing', filled: 'is there' };
+const OF_PRESENCE: Partial<typeof OPERATORS> = { empty: 'no', filled: 'yes' };
 
 export const operatorName = (
   { holds }: Pick<TableField, 'holds'>,

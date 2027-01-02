@@ -5,6 +5,7 @@ import {
   changeRenderPage,
   deleteRenderPage,
   loadRenderPages,
+  stopSharingListed,
   useRender,
 } from './render';
 import { asSent, createServer } from './testing-server';
@@ -101,6 +102,30 @@ it('does not bring a page back because of a list that is older than its end', as
   for (const { go } of way.held) go();
   await before;
   expect(shown()).toEqual(['redis /redis']);
+});
+
+it('shows a concept as shared until the server has ended that', async () => {
+  const concept = {
+    id: 'cpt_a',
+    title: 'Kafka',
+    workspace: 'tech',
+    since: '2027-01-02T03:04:05.678Z',
+    updatedAt: '2027-01-02T03:04:05.678Z',
+  } as const;
+  useRender.setState({ concepts: [concept] });
+  const ids = () => useRender.getState().concepts.map(({ id }) => id);
+  way.holds = ['DELETE'];
+  way.isOffline = true;
+  await expect(stopSharingListed(concept)).rejects.toThrow('not reachable');
+  expect(ids()).toEqual(['cpt_a']);
+
+  way.isOffline = false;
+  const ending = stopSharingListed(concept);
+  expect(ids()).toEqual([]);
+  await areHeld(1);
+  way.held[0]!.go();
+  await ending;
+  expect(ids()).toEqual([]);
 });
 
 it('makes one page when the answer was lost and it is sent again', async () => {

@@ -164,7 +164,7 @@ The app SHALL offer a dark and a light theme, dark by default, and settings for 
 
 ### Requirement: How it works
 
-The settings SHALL begin with a page for looking up what the user has forgotten: a diagram of the words of the app, and below it short lists of signs, rules and ways to do something, in simple words and for each workspace only what it has. It SHALL stay short, about 600 words besides the diagram, and say only what is true in the running version.
+The settings SHALL begin with a page for looking up what the user has forgotten: how he sorts his pages by priority and status, then a diagram of the words of the app, and below it short lists of signs, rules and ways to do something, in simple words and for each workspace only what it has. It SHALL stay short, about 600 words besides the diagram, and say only what is true in the running version.
 
 #### Scenario: Something forgotten
 

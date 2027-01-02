@@ -3,7 +3,7 @@
 **Context.** The user had a site of its own for HTML that AIs make for him, such as visualizations of Kafka (`itv-visualizer`). He wants it in HaoStudy as another tab, completely separate (2026-12-30). Everybody who has a link should be
 able to open the page in the whole window, without a password and for good: he does not want to renew a domain. He does not need earlier versions, undo or a trash there. He wanted no AI to get in at first, when every page was open to everybody, and decided on 2027-01-02 that an AI can do there what he can, except making a page public.
 
-_Since 2027-01-02, a page is private until he makes it public: [0028](0028-private-pages.md)._
+_Since 2027-01-02, a page is private until he makes it public: [0028](0028-private-pages.md). The list also has the concepts that he has shared, and no archive any more: [0031](0031-render-lists-what-is-public.md)._
 
 **Decision.**
 

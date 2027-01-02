@@ -4,6 +4,7 @@ import type {
   PublicConcept,
   PublicDrawing,
   RecordChange,
+  RenderPages,
   SharedConcepts,
   TrashPage,
 } from '@/contract';
@@ -135,6 +136,36 @@ describe('the user', () => {
     user = await signedInClient();
     expect(await shared()).toEqual([]);
     expect((await readPage('cpt_money')).page.title).toBe('cpt_money');
+  });
+
+  it('sees in Render what he has shared in both workspaces, and nothing that is private', async () => {
+    const life = await program.startLife();
+    await life.store([concept('cpt_money', { title: 'Tiền 🎯' })]);
+    await program.store([concept('cpt_a', { title: 'Kafka' }), concept('cpt_b')]);
+    const listed = async () => (await user.ask<RenderPages>('GET', '/render/pages')).concepts;
+    expect(await listed()).toEqual([]);
+    await share('cpt_money', await signedInClient({ base: '/life' }));
+    user = await signedInClient();
+    await share('cpt_a');
+    await env.DB.prepare(
+      `UPDATE public_links SET since = '2026-01-01T00:00:00.000Z' WHERE link = 'cpt_money'`,
+    ).run();
+    expect(await listed()).toEqual([
+      {
+        id: 'cpt_a',
+        title: 'Kafka',
+        workspace: 'tech',
+        since: expect.stringMatching(/^20/),
+        updatedAt: expect.stringMatching(/^20/),
+      },
+      expect.objectContaining({ id: 'cpt_money', title: 'Tiền 🎯', workspace: 'life' }),
+    ]);
+
+    // From Render, which is in no workspace, it ends in both.
+    await stop('cpt_money');
+    expect(await statusOf('/cpt_money')).toBe(404);
+    await program.store([removal('concepts', 'cpt_a')]);
+    expect(await listed()).toEqual([]);
   });
 
   it('is told when a picture in a drawing is cropped, because strangers get the whole file', async () => {

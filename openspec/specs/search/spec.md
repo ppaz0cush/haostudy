@@ -15,7 +15,7 @@ accents, only the beginning of a word, several words in any order.
 #### Scenario: Faster than the list
 
 - **WHEN** the user types and presses Enter before the list shows what fits to the words
-- **THEN** the first entry for these words opens, and never one from the list before
+- **THEN** the first entry for these words opens, and never one from the list before, also when only pages have the words and their results are still on the way
 - **AND** when nothing fits, or a filter changes meanwhile, this Enter is forgotten, and nothing opens later without another one
 
 #### Scenario: Open a result
@@ -39,6 +39,18 @@ accents, only the beginning of a word, several words in any order.
 
 - **WHEN** the words are only in a drawing, or in a note on words, a block or a node
 - **THEN** the result says where they are, and choosing it leads there
+
+#### Scenario: Words on a knowledge graph
+
+- **WHEN** the user chooses a result whose words are on a node of a knowledge graph
+- **THEN** the graph opens with this node selected and in the middle, also in a new tab
+- **AND** when several nodes have the words, "Find on this graph" is open with them, and he chooses
+
+#### Scenario: More than the list shows
+
+- **WHEN** more names or more pages fit than the list has at first
+- **THEN** "Show more" stands below them with how many there are, and the search stays open when it is chosen, with the mouse or with Enter
+- **AND** other words begin with the short list again
 
 #### Scenario: Results from pages arrive later
 

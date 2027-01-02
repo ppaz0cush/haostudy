@@ -37,18 +37,18 @@ These are the words in the app. `connection`, `board`, `view`, `subpage`, `tag`,
 - Two concepts of a workspace never have the same name (decided on 2027-01-01). Capitals and spaces at the ends make no difference, accents do. Who types a name that exists is told so, and can open the concept that has it. A node or words point to the one that exists. Tech and Life do not count for each other, and neither does the trash.
 - A concept can have **other names**, as many as he likes: "Kubernetes" has "K8s" (decided on 2027-01-01). It stays one concept with one page. The search, "Point to a concept" and "@" find it by each of them, and a name that is another name of a concept is taken as well. What is written on a node or in a text stays as it is.
 
-| Field       | Values                                                                                                         | Filled in by |
-| ----------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
-| Other names | further names for the same thing                                                                               | user, AI     |
-| Type        | idea, wiki, question, template, or his own. One. It can be changed at any time, and the page stays             | user, AI     |
-| Topics      | several, from the tree                                                                                         | user, AI     |
-| Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect | user, AI     |
-| Priority    | high, medium, low                                                                                              | user, AI     |
-| Last result | how well he knew it: No, Partly, Good                                                                          | practice     |
-| Practiced   | when he practiced it last                                                                                      | practice     |
-| Missed      | a quick note: what he did not remember                                                                         | user         |
-| Used in     | in how many drawings, links and lines it appears                                                               | the app      |
-| His own     | choices (one or several), text, number, date                                                                   | user, AI     |
+| Field       | Values                                                                                                                                                                                                                                                       | Filled in by |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Other names | further names for the same thing                                                                                                                                                                                                                             | user, AI     |
+| Type        | idea, wiki, question, template, or his own. One. It can be changed at any time, and the page stays                                                                                                                                                           | user, AI     |
+| Topics      | several, from the tree                                                                                                                                                                                                                                       | user, AI     |
+| Status      | how good the page is. new: almost empty. editing: not enough yet. learning: enough to practice. solid: perfect                                                                                                                                               | user, AI     |
+| Priority    | what he does with it. high: the big pages that hold most of the knowledge, which he opens to learn. medium: everything else, and every new concept. low: he may delete it later. Whether a big page is good or messy says the status (decided on 2027-01-02) | user, AI     |
+| Last result | how well he knew it: No, Partly, Good                                                                                                                                                                                                                        | practice     |
+| Practiced   | when he practiced it last                                                                                                                                                                                                                                    | practice     |
+| Missed      | a quick note: what he did not remember                                                                                                                                                                                                                       | user         |
+| Used in     | in how many drawings, links and lines it appears                                                                                                                                                                                                             | the app      |
+| His own     | choices (one or several), text, number, date                                                                                                                                                                                                                 | user, AI     |
 
 - **His own fields:** "+" after the last column, a name, what it holds. At once it can be a column, a filter, a sorting, and what practice goes by. It belongs to the workspace, its value to the
   concept. Only the table view where it was made shows it, the others can. The page of a concept shows every field that has a value.
@@ -144,7 +144,9 @@ Decided on 2027-01-02. Everything is private until he makes it public, and only 
 - **Visible** are its name, text, tables, images, drawings, Mermaid, and his notes. **Never visible** are status, priority, fields, topics, results, "Missed", other names, the list of lines, earlier versions, and any other page. A link to another concept is plain text, unless that one is shared as well. A graph shows the names that are on it.
 - One link opens one concept, never a folder. Deleting the concept ends it, and a concept from the trash is private.
 - **A page of Render** is public or private. New ones are private, those from before stay public. For a stranger, a private page looks as if it did not exist. Its readable link stays the same. A click on it in HaoStudy, in Render or on the page of a concept, opens it for him.
-- **A private page of Render remembers what he ticks and fills in,** on every computer, apart from the HTML: a new version of the HTML keeps it, and deleting the page deletes it. A public page does not. "Download all pages" has only the HTML.
+- **A private page of Render remembers what he ticks and fills in,** on every computer, apart from the HTML: a new version of the HTML keeps it, and deleting the page deletes it. A public page does not. "Download all HTML pages" has only that.
+
+**Render lists what is public** (decided on 2027-01-02): beside the pages of HTML also every concept that he shares, from Tech and Life, with All, Public and Private above. "Stop sharing" takes a concept out of that list and leaves it in its workspace. Concepts that are private are not there. Render has no archive any more: a page is there, or deleted.
 
 What is public stands in one list for all kinds, so something else can become public later.
 

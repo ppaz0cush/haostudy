@@ -49,6 +49,11 @@ export const liveFilter = <K extends keyof TableFilter>(
   key: K,
 ): Live<TableFilter[K]> => ({ get: () => view.get().filter[key], subscribe: view.subscribe });
 
+export const liveWholeFilter = ({ live: view }: OpenTableView): Live<TableFilter> => ({
+  get: () => view.get().filter,
+  subscribe: view.subscribe,
+});
+
 export const liveDefaults = ({ live: view }: OpenTableView): Live<ConceptDefaults> => ({
   get: () => view.get().defaults,
   subscribe: view.subscribe,

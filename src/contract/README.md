@@ -14,7 +14,7 @@ What the app, the server and backup files have to agree on. Both sides import it
 | `connect.ts`, `ai-client.ts` | What an AI asks for before it is let in, whether that is possible, and who it is            |
 | `mentions.ts`                | Which pages lead to a concept, for programs                                                 |
 | `uses.ts`                    | To which concepts pages and drawings lead, and which drawings a page shows                  |
-| `render.ts`                  | The pages of Render                                                                         |
+| `render.ts`                  | The pages of Render, and the shared concepts in its list                                    |
 | `history.ts`                 | Earlier versions, and the trash                                                             |
 | `search.ts`                  | What a search finds, and how much it can look for at once                                   |
 | `password.ts`                | Derives the proof of a password. The browser, the tools and the tests use the same function |

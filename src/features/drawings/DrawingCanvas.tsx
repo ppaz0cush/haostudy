@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MAX_RECORD_BYTES } from '@/contract';
 import { readAttachment } from '@/data';
 import { conceptOfLink, type Drawing, type DrawingContent, type Id } from '@/domain';
-import { openConcept, tabHrefOf } from '@/navigation';
+import { openConcept, tabHrefOf, useFoundWords } from '@/navigation';
 import { whenIdle } from '@/shared/lib/when-idle';
 import { useResolvedTheme } from '@/shared/preferences';
 import { DrawingHeader } from './DrawingHeader';
@@ -35,6 +35,7 @@ export function DrawingCanvas({
   const theme = useResolvedTheme();
   const { shown, onChange, onWriting, flush } = useSavedDrawing(drawing);
   const isNearlyFull = useIsNearlyFull(drawing.content);
+  const find = useFoundWords();
   return (
     <>
       <DrawingHeader format={drawing.content.format} pageOf={pageOf}>
@@ -53,6 +54,7 @@ export function DrawingCanvas({
           content={shown}
           theme={theme}
           readFile={readAttachment}
+          find={find}
           onChange={onChange}
           onBusy={noteBusy}
           onWriting={onWriting}

@@ -64,7 +64,7 @@ const begin = (): Promise<Obstacle | null> =>
   findObstacle(ASKED === null ? loadRenderPages : () => openAsked(ASKED));
 
 function Start() {
-  const pages = useRender((state) => state.pages);
+  const { pages, concepts } = useRender();
   const [obstacle, setObstacle] = useState<Obstacle | null>(null);
   useEffect(() => {
     void begin().then(setObstacle);
@@ -80,7 +80,7 @@ function Start() {
   useShortcut(SHORTCUTS.switchWorkspace.keys, () => void switchWorkspace(OTHER_SPACE));
   useShortcut(SHORTCUTS.goRender.keys, () => void switchWorkspace(OTHER_SPACE));
 
-  if (pages) return <PageList pages={pages} switcher={<WorkspaceSwitcher />} />;
+  if (pages) return <PageList pages={pages} concepts={concepts} switcher={<WorkspaceSwitcher />} />;
   switch (obstacle?.type) {
     case 'signed-out':
       return (

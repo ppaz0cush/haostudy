@@ -10,7 +10,7 @@ const html = (title: string, body = `<h1>${title}</h1>`) =>
 const row = (page: Page, name: string | RegExp) => page.getByRole('row', { name });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
-const tab = (page: Page, name: 'Active' | 'Archived', count: number) =>
+const tab = (page: Page, name: 'All' | 'Public' | 'Private', count: number) =>
   page.getByRole('radiogroup').getByText(`${name} ${count}`);
 
 /** Waits until the app has started. Before that, files that are dropped go nowhere. */
@@ -223,7 +223,7 @@ test('nothing that was dropped is lost, whatever happens in between', async ({ p
   await expect(row(page, 'New Kafka')).toContainText('/kafka-2');
 });
 
-test('a page gets another name and link, stays public in the archive, and is gone once it is deleted', async ({
+test('a page gets another name and link, stays public, and is gone once it is deleted', async ({
   page,
   browser,
 }) => {
@@ -249,21 +249,22 @@ test('a page gets another name and link, stays public in the archive, and is gon
   const link = await linkOf(page, 'Giải thích ACK 🎯');
   const stranger = await openStranger(browser);
   expect((await stranger.goto(earlier))!.status()).toBe(404);
-
-  await choose(page, 'Giải thích ACK 🎯', 'Archive');
-  await expect(tab(page, 'Archived', 1)).toBeVisible();
-  await expect(row(page, 'Giải thích ACK 🎯')).toHaveCount(0);
   expect((await stranger.goto(link))!.status()).toBe(200);
+
+  await tab(page, 'Private', 1).click();
+  await expect(row(page, 'Redis')).toBeVisible();
   await page.keyboard.press('/');
   await page.keyboard.type('giai thich');
-  await expect(row(page, 'Giải thích ACK 🎯')).toContainText('Archived');
-  await tab(page, 'Archived', 1).click();
+  await expect(page.getByText('No page matches “giai thich”')).toBeVisible();
+  await tab(page, 'Public', 1).click();
+  await expect(row(page, 'Giải thích ACK 🎯')).toBeVisible();
   await page.reload();
   await expect(row(page, 'Giải thích ACK 🎯')).toBeVisible();
+  await expect(row(page, 'Redis')).toHaveCount(0);
 
   await choose(page, 'Giải thích ACK 🎯', 'Delete…');
   await button(page, 'Delete').click();
-  await expect(page.getByText('Nothing is archived')).toBeVisible();
+  await expect(page.getByText('Nothing is public')).toBeVisible();
   expect((await stranger.goto(link))!.status()).toBe(404);
   await stranger.context().close();
 });
@@ -271,21 +272,19 @@ test('a page gets another name and link, stays public in the archive, and is gon
 test('everything comes back from the download', async ({ page }) => {
   await openRender(page);
   await drop(page, { 'kafka.html': html('Kafka'), 'redis.html': html('Bộ nhớ đệm 🎯') });
-  await choose(page, 'Kafka', 'Archive');
-  await expect(tab(page, 'Archived', 1)).toBeVisible();
+  await makePublic(page, 'Kafka');
   await button(page, 'More').click();
   const downloading = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Download all pages' }).click();
+  await page.getByRole('menuitem', { name: 'Download all HTML pages' }).click();
   const archive = await (await downloading).path();
 
   await choose(page, 'Bộ nhớ đệm 🎯', 'Delete…');
   await button(page, 'Delete').click();
-  await tab(page, 'Archived', 1).click();
   await choose(page, 'Kafka', 'Delete…');
   await button(page, 'Delete').click();
-  await expect(tab(page, 'Archived', 0)).toBeVisible();
+  await expect(page.getByText('No pages yet')).toBeVisible();
 
-  await button(page, 'Add page').click();
+  await button(page, 'Add page').first().click();
   const choosing = page.waitForEvent('filechooser');
   await button(page, 'Choose files…').click();
   const { readFile } = await import('node:fs/promises');
@@ -297,8 +296,8 @@ test('everything comes back from the download', async ({ page }) => {
     buffer: await readFile(archive),
   });
   await expect(row(page, 'Bộ nhớ đệm 🎯')).toContainText('/redis');
-  await tab(page, 'Archived', 1).click();
   await expect(row(page, 'Kafka')).toContainText('/kafka');
+  await expect(tab(page, 'Private', 2)).toBeVisible();
 });
 
 test.describe('what goes wrong', () => {
@@ -470,7 +469,7 @@ test('Render lies beside Tech and Life, and each of them keeps its place', async
   await page.keyboard.press('v');
   await expect(page).toHaveURL('/render');
   await expect(workspaceButton(page)).toHaveText(/Render/);
-  await tab(page, 'Archived', 0).click();
+  await tab(page, 'Private', 0).click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('g');
   await page.keyboard.press('v');
@@ -480,11 +479,12 @@ test('Render lies beside Tech and Life, and each of them keeps its place', async
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Search' }).fill('render');
   await page.getByRole('option', { name: 'Go to Render' }).click();
-  await expect(page).toHaveURL('/render#archived');
+  await expect(page).toHaveURL('/render#private');
   await (await workspaceLink(page, 'Life')).click();
   await expect(page).toHaveURL(/\/life/);
   await (await workspaceLink(page, 'Render')).click();
-  await expect(page.getByText('Nothing is archived')).toBeVisible();
+  await expect(page.getByText('No pages yet')).toBeVisible();
+  await expect(page).toHaveURL('/render#private');
 });
 
 test.describe('without a session', () => {

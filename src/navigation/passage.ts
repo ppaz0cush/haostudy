@@ -1,4 +1,5 @@
 import { useLocation, useNavigate, useSearchParams, type NavigateOptions } from 'react-router';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { Id } from '@/domain';
 
@@ -32,6 +33,21 @@ export function usePagePassage(): PassageTarget | null {
 }
 
 const DRAWING = 'drawing';
+const FIND = 'find';
+
+/** Words that he has looked for, and that are somewhere on the drawing that is open. */
+interface FoundWords {
+  words: string;
+  /** Different when he looks for the same again. */
+  request: number;
+}
+
+export function useFoundWords(): FoundWords | null {
+  const [query] = useSearchParams();
+  const request = useRequests(({ page }) => page);
+  const words = query.get(FIND);
+  return useMemo(() => (words ? { words, request } : null), [words, request]);
+}
 
 /** On whose page the drawing is, when that is not the page that the address names: it was opened in the side panel. */
 const DRAWING_OF = 'of';
@@ -74,6 +90,7 @@ export function usePageDrawing(): {
         (next) => {
           // The panel is beside the page, and not beside the drawing. It is there again when the drawing is closed.
           next.delete('peek');
+          next.delete(FIND);
           next.set(DRAWING, drawingId);
           next.delete(DRAWING_OF);
           if (pageOf && pageOf !== shownPage) next.set(DRAWING_OF, pageOf);
@@ -91,6 +108,7 @@ export function usePageDrawing(): {
           const owner = next.get(DRAWING_OF);
           next.delete(DRAWING);
           next.delete(DRAWING_OF);
+          next.delete(FIND);
           next.delete('peek');
           if (owner) next.set('peek', `concept:${owner}`);
         },

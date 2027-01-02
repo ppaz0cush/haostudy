@@ -24,9 +24,12 @@ const wordsIn = (chapter: HTMLElement): number => {
 
 it('stays short enough to find something within seconds', () => {
   open();
-  const [diagram, ...others] = screen.getAllByRole('region');
+  // He wants to see first how he sorts his pages, and then the diagram.
+  const [sorting, diagram, ...rest] = screen.getAllByRole('region');
+  expect(sorting).toBe(screen.getByRole('region', { name: 'Priority and status' }));
   expect(diagram).toBe(screen.getByRole('region', { name: 'The words' }));
-  expect(others.length).toBeLessThan(6);
+  const others = [sorting!, ...rest];
+  expect(others.length).toBeLessThan(7);
   // Before a line is added, another one has to go.
   expect(others.reduce((sum, chapter) => sum + wordsIn(chapter), 0)).toBeLessThan(600);
 });

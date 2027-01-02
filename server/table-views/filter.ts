@@ -113,7 +113,7 @@ export const filterFields = {
   practiced: dated('practiced last'),
   where: z.array(rule).max(MOST_CONDITIONS).meta({
     description:
-      'Conditions about every other field, also those of the user. All of them have to be true, in addition to the filters above',
+      'Conditions about every other field, also those of the user, and for what the filters above cannot say about theirs, such as a status that is not new. All of them have to be true, in addition to the filters above',
   }),
   advanced: z.string().max(10_000).meta({
     description:

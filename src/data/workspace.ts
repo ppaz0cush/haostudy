@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { KeptWorkspace, Settings, WorkspaceCollections, WorkspaceSnapshot } from '@/contract';
 import { ensureFallbackRelationshipType, nowIso, type IsoDateTime } from '@/domain';
+import { hasUnfinished } from '@/shared/lib/unfinished';
 import { handOverInput } from '@/shared/lib/waiting-input';
 import { createRecordingTx, replaceEntities } from './entity-store';
 import type { DataGateway, ReplaceOptions, StorageChange, StoredWorkspace } from './gateway/types';
@@ -66,8 +67,9 @@ function secureChangesWhenLeaving(): void {
   window.addEventListener('beforeunload', (event) => {
     // Fields listen as well, but this runs first: Chrome calls the listeners of a window in the order they were added.
     handOverInput();
-    // Ask only when leaving would really lose something, for example when the browser has no space left.
-    if (!persistence.secure()) event.preventDefault();
+    // Ask only when leaving would really lose something: the browser has no space left, or an image is still on its way.
+    const isSecured = persistence.secure();
+    if (!isSecured || hasUnfinished()) event.preventDefault();
   });
 }
 

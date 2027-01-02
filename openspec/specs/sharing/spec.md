@@ -16,6 +16,7 @@ written there later. No AI and no program SHALL be able to share something or to
 - **WHEN** a concept is shared
 - **THEN** "Shared" stands at the top of its page and in the side panel, with "Copy link" and "Stop sharing"
 - **AND** the menu of the concept has the same two
+- **AND** it is in the list of [Render](../render/spec.md), which can end it as well
 
 #### Scenario: Stopping, and sharing again
 

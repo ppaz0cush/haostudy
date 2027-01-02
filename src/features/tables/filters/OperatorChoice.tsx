@@ -4,7 +4,8 @@ import { RadioGroup } from '@/shared/ui/RadioGroup';
 
 interface OperatorChoiceProps<T extends string> {
   label: string;
-  value: T;
+  /** Null while nothing is asked. */
+  value: T | null;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   /** How the value is chosen, below. */

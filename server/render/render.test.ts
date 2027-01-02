@@ -62,14 +62,13 @@ const seen = async (path: string) => {
 describe('the user', () => {
   it('adds pages, and has them in a list with the newest first', async () => {
     const createdAt = '2026-06-20T05:06:07.000Z';
-    const old = await addPrivate({ title: ' Cũ 🎯 ', link: 'old', isArchived: true, createdAt });
+    const old = await addPrivate({ title: ' Cũ 🎯 ', link: 'old', createdAt });
     expect(old).toEqual({
       id: old.id,
       title: 'Cũ 🎯',
       link: 'old',
       sha256: await store(HTML),
       size: new TextEncoder().encode(HTML).byteLength,
-      isArchived: true,
       isPublic: false,
       createdAt,
       updatedAt: expect.stringMatching(/^20/),
@@ -88,12 +87,10 @@ describe('the user', () => {
   it('changes only what he names', async () => {
     const page = await add();
     await env.DB.prepare('UPDATE render_pages SET updated_at = created_at').run();
-    expect(await change(page.id, { isArchived: true })).toMatchObject({ isArchived: true });
     const { updatedAt, ...changed } = await change(page.id, { title: 'ACK', link: 'kafka-ack' });
     const { updatedAt: before, ...rest } = page;
-    expect(changed).toEqual({ ...rest, title: 'ACK', link: 'kafka-ack', isArchived: true });
+    expect(changed).toEqual({ ...rest, title: 'ACK', link: 'kafka-ack' });
     expect(updatedAt >= before).toBe(true);
-    expect((await change(page.id, { isArchived: false })).isArchived).toBe(false);
   });
 
   it('is told when another page has the link, and nothing changes', async () => {
@@ -152,13 +149,7 @@ describe('whether a page is public', () => {
       expect(await change(page.id, { isPublic: true })).toMatchObject({ isPublic: true });
     }
     expect(await seen('/kafka')).toBe(HTML);
-    for (const changes of [
-      { isArchived: true },
-      { title: 'ACK' },
-      { link: 'ack' },
-      { sha256: await store('new') },
-      { isArchived: false },
-    ]) {
+    for (const changes of [{ title: 'ACK' }, { link: 'ack' }, { sha256: await store('new') }]) {
       expect((await change(page.id, changes)).isPublic, JSON.stringify(changes)).toBe(true);
     }
     expect(await seen('/ack')).toBe('new');
@@ -375,7 +366,6 @@ describe('a private page', () => {
 
   it('looks exactly like what does not exist, whoever asks for it in whichever way', async () => {
     await addPrivate();
-    await addPrivate({ link: 'archived', isArchived: true });
     const once = await add({ link: 'once-public' });
     await change(once.id, { isPublic: false });
     const cookies = [...user.memory().cookies].map(([name, value]) => `${name}=${value}`);
@@ -539,14 +529,13 @@ describe('what a private page remembers', () => {
     );
   });
 
-  it('stays when the HTML is replaced, renamed, archived or public for a while, and goes with the page', async () => {
+  it('stays when the HTML is replaced, renamed or public for a while, and goes with the page', async () => {
     const { id, sha256 } = await addPrivate();
     const { given } = await openFirst();
     const { token } = given;
     await send({ token, version: 0, changes: { 'l:a': '1' } });
     for (const changes of [
       { title: 'ACK' },
-      { isArchived: true },
       { sha256: await store('<!doctype html><p>longer') },
       { isPublic: true },
     ]) {
@@ -694,7 +683,7 @@ function watched() {
 
 describe('everybody', () => {
   it('opens a page without a password, exactly as it was stored', async () => {
-    await add({ isArchived: true });
+    await add();
     const response = await visit('/kafka');
     expect(await response.text()).toBe(HTML);
     expect(Object.fromEntries(response.headers)).toMatchObject({

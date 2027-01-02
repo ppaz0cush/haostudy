@@ -22,7 +22,7 @@ import { AddExampleContent } from './AddExampleContent';
 import { ColumnsButton } from './ColumnsButton';
 import { changeable, factEntries } from './concept-menu';
 import { clearFilter, isFiltered, TableFilters } from './filters/TableFilters';
-import type { OpenTableView } from './open-view';
+import { changeFilter, type OpenTableView } from './open-view';
 import type { ShownTableView } from './table-actions';
 import { ConceptTable } from './table/ConceptTable';
 import { TableViewActions } from './TableViewActions';
@@ -158,7 +158,14 @@ export function TableViewPane({ view, tabs }: TableViewPaneProps) {
               <EmptyState
                 icon={Table2}
                 title="No concept matches these filters"
-                action={<Button onClick={() => clearFilter(view)}>Clear filters</Button>}
+                // First only what he has just typed: the rest is what this table view is for.
+                action={
+                  view.filter.text.trim() ? (
+                    <Button onClick={() => changeFilter(view, { text: '' })}>Clear name</Button>
+                  ) : (
+                    <Button onClick={() => clearFilter(view)}>Clear filters</Button>
+                  )
+                }
                 className="py-16"
               />
             ) : (

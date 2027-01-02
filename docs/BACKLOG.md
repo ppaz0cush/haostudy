@@ -17,8 +17,6 @@ Real, but not worth an interruption. Fix them when working on the same place.
 
 - Opening a folded branch of a mindmap that he has arranged by hand can put it over another one. "Sort" or dragging helps (`features/drawings/mindmap/layout.ts`).
 - The stored picture of a drawing, for backups and programs, keeps the old name of a concept that was renamed until the drawing itself is changed. The app shows the new one.
-- When the page is closed or reloaded before a pasted image has been downloaded from its website, the image stays a link, without a
-  message (`features/documents/pasted-images.ts`).
 - Undoing a new block keeps it, with the user's own words, when another tab has written into it (`features/documents/put-back.ts`). Left on
   purpose: undo would have to guess which words in it are whose, and a wrong guess loses text. What is too much can be deleted by hand.
 - Undo can leave words there twice, or bring back words that were deleted elsewhere, after two editors have joined, split or moved the

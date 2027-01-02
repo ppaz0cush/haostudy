@@ -8,7 +8,6 @@ export interface PageDraft {
   title: string;
   /** What it would like to have. Another page may have it already. */
   link: string;
-  isArchived: boolean;
   /** Only for one that has existed elsewhere before. */
   createdAt?: string | undefined;
 }
@@ -33,7 +32,7 @@ async function toDraft({ file, html, ...known }: ArchivedPage): Promise<PageDraf
   const title = wholeTitle.slice(0, 1000).toWellFormed();
   // Every other AI calls its file "index.html".
   const link = toPageLink(name === 'index' ? '' : name) || toPageLink(title) || 'page';
-  return { html, title, link, isArchived: known.isArchived ?? false, createdAt: known.createdAt };
+  return { html, title, link, createdAt: known.createdAt };
 }
 
 async function pagesIn(file: File): Promise<ArchivedPage[]> {

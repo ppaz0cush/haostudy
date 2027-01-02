@@ -1,33 +1,51 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { onOneLine, rankByText } from '@/domain';
 import { cn } from '@/shared/lib/cn';
 
-interface Found {
+export interface Findable {
   id: string;
   words: string;
 }
 
+const MOST = 8;
+const findNodes = (nodes: readonly Findable[], words: string): Findable[] =>
+  rankByText(nodes, words, (node) => node.words, MOST);
+
+/** What to look for, when words that are known to be on a graph can also be on several nodes of it, or on an arrow. Null when no node has any of them. */
+export const findable = (nodes: readonly Findable[], words: string): string | null =>
+  [words, ...words.split(' ')].find((query) => findNodes(nodes, query).length > 0) ?? null;
+
 /** Finds a node by its words or its note. Every result is shown on the canvas as it is chosen. */
 export function FindOnGraph({
   nodes,
+  words = '',
   onShow,
   onClose,
 }: {
-  nodes: readonly Found[];
-  onShow: (id: string) => void;
+  nodes: readonly Findable[];
+  /** What he has looked for already. The first node with it is shown at once, and when it is the only one, there is nothing to choose. */
+  words?: string;
+  onShow: (id: string, duration?: number) => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(words);
   const [active, setActive] = useState(0);
   const results = query.trim()
-    ? rankByText(nodes, query, ({ words }) => words, 8)
-    : nodes.toSorted((a, b) => a.words.localeCompare(b.words)).slice(0, 8);
+    ? findNodes(nodes, query)
+    : nodes.toSorted((a, b) => a.words.localeCompare(b.words)).slice(0, MOST);
   const show = (index: number) => {
     const node = results[index];
     if (!node) return;
     setActive(index);
     onShow(node.id);
   };
+  const showFirst = useEffectEvent(() => {
+    const [first] = results;
+    if (!words || !first) return;
+    onShow(first.id, 0);
+    if (results.length === 1) onClose();
+  });
+  useEffect(() => showFirst(), []);
   return (
     <div className="absolute top-14 right-3 z-20 w-72 overflow-hidden rounded-lg bg-raised shadow-popup">
       <input
@@ -66,7 +84,7 @@ export function FindOnGraph({
         className="max-h-72 overflow-y-auto border-t border-line p-1"
       >
         {results.length === 0 && <li className="px-2 py-1.5 text-fg-faint">Not on this graph</li>}
-        {results.map(({ id, words }, index) => (
+        {results.map(({ id, words: shown }, index) => (
           <li
             key={id}
             role="option"
@@ -81,7 +99,7 @@ export function FindOnGraph({
               index === active && 'bg-active',
             )}
           >
-            <span className="truncate">{onOneLine(words)}</span>
+            <span className="truncate">{onOneLine(shown)}</span>
           </li>
         ))}
       </ul>

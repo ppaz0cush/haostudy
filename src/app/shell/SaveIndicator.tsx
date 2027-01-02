@@ -2,6 +2,7 @@ import { Check, CloudAlert, LoaderCircle } from 'lucide-react';
 import { persistence, reloadPage, useAccess, useSaveStatus } from '@/data';
 import { downloadBackup } from '@/features/settings';
 import { plural } from '@/shared/lib/format';
+import { useHasUnfinished } from '@/shared/lib/unfinished';
 import { useHasWaitingInput } from '@/shared/lib/waiting-input';
 import { Button } from '@/shared/ui/Button';
 
@@ -9,7 +10,8 @@ import { Button } from '@/shared/ui/Button';
 export function SaveIndicator({ iconOnly = false }: { iconOnly?: boolean }) {
   const status = useSaveStatus();
   const isTyping = useHasWaitingInput();
-  const phase = isTyping && status.phase === 'saved' ? 'pending' : status.phase;
+  const isIncomplete = useHasUnfinished();
+  const phase = (isTyping || isIncomplete) && status.phase === 'saved' ? 'pending' : status.phase;
   const saved = phase === 'saved';
   const Icon = phase === 'error' ? CloudAlert : saved ? Check : LoaderCircle;
   const label = {

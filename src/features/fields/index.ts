@@ -1,5 +1,5 @@
 export { changeConcepts } from './concept-changes';
-export { ResultBadge, StatusBadge } from './badges';
+export { PriorityBadge, ResultBadge, StatusBadge } from './badges';
 export { defaultEntry } from './concept-defaults';
 export { openDatesEditor } from './DatesEditor';
 export { useFacts, type ConceptFact } from './facts';

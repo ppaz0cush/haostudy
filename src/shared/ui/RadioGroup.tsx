@@ -12,7 +12,8 @@ export interface RadioOption<T extends string> {
 
 interface RadioGroupProps<T extends string> {
   label: string;
-  value: T;
+  /** Null when none is chosen yet. */
+  value: T | null;
   options: readonly RadioOption<T>[];
   onValueChange: (value: T) => void;
   className?: string;
@@ -33,10 +34,10 @@ export function RadioGroup<T extends string>({
   optionClassName,
 }: RadioGroupProps<T>) {
   return (
-    <BaseRadioGroup<T>
+    <BaseRadioGroup<T | null>
       aria-label={label}
       value={value}
-      onValueChange={(next) => onValueChange(next)}
+      onValueChange={(next) => next !== null && onValueChange(next)}
       className={className}
     >
       {options.map((option) => (

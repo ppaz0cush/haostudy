@@ -37,6 +37,8 @@ export interface DrawingEditorProps {
   onBusy: (isBusy: boolean) => void;
   /** Whether a text is open on the canvas. Called after `onChange` when it is closed. Until then, `content` has to stay as it is. */
   onWriting: (isWriting: boolean) => void;
+  /** What he has looked for is on it somewhere. Another object asks for it again. An engine that cannot show it leaves it. */
+  find?: { words: string; request: number } | null | undefined;
   onClose: () => void;
   onLink: (link: string, event: { ctrlKey: boolean; metaKey: boolean }) => void;
 }

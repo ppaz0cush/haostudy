@@ -3,11 +3,11 @@
 A backup needs neither the app nor Cloudflare: any computer can open it, also in ten years. Copies that Cloudflare keeps are in [deployment.md](deployment.md#going-back), and do not survive the loss of the
 account there.
 
-| Way                          | What it is for                                      | Contains                                                            |
-| ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------------- |
-| Settings, _Data and backup_  | Now and then, by himself. The sidebar reminds of it | All present data of this workspace, Tech or Life, with its files    |
-| Render, _Download all pages_ | The pages there, which the first one does not have  | Their HTML, titles and links                                        |
-| `npm run tool -- backup`     | By an agent, when he wants one with the history     | [Everything](#what-is-in-it), except for [this](#what-is-not-in-it) |
+| Way                               | What it is for                                      | Contains                                                            |
+| --------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------- |
+| Settings, _Data and backup_       | Now and then, by himself. The sidebar reminds of it | All present data of this workspace, Tech or Life, with its files    |
+| Render, _Download all HTML pages_ | The pages there, which the first one does not have  | Their HTML, titles and links                                        |
+| `npm run tool -- backup`          | By an agent, when he wants one with the history     | [Everything](#what-is-in-it), except for [this](#what-is-not-in-it) |
 
 **Backups from before Tech and Life (January 2027) are not opened any more.** Their texts can still be read: unpack the archive and open `index.html`, if it has one.
 

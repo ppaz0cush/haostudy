@@ -47,7 +47,17 @@ A table view SHALL have simple filters for every field, also for those of the us
 #### Scenario: What can be asked
 
 - **WHEN** the user filters by a field
-- **THEN** he can ask of choices whether it is, is not, is empty or is not empty; of a text whether it contains something; of a number whether it is equal, more or less; and of a day whether it is before, after or within the last days
+- **THEN** he can ask of choices, such as the topic, the type and a field of his own, whether it is, is not, is empty or is not empty, and of the status, the priority and the last result, which always have a value, whether it is or is not; of a text whether it contains something; of a number whether it is equal, more or less; and of a day whether it is before, after or within the last days
+
+#### Scenario: A name that nobody has
+
+- **WHEN** the words in "Filter by name" leave no concept
+- **THEN** the button in the empty table clears the words alone, and the rest of the filter stays
+
+#### Scenario: A filter that an AI has set
+
+- **WHEN** an AI or a program asks for something that the buttons of every day can say, such as a priority that is not low
+- **THEN** the button of that field says so, and can change it and take it away
 
 #### Scenario: The last days
 

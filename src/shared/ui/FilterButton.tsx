@@ -1,10 +1,8 @@
 import { X, type LucideIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
-import { useLive, type Live } from '../lib/live';
 import type { Choice } from './choices';
 import { Checkbox } from './controls';
-import { openPopover } from './overlays';
 import { Dot } from './Tag';
 import { Tooltip } from './Tooltip';
 
@@ -91,30 +89,18 @@ export function FilterButton({
   );
 }
 
-interface ChoiceListProps<T, V> {
+interface ChoiceListProps<T> {
   options: readonly Choice<T>[];
-  value: V;
+  value: readonly T[];
   onChange: (value: T[]) => void;
 }
 
-/** The choices of a property with a few fixed values. The list stays open for several of them. */
-export const openChoiceList = <T extends string | number>(
-  anchor: HTMLElement,
-  list: ChoiceListProps<T, Live<readonly T[]>>,
-): void => openPopover(anchor, () => <LiveChoiceList {...list} />);
-
-function LiveChoiceList<T extends string | number>({
-  value,
-  ...props
-}: ChoiceListProps<T, Live<readonly T[]>>) {
-  return <ChoiceList value={useLive(value)} {...props} />;
-}
-
+/** The choices of a property with a few fixed values, of which several can be chosen. */
 export function ChoiceList<T extends string | number>({
   options,
   value,
   onChange,
-}: ChoiceListProps<T, readonly T[]>) {
+}: ChoiceListProps<T>) {
   return (
     <div className="flex min-w-44 flex-col p-1">
       {options.map((option) => (

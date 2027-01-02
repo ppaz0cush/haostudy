@@ -31,8 +31,8 @@ interface TableFiltersProps {
 export function TableFilters({ view, context }: TableFiltersProps) {
   const search = useRef<HTMLInputElement>(null);
   useShortcut(SHORTCUTS.tableFilter.keys, () => search.current?.select());
-  const { everyDay, dates, advanced } = useReadyMadeFilters(view, context);
-  const fields = useFieldFilters(view);
+  const { everyDay, others: fields } = useFieldFilters(view);
+  const { dates, advanced } = useReadyMadeFilters(view, context);
   const all = [...everyDay, ...dates, ...fields, advanced];
   const used = all.filter(({ summary }) => summary !== '').length;
 

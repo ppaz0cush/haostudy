@@ -1,16 +1,6 @@
-import {
-  Archive,
-  ArchiveRestore,
-  Copy,
-  Download,
-  Ellipsis,
-  Globe,
-  GlobeLock,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Copy, Download, Ellipsis, Globe, GlobeLock, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { RenderPage } from '@/contract';
+import type { ListedConcept, RenderPage } from '@/contract';
 import { createRenderArchive, loadRenderPages } from '@/data/render';
 import { containsWords, queryWords } from '@/domain';
 import { useRecheck } from '@/shared/hooks/use-recheck';
@@ -34,15 +24,16 @@ import { SelectionBar } from '@/shared/ui/SelectionBar';
 import { toast } from '@/shared/ui/toast';
 import { addFiles, replaceWith } from './add-pages';
 import { AddPageDialog } from './AddPageDialog';
+import { isPage, isPublic, linkOf, titleOf, type Item } from './items';
 import { LinkDialog } from './LinkDialog';
 import {
   attempt,
   copyLink,
   deletePages,
-  openPage,
-  pageMenu,
-  setArchived,
-  setPublic,
+  itemMenu,
+  makePrivate,
+  makePublic,
+  openItem,
 } from './page-actions';
 import { pageColumns } from './page-columns';
 import { isWholePage } from './read-pages';
@@ -51,14 +42,15 @@ import { Uploads } from './Uploads';
 import { useDroppedFiles } from './use-dropped-files';
 
 const NEWEST_FIRST: TableLayout = {
-  sorting: [{ id: 'created', desc: true }],
+  sorting: [{ id: 'added', desc: true }],
   columnWidths: {},
 };
 const NONE: ReadonlySet<string> = new Set();
 
-/** The address says which of both is shown, so that reloading and going back work. */
-type Tab = 'active' | 'archived';
-const tabInAddress = (): Tab => (window.location.hash === '#archived' ? 'archived' : 'active');
+/** The address says what is shown, so that reloading and going back work. */
+const TABS = ['all', 'public', 'private'] as const;
+type Tab = (typeof TABS)[number];
+const tabInAddress = (): Tab => TABS.find((tab) => window.location.hash === `#${tab}`) ?? 'all';
 function showTab(tab: Tab): void {
   if (tab !== tabInAddress()) window.location.hash = tab;
 }
@@ -67,19 +59,18 @@ function onTabChange(listener: () => void): () => void {
   return () => window.removeEventListener('hashchange', listener);
 }
 
-type Access = 'all' | 'public' | 'private';
-
 interface PageListProps {
   pages: readonly RenderPage[];
+  /** Those that he has shared. */
+  concepts: readonly ListedConcept[];
   /** Leads to the other places of the app. */
   switcher: ReactNode;
 }
 
-/** Everything that Render shows: all pages, and what can be done with them. */
-export function PageList({ pages, switcher }: PageListProps) {
+/** Everything that Render shows: all pages and shared concepts, and what can be done with them. */
+export function PageList({ pages, concepts, switcher }: PageListProps) {
   const tab = useSyncExternalStore(onTabChange, tabInAddress);
   const [query, setQuery] = useState('');
-  const [access, setAccess] = useState<Access>('all');
   const [selection, setSelection] = useState(NONE);
   const [layout, setLayout] = useState(NEWEST_FIRST);
   /** The columns in an order that was chosen here, without those that were hidden. */
@@ -95,23 +86,18 @@ export function PageList({ pages, switcher }: PageListProps) {
 
   const words = queryWords(query);
   const isSearching = words.length > 0;
-  const rows = pages.filter(
-    (page) =>
-      (access === 'all' || page.isPublic === (access === 'public')) &&
-      (isSearching
-        ? containsWords(`${page.title} ${page.link}`, words)
-        : page.isArchived === (tab === 'archived')),
+  const items: readonly Item[] = [...concepts, ...pages];
+  const rows = items.filter(
+    (item) =>
+      (tab === 'all' || isPublic(item) === (tab === 'public')) &&
+      (!isSearching || containsWords(`${titleOf(item)} ${linkOf(item)}`, words)),
   );
   const selected = rows.filter(({ id }) => selection.has(id));
-  const archived = pages.filter(({ isArchived }) => isArchived).length;
+  const selectedPrivate = selected.filter(isPage).filter((page) => !page.isPublic);
+  const publicCount = items.filter(isPublic).length;
   const allColumns = useMemo(
-    () =>
-      pageColumns({
-        renamingId,
-        onRenamed: () => setRenamingId(null),
-        marksArchived: isSearching,
-      }),
-    [renamingId, isSearching],
+    () => pageColumns({ renamingId, onRenamed: () => setRenamingId(null) }),
+    [renamingId],
   );
   const columns = useMemo(
     () => shown?.flatMap((id) => allColumns.find((column) => column.id === id) ?? []) ?? allColumns,
@@ -120,10 +106,9 @@ export function PageList({ pages, switcher }: PageListProps) {
 
   const add = async (files: readonly File[]) => {
     const added = await addFiles(files);
-    if (!added.some((page) => !page.isArchived)) return;
+    if (added.length === 0) return;
     setQuery('');
-    setAccess('all');
-    showTab('active');
+    showTab('all');
   };
   const chooseNew = async () => add(await chooseFiles('.html,.htm,.zip', true));
   const replace = async (page: RenderPage) => {
@@ -165,7 +150,7 @@ export function PageList({ pages, switcher }: PageListProps) {
       Add page
     </Button>
   );
-  const linkOf = pages.find(({ id }) => typeof dialog === 'object' && id === dialog?.linkOf);
+  const moving = pages.find(({ id }) => typeof dialog === 'object' && id === dialog?.linkOf);
 
   return (
     <main className="flex h-full flex-col">
@@ -178,7 +163,7 @@ export function PageList({ pages, switcher }: PageListProps) {
           onClick={({ currentTarget }) =>
             openMenu(currentTarget, [
               {
-                label: isPacking ? 'Preparing…' : 'Download all pages',
+                label: isPacking ? 'Preparing…' : 'Download all HTML pages',
                 icon: Download,
                 disabled: isPacking || pages.length === 0,
                 onSelect: () => void downloadAll(),
@@ -192,38 +177,31 @@ export function PageList({ pages, switcher }: PageListProps) {
           <Button size="sm" icon={Copy} onClick={() => void copyLink(selected)}>
             {selected.length === 1 ? 'Copy link' : 'Copy links'}
           </Button>
-          {selected.some(({ isPublic }) => !isPublic) && (
-            <Button size="sm" icon={Globe} onClick={() => void setPublic(selected, true)}>
+          {selectedPrivate.length > 0 && (
+            <Button size="sm" icon={Globe} onClick={() => void makePublic(selectedPrivate)}>
               Make public
             </Button>
           )}
-          {selected.some(({ isPublic }) => isPublic) && (
-            <Button size="sm" icon={GlobeLock} onClick={() => void setPublic(selected, false)}>
+          {selected.some(isPublic) && (
+            <Button
+              size="sm"
+              icon={GlobeLock}
+              onClick={() => void makePrivate(selected.filter(isPublic))}
+            >
               Make private
             </Button>
           )}
-          {selected.some(({ isArchived }) => !isArchived) && (
-            <Button size="sm" icon={Archive} onClick={() => void setArchived(selected, true)}>
-              Archive
-            </Button>
-          )}
-          {selected.some(({ isArchived }) => isArchived) && (
+          {/* A concept is deleted in its workspace, where there is a trash. */}
+          {selected.every(isPage) && (
             <Button
               size="sm"
-              icon={ArchiveRestore}
-              onClick={() => void setArchived(selected, false)}
+              variant="danger"
+              icon={Trash2}
+              onClick={() => void deletePages(selected)}
             >
-              Restore
+              Delete…
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="danger"
-            icon={Trash2}
-            onClick={() => void deletePages(selected)}
-          >
-            Delete…
-          </Button>
         </SelectionBar>
       ) : (
         <div
@@ -233,31 +211,19 @@ export function PageList({ pages, switcher }: PageListProps) {
           onKeyDown={goToTable}
         >
           <Segmented
-            label="Which pages"
+            label="Who can open them"
             value={tab}
             options={[
-              { value: 'active', label: `Active ${pages.length - archived}` },
-              { value: 'archived', label: `Archived ${archived}` },
+              { value: 'all', label: `All ${items.length}` },
+              { value: 'public', label: `Public ${publicCount}` },
+              { value: 'private', label: `Private ${items.length - publicCount}` },
             ]}
-            onValueChange={(next) => {
-              setQuery('');
-              showTab(next);
-            }}
-          />
-          <Segmented
-            label="Who can open them"
-            value={access}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'public', label: 'Public' },
-              { value: 'private', label: 'Private' },
-            ]}
-            onValueChange={setAccess}
+            onValueChange={showTab}
           />
           <SearchInput
             ref={search}
-            aria-label="Search all pages"
-            placeholder="Search all pages"
+            aria-label="Search pages"
+            placeholder="Search pages"
             value={query}
             onValueChange={setQuery}
             className="w-64"
@@ -268,7 +234,7 @@ export function PageList({ pages, switcher }: PageListProps) {
         </div>
       )}
       <Uploads />
-      <DataTable<RenderPage>
+      <DataTable<Item>
         ref={table}
         label="Pages"
         rows={sortRows(rows, allColumns, layout.sorting)}
@@ -279,21 +245,21 @@ export function PageList({ pages, switcher }: PageListProps) {
         onHide={(id) =>
           setShown(columns.flatMap((column) => (column.id === id ? [] : [column.id])))
         }
-        onOpen={openPage}
+        onOpen={openItem}
         selection={selection}
         onSelectionChange={setSelection}
-        getMenu={(page) =>
-          pageMenu(page, {
-            onRename: () => setRenamingId(page.id),
-            onChangeLink: () => setDialog({ linkOf: page.id }),
-            onReplace: () => void replace(page),
+        getMenu={(item) =>
+          itemMenu(item, {
+            onRename: () => setRenamingId(item.id),
+            onChangeLink: () => setDialog({ linkOf: item.id }),
+            onReplace: (page) => void replace(page),
           })
         }
-        onRowKey={(event, page) => {
-          if (completesSequence(event.nativeEvent)) return;
+        onRowKey={(event, item) => {
+          if (completesSequence(event.nativeEvent) || !isPage(item)) return;
           if (keyOf(event.nativeEvent) !== SHORTCUTS.tableRename.keys) return;
           event.preventDefault();
-          setRenamingId(page.id);
+          setRenamingId(item.id);
         }}
         scrollKey={`render-${tab}`}
         empty={
@@ -303,19 +269,19 @@ export function PageList({ pages, switcher }: PageListProps) {
               title={`No page matches “${query.trim()}”`}
               className="py-20"
             />
-          ) : access !== 'all' ? (
-            <EmptyState icon={Globe} title={`No ${access} pages here`} className="py-20" />
-          ) : tab === 'archived' ? (
+          ) : tab === 'public' ? (
             <EmptyState
-              icon={Archive}
-              title="Nothing is archived"
-              description="Archiving only tidies this list. Whoever can open a page still can."
+              icon={Globe}
+              title="Nothing is public"
+              description="Every page that you make public is here, and every concept that you share."
               className="py-20"
             />
+          ) : tab === 'private' && items.length > 0 ? (
+            <EmptyState icon={Globe} title="No private pages" className="py-20" />
           ) : (
             <EmptyState
               icon={Globe}
-              title={pages.length === 0 ? 'No pages yet' : 'No active pages'}
+              title="No pages yet"
               description="Drop .html files here, or press Ctrl+V with the HTML copied. Only you can open a page, until you make it public."
               action={addButton}
               className="py-20"
@@ -330,7 +296,7 @@ export function PageList({ pages, switcher }: PageListProps) {
           onClose={() => setDialog(null)}
         />
       )}
-      {linkOf && <LinkDialog key={linkOf.id} page={linkOf} onClose={() => setDialog(null)} />}
+      {moving && <LinkDialog key={moving.id} page={moving} onClose={() => setDialog(null)} />}
       <SameLinkDialog />
       {isAbove && (
         <div className="pointer-events-none fixed inset-2 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent-soft">

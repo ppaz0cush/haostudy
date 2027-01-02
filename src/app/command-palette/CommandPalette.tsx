@@ -25,7 +25,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { Loading } from '@/shared/ui/feedback';
 import { FilterRow } from './FilterRow';
 import { ResultRow, type Result } from './ResultRow';
-import { useTextResults, useTitleResults } from './results';
+import { textLimit, useTextResults, useTitleResults } from './results';
 import { useTextSearch, type TextSearch } from './text-search';
 
 /** What to do with a result, and whether in a tab of its own. */
@@ -33,6 +33,8 @@ interface Choice {
   what: 'run' | 'explore';
   newTab: boolean;
 }
+
+const NOTHING_MORE = { names: 0, texts: 0 };
 
 /** With a topic, everything below it is meant as well. The same object until something changes, because the texts are asked for again when it does. */
 function useWholeTopics(filter: SearchFilter): SearchFilter {
@@ -50,6 +52,8 @@ function useWholeTopics(filter: SearchFilter): SearchFilter {
 export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const [input, setInput] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** How often he has asked for more, for these words and filters. */
+  const [more, setMore] = useState(NOTHING_MORE);
   // Closing the search forgets them.
   const [filters] = useState(() => createStore<SearchFilter>(() => EMPTY_SEARCH_FILTER));
   const filter = useWholeTopics(useStore(filters));
@@ -62,15 +66,15 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     query,
     filter,
     hasCommands: !narrowsSearch(filter),
+    more: more.names,
+    onMore: () => setMore({ ...more, names: more.names + 1 }),
   });
-  const texts = useTextSearch(query, filter);
-  const inTexts = useTextResults(texts, titles);
+  const texts = useTextSearch(query, filter, textLimit(more.texts));
+  const inTexts = useTextResults(texts, titles, () => setMore({ ...more, texts: more.texts + 1 }));
   // Those in texts arrive later, so they come last: nothing that somebody has seen already may move.
   const results = [...titles, ...inTexts];
-  const index = Math.max(
-    0,
-    results.findIndex(({ id }) => id === activeId),
-  );
+  const chosen = results.findIndex(({ id }) => id === activeId);
+  const index = Math.max(0, chosen);
 
   useEffect(() => {
     list.current?.children[index]?.scrollIntoView({ block: 'nearest' });
@@ -79,12 +83,20 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const choose = (result: Result | undefined, { what, newTab }: Choice) => {
     const action = result?.[what];
     if (!action) return;
+    if (result.isMore) {
+      // The next ones come behind the last one that he has seen.
+      setActiveId(results[results.indexOf(result) - 1]?.id ?? null);
+      field.current?.focus();
+      return action(false);
+    }
     onClose();
     // Let the dialog return the focus first; the action may move it again.
     setTimeout(() => action(newTab));
   };
 
-  const isCurrent = query === input.trim();
+  /** Without a name that fits, the first one is from the texts, and those can still be the ones for the words before. What he has chosen in the list himself is what he means. */
+  const isWaiting = texts?.isPending === true && titles.length === 0 && chosen < 0;
+  const isCurrent = query === input.trim() && !isWaiting;
   /**
    * Enter was pressed while the list was still that of the words before, or not there yet. The first one there is something else, such as a command. It
    * counts once, and only for what was asked for at that moment: otherwise, something would open much later without a key.
@@ -98,7 +110,14 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (isCurrent) runEarly();
   }, [isCurrent]);
-  useEffect(() => filters.subscribe(() => void (early.current = null)), [filters]);
+  useEffect(
+    () =>
+      filters.subscribe(() => {
+        early.current = null;
+        setMore(NOTHING_MORE);
+      }),
+    [filters],
+  );
 
   const searchEverything = () => filters.setState(EMPTY_SEARCH_FILTER);
   useShortcut(SHORTCUTS.searchEverything.keys, searchEverything, { inInputs: true });
@@ -132,6 +151,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
           onChange={(event) => {
             setInput(event.target.value);
             setActiveId(null);
+            setMore(NOTHING_MORE);
             early.current = null;
           }}
           onKeyDown={(event) => {

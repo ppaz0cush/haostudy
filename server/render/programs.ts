@@ -62,14 +62,13 @@ interface NewPage {
   link?: string | undefined;
   /** Of its HTML, which is stored already. */
   sha256: string;
-  isArchived?: boolean | undefined;
   createdAt?: IsoDateTime | undefined;
 }
 
 /** Only the user can open it. When a page with this id is there already, the request has come twice, because its answer was lost. */
 export async function addPageFor(
   editor: Editor,
-  { id, title, link, sha256, isArchived, createdAt }: NewPage,
+  { id, title, link, sha256, createdAt }: NewPage,
 ): Promise<{ page: RenderPage; isNew: boolean }> {
   const pages = await listPages(editor.db);
   const there = pages.find((page) => page.id === id);
@@ -81,7 +80,7 @@ export async function addPageFor(
     link: link ?? freePageLink(toPageLink(title) || 'page', taken),
     title,
     sha256,
-    archivedAt: isArchived ? now : null,
+    archivedAt: null,
     createdAt: createdAt ?? now,
   });
   const page = (await listPages(editor.db)).find((one) => one.id === id);
@@ -94,7 +93,6 @@ export async function addPageFor(
 export interface PageChange {
   title?: string | undefined;
   link?: string | undefined;
-  isArchived?: boolean | undefined;
   sha256?: string | undefined;
 }
 
@@ -102,7 +100,7 @@ export interface PageChange {
 export async function changePageFor(
   editor: Editor,
   given: string,
-  { title, link, isArchived, sha256 }: PageChange,
+  { title, link, sha256 }: PageChange,
   seen?: string,
 ): Promise<RenderPage> {
   const pages = await listPages(editor.db);
@@ -120,9 +118,6 @@ export async function changePageFor(
     ...(title !== undefined && { title }),
     ...(link !== undefined && { link }),
     ...(sha256 !== undefined && { sha256 }),
-    ...(isArchived !== undefined && {
-      archivedAt: isArchived ? (state.archivedAt ?? nowIso()) : null,
-    }),
   });
   return getPage(editor.db, id);
 }
