@@ -75,7 +75,6 @@ const LABELS: Partial<Record<ActivityType, Readonly<Record<string, string>>>> = 
     title: 'Title',
     link: 'Link',
     sha256: 'HTML',
-    archivedAt: 'In the archive',
     isPublic: 'Public',
     remembered: 'Ticked and written there',
   },
@@ -118,7 +117,6 @@ const IN_SENTENCES: Readonly<Record<string, string>> = {
   inverseName: 'its name from the other side',
   practicedAt: 'when it was practiced',
   sha256: 'its HTML',
-  archivedAt: 'whether it is in the archive',
   isPublic: 'who can open it',
   remembered: 'what is ticked and written there',
 };
@@ -133,7 +131,7 @@ export const areTexts = (fields: readonly string[]): boolean =>
   fields.length > 0 && fields.every((name) => name === 'documentId');
 
 /** Their values are too much to be read here. */
-const WITHOUT_VALUE = new Set(['order', 'layout', 'filter', 'defaults', 'sha256', 'archivedAt']);
+const WITHOUT_VALUE = new Set(['order', 'layout', 'filter', 'defaults', 'sha256']);
 /** One of a few words, which are written in small letters. Everything else is shown as it was written. */
 const CHOSEN = new Set(['status', 'priority', 'rating', 'color', 'line', 'directed']);
 

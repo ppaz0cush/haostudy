@@ -90,7 +90,7 @@ the user    HaoStudy, "Share"                ──► /api/v1/sharing ──►
 
 ## Render
 
-Pages of HTML, at [the same address](../docs/decisions/0020-render.md). They are no records and belong to no workspace: `/api/v1/render/pages` is for the user in the app, `pages.ts` reads and writes them, and `send.ts` is what strangers get of one that is public.
+Pages of HTML, at [the same address](../docs/decisions/0020-render.md). They are no records and belong to no workspace: `/api/v1/render/pages` is for the user in the app, `pages.ts` reads and writes them, its list also has the shared concepts (`listShared` in `public/links.ts`), and `send.ts` is what strangers get of one that is public.
 
 [A private one](../docs/decisions/0028-private-pages.md) is only for him:
 

@@ -5,6 +5,7 @@ export interface PageState {
   link: string;
   title: string;
   sha256: string;
+  /** Until January 2027, a page could be put into an archive. Nothing shows or sets that any more, and it stays as it is, because the version from before can read it. */
   archivedAt: IsoDateTime | null;
   createdAt: IsoDateTime;
 }

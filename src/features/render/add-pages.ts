@@ -7,7 +7,7 @@ import { mapInParallel } from '@/shared/lib/parallel';
 import { finishBeforeLeaving } from '@/shared/lib/unfinished';
 import { confirm } from '@/shared/ui/overlays';
 import { toast } from '@/shared/ui/toast';
-import { setPublic } from './page-actions';
+import { makePublic } from './page-actions';
 import { readPages, type PageDraft } from './read-pages';
 
 /** HTML that is on its way to the server, or has not arrived there. */
@@ -111,7 +111,7 @@ function announceNew(pages: readonly RenderPage[]): void {
     id: 'access',
     title: `Added “${page.title}”`,
     description: 'Only you can open it.',
-    action: { label: 'Make public', onClick: () => void setPublic([page], true) },
+    action: { label: 'Make public', onClick: () => void makePublic([page]) },
   });
 }
 

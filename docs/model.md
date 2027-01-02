@@ -144,7 +144,9 @@ Decided on 2027-01-02. Everything is private until he makes it public, and only 
 - **Visible** are its name, text, tables, images, drawings, Mermaid, and his notes. **Never visible** are status, priority, fields, topics, results, "Missed", other names, the list of lines, earlier versions, and any other page. A link to another concept is plain text, unless that one is shared as well. A graph shows the names that are on it.
 - One link opens one concept, never a folder. Deleting the concept ends it, and a concept from the trash is private.
 - **A page of Render** is public or private. New ones are private, those from before stay public. For a stranger, a private page looks as if it did not exist. Its readable link stays the same. A click on it in HaoStudy, in Render or on the page of a concept, opens it for him.
-- **A private page of Render remembers what he ticks and fills in,** on every computer, apart from the HTML: a new version of the HTML keeps it, and deleting the page deletes it. A public page does not. "Download all pages" has only the HTML.
+- **A private page of Render remembers what he ticks and fills in,** on every computer, apart from the HTML: a new version of the HTML keeps it, and deleting the page deletes it. A public page does not. "Download all HTML pages" has only that.
+
+**Render lists what is public** (decided on 2027-01-02): beside the pages of HTML also every concept that he shares, from Tech and Life, with All, Public and Private above. "Stop sharing" takes a concept out of that list and leaves it in its workspace. Concepts that are private are not there. Render has no archive any more: a page is there, or deleted.
 
 What is public stands in one list for all kinds, so something else can become public later.
 

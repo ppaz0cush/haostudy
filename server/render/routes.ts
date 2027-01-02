@@ -6,7 +6,7 @@ import { changeHeaders, editorOf, jobHeaders } from '../http/changes';
 import { answers, body, createRouter, type AppEnv } from '../http/router';
 import { idParam } from '../http/schemas';
 import { publicAddress } from '../public/address';
-import { findPublic } from '../public/links';
+import { findPublic, listShared } from '../public/links';
 import { ApiError } from '../http/errors';
 import { addPage, changePage, listPages, removePage } from './pages';
 import { createTicket, TICKET_IN_ADDRESS } from './passes';
@@ -28,12 +28,16 @@ renderRoutes
       method: 'get',
       path: '/render/pages',
       tags,
-      summary: 'All pages, and the address at which they are',
-      description: 'They belong to no workspace, and nothing else in HaoStudy knows of them',
-      responses: answers(renderPagesSchema, 'The address and the pages'),
+      summary: 'All pages, the concepts that are shared, and the address at which they are',
+      description:
+        'The pages belong to no workspace, and nothing else in HaoStudy knows of them. Only the user shares a concept or stops that, in the app',
+      responses: answers(renderPagesSchema, 'The address, the pages and the concepts'),
     }),
-    async (c) =>
-      c.json({ address: publicAddress(c.env, c.req.url), pages: await listPages(c.env.DB) }, 200),
+    async (c) => {
+      const { DB } = c.env;
+      const [pages, concepts] = await Promise.all([listPages(DB), listShared(DB)]);
+      return c.json({ address: publicAddress(c.env, c.req.url), pages, concepts }, 200);
+    },
   )
   .openapi(
     createRoute({

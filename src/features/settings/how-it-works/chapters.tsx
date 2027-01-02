@@ -157,6 +157,7 @@ const WAYS: readonly (readonly [what: string, way: ReactNode])[] = [
     </>,
   ],
   ['Show a page to somebody else', 'Menu → Share. It always shows what is saved.'],
+  ['See everything that is public', 'Render → Public'],
   ['Copy a link to a block', '⠿ beside it → Copy link'],
   ['Add Mermaid', 'Paste its code. Right-click it → Change code.'],
   [

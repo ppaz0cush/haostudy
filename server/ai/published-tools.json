@@ -815,9 +815,6 @@
     "link": {
       "type": "string"
     },
-    "isArchived": {
-      "type": "boolean"
-    },
     "job": {
       "type": "string",
       "isRequired": true

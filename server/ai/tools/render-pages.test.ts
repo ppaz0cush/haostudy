@@ -4,6 +4,7 @@ import type { RenderPage, RenderPages } from '@/contract';
 import { startWriter, type Writer } from '../../testing/ai-writer';
 import { signedInClient, type Client } from '../../testing/client';
 import { startProgram, type Program } from '../../testing/program';
+import { concept } from '../../testing/records';
 
 interface Page extends RenderPage {
   url: string;
@@ -38,8 +39,8 @@ const read = async (id: string) => {
 };
 const pages = async () => (await user.ask<RenderPages>('GET', '/render/pages')).pages;
 /** Without what every change does, and without who can open it. */
-const asMade = ({ id, title, link, sha256, isArchived, createdAt }: RenderPage) =>
-  [id, title, link, sha256, isArchived, createdAt].join(' ');
+const asMade = ({ id, title, link, sha256, createdAt }: RenderPage) =>
+  [id, title, link, sha256, createdAt].join(' ');
 const change = (id: string, patch: object) =>
   user.ask<RenderPage>('PATCH', `/render/pages/${id}`, patch);
 const undo = (job: string, bringBack = false) =>
@@ -104,8 +105,10 @@ describe('an AI', () => {
     ] as const) {
       expect((await save({ id, ...input })).error).toContain(message);
     }
-    await save({ id, html: 'All new', version: more.version, isArchived: true });
-    expect(await read(id)).toMatchObject({ html: 'All new', isArchived: true });
+    await save({ id, html: 'All new', version: more.version });
+    expect(await read(id)).toMatchObject({ html: 'All new' });
+    // As it has learned it when he connected it.
+    expect((await save({ id, isArchived: true })).error).toContain('has no archive any more');
   });
 
   it('leaves the link of a public page alone, and says who sees other HTML', async () => {
@@ -115,6 +118,31 @@ describe('an AI', () => {
     const { notes } = await save({ id, html: 'New', version });
     expect(notes).toEqual([expect.stringContaining('everybody who has its link')]);
     expect(await stranger('lo-trinh')).toBe('New');
+  });
+
+  it('lists the concepts that he has shared among the pages, and cannot end that', async () => {
+    await program.store([concept('cpt_a', { title: 'Nhóm 🎯' }), concept('cpt_b')]);
+    const page = await add();
+    await env.DB.prepare(`UPDATE render_pages SET created_at = '2020-01-01T00:00:00.000Z'`).run();
+    await user.ask('PUT', '/sharing/cpt_a');
+    const { content } = await ai.client.callTool({ name: 'list_render_pages', arguments: {} });
+    expect(JSON.parse((content as { text: string }[])[0]!.text)).toMatchObject({
+      items: [
+        {
+          kind: 'concept',
+          id: 'cpt_a',
+          title: 'Nhóm 🎯',
+          workspace: 'tech',
+          url: 'http://localhost/tech/concepts/cpt_a',
+          address: 'http://render.localhost/cpt_a',
+          isPublic: true,
+        },
+        { kind: 'page', id: page.id, isPublic: false },
+      ],
+      total: 2,
+      next: null,
+    });
+    expect((await program.ask('DELETE', '/sharing/cpt_a')).error?.code).toBe('forbidden');
   });
 
   it('reads a long page in parts, without cutting an emoji', async () => {
@@ -150,7 +178,7 @@ describe('its job is taken back', () => {
     const before = (await pages()).map(asMade);
 
     const job = 'Clean up';
-    await save({ id: changed.id, title: 'Khác', link: 'khac', isArchived: true }, job);
+    await save({ id: changed.id, title: 'Khác', link: 'khac' }, job);
     await save({ id: changed.id, html: 'All new', version: changed.version }, job);
     const gone = await ai.use('delete_render_page', { id: 'b', job });
     await save({ title: 'Mới', html: 'x', link: 'a' }, job);

@@ -7,7 +7,7 @@ import { undoingOf, type Note, type Outline, type Remainder } from './outline';
 import { rememberProgress } from './progress';
 import { hasSet, nameOtherJobs } from './reasons';
 
-const FIELDS = ['title', 'link', 'sha256', 'archivedAt'] as const satisfies (keyof PageState)[];
+const FIELDS = ['title', 'link', 'sha256'] as const satisfies (keyof PageState)[];
 type State = PageState | null;
 const parse = (state: string | null): State =>
   state === null ? null : (JSON.parse(state) as PageState);

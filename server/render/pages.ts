@@ -4,19 +4,17 @@ import type { z } from 'zod';
 import { ApiError } from '../http/errors';
 import { makePagePrivate, makePagePublic } from '../public/links';
 
-interface Row extends Omit<RenderPage, 'isArchived' | 'isPublic'> {
-  isArchived: number;
+interface Row extends Omit<RenderPage, 'isPublic'> {
   isPublic: number;
 }
 
-const PAGES = `SELECT p.id, p.link, p.title, p.sha256, coalesce(f.size, 0) AS size, p.archived_at IS NOT NULL AS isArchived,
+const PAGES = `SELECT p.id, p.link, p.title, p.sha256, coalesce(f.size, 0) AS size,
     l.link IS NOT NULL AS isPublic, p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM render_pages p LEFT JOIN files f ON f.sha256 = p.sha256
     LEFT JOIN public_links l ON l.link = p.link AND l.kind = 'render' AND l.target_id = p.id`;
 
-const toPage = ({ isArchived, isPublic, ...page }: Row): RenderPage => ({
+const toPage = ({ isPublic, ...page }: Row): RenderPage => ({
   ...page,
-  isArchived: isArchived === 1,
   isPublic: isPublic === 1,
 });
 
@@ -54,7 +52,7 @@ export function addPage(
   db: D1Database,
   page: z.output<typeof newRenderPageSchema>,
 ): Promise<RenderPage> {
-  const { id, link, title, sha256, isArchived } = page;
+  const { id, link, title, sha256 } = page;
   const now = nowIso();
   return save(
     db,
@@ -62,10 +60,10 @@ export function addPage(
     sha256,
     db
       .prepare(
-        `INSERT INTO render_pages (id, link, title, sha256, archived_at, created_at, updated_at)
-         SELECT ?1, ?2, ?3, sha256, ?5, ?6, ?7 FROM files WHERE sha256 = ?4 ON CONFLICT (id) DO NOTHING`,
+        `INSERT INTO render_pages (id, link, title, sha256, created_at, updated_at)
+         SELECT ?1, ?2, ?3, sha256, ?5, ?6 FROM files WHERE sha256 = ?4 ON CONFLICT (id) DO NOTHING`,
       )
-      .bind(id, link, title, sha256, isArchived ? now : null, page.createdAt ?? now, now),
+      .bind(id, link, title, sha256, page.createdAt ?? now, now),
   );
 }
 
@@ -73,7 +71,7 @@ export function addPage(
 export function changePage(
   db: D1Database,
   id: string,
-  { link, title, sha256, isArchived, isPublic }: z.output<typeof renderPageChangeSchema>,
+  { link, title, sha256, isPublic }: z.output<typeof renderPageChangeSchema>,
 ): Promise<RenderPage> {
   return save(
     db,
@@ -81,18 +79,10 @@ export function changePage(
     sha256,
     db
       .prepare(
-        `UPDATE render_pages SET link = coalesce(?2, link), title = coalesce(?3, title), sha256 = coalesce(?4, sha256),
-           archived_at = CASE ?5 WHEN 1 THEN coalesce(archived_at, ?6) WHEN 0 THEN NULL ELSE archived_at END, updated_at = ?6
+        `UPDATE render_pages SET link = coalesce(?2, link), title = coalesce(?3, title), sha256 = coalesce(?4, sha256), updated_at = ?5
          WHERE id = ?1 AND (?4 IS NULL OR EXISTS (SELECT 1 FROM files WHERE sha256 = ?4))`,
       )
-      .bind(
-        id,
-        link ?? null,
-        title ?? null,
-        sha256 ?? null,
-        isArchived === undefined ? null : Number(isArchived),
-        nowIso(),
-      ),
+      .bind(id, link ?? null, title ?? null, sha256 ?? null, nowIso()),
     ...(isPublic === undefined
       ? []
       : [isPublic ? makePagePublic(db, id, sha256) : makePagePrivate(db, id)]),

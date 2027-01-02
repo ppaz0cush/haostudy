@@ -1,5 +1,6 @@
+import type { ListedConcept } from '@/contract';
 import { nowIso, SPACES, type Id } from '@/domain';
-import { STATUS_IN } from '../workspaces/workspaces';
+import { spaceOf, STATUS_IN, type WorkspaceRow } from '../workspaces/workspaces';
 import type { KindName, Target } from './types';
 
 /**
@@ -19,6 +20,18 @@ export async function findPublic(db: D1Database, link: string): Promise<Target |
   if (workspaceId === null) return { link, kind, id, space: null };
   const space = SPACES.find((one) => STATUS_IN[one].replace('$1', 'current') === status);
   return space ? { link, kind, id, space } : null;
+}
+
+/** The concepts that everybody can read, from every workspace, the one that was shared last first. */
+export async function listShared(db: D1Database): Promise<ListedConcept[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.title, w.status, l.since, c.updated_at AS updatedAt
+       FROM public_links l JOIN workspaces w ON w.id = l.workspace_id JOIN concepts c ON c.workspace_id = w.id AND c.id = l.target_id
+       WHERE l.kind = 'concept' AND w.status LIKE '%current%' ORDER BY l.since DESC, l.link`,
+    )
+    .all<Omit<ListedConcept, 'workspace'> & Pick<WorkspaceRow, 'status'>>();
+  return results.map(({ status, ...concept }) => ({ ...concept, workspace: spaceOf({ status }) }));
 }
 
 /** Which of these links everybody can open. */

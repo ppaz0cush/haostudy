@@ -84,6 +84,40 @@ test('he shares a page, others read what it says at that moment, and nobody does
   await context.close();
 });
 
+test('Render lists what he has shared, and ends it there', async ({ page, browser }) => {
+  await visit(page, '/tech/concepts/cpt_raft');
+  const shared = await share(page);
+  const { page: reader, context } = await openStranger(browser);
+
+  await page.goto('/render');
+  const row = page.getByRole('row', { name: /Raft/ });
+  await expect(row).toContainText('Concept Tech');
+  await expect(row).toContainText('Public');
+  const opening = page.waitForEvent('popup');
+  await row.click();
+  const opened = await opening;
+  await expect(opened.getByRole('heading', { level: 1 })).toHaveText('Raft');
+  expect(opened.url()).toBe(shared);
+  await opened.close();
+
+  await row.getByRole('checkbox').click();
+  await expect(page.getByRole('button', { name: 'Make private' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete…' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await row.click({ button: 'right' });
+  await choose(page, 'Stop sharing');
+  await expect(row).toHaveCount(0);
+  await expect(message(page, '“Raft” is private now')).toContainText('It is still in Tech');
+  expect((await reader.goto(shared))!.status()).toBe(404);
+
+  const back = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Open it' }).click();
+  const concept = await back;
+  await expect(concept.getByLabel('Name')).toHaveText('Raft');
+  await expect(sharedButton(concept)).toHaveCount(0);
+  await context.close();
+});
+
 test('a shared concept that is deleted is private, also when it comes back', async ({
   page,
   browser,

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { TableName } from '@/contract';
 import { CHOICES } from '@/domain';
 import { startAi } from '../../testing/ai';
+import { signedInClient } from '../../testing/client';
 import { ONE_OF_EACH, storeOneOfEach } from '../../testing/one-of-each';
 import { readApi, type Api } from '../../testing/openapi';
 import { startProgram } from '../../testing/program';
@@ -99,6 +100,7 @@ let ai: Awaited<ReturnType<typeof startAi>>;
 beforeAll(async () => {
   api = await readApi();
   await storeOneOfEach(await startProgram());
+  await (await signedInClient()).ask('PUT', '/sharing/cpt_1');
   ai = await startAi('write');
 });
 

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { create } from 'zustand';
-import type { NewRenderPage, RenderPage, RenderPageChange, RenderPages } from '@/contract';
+import type {
+  ListedConcept,
+  NewRenderPage,
+  RenderPage,
+  RenderPageChange,
+  RenderPages,
+} from '@/contract';
 import { isPageLink } from '@/domain';
 import { mapInParallel } from '@/shared/lib/parallel';
 import { connection } from './account';
@@ -15,10 +21,16 @@ import { createZip, openZip } from './zip';
 interface RenderState {
   /** Null until they were loaded. */
   pages: readonly RenderPage[] | null;
+  /** Those that he has shared, from both workspaces. */
+  concepts: readonly ListedConcept[];
   /** Where they are: a page is at `<address>/<link>`. */
   address: string;
 }
-export const useRender = create<RenderState>()(() => ({ pages: null, address: '' }));
+export const useRender = create<RenderState>()(() => ({
+  pages: null,
+  concepts: [],
+  address: '',
+}));
 
 const show = (change: (pages: readonly RenderPage[]) => readonly RenderPage[]): void =>
   useRender.setState(({ pages }) => ({ pages: pages && change(pages) }));
@@ -65,8 +77,8 @@ export async function changeRenderPage(
   page: RenderPage,
   change: RenderPageChange,
 ): Promise<RenderPage> {
-  const { id, title, link, sha256, isArchived, isPublic } = page;
-  const before = { title, link, sha256, isArchived, isPublic };
+  const { id, title, link, sha256, isPublic } = page;
+  const before = { title, link, sha256, isPublic };
   const changed = Object.keys(change) as (keyof RenderPageChange)[];
   const saved = await save({
     show: () => showChange(id, change),
@@ -105,6 +117,19 @@ export async function deleteRenderPage(page: RenderPage): Promise<void> {
   });
 }
 
+/** It is private from then on, and only its own page can share it again. */
+export async function stopSharingListed(concept: ListedConcept): Promise<void> {
+  const showWith = (...those: ListedConcept[]) =>
+    useRender.setState(({ concepts }) => ({
+      concepts: [...those, ...concepts.filter(({ id }) => id !== concept.id)],
+    }));
+  await save({
+    show: () => showWith(),
+    send: () => connection.send('DELETE', `/sharing/${concept.id}`),
+    takeBack: () => showWith(concept),
+  });
+}
+
 async function store(html: Blob): Promise<string> {
   const sha256 = await checksumOf(html);
   await connection.putFile(`/files/${sha256}`, html);
@@ -140,7 +165,6 @@ export interface ArchivedPage {
   file: string;
   html: Blob;
   title?: string | undefined;
-  isArchived?: boolean | undefined;
   createdAt?: string | undefined;
 }
 
@@ -150,17 +174,15 @@ const listSchema = z.array(
   z.object({
     file: z.string(),
     title: z.string().optional().catch(undefined),
-    status: z.enum(['active', 'archived']).optional().catch(undefined),
     createdAt: z.iso.datetime().optional().catch(undefined),
   }),
 );
 
 /** All pages in one file, which `readRenderArchive` can read again. */
 export async function createRenderArchive(pages: readonly RenderPage[]): Promise<Blob> {
-  const list = pages.map(({ link, title, isArchived, createdAt }) => ({
+  const list = pages.map(({ link, title, createdAt }) => ({
     file: `${link}.html`,
     title,
-    status: isArchived ? 'archived' : 'active',
     createdAt,
   }));
   const contents = await mapInParallel(pages, 4, readRenderPage);
@@ -181,15 +203,8 @@ export async function readRenderArchive(archive: Blob): Promise<ArchivedPage[]> 
   for (const [path, read] of entries) {
     // macOS adds a second file to each, which only describes it.
     if (!/\.html?$/i.test(path) || path.startsWith('__MACOSX/')) continue;
-    const { title, status, createdAt } = known.find(({ file }) => file === path) ?? {};
-    const isArchived = status === 'archived';
-    pages.push({
-      file: path.split('/').at(-1)!,
-      html: await read(),
-      title,
-      isArchived,
-      createdAt,
-    });
+    const { title, createdAt } = known.find(({ file }) => file === path) ?? {};
+    pages.push({ file: path.split('/').at(-1)!, html: await read(), title, createdAt });
   }
   return pages;
 }

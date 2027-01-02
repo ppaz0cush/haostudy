@@ -58,7 +58,7 @@ it('says what is no page, and goes on with the others', async () => {
   ]);
 });
 
-it('reads what the site from before Render has packed, with its titles, dates and archive', async () => {
+it('reads what the site from before Render has packed, with its titles and dates', async () => {
   const at = '2026-07-10T08:00:00.000Z';
   const list = [
     { file: 'kafka.html', title: 'How Kafka ACK Works', status: 'active', createdAt: at },
@@ -75,9 +75,9 @@ it('reads what the site from before Render has packed, with its titles, dates an
   );
   const { drafts } = await read({ 'study-pages.zip': file });
   expect(drafts).toMatchObject([
-    { title: 'How Kafka ACK Works', link: 'kafka', isArchived: false, createdAt: at },
-    { title: 'Old', link: 'old', isArchived: true, createdAt: undefined },
-    { title: 'New', link: 'new', isArchived: false },
+    { title: 'How Kafka ACK Works', link: 'kafka', createdAt: at },
+    { title: 'Old', link: 'old', createdAt: undefined },
+    { title: 'New', link: 'new' },
   ]);
 });
 

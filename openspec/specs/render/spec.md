@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A place for pages of HTML that an AI has made, such as a visualization of a concept or a roadmap with check boxes. Only the user can open a page, until he makes it public. Then everybody who has its link can. Render has nothing to do with the notes: neither of both turns up in the other.
+A place for pages of HTML that an AI has made, such as a visualization of a concept or a roadmap with check boxes. Only the user can open a page, until he makes it public. Then everybody who has its link can. It also lists the concepts that he has [shared](../sharing/spec.md), so everything that is public stands in one place. Otherwise it has nothing to do with the notes.
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Every page SHALL have an address of its own, `https://render.<name>.workers.dev/
 #### Scenario: Somebody else
 
 - **WHEN** somebody who has never signed in opens the link of a public page
-- **THEN** he sees the page, also when it is archived
+- **THEN** he sees the page
 
 #### Scenario: Another address there
 
@@ -32,7 +32,7 @@ Every page SHALL have an address of its own, `https://render.<name>.workers.dev/
 
 ### Requirement: Public or private
 
-A new page SHALL be private. Every page SHALL say whether it is public or private, and the user SHALL change that with "Make public" and "Make private", also for several pages at once. Nothing else SHALL make a page public: not archiving, restoring, renaming, another link or new HTML. Pages that were there before they could be private SHALL stay
+A new page SHALL be private. Every page SHALL say whether it is public or private, and the user SHALL change that with "Make public" and "Make private", also for several pages at once. Nothing else SHALL make a page public: not renaming, another link or new HTML. Pages that were there before they could be private SHALL stay
 public. The link SHALL be the same in both cases.
 
 #### Scenario: A stranger and a private page
@@ -48,7 +48,7 @@ public. The link SHALL be the same in both cases.
 #### Scenario: Only the public ones
 
 - **WHEN** the user chooses "Public" or "Private" above the list
-- **THEN** only those pages are shown, also while searching
+- **THEN** only those are shown, also while searching, after a reload, and when he comes back from a workspace
 
 ### Requirement: Opening a private page
 
@@ -113,7 +113,20 @@ room for 200,000 letters. Nothing of it SHALL be in a page that is public, or in
 
 ### Requirement: The list
 
-`/render` SHALL list all pages behind the password of the app, the newest first, with title, link, access, size and dates. Active and archived pages SHALL be apart. Archiving SHALL only tidy the list.
+`/render` SHALL list all pages behind the password of the app, with title, kind, link, access, size and dates, and among them every concept of Tech and Life that the user has shared. What came last SHALL be first: a page when it was added, a concept when it was shared. It SHALL say how many there are, how many are public and how many private. No concept
+that is private SHALL be there.
+
+#### Scenario: A shared concept
+
+- **WHEN** the user shares a concept and goes to Render
+- **THEN** it is in the list as a concept, with the workspace that it is in, and as public
+- **AND** a click on it opens what others see, and "Open in Tech" or "Open in Life" in its menu the concept itself
+
+#### Scenario: Ending it there
+
+- **WHEN** the user chooses "Stop sharing" in its menu, or "Make private" for several rows
+- **THEN** the concept leaves the list, its link leads nowhere, and it stays as it is in its workspace
+- **AND** nothing in Render offers to delete it
 
 #### Scenario: Opening a page
 
@@ -129,7 +142,7 @@ room for 200,000 letters. Nothing of it SHALL be in a page that is public, or in
 #### Scenario: Searching
 
 - **WHEN** the user searches for words of a title or a link, with or without accents
-- **THEN** he finds them among the active and the archived pages, and sees which are archived
+- **THEN** he finds them among those that are shown: all, the public or the private ones
 
 ### Requirement: Adding pages
 
@@ -158,7 +171,7 @@ The user SHALL be able to add pages by dropping `.html` files anywhere, with Ctr
 
 ### Requirement: Changing and deleting
 
-The user SHALL be able to rename a page, change its link, replace its HTML, archive, restore and delete it. What a private page remembers SHALL stay when its HTML is replaced. In the app, nothing SHALL bring back HTML that was replaced or a page that was deleted, so it SHALL ask before both.
+The user SHALL be able to rename a page, change its link, replace its HTML and delete it. What a private page remembers SHALL stay when its HTML is replaced. In the app, nothing SHALL bring back HTML that was replaced or a page that was deleted, so it SHALL ask before both.
 
 #### Scenario: Another link
 
@@ -173,7 +186,7 @@ The user SHALL be able to rename a page, change its link, replace its HTML, arch
 
 ### Requirement: Taking pages along
 
-The user SHALL be able to download one page as its HTML, and all of them in one archive. Adding that archive, or the one of the site from before, SHALL bring them back with their titles, links and dates, and whether they are archived. They are private then.
+The user SHALL be able to download one page as its HTML, and all of them in one archive. Adding that archive, or the one of the site from before, SHALL bring them back with their titles, links and dates. They are private then. Shared concepts SHALL NOT be in it.
 
 #### Scenario: A page of the archive is there already
 
@@ -182,7 +195,7 @@ The user SHALL be able to download one page as its HTML, and all of them in one 
 
 ### Requirement: Apart from the notes
 
-Render SHALL be the third tab at the top left, beside Tech and Life, also with G and V and with Ctrl+K. Nothing in it SHALL appear in the search, history, trash or backups from the settings of a workspace. What an AI or a program has done with pages SHALL stand in the AI activity of Tech, because Render has none of its own.
+Render SHALL be the third tab at the top left, beside Tech and Life, also with G and V and with Ctrl+K. None of its pages SHALL appear in the search, history, trash or backups from the settings of a workspace. What an AI or a program has done with pages SHALL stand in the AI activity of Tech, because Render has none of its own.
 
 #### Scenario: There and back
 
@@ -191,7 +204,7 @@ Render SHALL be the third tab at the top left, beside Tech and Life, also with G
 
 #### Scenario: An AI or a program with a key
 
-- **WHEN** the user asks it to read, add, rename, archive, replace or delete a page
+- **WHEN** the user asks it to read, add, rename, replace or delete a page
 - **THEN** it can, and a new page is private
 - **AND** making a page public or private, and the link of a public page, are refused, whatever else is changed with it
 - **AND** HTML is only replaced when it has read what is there
