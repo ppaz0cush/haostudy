@@ -180,10 +180,23 @@ const change = (given: Given) =>
       : extension;
   })();
 
+/** Between two drawings in a column, one writes as outside of columns. The editor asks the kind of the block around them whether the cursor can stand there, and the add-on does not say so. */
+const allowGaps = createExtension({
+  key: 'columnGaps',
+  prosemirrorPlugins: [
+    new Plugin({
+      view({ state }) {
+        state.schema.nodes[COLUMN]!.spec.allowGapCursor = true;
+        return {};
+      },
+    }),
+  ],
+});
+
 export const columnBlocks = {
   [COLUMN_LIST]: ColumnListBlock,
   [COLUMN]: {
     ...ColumnBlock,
-    extensions: [...(ColumnBlock.extensions ?? []).map(change), keepColumnsInOrder],
+    extensions: [...(ColumnBlock.extensions ?? []).map(change), keepColumnsInOrder, allowGaps],
   },
 };

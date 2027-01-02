@@ -513,6 +513,28 @@ test.describe('documents', () => {
     await expect.poll(kinds).toEqual(above);
   });
 
+  test('a drawing that is chosen stays when the emoji window of the computer writes', async ({
+    page,
+    server,
+  }) => {
+    await page.goto('/');
+    await waitUntilSaved(page);
+    await addStoredBlocks(server, 'cpt_raft', [
+      block('paragraph', {}, styled('Above')),
+      block('drawing', { drawingId: 'drw_how-kubernetes-works' }),
+      block('paragraph', {}, styled('Below')),
+    ]);
+    await page.goto('/concepts/cpt_raft');
+    const editor = pageEditor(page);
+    await editor.getByText('Above').click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.insertText('🎉');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.insertText('🎉');
+    await expect.poll(() => kindsIn(editor)).toEqual(['Above', 'drawing', 'Below🎉']);
+  });
+
   test('typing goes on below an image that was pasted', async ({ page }) => {
     const editor = await openEmptyDocument(page);
     await page.keyboard.type('Before');

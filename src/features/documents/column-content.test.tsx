@@ -1,3 +1,4 @@
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { TextSelection } from '@tiptap/pm/state';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { COLUMN, COLUMN_LIST, type DocBlock } from '@/domain';
@@ -122,4 +123,17 @@ it('takes apart what has lost its columns when a block is removed', () => {
   expect(lineOf(shown(editor))).toBe('L1, L2(L3), Z');
   editor.undo();
   expect(lineOf(shown(editor))).toBe(START);
+});
+
+it('lets the cursor stand between two drawings in a column', () => {
+  const divider = (id: string): DocBlock => ({ id, type: 'divider', props: {}, children: [] });
+  const { doc } = openEditor([
+    list('list', column('left', divider('a'), divider('b')), column('right', paragraph('c', 'c'))),
+  ]).prosemirrorState;
+  const places: unknown[] = [];
+  doc.descendants((node, position) => {
+    const cursor = new GapCursor(doc.resolve(position)).getBookmark().resolve(doc);
+    if (cursor instanceof GapCursor) places.push(node.attrs.id);
+  });
+  expect(places).toContain('b');
 });
